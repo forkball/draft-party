@@ -100,7 +100,7 @@ Within a tier, the system picks at random from the artists that match the room's
 Every player with an open lineup slot can bid in every tier, even if they already have an artist from that tier. A player can win as many artists from the same tier as they can afford, such as two or three headliners. The tier still doesn't drop until everyone else has caught up.
 
 ### Pool depth
-Each tier must hold enough artists to cover every player. In practice, a tier needs at least **2× the number of players**, so a 6-player room needs 12 or more artists in each tier. If the room's genre and era filters don't match enough artists, the room owner is told to widen the filters before the draft can start.
+Each tier must hold enough artists to cover every player. In practice, a tier needs at least **2× the number of players**, so a 6-player room needs 12 or more artists in each tier. If the room's genre filters don't match enough artists, the room owner is told to widen the filters before the draft can start.
 
 ### Room settings
 The room owner shapes the pool before the draft:
@@ -108,7 +108,6 @@ The room owner shapes the pool before the draft:
 | Parameter | Examples |
 | --- | --- |
 | Genres | Hip-hop, indie, electronic, pop, rock, … |
-| Era | Active now, 2000s, 90s, all-time |
 
 ---
 
@@ -121,20 +120,19 @@ Artists come from **our own catalog**, which is built ahead of time from Last.fm
 | Source | What we use it for |
 | --- | --- |
 | **Last.fm** | Listener and play counts for popularity, genre tags, and top artists per tag to seed the catalog |
-| **MusicBrainz** (maybe) | When artists started and ended, to make the era filter more accurate than genre tags alone |
 
 ### Building the catalog
 1. A scheduled job pulls a few thousand artists, starting with Last.fm's top artists for each genre tag.
-2. It stores each artist's genres, era and a **popularity score** based on Last.fm listeners. If we use MusicBrainz, it also fills in each artist's active years for the era filter.
+2. It stores each artist's genres and a **popularity score** based on Last.fm listeners.
 3. It reruns weekly or monthly to keep the scores fresh.
 
 ### Assigning tiers
 Tiers are assigned **separately for each room, within the room's filters**, not across the whole catalog. When a draft starts:
-1. Filter the catalog by the room's genres and era.
+1. Filter the catalog by the room's genres.
 2. Sort the matching artists by popularity score.
 3. Split them by percentile into the 5 tiers. The top slice becomes headliners, the next slice sub-headliners, and so on.
 
-This way every pool has headliners. For example, a "90s hip-hop" room gets the biggest 90s hip-hop acts as its headliners, even though they'd rank below today's pop stars across the whole catalog.
+This way every pool has headliners. For example, a "jazz" room gets the biggest jazz acts as its headliners, even though they'd rank below today's pop stars across the whole catalog.
 
 ### Manual overrides
 We keep a small hand-edited list that can **promote, demote or exclude** artists when the numbers get it wrong. Duplicate names, side projects and joke entries are typical cases.
@@ -197,12 +195,12 @@ In every voting mode:
 - Player nomination of artists
 - Accounts beyond simple guest names
 - Leagues, seasons and stats over time
+- Era or decade filters. Last.fm measures today's listening, so it can't rank how big an artist was in past decades.
 
 ---
 
 ## Open questions
 
-- **Era vs. popularity:** listener counts reflect what people play today, so big acts from past decades may rank low. Ranking within the room's filters plus manual overrides should cover most cases. We'll revisit this if era rooms feel off in playtesting.
 - **API terms:** Last.fm restricts commercial use. Do we need a commercial agreement before launch?
 
 ---
