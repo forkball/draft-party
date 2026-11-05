@@ -103,20 +103,18 @@ The room owner shapes the pool before the draft:
 
 ## Artist data
 
-Artists come from **our own catalog**, which is built ahead of time from music APIs. The game never calls an API in the middle of a draft, so rate limits, slow responses and bad data can't break a game.
+Artists come from **our own catalog**, which is built ahead of time from Last.fm data. The game never calls an API in the middle of a draft, so rate limits, slow responses and bad data can't break a game.
 
 ### Sources
 
 | Source | What we use it for |
 | --- | --- |
-| **Last.fm** (primary) | Listener and play counts for popularity, genre tags, and top artists per tag to seed the catalog |
-| **Deezer** | Fan counts, as a second popularity signal |
-| **MusicBrainz** | When artists started and ended, for the era filter, plus IDs that link the same artist across services |
-| **Spotify** (maybe) | Popularity scores and genres, if its API is still open to new apps |
+| **Last.fm** | Listener and play counts for popularity, genre tags, and top artists per tag to seed the catalog |
+| **MusicBrainz** (maybe) | When artists started and ended, to make the era filter more accurate than genre tags alone |
 
 ### Building the catalog
 1. A scheduled job pulls a few thousand artists, starting with Last.fm's top artists for each genre tag.
-2. It enriches each artist with Deezer and MusicBrainz data, and stores the genres, era and a **popularity score** (based mainly on Last.fm listeners, combined with Deezer fans).
+2. It stores each artist's genres, era and a **popularity score** based on Last.fm listeners. If we use MusicBrainz, it also fills in each artist's active years for the era filter.
 3. It reruns weekly or monthly to keep the scores fresh.
 
 ### Assigning tiers
