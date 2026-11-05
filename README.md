@@ -25,7 +25,7 @@ Every lineup has **5 artists**.
 Each round:
 1. The **system picks** the next artist from the pool and puts them up for auction.
 2. The next player in the draft order is **on the clock**. They **make the opening offer**, which can be any amount from $0 up to their whole remaining budget.
-3. **The countdown doesn't start until the opening offer is made.**
+3. **The countdown doesn't start until the opening offer is made.** The on-the-clock player has a time limit to open. If it runs out, they **automatically open at $0**.
 4. Then bidding is **live and open**: any player can bid at any time, as long as their bid is higher than the current high bid.
 5. Every new bid **resets the countdown**.
 6. When the countdown reaches zero, the highest bidder wins the artist, and the price comes out of their budget. If nobody beats the opening offer, the on-the-clock player wins the artist at that price.
@@ -134,9 +134,8 @@ Votes can be cast **head-to-head** (pick the better of two lineups) or as a **si
 ## Open questions
 
 - **Artist data source:** a curated list or an external music API? Where do popularity tiers come from?
-- **Timer length:** what countdown length keeps the auction tense without rushing players? Should it be configurable?
+- **Timer lengths:** how long should the opening time limit and the bidding countdown be? Should the room owner be able to change them?
 - **Disconnects:** what happens if a player drops out in the middle of the draft?
-- **Stalling on the opening offer:** the countdown doesn't start until the on-the-clock player opens. Should they have a time limit, with an automatic $0 opening when it runs out?
 - **Setting the draft order:** does the room owner pick it, or is it random?
 - **Pool size:** the pool must hold enough artists to fill every lineup. Should it hold extras?
 - **Vote integrity:** how do we stop duplicate votes in the link and public modes?
