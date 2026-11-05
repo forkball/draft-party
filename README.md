@@ -15,8 +15,10 @@ One player creates a room and becomes the **room owner**. They share a link or c
 
 Before the draft starts, the room owner configures:
 - **Budget:** how much each player can spend (default: **$30**)
-- **Draft order:** the order players take turns being the auction opener
+- **Timers:** the opening time limit (default **15s**) and the bidding countdown (default **10s**)
 - **Pool parameters:** what kinds of artists can come up for auction (see [Artist pool](#artist-pool))
+
+The draft order is **randomized** when the draft starts. Nobody chooses it.
 
 ### 2. Live auction
 Every lineup has **5 artists**.
@@ -24,9 +26,9 @@ Every lineup has **5 artists**.
 Each round:
 1. The **system picks** the next artist from the pool and puts them up for auction (see [How artists are picked](#how-artists-are-picked)).
 2. The next player in the draft order is the **auction opener**. They **make the opening offer**, which can be any amount from $0 up to their whole remaining budget.
-3. **The countdown doesn't start until the opening offer is made.** The auction opener has a time limit to open. If it runs out, **whatever amount is in their offer field is submitted as the opening offer**. If the field was never changed, that's $0.
+3. **The countdown doesn't start until the opening offer is made.** The auction opener has a time limit to open (default 15 seconds). If it runs out, **whatever amount is in their offer field is submitted as the opening offer**. If the field was never changed, that's $0.
 4. Then bidding is **live and open**: any player can bid at any time, as long as their bid is higher than the current high bid.
-5. Every new bid **resets the countdown**.
+5. Every new bid **resets the countdown** (default 10 seconds).
 6. When the countdown reaches zero, the highest bidder wins the artist, and the price comes out of their budget. If nobody beats the opening offer, the auction opener wins the artist at that price.
 
 Bidding rules:
@@ -37,11 +39,17 @@ Bidding rules:
 - A player whose lineup is full stops bidding.
 
 ### Draft order
-The draft order is set at the start of each game. It moves **one player down for each new artist** and wraps around at the end. Players whose lineups are already full are skipped.
+The draft order is **randomized** at the start of each game. It moves **one player down for each new artist** and wraps around at the end. Players whose lineups are already full are skipped.
 
 The draft order matters for only two things:
 - **Opening:** the auction opener makes the opening offer, and that offer starts the countdown.
 - **Tie-breaking:** if two equal bids arrive at the same moment, the player closest to the auction opener in draft order wins.
+
+### Disconnects
+If a player disconnects, the draft **keeps going without pausing**:
+- They don't place any bids while they're gone.
+- When they're the auction opener, the opening time limit runs out and whatever is in their offer field is submitted. If they never changed it, that's $0.
+- They can rejoin at any time and pick up where they left off, with the same budget and lineup.
 
 ### 3. Finish the draft
 The draft **continues until every lineup has 5 artists**. Every artist that comes up goes to someone, because the auction opener always makes an opening offer. Each player ends up with a festival lineup, and the price they paid for each artist is recorded.
@@ -91,6 +99,9 @@ Within a tier, the system picks at random from the artists that match the room's
 
 Every player with an open lineup slot can bid in every tier, even if they already have an artist from that tier. A player can win as many artists from the same tier as they can afford, such as two or three headliners. The tier still doesn't drop until everyone else has caught up.
 
+### Pool depth
+Each tier must hold enough artists to cover every player. In practice, a tier needs at least **2× the number of players**, so a 6-player room needs 12 or more artists in each tier. If the room's genre and era filters don't match enough artists, the room owner is told to widen the filters before the draft can start.
+
 ### Room settings
 The room owner shapes the pool before the draft:
 
@@ -137,8 +148,10 @@ Voting always opens to the **players in the group**. Opening it to **anyone else
 | Audience | Who votes | When it's set |
 | --- | --- | --- |
 | **Players only** (default) | Only the people who drafted | Always on |
-| **Friends (link)** | Anyone with the share link, once each | Optional, after the draft |
+| **Friends (link)** | Anyone with the share link | Optional, after the draft |
 | **Public** | Anyone browsing a public feed | Optional, after the draft |
+
+Outside voters don't need to sign in. Each **device gets one vote** per matchup, and rate limiting blocks bulk voting. It's not airtight, but it's good enough for voting among friends.
 
 Votes can be cast **head-to-head** (pick the better of two lineups) or as a **single pick** (the one best lineup), depending on how many players there were.
 
@@ -171,9 +184,9 @@ In every voting mode:
 
 **In**
 - Create and join rooms by link or code
-- Room settings: budget, draft order, pool parameters
+- Room settings: budget, timers, pool parameters
 - Live auction with countdown timers and real-time bid updates
-- A rotating draft order that decides who makes the opening offer and who wins ties
+- A random, rotating draft order that decides who makes the opening offer and who wins ties
 - Budget enforcement, and continuing the draft until every lineup has 5 artists
 - End-of-draft lineup results
 - Shareable lineup page and voting
@@ -189,13 +202,8 @@ In every voting mode:
 
 ## Open questions
 
-- **Era vs. popularity:** listener counts reflect what people play today, so big acts from past decades may rank low. Is ranking within the room's filters enough, or do we need an era-specific signal?
+- **Era vs. popularity:** listener counts reflect what people play today, so big acts from past decades may rank low. Ranking within the room's filters plus manual overrides should cover most cases. We'll revisit this if era rooms feel off in playtesting.
 - **API terms:** Last.fm restricts commercial use. Do we need a commercial agreement before launch?
-- **Timer lengths:** how long should the opening time limit and the bidding countdown be? Should the room owner be able to change them?
-- **Disconnects:** what happens if a player drops out in the middle of the draft?
-- **Setting the draft order:** does the room owner pick it, or is it random?
-- **Pool depth:** how many artists does each tier need for a given number of players, so that tiers don't run dry?
-- **Vote integrity:** how do we stop duplicate votes once voting is open outside the group?
 
 ---
 
