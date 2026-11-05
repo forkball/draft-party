@@ -31,6 +31,7 @@ Each round:
 
 Bidding rules:
 - A bid must beat the current high bid by the minimum increment.
+- **You can't bid against yourself.** While you hold the high bid, including the opening offer, you can't bid again until someone outbids you.
 - **You can bid as much as you want**, up to all of your remaining budget. There's no money held back for empty lineup slots.
 - Going all-in is a real gamble. With **$0 left**, the only way to win an artist is to open at $0 when you're on the clock, and then **no one else can bid**.
 - A player whose lineup is full stops bidding.
