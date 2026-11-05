@@ -89,7 +89,7 @@ Every artist in the pool belongs to one of 5 tiers, one for each lineup slot:
 
 Within a tier, the system picks at random from the artists that match the room's settings. If a tier runs out of artists, it moves on to the next tier down.
 
-A player can win more than one artist from the same tier. For example, someone with a big budget can grab two headliners. The tier still doesn't drop until everyone else has caught up.
+Every player with an open lineup slot can bid in every tier, even if they already have an artist from that tier. A player can win as many artists from the same tier as they can afford, such as two or three headliners. The tier still doesn't drop until everyone else has caught up.
 
 ### Room settings
 The room owner shapes the pool before the draft:
