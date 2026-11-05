@@ -18,6 +18,7 @@ Before the draft starts, the room owner configures:
 - **Timers:** the opening time limit (default **15s**) and the bidding countdown (default **10s**)
 - **Pool parameters:** what kinds of artists can come up for auction (see [Artist pool](#artist-pool))
 - **Voting audience:** whether voting is for players only, or also open to people outside the group (see [Voting](#voting)). The room owner can change this when the draft ends.
+- **Voting window:** how long voting stays open (default **24 hours**). The room owner can change it when the draft ends too.
 
 The draft order is **randomized** when the draft starts. Nobody chooses it.
 
@@ -152,15 +153,35 @@ Voting always opens to the **players in the group**. Opening it to **anyone else
 | **Friends (link)** | Anyone with the share link | Optional |
 | **Public** | Anyone browsing a public feed | Optional |
 
-Outside voters don't need to sign in. Each **device gets one vote** per matchup, and rate limiting blocks bulk voting. It's not airtight, but it's good enough for voting among friends.
+Outside voters don't need to sign in. Each **device gets one ballot**, and rate limiting blocks bulk voting. It's not airtight, but it's good enough for voting among friends.
 
-Votes can be cast **head-to-head** (pick the better of two lineups) or as a **single pick** (the one best lineup), depending on how many players there were.
+### Ballot format
+The format depends on how many players are in the room:
+
+| Players | Format | How it works |
+| --- | --- | --- |
+| **2–3** | **Head-to-head** | Vote on each pair of lineups (1 matchup with 2 players, 3 matchups with 3). The lineup that wins the most matchups wins. |
+| **4–8** | **Ranked** | Drag the lineups into order from best to worst. Points go by position: last place gets 1 point, the next one up gets 2, and so on. The lineup with the most points wins. |
+
+On a ranked ballot, players rank **every lineup except their own**.
+
+### When voting ends
+Voting stays open for the **voting window** (default 24 hours). The room owner can also **close it early** at any time. The room owner sets the window before the draft and can change it when the draft ends.
+
+### Results
+When voting is open to people outside the group, there are **two separate results**:
+- **Players' pick:** counts only the votes of the people who drafted.
+- **Crowd pick:** counts only the votes of everyone else.
+
+That way, a player who brings in lots of friends can't drown out the group. When only the players vote, there's just the players' pick.
 
 ### Players voting
 In every voting mode:
 - **You can never vote for your own lineup.**
 - **Voting is optional for players.** If you think an opponent's lineup is better than yours, you can give them your vote. Otherwise, you can skip voting.
 - **Head-to-head with your own lineup:** you can vote for your opponent, or skip the matchup.
+
+In a 2-player room where only the players vote, the only possible vote is for your opponent. Voting for them means conceding that their lineup is better. If neither player votes, it's a tie.
 
 ---
 
@@ -177,7 +198,8 @@ In every voting mode:
 | **Lot** | One artist up for auction in one round |
 | **Bid** | A player's offer on the current lot |
 | **Lineup** | The 5 artists a player wins |
-| **Ballot** | A vote cast on finished lineups |
+| **Ballot** | One voter's head-to-head picks or ranking |
+| **Players' pick / Crowd pick** | The separate results from players' votes and from outside votes |
 
 ---
 
@@ -185,7 +207,7 @@ In every voting mode:
 
 **In**
 - Create and join rooms by link or code
-- Room settings: budget, timers, pool parameters, voting audience
+- Room settings: budget, timers, pool parameters, voting audience, voting window
 - Live auction with countdown timers and real-time bid updates
 - A random, rotating draft order that decides who makes the opening offer and who wins ties
 - Budget enforcement, and continuing the draft until every lineup has 5 artists
@@ -204,6 +226,7 @@ In every voting mode:
 
 ## Open questions
 
+- **Tied results:** what happens when two lineups end with the same number of matchup wins or points? A shared win, or a tie-breaker?
 - **API terms:** Last.fm restricts commercial use. Do we need a commercial agreement before launch?
 
 ---
