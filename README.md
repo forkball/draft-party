@@ -1,4 +1,4 @@
-# Draft
+# Draft Party
 
 **Run live auction drafts with your friends, then let people vote on who drafted best.**
 
