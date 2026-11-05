@@ -87,11 +87,16 @@ Voting is a **game setting** chosen by the room owner. Planned modes:
 
 | Mode | Who votes |
 | --- | --- |
-| **Players only** | Only the people who drafted. You can't vote for yourself. |
+| **Players only** | Only the people who drafted. |
 | **Friends (link)** | Anyone with the share link can vote, once each. |
 | **Public** | Lineups appear in a public feed for anyone to vote on. |
 
 Votes can be cast **head-to-head** (pick the better of two lineups) or as a **single pick** (the one best lineup), depending on how many players there were.
+
+### Players voting
+In every voting mode:
+- **You can never vote for your own lineup.**
+- **Voting is optional for players.** If you think an opponent's lineup is better than yours, you can give them your vote. Otherwise, you can skip voting.
 
 ---
 
