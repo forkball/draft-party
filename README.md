@@ -101,6 +101,37 @@ The room owner shapes the pool before the draft:
 
 ---
 
+## Artist data
+
+Artists come from **our own catalog**, which is built ahead of time from music APIs. The game never calls an API in the middle of a draft, so rate limits, slow responses and bad data can't break a game.
+
+### Sources
+
+| Source | What we use it for |
+| --- | --- |
+| **Last.fm** (primary) | Listener and play counts for popularity, genre tags, and top artists per tag to seed the catalog |
+| **Deezer** | Fan counts, as a second popularity signal |
+| **MusicBrainz** | When artists started and ended, for the era filter, plus IDs that link the same artist across services |
+| **Spotify** (maybe) | Popularity scores and genres, if its API is still open to new apps |
+
+### Building the catalog
+1. A scheduled job pulls a few thousand artists, starting with Last.fm's top artists for each genre tag.
+2. It enriches each artist with Deezer and MusicBrainz data, and stores the genres, era and a **popularity score** (based mainly on Last.fm listeners, combined with Deezer fans).
+3. It reruns weekly or monthly to keep the scores fresh.
+
+### Assigning tiers
+Tiers are assigned **separately for each room, within the room's filters**, not across the whole catalog. When a draft starts:
+1. Filter the catalog by the room's genres and era.
+2. Sort the matching artists by popularity score.
+3. Split them by percentile into the 5 tiers. The top slice becomes headliners, the next slice sub-headliners, and so on.
+
+This way every pool has headliners. For example, a "90s hip-hop" room gets the biggest 90s hip-hop acts as its headliners, even though they'd rank below today's pop stars across the whole catalog.
+
+### Manual overrides
+We keep a small hand-edited list that can **promote, demote or exclude** artists when the numbers get it wrong. Duplicate names, side projects and joke entries are typical cases.
+
+---
+
 ## Voting
 
 Voting always opens to the **players in the group**. Opening it to **anyone else is optional**, and the room owner decides **after the draft**, once everyone has seen the lineups.
@@ -160,7 +191,8 @@ In every voting mode:
 
 ## Open questions
 
-- **Artist data source:** a curated list or an external music API? Where do popularity tiers come from?
+- **Era vs. popularity:** listener counts reflect what people play today, so big acts from past decades may rank low. Is ranking within the room's filters enough, or do we need an era-specific signal?
+- **API terms:** Last.fm restricts commercial use. Do we need a commercial agreement before launch?
 - **Timer lengths:** how long should the opening time limit and the bidding countdown be? Should the room owner be able to change them?
 - **Disconnects:** what happens if a player drops out in the middle of the draft?
 - **Setting the draft order:** does the room owner pick it, or is it random?
