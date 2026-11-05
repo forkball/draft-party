@@ -56,7 +56,7 @@ If a player disconnects, the draft **keeps going without pausing**:
 ### 3. Finish the draft
 The draft **continues until every lineup has 5 artists**. Every artist that comes up goes to someone, because the auction opener always makes an opening offer. Each player ends up with a festival lineup, and the price they paid for each artist is recorded.
 
-Unused money doesn't count for anything.
+Unused money only matters as a **tie-breaker** in voting (see [Results](#results)).
 
 ### Example
 There are 3 players with $30 each. The draft order is **Ana → Ben → Cal**, so the auction opener rotates each item.
@@ -175,6 +175,8 @@ When voting is open to people outside the group, there are **two separate result
 
 That way, a player who brings in lots of friends can't drown out the group. When only the players vote, there's just the players' pick.
 
+**Ties:** if two lineups finish with the same number of matchup wins or points, the lineup that **spent less** in the draft wins. If they spent exactly the same, they share the win. For example, in a 3-player room where each lineup wins one matchup, the cheapest lineup wins.
+
 ### Players voting
 In every voting mode:
 - **You can never vote for your own lineup.**
@@ -226,7 +228,6 @@ In a 2-player room where only the players vote, the only possible vote is for yo
 
 ## Open questions
 
-- **Tied results:** what happens when two lineups end with the same number of matchup wins or points? A shared win, or a tie-breaker?
 - **API terms:** Last.fm restricts commercial use. Do we need a commercial agreement before launch?
 
 ---
