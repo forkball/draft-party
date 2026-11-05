@@ -49,16 +49,18 @@ The draft **continues until every lineup has 5 artists**. Every artist that come
 Unused money doesn't count for anything.
 
 ### Example
-There are 3 players with $30 each. The draft order is **Ana → Ben → Cal**. Each cell shows money left · artists won.
+There are 3 players with $30 each. The draft order is **Ana → Ben → Cal**, so the auction opener rotates each item.
 
-| Item | Auction opener | What happens | Ana | Ben | Cal |
-|---|---|---|---|---|---|
-| 1 | Ana | Ana opens at $5, which starts the countdown. Cal bids $10, then Ben bids $22. **Ben wins for $22.** | $30 · 0 | $8 · 1 | $30 · 0 |
-| 2 | Ben | **Cal wins for $15.** | $30 · 0 | $8 · 1 | $15 · 1 |
-| 3 | Cal | Ben goes all-in at $8 and nobody tops it. **Ben wins for $8.** | $30 · 0 | $0 · 2 | $15 · 1 |
-| 4 | Ana | Cal bids $10, then Ana bids $11. **Ana wins for $11.** | $19 · 1 | $0 · 2 | $15 · 1 |
-| 5 | Ben | Ben is broke but he's the auction opener, so he opens at $0. Nobody bids. **Ben wins for $0.** | $19 · 1 | $0 · 3 | $15 · 1 |
-| … | … | Bidding continues until all three players have 5 artists. Ben can only add artists when he's the auction opener and nobody bids. | | | |
+| # | What happens | After the item |
+|---|---|---|
+| 1 | **Ana opens** at $5, which starts the countdown. Cal bids $10, then Ben bids $22. **Ben wins for $22.** | Ana $30 · 0<br>Ben $8 · 1<br>Cal $30 · 0 |
+| 2 | **Ben opens** at $1. Cal outbids him and **wins for $15.** | Ana $30 · 0<br>Ben $8 · 1<br>Cal $15 · 1 |
+| 3 | **Cal opens** at $2. Ben goes all-in at $8 and nobody tops it. **Ben wins for $8.** | Ana $30 · 0<br>Ben $0 · 2<br>Cal $15 · 1 |
+| 4 | **Ana opens** at $1. Cal bids $10, then Ana bids $11. **Ana wins for $11.** | Ana $19 · 1<br>Ben $0 · 2<br>Cal $15 · 1 |
+| 5 | **Ben opens** at $0 because he's broke. Nobody bids. **Ben wins for $0.** | Ana $19 · 1<br>Ben $0 · 3<br>Cal $15 · 1 |
+| … | Bidding continues until all three players have 5 artists. Ben can only add artists when he's the auction opener and nobody bids. | |
+
+"After the item" shows each player's money left · artists won.
 
 ### 4. Share and vote
 Each lineup is turned into a shareable **festival poster** page. Voting starts within the group of players. After the draft, the room owner can also choose to open voting to people outside the group.
