@@ -160,8 +160,8 @@ The format depends on how many players are in the room:
 
 | Players | Format | How it works |
 | --- | --- | --- |
-| **2–3** | **Head-to-head** | Vote on each pair of lineups (1 matchup with 2 players, 3 matchups with 3). The lineup that wins the most matchups wins. |
-| **4** | **Ranked** | Drag the lineups into order from best to worst. Points go by position: last place gets 1 point, the next one up gets 2, and so on. The lineup with the most points wins. |
+| **2** | **Head-to-head** | Pick the better of the two lineups. The lineup with more votes wins. |
+| **3–4** | **Ranked** | Drag the lineups into order from best to worst. Points go by position: last place gets 1 point, the next one up gets 2, and so on. The lineup with the most points wins. |
 
 On a ranked ballot, players rank **every lineup except their own**.
 
@@ -175,13 +175,13 @@ When voting is open to people outside the group, there are **two separate result
 
 That way, a player who brings in lots of friends can't drown out the group. When only the players vote, there's just the players' pick.
 
-**Ties:** if two lineups finish with the same number of matchup wins or points, the lineup that **spent less** in the draft wins. If they spent exactly the same, they share the win. For example, in a 3-player room where each lineup wins one matchup, the cheapest lineup wins.
+**Ties:** if two lineups finish with the same number of votes or points, the lineup that **spent less** in the draft wins. If they spent exactly the same, they share the win. For example, if a 2-player head-to-head ends 3 votes to 3, the lineup that spent less wins.
 
 ### Players voting
 In every voting mode:
 - **You can never vote for your own lineup.**
 - **Voting is optional for players.** If you think an opponent's lineup is better than yours, you can give them your vote. Otherwise, you can skip voting.
-- **Head-to-head with your own lineup:** you can vote for your opponent, or skip the matchup.
+- **Head-to-head (2 players):** you can vote for your opponent, or skip.
 
 In a 2-player room where only the players vote, the only possible vote is for your opponent. Voting for them means conceding that their lineup is better. If neither player votes, it's a tie.
 
