@@ -11,12 +11,13 @@ Every player starts with the same budget. Each round, the game puts a new artist
 ## How it works
 
 ### 1. Create a room
-One player creates a room and becomes the **room owner**. They share a link or code, and friends join the lobby.
+One player creates a room and becomes the **room owner**. They share a link or code, and friends join the lobby. A room holds **2–8 players**. The lobby **locks when the draft starts**, so nobody can join partway through.
 
 Before the draft starts, the room owner configures:
 - **Budget:** how much each player can spend (default: **$30**)
 - **Timers:** the opening time limit (default **15s**) and the bidding countdown (default **10s**)
 - **Pool parameters:** what kinds of artists can come up for auction (see [Artist pool](#artist-pool))
+- **Voting audience:** whether voting is for players only, or also open to people outside the group (see [Voting](#voting)). The room owner can change this when the draft ends.
 
 The draft order is **randomized** when the draft starts. Nobody chooses it.
 
@@ -32,7 +33,7 @@ Each round:
 6. When the countdown reaches zero, the highest bidder wins the artist, and the price comes out of their budget. If nobody beats the opening offer, the auction opener wins the artist at that price.
 
 Bidding rules:
-- A bid must beat the current high bid by the minimum increment.
+- A bid must beat the current high bid by at least **$1**.
 - **You can't bid against yourself.** While you hold the high bid, including the opening offer, you can't bid again until someone outbids you.
 - **You can bid as much as you want**, up to all of your remaining budget. There's no money held back for empty lineup slots.
 - Going all-in is a real gamble. With **$0 left**, the only way to win an artist is to open at $0 when you're the auction opener, and then **no one else can bid**.
@@ -43,7 +44,7 @@ The draft order is **randomized** at the start of each game. It moves **one play
 
 The draft order matters for only two things:
 - **Opening:** the auction opener makes the opening offer, and that offer starts the countdown.
-- **Tie-breaking:** if two equal bids arrive at the same moment, the player closest to the auction opener in draft order wins.
+- **Tie-breaking:** bids are processed in the order the server receives them, so the first bid at a given amount takes the lead, and an equal bid that arrives after it is rejected as too low. The draft order is only a fallback, for the rare case where two equal bids arrive at exactly the same time. Then the player closest to the auction opener in draft order wins.
 
 ### Disconnects
 If a player disconnects, the draft **keeps going without pausing**:
@@ -71,7 +72,9 @@ There are 3 players with $30 each. The draft order is **Ana → Ben → Cal**, s
 "After the item" shows each player's money left · artists won.
 
 ### 4. Share and vote
-Each lineup is turned into a shareable **festival poster** page. Voting starts within the group of players. After the draft, the room owner can also choose to open voting to people outside the group.
+Each lineup is turned into a shareable **festival poster** page. Artists are billed **by tier, then by price paid**. If a player won two headliners, both go at the top, and the one that cost more gets top billing.
+
+Voting starts within the group of players. If the room owner chose to, it also opens to people outside the group.
 
 ---
 
@@ -141,13 +144,13 @@ We keep a small hand-edited list that can **promote, demote or exclude** artists
 
 ## Voting
 
-Voting always opens to the **players in the group**. Opening it to **anyone else is optional**, and the room owner decides **after the draft**, once everyone has seen the lineups.
+Voting always opens to the **players in the group**. Opening it to **anyone else is optional**. The room owner picks the audience **before the draft** as a room setting, and can **change their mind when the draft ends**, once everyone has seen the lineups. If they don't change it, the setting they picked before the draft applies.
 
-| Audience | Who votes | When it's set |
+| Audience | Who votes | Setting |
 | --- | --- | --- |
 | **Players only** (default) | Only the people who drafted | Always on |
-| **Friends (link)** | Anyone with the share link | Optional, after the draft |
-| **Public** | Anyone browsing a public feed | Optional, after the draft |
+| **Friends (link)** | Anyone with the share link | Optional |
+| **Public** | Anyone browsing a public feed | Optional |
 
 Outside voters don't need to sign in. Each **device gets one vote** per matchup, and rate limiting blocks bulk voting. It's not airtight, but it's good enough for voting among friends.
 
@@ -182,13 +185,13 @@ In every voting mode:
 
 **In**
 - Create and join rooms by link or code
-- Room settings: budget, timers, pool parameters
+- Room settings: budget, timers, pool parameters, voting audience
 - Live auction with countdown timers and real-time bid updates
 - A random, rotating draft order that decides who makes the opening offer and who wins ties
 - Budget enforcement, and continuing the draft until every lineup has 5 artists
 - End-of-draft lineup results
 - Shareable lineup page and voting
-- Opening voting beyond the group after the draft, if the room owner chooses
+- Opening voting beyond the group, if the room owner chooses (set before the draft, can change after)
 
 **Out (for now)**
 - Themes other than music
