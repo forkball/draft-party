@@ -24,26 +24,27 @@ Every lineup has **5 artists**.
 
 Each round:
 1. The **system picks** the next artist from the pool and puts them up for auction.
-2. The next player in the draft order is **on the clock**. They automatically **open the bidding at $0**.
-3. Bidding is **live and open**: any player can bid at any time, as long as their bid is higher than the current high bid.
-4. Every new bid **resets a short countdown**.
-5. When the countdown reaches zero, the highest bidder wins the artist, and the price comes out of their budget. If nobody outbid the opening bid, the on-the-clock player gets the artist for $0.
+2. The next player in the draft order is **on the clock**. They **make the opening offer**, which can be any amount from $0 up to their whole remaining budget.
+3. **The countdown doesn't start until the opening offer is made.**
+4. Then bidding is **live and open**: any player can bid at any time, as long as their bid is higher than the current high bid.
+5. Every new bid **resets the countdown**.
+6. When the countdown reaches zero, the highest bidder wins the artist, and the price comes out of their budget. If nobody beats the opening offer, the on-the-clock player wins the artist at that price.
 
 Bidding rules:
 - A bid must beat the current high bid by the minimum increment.
 - **You can bid as much as you want**, up to all of your remaining budget. There's no money held back for empty lineup slots.
-- Going all-in is a real gamble. With **$0 left**, you can only win an artist if you're on the clock and **no one else bids**.
+- Going all-in is a real gamble. With **$0 left**, the only way to win an artist is to open at $0 when you're on the clock, and then **no one else can bid**.
 - A player whose lineup is full stops bidding.
 
 ### Draft order
 The draft order is set at the start of each game. It moves **one player down for each new artist** and wraps around at the end. Players whose lineups are already full are skipped.
 
 The draft order matters for only two things:
-- **Opening:** the on-the-clock player opens the bidding at $0.
+- **Opening:** the on-the-clock player makes the opening offer, and that offer starts the countdown.
 - **Tie-breaking:** if two equal bids arrive at the same moment, the player closest to the on-the-clock player in draft order wins.
 
 ### 3. Finish the draft
-The draft **continues until every lineup has 5 artists**. Every artist that comes up goes to someone, because the on-the-clock player gets it if nobody else bids. Each player ends up with a festival lineup, and the price they paid for each artist is recorded.
+The draft **continues until every lineup has 5 artists**. Every artist that comes up goes to someone, because the on-the-clock player always makes an opening offer. Each player ends up with a festival lineup, and the price they paid for each artist is recorded.
 
 Unused money doesn't count for anything.
 
@@ -52,11 +53,11 @@ There are 3 players with $30 each. The draft order is **Ana → Ben → Cal**. E
 
 | Item | On the clock | What happens | Ana | Ben | Cal |
 |---|---|---|---|---|---|
-| 1 | Ana | Ana opens at $0. Cal bids $10, then Ben bids $22. **Ben wins for $22.** | $30 · 0 | $8 · 1 | $30 · 0 |
+| 1 | Ana | Ana opens at $5, which starts the countdown. Cal bids $10, then Ben bids $22. **Ben wins for $22.** | $30 · 0 | $8 · 1 | $30 · 0 |
 | 2 | Ben | **Cal wins for $15.** | $30 · 0 | $8 · 1 | $15 · 1 |
 | 3 | Cal | Ben goes all-in at $8 and nobody tops it. **Ben wins for $8.** | $30 · 0 | $0 · 2 | $15 · 1 |
 | 4 | Ana | Cal bids $10, then Ana bids $11. **Ana wins for $11.** | $19 · 1 | $0 · 2 | $15 · 1 |
-| 5 | Ben | Ben is broke but on the clock. Nobody bids. **Ben wins for $0.** | $19 · 1 | $0 · 3 | $15 · 1 |
+| 5 | Ben | Ben is broke but on the clock, so he opens at $0. Nobody bids. **Ben wins for $0.** | $19 · 1 | $0 · 3 | $15 · 1 |
 | … | … | Bidding continues until all three players have 5 artists. Ben can only add artists when he's on the clock and nobody bids. | | | |
 
 ### 4. Share and vote
@@ -102,7 +103,7 @@ Votes can be cast **head-to-head** (pick the better of two lineups) or as a **si
 | **Room owner** | The player who created the room and controls its settings |
 | **Player** | A participant with a budget and a lineup |
 | **Draft order** | The rotation that decides who is on the clock for each artist |
-| **On the clock** | The player who opens the bidding at $0 and wins ties for the current artist |
+| **On the clock** | The player who makes the opening offer (which starts the countdown) and has the tie-break edge for the current artist |
 | **Pool** | The set of artists that can be auctioned in this room |
 | **Lot** | One artist up for auction in one round |
 | **Bid** | A player's offer on the current lot |
@@ -117,7 +118,7 @@ Votes can be cast **head-to-head** (pick the better of two lineups) or as a **si
 - Create and join rooms by link or code
 - Room settings: budget, draft order, pool parameters, voting mode
 - Live auction with countdown timers and real-time bid updates
-- A rotating draft order that sets the opening bid and breaks ties
+- A rotating draft order that decides who makes the opening offer and who wins ties
 - Budget enforcement, and continuing the draft until every lineup has 5 artists
 - End-of-draft lineup results
 - Shareable lineup page and voting
@@ -135,6 +136,7 @@ Votes can be cast **head-to-head** (pick the better of two lineups) or as a **si
 - **Artist data source:** a curated list or an external music API? Where do popularity tiers come from?
 - **Timer length:** what countdown length keeps the auction tense without rushing players? Should it be configurable?
 - **Disconnects:** what happens if a player drops out in the middle of the draft?
+- **Stalling on the opening offer:** the countdown doesn't start until the on-the-clock player opens. Should they have a time limit, with an automatic $0 opening when it runs out?
 - **Setting the draft order:** does the room owner pick it, or is it random?
 - **Pool size:** the pool must hold enough artists to fill every lineup. Should it hold extras?
 - **Vote integrity:** how do we stop duplicate votes in the link and public modes?
