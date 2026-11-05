@@ -22,7 +22,7 @@ Before the draft starts, the room owner configures:
 Every lineup has **5 artists**.
 
 Each round:
-1. The **system picks** the next artist from the pool and puts them up for auction.
+1. The **system picks** the next artist from the pool and puts them up for auction (see [How artists are picked](#how-artists-are-picked)).
 2. The next player in the draft order is the **auction opener**. They **make the opening offer**, which can be any amount from $0 up to their whole remaining budget.
 3. **The countdown doesn't start until the opening offer is made.** The auction opener has a time limit to open. If it runs out, **whatever amount is in their offer field is submitted as the opening offer**. If the field was never changed, that's $0.
 4. Then bidding is **live and open**: any player can bid at any time, as long as their bid is higher than the current high bid.
@@ -69,17 +69,35 @@ Each lineup is turned into a shareable **festival poster** page. Voting starts w
 
 ## Artist pool
 
-The system decides which artist comes up each round. The room owner shapes the pool with parameters like:
+The system decides which artist comes up each round. Players never choose, so nobody knows exactly who's coming next. The system isn't purely random, though. It works down the popularity ladder so every lineup gets built from the top down.
+
+### Popularity tiers
+Every artist in the pool belongs to one of 5 tiers, one for each lineup slot:
+
+| Tier | Example |
+| --- | --- |
+| 1. Headliner | Closes the main stage |
+| 2. Sub-headliner | The set right before the headliner |
+| 3. Mid-card | A strong afternoon slot |
+| 4. Undercard | An early-afternoon slot |
+| 5. Opener | Opens the day |
+
+### How artists are picked
+1. The draft starts in **tier 1**. The system keeps putting up **headliners only** until **every player has at least 1 artist**.
+2. Then it drops to **tier 2** and keeps going until every player has at least 2 artists.
+3. It repeats this at each tier until every lineup has 5 artists.
+
+Within a tier, the system picks at random from the artists that match the room's settings. If a tier runs out of artists, it moves on to the next tier down.
+
+A player can win more than one artist from the same tier. For example, someone with a big budget can grab two headliners. The tier still doesn't drop until everyone else has caught up.
+
+### Room settings
+The room owner shapes the pool before the draft:
 
 | Parameter | Examples |
 | --- | --- |
 | Genres | Hip-hop, indie, electronic, pop, rock, … |
 | Era | Active now, 2000s, 90s, all-time |
-| Popularity tier | Headliners only, mixed, deep cuts |
-| Round structure | e.g. headliners first, then mid-tier, then openers |
-| Pool size | How many artists can come up in total |
-
-The room owner sets the parameters. Players don't choose the artists, so nobody knows exactly who's coming next.
 
 ---
 
@@ -146,7 +164,7 @@ In every voting mode:
 - **Timer lengths:** how long should the opening time limit and the bidding countdown be? Should the room owner be able to change them?
 - **Disconnects:** what happens if a player drops out in the middle of the draft?
 - **Setting the draft order:** does the room owner pick it, or is it random?
-- **Pool size:** the pool must hold enough artists to fill every lineup. Should it hold extras?
+- **Pool depth:** how many artists does each tier need for a given number of players, so that tiers don't run dry?
 - **Vote integrity:** how do we stop duplicate votes once voting is open outside the group?
 
 ---
