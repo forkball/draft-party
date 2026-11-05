@@ -17,7 +17,6 @@ Before the draft starts, the room owner configures:
 - **Budget:** how much each player can spend (default: **$30**)
 - **Draft order:** the order players take turns being on the clock
 - **Pool parameters:** what kinds of artists can come up for auction (see [Artist pool](#artist-pool))
-- **Voting mode:** how the winner is decided (see [Voting](#voting))
 
 ### 2. Live auction
 Every lineup has **5 artists**.
@@ -61,7 +60,7 @@ There are 3 players with $30 each. The draft order is **Ana → Ben → Cal**. E
 | … | … | Bidding continues until all three players have 5 artists. Ben can only add artists when he's on the clock and nobody bids. | | | |
 
 ### 4. Share and vote
-Each lineup is turned into a shareable **festival poster** page. People then vote on the best lineup, using the voting mode the room owner chose.
+Each lineup is turned into a shareable **festival poster** page. Voting starts within the group of players. After the draft, the room owner can also choose to open voting to people outside the group.
 
 ---
 
@@ -83,13 +82,13 @@ The room owner sets the parameters. Players don't choose the artists, so nobody 
 
 ## Voting
 
-Voting is a **game setting** chosen by the room owner. Planned modes:
+Voting always opens to the **players in the group**. Opening it to **anyone else is optional**, and the room owner decides **after the draft**, once everyone has seen the lineups.
 
-| Mode | Who votes |
-| --- | --- |
-| **Players only** | Only the people who drafted. |
-| **Friends (link)** | Anyone with the share link can vote, once each. |
-| **Public** | Lineups appear in a public feed for anyone to vote on. |
+| Audience | Who votes | When it's set |
+| --- | --- | --- |
+| **Players only** (default) | Only the people who drafted | Always on |
+| **Friends (link)** | Anyone with the share link, once each | Optional, after the draft |
+| **Public** | Anyone browsing a public feed | Optional, after the draft |
 
 Votes can be cast **head-to-head** (pick the better of two lineups) or as a **single pick** (the one best lineup), depending on how many players there were.
 
@@ -97,6 +96,7 @@ Votes can be cast **head-to-head** (pick the better of two lineups) or as a **si
 In every voting mode:
 - **You can never vote for your own lineup.**
 - **Voting is optional for players.** If you think an opponent's lineup is better than yours, you can give them your vote. Otherwise, you can skip voting.
+- **Head-to-head with your own lineup:** you can vote for your opponent, or skip the matchup.
 
 ---
 
@@ -121,12 +121,13 @@ In every voting mode:
 
 **In**
 - Create and join rooms by link or code
-- Room settings: budget, draft order, pool parameters, voting mode
+- Room settings: budget, draft order, pool parameters
 - Live auction with countdown timers and real-time bid updates
 - A rotating draft order that decides who makes the opening offer and who wins ties
 - Budget enforcement, and continuing the draft until every lineup has 5 artists
 - End-of-draft lineup results
 - Shareable lineup page and voting
+- Opening voting beyond the group after the draft, if the room owner chooses
 
 **Out (for now)**
 - Themes other than music
@@ -143,7 +144,7 @@ In every voting mode:
 - **Disconnects:** what happens if a player drops out in the middle of the draft?
 - **Setting the draft order:** does the room owner pick it, or is it random?
 - **Pool size:** the pool must hold enough artists to fill every lineup. Should it hold extras?
-- **Vote integrity:** how do we stop duplicate votes in the link and public modes?
+- **Vote integrity:** how do we stop duplicate votes once voting is open outside the group?
 
 ---
 
