@@ -28,8 +28,9 @@ Each round:
 
 Bidding rules:
 - A bid must beat the current high bid by the minimum increment.
-- A player can't bid more than their **max bid**, which is their remaining budget minus $1 for each lineup slot they still need to fill. This keeps every player able to finish a lineup.
-- If nobody bids, the artist goes unsold (or is assigned at the minimum price, depending on room settings).
+- **You can bid as much as you want**, up to all of your remaining budget. There's no money held back for empty lineup slots.
+- Going all-in is a real gamble. A player with **$0 left** can still place a $0 bid, but it only wins if **no one else bids** on that artist.
+- If nobody bids at all, the artist goes unsold.
 - A player whose lineup is full stops bidding.
 
 ### 3. Finish the draft
@@ -108,7 +109,8 @@ Votes can be cast **head-to-head** (pick the better of two lineups) or as a **si
 - **Artist data source:** a curated list or an external music API? Where do popularity tiers come from?
 - **Timer length:** what countdown length keeps the auction tense without rushing players? Should it be configurable?
 - **Disconnects:** what happens if a player drops out in the middle of the draft?
-- **Unsold artists:** skip them, or give them to someone at the minimum price?
+- **$0 ties:** if several broke players place $0 bids on the same artist, who wins? First bid, random, or nobody?
+- **Unfilled lineups:** if a player runs out of money and never wins a $0 artist, can they finish with an incomplete lineup?
 - **Vote integrity:** how do we stop duplicate votes in the link and public modes?
 
 ---
