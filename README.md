@@ -25,7 +25,7 @@ Every lineup has **5 artists**.
 Each round:
 1. The **system picks** the next artist from the pool and puts them up for auction.
 2. The next player in the draft order is **on the clock**. They **make the opening offer**, which can be any amount from $0 up to their whole remaining budget.
-3. **The countdown doesn't start until the opening offer is made.** The on-the-clock player has a time limit to open. If it runs out, they **automatically open at $0**.
+3. **The countdown doesn't start until the opening offer is made.** The on-the-clock player has a time limit to open. If it runs out, **whatever amount is in their offer field is submitted as the opening offer**. If the field was never changed, that's $0.
 4. Then bidding is **live and open**: any player can bid at any time, as long as their bid is higher than the current high bid.
 5. Every new bid **resets the countdown**.
 6. When the countdown reaches zero, the highest bidder wins the artist, and the price comes out of their budget. If nobody beats the opening offer, the on-the-clock player wins the artist at that price.
