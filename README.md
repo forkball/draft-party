@@ -226,12 +226,6 @@ In a 2-player room where only the players vote, the only possible vote is for yo
 
 ---
 
-## Open questions
-
-- **API terms:** Last.fm restricts commercial use. Do we need a commercial agreement before launch?
-
----
-
 ## Status
 
 🚧 Early planning. This README describes the product. The tech stack and setup instructions will be added once those decisions are made.
