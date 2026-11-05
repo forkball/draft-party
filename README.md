@@ -11,7 +11,7 @@ Every player starts with the same budget. Each round, the game puts a new artist
 ## How it works
 
 ### 1. Create a room
-One player creates a room and becomes the **room owner**. They share a link or code, and friends join the lobby. A room holds **2–8 players**. The lobby **locks when the draft starts**, so nobody can join partway through.
+One player creates a room and becomes the **room owner**. They share a link or code, and friends join the lobby. A room holds **2–4 players**. The lobby **locks when the draft starts**, so nobody can join partway through.
 
 Before the draft starts, the room owner configures:
 - **Budget:** how much each player can spend (default: **$30**)
@@ -104,7 +104,7 @@ Within a tier, the system picks at random from the artists that match the room's
 Every player with an open lineup slot can bid in every tier, even if they already have an artist from that tier. A player can win as many artists from the same tier as they can afford, such as two or three headliners. The tier still doesn't drop until everyone else has caught up.
 
 ### Pool depth
-Each tier must hold enough artists to cover every player. In practice, a tier needs at least **2× the number of players**, so a 6-player room needs 12 or more artists in each tier. If the room's genre filters don't match enough artists, the room owner is told to widen the filters before the draft can start.
+Each tier must hold enough artists to cover every player. In practice, a tier needs at least **2× the number of players**, so a 4-player room needs 8 or more artists in each tier. If the room's genre filters don't match enough artists, the room owner is told to widen the filters before the draft can start.
 
 ### Room settings
 The room owner shapes the pool before the draft:
@@ -161,7 +161,7 @@ The format depends on how many players are in the room:
 | Players | Format | How it works |
 | --- | --- | --- |
 | **2–3** | **Head-to-head** | Vote on each pair of lineups (1 matchup with 2 players, 3 matchups with 3). The lineup that wins the most matchups wins. |
-| **4–8** | **Ranked** | Drag the lineups into order from best to worst. Points go by position: last place gets 1 point, the next one up gets 2, and so on. The lineup with the most points wins. |
+| **4** | **Ranked** | Drag the lineups into order from best to worst. Points go by position: last place gets 1 point, the next one up gets 2, and so on. The lineup with the most points wins. |
 
 On a ranked ballot, players rank **every lineup except their own**.
 
