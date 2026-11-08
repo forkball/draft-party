@@ -254,6 +254,70 @@ In a 2-player room where only the players vote, the only possible vote is for yo
 
 ---
 
+## Development
+
+### Prerequisites
+
+- **Node.js 26** (the current LTS). The version is pinned in `.nvmrc`, so `nvm use` or `fnm use` picks it up. Installs fail on other major versions (`engineStrict`).
+- **pnpm**, at the version pinned in `packageManager` in `package.json`. The easiest way to get it is Corepack: `corepack enable`, after which `pnpm` resolves to the pinned version automatically.
+
+```sh
+pnpm install
+```
+
+### Layout
+
+This is a pnpm workspace (`pnpm-workspace.yaml`):
+
+| Folder      | What goes there                                                          |
+| ----------- | ------------------------------------------------------------------------ |
+| `apps/`     | Things that run or get deployed: `server`, `web`, …                      |
+| `packages/` | Libraries imported by apps: `game`, `catalog`, … (named `@draft/<name>`) |
+
+**Dependency rule:** apps may import packages. Packages never import apps, and apps never import each other. Packages may import other packages.
+
+### Shared packages are TypeScript source
+
+Internal packages have no build step. Each one points its `exports` straight at its source:
+
+```json
+{
+  "name": "@draft/game",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" }
+}
+```
+
+An app depends on it with `"@draft/game": "workspace:*"` and imports it like any other package. The app's own tooling (Vite, Vitest, tsx, the server bundler) compiles the TypeScript, so editing a package is picked up immediately with nothing to rebuild. The flip side is that anything that ships an app must bundle the `@draft/*` packages into its output, since there's no compiled JavaScript to install.
+
+Each app or package:
+
+- has a `tsconfig.json` that extends `../../tsconfig.base.json` (strict, ES2022, `noUncheckedIndexedAccess`),
+- has a `vitest.config.ts` (using `defineProject`) if it has tests, which makes it a project in the root Vitest run,
+- adds a `typecheck` script (usually `tsc --noEmit`), and `dev` and `build` scripts if it runs or ships.
+
+### Root scripts
+
+| Script           | What it does                                                                   |
+| ---------------- | ------------------------------------------------------------------------------ |
+| `pnpm dev`       | Runs every app's `dev` script in parallel                                      |
+| `pnpm build`     | Runs every app's and package's `build` script                                  |
+| `pnpm test`      | Runs Vitest across all apps and packages (workspace mode)                      |
+| `pnpm typecheck` | Type-checks the root config files, then runs every `typecheck` script          |
+| `pnpm lint`      | ESLint (flat config with `typescript-eslint`) and a Prettier check on the repo |
+| `pnpm format`    | Formats the repo with Prettier                                                 |
+
+To run one package's script, filter by name: `pnpm --filter @draft/game test`.
+
+CI (`.github/workflows/ci.yml`) runs `lint`, `typecheck` and `test` on every pull request and on pushes to `main`.
+
+### Environment
+
+Copy `.env.example` to `.env` for local settings. `.env*` files are ignored by Git, except the example.
+
+---
+
 ## Status
 
-🚧 Early planning. This README describes the product. The tech stack and setup instructions will be added once those decisions are made.
+🚧 Early development. The workspace is set up; apps and packages are being added.

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+build/
+coverage/
+.svelte-kit/
+.vercel/
+*.tsbuildinfo
+.DS_Store
+
+# Environment files hold secrets. Only the example is committed.
+.env*
+!.env.example
