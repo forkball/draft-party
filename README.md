@@ -11,9 +11,11 @@ Every player starts with the same budget. Each round, the game puts a new artist
 ## How it works
 
 ### 1. Create a room
+
 One player creates a room and becomes the **room owner**. They share a link or code, and friends join the lobby. A room holds **2–4 players**. The lobby **locks when the draft starts**, so nobody can join partway through.
 
 Before the draft starts, the room owner configures:
+
 - **Budget:** how much each player can spend (default: **$30**)
 - **Timers:** the opening time limit (default **15s**) and the bidding countdown (default **10s**)
 - **Pool parameters:** what kinds of artists can come up for auction (see [Artist pool](#artist-pool))
@@ -23,9 +25,11 @@ Before the draft starts, the room owner configures:
 The draft order is **randomized** when the draft starts. Nobody chooses it.
 
 ### 2. Live auction
+
 Every lineup has **5 artists**.
 
 Each round:
+
 1. The **system picks** the next artist from the pool and puts them up for auction (see [How artists are picked](#how-artists-are-picked)).
 2. The next player in the draft order is the **auction opener**. They **make the opening offer**, which can be any amount from $0 up to their whole remaining budget.
 3. **The countdown doesn't start until the opening offer is made.** The auction opener has a time limit to open (default 15 seconds). If it runs out, **whatever amount is in their offer field is submitted as the opening offer**. If the field was never changed, that's $0.
@@ -34,6 +38,7 @@ Each round:
 6. When the countdown reaches zero, the highest bidder wins the artist, and the price comes out of their budget. If nobody beats the opening offer, the auction opener wins the artist at that price.
 
 Bidding rules:
+
 - A bid must beat the current high bid by at least **$1**.
 - **You can't bid against yourself.** While you hold the high bid, including the opening offer, you can't bid again until someone outbids you.
 - **You can bid as much as you want**, up to all of your remaining budget. There's no money held back for empty lineup slots.
@@ -41,38 +46,45 @@ Bidding rules:
 - A player whose lineup is full stops bidding.
 
 ### Draft order
+
 The draft order is **randomized** at the start of each game. It moves **one player down for each new artist** and wraps around at the end. Players whose lineups are already full are skipped.
 
 The draft order matters for only two things:
+
 - **Opening:** the auction opener makes the opening offer, and that offer starts the countdown.
 - **Tie-breaking:** bids are processed in the order the server receives them, so the first bid at a given amount takes the lead, and an equal bid that arrives after it is rejected as too low. The draft order is only a fallback, for the rare case where two equal bids arrive at exactly the same time. Then the player closest to the auction opener in draft order wins.
 
 ### Disconnects
+
 If a player disconnects, the draft **keeps going without pausing**:
+
 - They don't place any bids while they're gone.
 - When they're the auction opener, the opening time limit runs out and whatever is in their offer field is submitted. If they never changed it, that's $0.
 - They can rejoin at any time and pick up where they left off, with the same budget and lineup.
 
 ### 3. Finish the draft
+
 The draft **continues until every lineup has 5 artists**. Every artist that comes up goes to someone, because the auction opener always makes an opening offer. Each player ends up with a festival lineup, and the price they paid for each artist is recorded.
 
 Unused money only matters as a **tie-breaker** in voting (see [Results](#results)).
 
 ### Example
+
 There are 3 players with $30 each. The draft order is **Ana → Ben → Cal**, so the auction opener rotates each item.
 
-| # | What happens | After the item |
-|---|---|---|
-| 1 | **Ana opens** at $5, which starts the countdown. Cal bids $10, then Ben bids $22. **Ben wins for $22.** | Ana $30 · 0<br>Ben $8 · 1<br>Cal $30 · 0 |
-| 2 | **Ben opens** at $1. Cal outbids him and **wins for $15.** | Ana $30 · 0<br>Ben $8 · 1<br>Cal $15 · 1 |
-| 3 | **Cal opens** at $2. Ben goes all-in at $8 and nobody tops it. **Ben wins for $8.** | Ana $30 · 0<br>Ben $0 · 2<br>Cal $15 · 1 |
-| 4 | **Ana opens** at $1. Cal bids $10, then Ana bids $11. **Ana wins for $11.** | Ana $19 · 1<br>Ben $0 · 2<br>Cal $15 · 1 |
-| 5 | **Ben opens** at $0 because he's broke. Nobody bids. **Ben wins for $0.** | Ana $19 · 1<br>Ben $0 · 3<br>Cal $15 · 1 |
-| … | Bidding continues until all three players have 5 artists. Ben can only add artists when he's the auction opener and nobody bids. | |
+| #   | What happens                                                                                                                     | After the item                           |
+| --- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| 1   | **Ana opens** at $5, which starts the countdown. Cal bids $10, then Ben bids $22. **Ben wins for $22.**                          | Ana $30 · 0<br>Ben $8 · 1<br>Cal $30 · 0 |
+| 2   | **Ben opens** at $1. Cal outbids him and **wins for $15.**                                                                       | Ana $30 · 0<br>Ben $8 · 1<br>Cal $15 · 1 |
+| 3   | **Cal opens** at $2. Ben goes all-in at $8 and nobody tops it. **Ben wins for $8.**                                              | Ana $30 · 0<br>Ben $0 · 2<br>Cal $15 · 1 |
+| 4   | **Ana opens** at $1. Cal bids $10, then Ana bids $11. **Ana wins for $11.**                                                      | Ana $19 · 1<br>Ben $0 · 2<br>Cal $15 · 1 |
+| 5   | **Ben opens** at $0 because he's broke. Nobody bids. **Ben wins for $0.**                                                        | Ana $19 · 1<br>Ben $0 · 3<br>Cal $15 · 1 |
+| …   | Bidding continues until all three players have 5 artists. Ben can only add artists when he's the auction opener and nobody bids. |                                          |
 
 "After the item" shows each player's money left · artists won.
 
 ### 4. Share and vote
+
 Each lineup is turned into a shareable **festival poster** page. Artists are billed **by tier, then by price paid**. If a player won two headliners, both go at the top, and the one that cost more gets top billing.
 
 Voting starts within the group of players. If the room owner chose to, it also opens to people outside the group.
@@ -84,17 +96,19 @@ Voting starts within the group of players. If the room owner chose to, it also o
 The system decides which artist comes up each round. Players never choose, so nobody knows exactly who's coming next. The system isn't purely random, though. It works down the popularity ladder so every lineup gets built from the top down.
 
 ### Popularity tiers
+
 Every artist in the pool belongs to one of 5 tiers, one for each lineup slot:
 
-| Tier | Example |
-| --- | --- |
-| 1. Headliner | Closes the main stage |
+| Tier             | Example                            |
+| ---------------- | ---------------------------------- |
+| 1. Headliner     | Closes the main stage              |
 | 2. Sub-headliner | The set right before the headliner |
-| 3. Mid-card | A strong afternoon slot |
-| 4. Undercard | An early-afternoon slot |
-| 5. Opener | Opens the day |
+| 3. Mid-card      | A strong afternoon slot            |
+| 4. Undercard     | An early-afternoon slot            |
+| 5. Opener        | Opens the day                      |
 
 ### How artists are picked
+
 1. The draft starts in **tier 1**. The system keeps putting up **headliners only** until **every player has at least 1 artist**.
 2. Then it drops to **tier 2** and keeps going until every player has at least 2 artists.
 3. It repeats this at each tier until every lineup has 5 artists.
@@ -104,14 +118,16 @@ Within a tier, the system picks at random from the artists that match the room's
 Every player with an open lineup slot can bid in every tier, even if they already have an artist from that tier. A player can win as many artists from the same tier as they can afford, such as two or three headliners. The tier still doesn't drop until everyone else has caught up.
 
 ### Pool depth
+
 Each tier must hold enough artists to cover every player. In practice, a tier needs at least **2× the number of players**, so a 4-player room needs 8 or more artists in each tier. If the room's genre filters don't match enough artists, the room owner is told to widen the filters before the draft can start.
 
 ### Room settings
+
 The room owner shapes the pool before the draft:
 
-| Parameter | Examples |
-| --- | --- |
-| Genres | Hip-hop, indie, electronic, pop, rock, … |
+| Parameter | Examples                                 |
+| --------- | ---------------------------------------- |
+| Genres    | Hip-hop, indie, electronic, pop, rock, … |
 
 ---
 
@@ -121,17 +137,20 @@ Artists come from **our own catalog**, which is built ahead of time from Last.fm
 
 ### Sources
 
-| Source | What we use it for |
-| --- | --- |
+| Source      | What we use it for                                                                               |
+| ----------- | ------------------------------------------------------------------------------------------------ |
 | **Last.fm** | Listener and play counts for popularity, genre tags, and top artists per tag to seed the catalog |
 
 ### Building the catalog
+
 1. A scheduled job pulls a few thousand artists, starting with Last.fm's top artists for each genre tag.
 2. It stores each artist's genres and a **popularity score** based on Last.fm listeners.
 3. It reruns weekly or monthly to keep the scores fresh.
 
 ### Assigning tiers
+
 Tiers are assigned **separately for each room, within the room's filters**, not across the whole catalog. When a draft starts:
+
 1. Filter the catalog by the room's genres.
 2. Sort the matching artists by popularity score.
 3. Split them by percentile into the 5 tiers. The top slice becomes headliners, the next slice sub-headliners, and so on.
@@ -139,6 +158,7 @@ Tiers are assigned **separately for each room, within the room's filters**, not 
 This way every pool has headliners. For example, a "jazz" room gets the biggest jazz acts as its headliners, even though they'd rank below today's pop stars across the whole catalog.
 
 ### Manual overrides
+
 We keep a small hand-edited list that can **promote, demote or exclude** artists when the numbers get it wrong. Duplicate names, side projects and joke entries are typical cases.
 
 ---
@@ -147,29 +167,33 @@ We keep a small hand-edited list that can **promote, demote or exclude** artists
 
 Voting always opens to the **players in the group**. Opening it to **anyone else is optional**. The room owner picks the audience **before the draft** as a room setting, and can **change their mind when the draft ends**, once everyone has seen the lineups. If they don't change it, the setting they picked before the draft applies.
 
-| Audience | Who votes | Setting |
-| --- | --- | --- |
-| **Players only** (default) | Only the people who drafted | Always on |
-| **Friends (link)** | Anyone with the share link | Optional |
-| **Public** | Anyone browsing a public feed | Optional |
+| Audience                   | Who votes                     | Setting   |
+| -------------------------- | ----------------------------- | --------- |
+| **Players only** (default) | Only the people who drafted   | Always on |
+| **Friends (link)**         | Anyone with the share link    | Optional  |
+| **Public**                 | Anyone browsing a public feed | Optional  |
 
 Outside voters don't need to sign in. Each **device gets one ballot**, and rate limiting blocks bulk voting. It's not airtight, but it's good enough for voting among friends.
 
 ### Ballot format
+
 The format depends on how many players are in the room:
 
-| Players | Format | How it works |
-| --- | --- | --- |
-| **2** | **Head-to-head** | Pick the better of the two lineups. The lineup with more votes wins. |
-| **3–4** | **Ranked** | Drag the lineups into order from best to worst. Points go by position: last place gets 1 point, the next one up gets 2, and so on. The lineup with the most points wins. |
+| Players | Format           | How it works                                                                                                                                                             |
+| ------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **2**   | **Head-to-head** | Pick the better of the two lineups. The lineup with more votes wins.                                                                                                     |
+| **3–4** | **Ranked**       | Drag the lineups into order from best to worst. Points go by position: last place gets 1 point, the next one up gets 2, and so on. The lineup with the most points wins. |
 
 On a ranked ballot, players rank **every lineup except their own**.
 
 ### When voting ends
+
 Voting stays open for the **voting window** (default 24 hours). The room owner can also **close it early** at any time. The room owner sets the window before the draft and can change it when the draft ends.
 
 ### Results
+
 When voting is open to people outside the group, there are **two separate results**:
+
 - **Players' pick:** counts only the votes of the people who drafted.
 - **Crowd pick:** counts only the votes of everyone else.
 
@@ -178,7 +202,9 @@ That way, a player who brings in lots of friends can't drown out the group. When
 **Ties:** if two lineups finish with the same number of votes or points, the lineup that **spent less** in the draft wins. If they spent exactly the same, they share the win. For example, if a 2-player head-to-head ends 3 votes to 3, the lineup that spent less wins.
 
 ### Players voting
+
 In every voting mode:
+
 - **You can never vote for your own lineup.**
 - **Voting is optional for players.** If you think an opponent's lineup is better than yours, you can give them your vote. Otherwise, you can skip voting.
 - **Head-to-head (2 players):** you can vote for your opponent, or skip.
@@ -189,25 +215,26 @@ In a 2-player room where only the players vote, the only possible vote is for yo
 
 ## Core concepts
 
-| Term | Meaning |
-| --- | --- |
-| **Room** | One draft session, including its settings, players and results |
-| **Room owner** | The player who created the room and controls its settings |
-| **Player** | A participant with a budget and a lineup |
-| **Draft order** | The rotation that decides who is the auction opener for each artist |
-| **Auction opener** | The player who makes the opening offer (which starts the countdown) and has the tie-break edge for the current artist |
-| **Pool** | The set of artists that can be auctioned in this room |
-| **Lot** | One artist up for auction in one round |
-| **Bid** | A player's offer on the current lot |
-| **Lineup** | The 5 artists a player wins |
-| **Ballot** | One voter's head-to-head picks or ranking |
-| **Players' pick / Crowd pick** | The separate results from players' votes and from outside votes |
+| Term                           | Meaning                                                                                                               |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| **Room**                       | One draft session, including its settings, players and results                                                        |
+| **Room owner**                 | The player who created the room and controls its settings                                                             |
+| **Player**                     | A participant with a budget and a lineup                                                                              |
+| **Draft order**                | The rotation that decides who is the auction opener for each artist                                                   |
+| **Auction opener**             | The player who makes the opening offer (which starts the countdown) and has the tie-break edge for the current artist |
+| **Pool**                       | The set of artists that can be auctioned in this room                                                                 |
+| **Lot**                        | One artist up for auction in one round                                                                                |
+| **Bid**                        | A player's offer on the current lot                                                                                   |
+| **Lineup**                     | The 5 artists a player wins                                                                                           |
+| **Ballot**                     | One voter's head-to-head picks or ranking                                                                             |
+| **Players' pick / Crowd pick** | The separate results from players' votes and from outside votes                                                       |
 
 ---
 
 ## MVP scope
 
 **In**
+
 - Create and join rooms by link or code
 - Room settings: budget, timers, pool parameters, voting audience, voting window
 - Live auction with countdown timers and real-time bid updates
@@ -218,6 +245,7 @@ In a 2-player room where only the players vote, the only possible vote is for yo
 - Opening voting beyond the group, if the room owner chooses (set before the draft, can change after)
 
 **Out (for now)**
+
 - Themes other than music
 - Player nomination of artists
 - Accounts beyond simple guest names
