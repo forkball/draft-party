@@ -1,0 +1,49 @@
+import { buildApp } from "./app.ts";
+import { ConfigError, loadConfig, type Config } from "./config.ts";
+
+/** How long shutdown may take before the process gives up and exits non-zero. */
+const SHUTDOWN_TIMEOUT_MS = 10_000;
+
+let config: Config;
+try {
+  config = loadConfig();
+} catch (error) {
+  if (error instanceof ConfigError) {
+    console.error(error.message);
+    process.exit(1);
+  }
+  throw error;
+}
+
+const app = buildApp(config);
+
+let shuttingDown = false;
+for (const signal of ["SIGTERM", "SIGINT"] as const) {
+  process.on(signal, () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    app.log.info({ signal }, "shutting down");
+
+    const timer = setTimeout(() => {
+      app.log.error("shutdown timed out");
+      process.exit(1);
+    }, SHUTDOWN_TIMEOUT_MS);
+    timer.unref();
+
+    app.close().then(
+      () => process.exit(0),
+      (error: unknown) => {
+        app.log.error(error, "error during shutdown");
+        process.exit(1);
+      },
+    );
+  });
+}
+
+try {
+  // Fastify logs the address it's listening on.
+  await app.listen({ host: config.host, port: config.port });
+} catch (error) {
+  app.log.fatal(error, "failed to start");
+  process.exit(1);
+}
