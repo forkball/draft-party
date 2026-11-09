@@ -1,5 +1,4 @@
 {
-  "//": "Type-checks the root config files only. Each app and package has its own tsconfig.json extending tsconfig.base.json.",
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "types": ["node"]
