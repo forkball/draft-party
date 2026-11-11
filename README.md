@@ -259,7 +259,7 @@ In a 2-player room where only the players vote, the only possible vote is for yo
 ### Prerequisites
 
 - **Node.js 26** (the current LTS). The version is pinned in `.nvmrc`, so `nvm use` or `fnm use` picks it up. Installs fail on other major versions (`engineStrict`).
-- **pnpm**, at the version pinned in `packageManager` in `package.json`. The easiest way to get it is Corepack: `corepack enable`, after which `pnpm` resolves to the pinned version automatically.
+- **pnpm**, at the version pinned in `packageManager` in `package.json`. Node 26 doesn't ship Corepack, so install it from the repo root with `npm install -g "$(node -p "require('./package.json').packageManager")"`.
 
 ```sh
 pnpm install
@@ -338,6 +338,31 @@ pnpm --filter server start   # JSON logs when NODE_ENV=production
 | `LOG_LEVEL` | `info`        | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
 
 An invalid value stops the server at startup with an error naming the variable. `SIGTERM` and `SIGINT` close the server cleanly and exit with code 0.
+
+### Deploying the API
+
+The API runs on [Fly.io](https://fly.io) as a single, always-on machine, because rooms and timers live in memory. Every push to `main` deploys automatically once lint, typecheck and tests pass (the `deploy` job in `.github/workflows/ci.yml`).
+
+First-time setup, once per Fly app (the name and region are in `apps/server/fly.toml`):
+
+```sh
+fly auth login
+fly apps create draft-party-api
+fly tokens create deploy -a draft-party-api | gh secret set FLY_API_TOKEN
+```
+
+To deploy by hand, run this from the repo root. Keep `--ha=false`, or the first deploy creates a second machine:
+
+```sh
+fly deploy . --config apps/server/fly.toml --dockerfile apps/server/Dockerfile --ha=false
+```
+
+To build and run the production image locally:
+
+```sh
+docker build -f apps/server/Dockerfile -t draft-party-api .
+docker run --rm -p 8080:8080 draft-party-api
+```
 
 ### Environment
 
