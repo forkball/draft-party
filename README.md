@@ -312,6 +312,33 @@ To run one package's script, filter by name: `pnpm --filter @draft/game test`.
 
 CI (`.github/workflows/ci.yml`) runs `lint`, `typecheck` and `test` on every pull request and on pushes to `main`.
 
+### Running the server locally
+
+The API lives in `apps/server` (Fastify, TypeScript).
+
+```sh
+pnpm --filter server dev     # watch mode with tsx, pretty logs, reads the root .env
+curl localhost:8080/health   # {"status":"ok"}
+```
+
+To run the production build:
+
+```sh
+pnpm --filter server build   # bundles to apps/server/dist/index.mjs with tsdown
+pnpm --filter server start   # JSON logs when NODE_ENV=production
+```
+
+`start` doesn't read `.env`, so set variables in the shell, or let the host set them. The server reads these variables, all optional:
+
+| Variable    | Default       | Values                                                       |
+| ----------- | ------------- | ------------------------------------------------------------ |
+| `NODE_ENV`  | `development` | `development` (pretty logs), `production`, `test`            |
+| `HOST`      | `0.0.0.0`     | Interface to listen on                                       |
+| `PORT`      | `8080`        | `0`–`65535` (`0` picks a free port)                          |
+| `LOG_LEVEL` | `info`        | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
+
+An invalid value stops the server at startup with an error naming the variable. `SIGTERM` and `SIGINT` close the server cleanly and exit with code 0.
+
 ### Environment
 
 Copy `.env.example` to `.env` for local settings. `.env*` files are ignored by Git, except the example.
