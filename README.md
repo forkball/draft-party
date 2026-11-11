@@ -258,12 +258,12 @@ In a 2-player room where only the players vote, the only possible vote is for yo
 
 ### At a glance
 
-| Part                | Code                            | Runs on                                                     |
-| ------------------- | ------------------------------- | ----------------------------------------------------------- |
-| API                 | `apps/server` (Fastify)         | Fly.io: one always-on machine in `iad`                      |
-| Database            | Not used by the code yet        | Supabase: Postgres 17 in `us-east-1`, with the Data API off |
-| Web app             | `apps/web` (SvelteKit), planned | Vercel, planned                                             |
-| Game rules, catalog | `packages/*`, planned           | Bundled into the apps                                       |
+| Part                | Code                     | Runs on                                                     |
+| ------------------- | ------------------------ | ----------------------------------------------------------- |
+| API                 | `apps/server` (Fastify)  | Fly.io: one always-on machine in `iad`                      |
+| Database            | Not used by the code yet | Supabase: Postgres 17 in `us-east-1`, with the Data API off |
+| Web app             | `apps/web` (SvelteKit)   | Vercel: functions in `iad1`, next to the API                |
+| Game rules, catalog | `packages/*`, planned    | Bundled into the apps                                       |
 
 ### Getting started
 
@@ -274,10 +274,10 @@ nvm install                # Node 26, from .nvmrc
 npm install -g corepack    # Node 25 and later no longer bundle it
 corepack enable            # `pnpm` now runs the pinned version
 pnpm install
+cp .env.example .env       # the web app needs PUBLIC_API_URL
 pnpm --filter server dev   # API at http://localhost:8080/health
+pnpm --filter web dev      # web app at http://localhost:5173
 ```
-
-Everything has defaults. For local settings, copy `.env.example` to `.env`.
 
 ### Project layout
 
@@ -317,19 +317,19 @@ For one app or package, filter by name: `pnpm --filter server test`. To add a de
 
 ### Configuration
 
-The server reads these environment variables, all optional:
+| Variable         | Used by | Default       | Values                                                       |
+| ---------------- | ------- | ------------- | ------------------------------------------------------------ |
+| `PUBLIC_API_URL` | Web app | Required      | The API's base URL, like `http://localhost:8080`             |
+| `NODE_ENV`       | API     | `development` | `development` (pretty logs), `production`, `test`            |
+| `HOST`           | API     | `0.0.0.0`     | Interface to listen on                                       |
+| `PORT`           | API     | `8080`        | `0`–`65535` (`0` picks a free port)                          |
+| `LOG_LEVEL`      | API     | `info`        | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
 
-| Variable    | Default       | Values                                                       |
-| ----------- | ------------- | ------------------------------------------------------------ |
-| `NODE_ENV`  | `development` | `development` (pretty logs), `production`, `test`            |
-| `HOST`      | `0.0.0.0`     | Interface to listen on                                       |
-| `PORT`      | `8080`        | `0`–`65535` (`0` picks a free port)                          |
-| `LOG_LEVEL` | `info`        | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
+Both apps refuse to start with an invalid value, naming the variable.
 
-An invalid value stops the server at startup, naming the variable.
-
-- **Locally:** put settings in `.env` at the repo root. `pnpm dev` reads it, and Git ignores it.
-- **In production:** secrets live in Fly, never in the repo. Staged secrets take effect on the next deploy.
+- **Locally:** settings go in `.env` at the repo root, which both apps read in development and Git ignores. Tests use the committed `.env.test`.
+- **Web app in production:** `PUBLIC_API_URL` is set in the Vercel project's environment variables, for Production and Preview.
+- **API in production:** secrets live in Fly, never in the repo. Staged secrets take effect on the next deploy.
 
   ```sh
   fly secrets list -a draft-party-api
@@ -342,13 +342,16 @@ An invalid value stops the server at startup, naming the variable.
 
 ### Deployment
 
+Both apps deploy from `main`. To undo a release, revert the pull request: the revert deploys like any other merge.
+
+#### API (Fly.io)
+
 Every merge to `main` deploys the API once the checks pass (the `deploy` job in `.github/workflows/ci.yml`). Fly builds `apps/server/Dockerfile` and replaces the single machine. There's exactly one machine because rooms and timers live in memory, so the API restarts for a few seconds on each deploy.
 
-| Task              | How                                                         |
-| ----------------- | ----------------------------------------------------------- |
-| See logs          | `fly logs -a draft-party-api`                               |
-| Check the machine | `fly status -a draft-party-api`                             |
-| Undo a release    | Revert the pull request. The revert deploys like any merge. |
+| Task              | How                             |
+| ----------------- | ------------------------------- |
+| See logs          | `fly logs -a draft-party-api`   |
+| Check the machine | `fly status -a draft-party-api` |
 
 To deploy by hand, from the repo root. Keep `--ha=false`, or Fly creates a second machine:
 
@@ -363,7 +366,13 @@ docker build -f apps/server/Dockerfile -t draft-party-api .
 docker run --rm -p 8080:8080 draft-party-api
 ```
 
-**Setting up from scratch** (already done; only needed to recreate the app):
+#### Web app (Vercel)
+
+Vercel builds `apps/web` on every push: `main` goes to production, and each pull request gets its own preview URL. Previews talk to the production API. `apps/web/vercel.json` installs pnpm through Corepack, because Vercel would otherwise pick a pnpm version from the lockfile format.
+
+#### Setting up from scratch
+
+This is already done, and only needed to recreate the services.
 
 1. Create the Fly app and give CI a deploy token:
    ```sh
@@ -372,6 +381,7 @@ docker run --rm -p 8080:8080 draft-party-api
    fly tokens create deploy -a draft-party-api | gh secret set FLY_API_TOKEN
    ```
 2. Create a Supabase project on Postgres 17 in `us-east-1`, turn off the Data API, and set `DATABASE_URL` on Fly.
+3. Import the GitHub repo into Vercel with **Root Directory** `apps/web`, and set `PUBLIC_API_URL` to the API's URL for Production and Preview.
 
 ---
 
