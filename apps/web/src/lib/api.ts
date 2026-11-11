@@ -4,7 +4,7 @@ export class ApiError extends Error {
 
   constructor(
     readonly status: number,
-    /** The API's `error` field when it sends one, otherwise `http_<status>` or `network_error`. */
+    /** The API's error code when it sends one, otherwise `http_<status>` or `network_error`. */
     readonly code: string,
     message: string,
     options?: ErrorOptions,
@@ -58,8 +58,7 @@ export function createApiClient({
 
     const data = await readJson(response);
     if (!response.ok) {
-      const code =
-        isRecord(data) && typeof data.error === "string" ? data.error : `http_${response.status}`;
+      const code = errorCode(data) ?? `http_${response.status}`;
       throw new ApiError(
         response.status,
         code,
@@ -84,6 +83,14 @@ async function readJson(response: Response): Promise<unknown> {
   } catch {
     return undefined;
   }
+}
+
+/** Reads `{ error: "code" }` or `{ error: { code: "code" } }`. */
+function errorCode(data: unknown): string | undefined {
+  if (!isRecord(data)) return undefined;
+  if (typeof data.error === "string") return data.error;
+  if (isRecord(data.error) && typeof data.error.code === "string") return data.error.code;
+  return undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

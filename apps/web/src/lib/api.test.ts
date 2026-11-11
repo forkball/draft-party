@@ -49,6 +49,11 @@ describe("createApiClient", () => {
 
   test.each([
     { response: json({ error: "unauthorized" }, 401), status: 401, code: "unauthorized" },
+    {
+      response: json({ error: { code: "room_full", message: "The room is full" } }, 409),
+      status: 409,
+      code: "room_full",
+    },
     { response: new Response("oops", { status: 500 }), status: 500, code: "http_500" },
     { response: new Response(null, { status: 503 }), status: 503, code: "http_503" },
     { response: new TypeError("fetch failed"), status: 0, code: "network_error" },

@@ -14,8 +14,11 @@ Every player starts with the same budget. Each round, the game puts a new artist
 
 One player creates a room and becomes the **room owner**. They share a link or code, and friends join the lobby. A room holds **2–4 players**. The lobby **locks when the draft starts**, so nobody can join partway through.
 
+The home page lists **your rooms** (ones you created or joined on this device) and **open lobbies** (public rooms still waiting for players).
+
 Before the draft starts, the room owner configures:
 
+- **Visibility:** **private** (default), reachable only by link or code, or **public**, listed on the home page as an open lobby until the draft starts
 - **Budget:** how much each player can spend (default: **$30**)
 - **Timers:** the opening time limit (default **15s**) and the bidding countdown (default **10s**)
 - **Pool parameters:** what kinds of artists can come up for auction (see [Artist pool](#artist-pool))
@@ -236,7 +239,8 @@ In a 2-player room where only the players vote, the only possible vote is for yo
 **In**
 
 - Create and join rooms by link or code
-- Room settings: budget, timers, pool parameters, voting audience, voting window
+- Home page listing your rooms and public open lobbies
+- Room settings: visibility, budget, timers, pool parameters, voting audience, voting window
 - Live auction with countdown timers and real-time bid updates
 - A random, rotating draft order that decides who makes the opening offer and who wins ties
 - Budget enforcement, and continuing the draft until every lineup has 5 artists
