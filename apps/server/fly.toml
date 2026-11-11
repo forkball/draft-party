@@ -15,7 +15,9 @@ kill_timeout = "30s"
   force_https = true
   # Always on: stopping the machine would end live drafts.
   auto_stop_machines = "off"
-  auto_start_machines = false
+  # Safety net: a clean exit isn't restarted by Fly's on-failure policy, so if
+  # the machine ever stops, the next request starts it again.
+  auto_start_machines = true
   min_machines_running = 1
 
   [[http_service.checks]]
