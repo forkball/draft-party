@@ -15,17 +15,3 @@
 <main>
   {@render children()}
 </main>
-
-<style>
-  :global(body) {
-    margin: 0;
-    font-family: system-ui, sans-serif;
-    line-height: 1.5;
-  }
-
-  main {
-    max-width: 40rem;
-    margin: 0 auto;
-    padding: 2rem 1.5rem;
-  }
-</style>
