@@ -2,11 +2,12 @@
 #   docker build -f apps/server/Dockerfile .
 
 FROM node:26-slim AS build
+# Corepack provides the pnpm version pinned in package.json's packageManager.
+# Node 25+ no longer bundles it, so it's installed from npm.
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN npm install -g corepack && corepack enable
 WORKDIR /repo
 COPY . .
-# Node 26 doesn't ship Corepack. packageManager ("pnpm@x.y.z") is a valid npm
-# package spec, so package.json stays the only place the version is written.
-RUN npm install -g "$(node -p "require('./package.json').packageManager")"
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter server build
 # Copies only what package.json's "files" lists, plus production dependencies.

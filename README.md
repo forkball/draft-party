@@ -259,7 +259,12 @@ In a 2-player room where only the players vote, the only possible vote is for yo
 ### Prerequisites
 
 - **Node.js 26** (the current LTS). The version is pinned in `.nvmrc`, so `nvm use` or `fnm use` picks it up. Installs fail on other major versions (`engineStrict`).
-- **pnpm**, at the version pinned in `packageManager` in `package.json`. Node 26 doesn't ship Corepack, so install it from the repo root with `npm install -g "$(node -p "require('./package.json').packageManager")"`.
+- **pnpm**, at the version pinned in `packageManager` in `package.json`. Get it through Corepack, which reads that field and runs the pinned version. Node 25 and later no longer bundle Corepack, so install it first:
+
+  ```sh
+  npm install -g corepack
+  corepack enable
+  ```
 
 ```sh
 pnpm install
