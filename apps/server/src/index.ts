@@ -1,8 +1,8 @@
 import { buildApp } from "./app.ts";
 import { ConfigError, loadConfig, type Config } from "./config.ts";
 
-/** How long shutdown may take before the process gives up and exits non-zero. */
-const SHUTDOWN_TIMEOUT_MS = 10_000;
+/** How long shutdown may take before exiting non-zero. Stays under fly.toml's kill_timeout. */
+const SHUTDOWN_TIMEOUT_MS = 25_000;
 
 let config: Config;
 try {

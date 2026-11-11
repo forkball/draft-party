@@ -256,79 +256,68 @@ In a 2-player room where only the players vote, the only possible vote is for yo
 
 ## Development
 
-### Prerequisites
+### At a glance
 
-- **Node.js 26** (the current LTS). The version is pinned in `.nvmrc`, so `nvm use` or `fnm use` picks it up. Installs fail on other major versions (`engineStrict`).
-- **pnpm**, at the version pinned in `packageManager` in `package.json`. The easiest way to get it is Corepack: `corepack enable`, after which `pnpm` resolves to the pinned version automatically.
+| Part                | Code                            | Runs on                                                     |
+| ------------------- | ------------------------------- | ----------------------------------------------------------- |
+| API                 | `apps/server` (Fastify)         | Fly.io: one always-on machine in `iad`                      |
+| Database            | Not used by the code yet        | Supabase: Postgres 17 in `us-east-1`, with the Data API off |
+| Web app             | `apps/web` (SvelteKit), planned | Vercel, planned                                             |
+| Game rules, catalog | `packages/*`, planned           | Bundled into the apps                                       |
+
+### Getting started
+
+You need **Node 26** (pinned in `.nvmrc`; installs fail on other major versions) and **pnpm** (pinned in `package.json`, provided by Corepack). Docker is optional, for testing the production image.
 
 ```sh
+nvm install                # Node 26, from .nvmrc
+npm install -g corepack    # Node 25 and later no longer bundle it
+corepack enable            # `pnpm` now runs the pinned version
 pnpm install
+pnpm --filter server dev   # API at http://localhost:8080/health
 ```
 
-### Layout
+Everything has defaults. For local settings, copy `.env.example` to `.env`.
 
-This is a pnpm workspace (`pnpm-workspace.yaml`):
+### Project layout
 
-| Folder      | What goes there                                                          |
-| ----------- | ------------------------------------------------------------------------ |
-| `apps/`     | Things that run or get deployed: `server`, `web`, …                      |
-| `packages/` | Libraries imported by apps: `game`, `catalog`, … (named `@draft/<name>`) |
+| Folder      | What goes there                                                     |
+| ----------- | ------------------------------------------------------------------- |
+| `apps/`     | Things that run or get deployed: `server`, `web`                    |
+| `packages/` | Libraries the apps import, named `@draft/<name>`: `game`, `catalog` |
 
-**Dependency rule:** apps may import packages. Packages never import apps, and apps never import each other. Packages may import other packages.
+Apps may import packages, and packages may import each other. Packages never import apps, and apps never import each other.
 
-### Shared packages are TypeScript source
+**Shared packages have no build step.** Their `exports` point at `src/index.ts`, and each app's tooling compiles them. A new package needs:
 
-Internal packages have no build step. Each one points its `exports` straight at its source:
+- a `package.json` named `@draft/<name>`, with `"exports": { ".": "./src/index.ts" }`
+- a `tsconfig.json` that extends `../../tsconfig.base.json`
+- a `vitest.config.ts` using `defineProject`, if it has tests
+- to be added to apps as a **dev dependency** (`"@draft/<name>": "workspace:*"`). The app's build bundles it, so it shouldn't be installed in the production image.
 
-```json
-{
-  "name": "@draft/game",
-  "private": true,
-  "type": "module",
-  "exports": { ".": "./src/index.ts" }
-}
-```
+### Commands
 
-An app depends on it with `"@draft/game": "workspace:*"` and imports it like any other package. The app's own tooling (Vite, Vitest, tsx, the server bundler) compiles the TypeScript, so editing a package is picked up immediately with nothing to rebuild. The flip side is that anything that ships an app must bundle the `@draft/*` packages into its output, since there's no compiled JavaScript to install.
+| Command          | What it does                                        |
+| ---------------- | --------------------------------------------------- |
+| `pnpm dev`       | Runs every app in watch mode                        |
+| `pnpm test`      | Runs all tests (`pnpm test:watch` to rerun on save) |
+| `pnpm lint`      | ESLint, plus a Prettier formatting check            |
+| `pnpm format`    | Fixes formatting                                    |
+| `pnpm typecheck` | Type-checks every app and package                   |
+| `pnpm build`     | Builds every app                                    |
 
-Each app or package:
+For one app or package, filter by name: `pnpm --filter server test`. To add a dependency: `pnpm --filter server add <pkg>` (with `-D` if it's only needed in development).
 
-- has a `tsconfig.json` that extends `../../tsconfig.base.json` (strict, ES2022, `noUncheckedIndexedAccess`),
-- has a `vitest.config.ts` (using `defineProject`) if it has tests, which makes it a project in the root Vitest run,
-- adds a `typecheck` script (usually `tsc --noEmit`), and `dev` and `build` scripts if it runs or ships.
+### Workflow
 
-### Root scripts
+1. Branch off `main`.
+2. Before pushing, run what CI runs: `pnpm lint && pnpm typecheck && pnpm test`.
+3. Open a pull request. CI runs the same checks.
+4. Merge. **`main` is production:** CI runs the checks again, then deploys the API.
 
-| Script           | What it does                                                                   |
-| ---------------- | ------------------------------------------------------------------------------ |
-| `pnpm dev`       | Runs every app's `dev` script in parallel                                      |
-| `pnpm build`     | Runs every app's and package's `build` script                                  |
-| `pnpm test`      | Runs Vitest across all apps and packages (workspace mode)                      |
-| `pnpm typecheck` | Type-checks the root config files, then runs every `typecheck` script          |
-| `pnpm lint`      | ESLint (flat config with `typescript-eslint`) and a Prettier check on the repo |
-| `pnpm format`    | Formats the repo with Prettier                                                 |
+### Configuration
 
-To run one package's script, filter by name: `pnpm --filter @draft/game test`.
-
-CI (`.github/workflows/ci.yml`) runs `lint`, `typecheck` and `test` on every pull request and on pushes to `main`.
-
-### Running the server locally
-
-The API lives in `apps/server` (Fastify, TypeScript).
-
-```sh
-pnpm --filter server dev     # watch mode with tsx, pretty logs, reads the root .env
-curl localhost:8080/health   # {"status":"ok"}
-```
-
-To run the production build:
-
-```sh
-pnpm --filter server build   # bundles to apps/server/dist/index.mjs with tsdown
-pnpm --filter server start   # JSON logs when NODE_ENV=production
-```
-
-`start` doesn't read `.env`, so set variables in the shell, or let the host set them. The server reads these variables, all optional:
+The server reads these environment variables, all optional:
 
 | Variable    | Default       | Values                                                       |
 | ----------- | ------------- | ------------------------------------------------------------ |
@@ -337,11 +326,52 @@ pnpm --filter server start   # JSON logs when NODE_ENV=production
 | `PORT`      | `8080`        | `0`–`65535` (`0` picks a free port)                          |
 | `LOG_LEVEL` | `info`        | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
 
-An invalid value stops the server at startup with an error naming the variable. `SIGTERM` and `SIGINT` close the server cleanly and exit with code 0.
+An invalid value stops the server at startup, naming the variable.
 
-### Environment
+- **Locally:** put settings in `.env` at the repo root. `pnpm dev` reads it, and Git ignores it.
+- **In production:** secrets live in Fly, never in the repo. Staged secrets take effect on the next deploy.
 
-Copy `.env.example` to `.env` for local settings. `.env*` files are ignored by Git, except the example.
+  ```sh
+  fly secrets list -a draft-party-api
+  fly secrets set --stage -a draft-party-api NAME="$VALUE"
+  ```
+
+| Secret         | Value                                                       |
+| -------------- | ----------------------------------------------------------- |
+| `DATABASE_URL` | Supabase's **session pooler** connection string (port 5432) |
+
+### Deployment
+
+Every merge to `main` deploys the API once the checks pass (the `deploy` job in `.github/workflows/ci.yml`). Fly builds `apps/server/Dockerfile` and replaces the single machine. There's exactly one machine because rooms and timers live in memory, so the API restarts for a few seconds on each deploy.
+
+| Task              | How                                                         |
+| ----------------- | ----------------------------------------------------------- |
+| See logs          | `fly logs -a draft-party-api`                               |
+| Check the machine | `fly status -a draft-party-api`                             |
+| Undo a release    | Revert the pull request. The revert deploys like any merge. |
+
+To deploy by hand, from the repo root. Keep `--ha=false`, or Fly creates a second machine:
+
+```sh
+fly deploy . --config apps/server/fly.toml --dockerfile apps/server/Dockerfile --ha=false
+```
+
+To test the production image locally:
+
+```sh
+docker build -f apps/server/Dockerfile -t draft-party-api .
+docker run --rm -p 8080:8080 draft-party-api
+```
+
+**Setting up from scratch** (already done; only needed to recreate the app):
+
+1. Create the Fly app and give CI a deploy token:
+   ```sh
+   fly auth login
+   fly apps create draft-party-api
+   fly tokens create deploy -a draft-party-api | gh secret set FLY_API_TOKEN
+   ```
+2. Create a Supabase project on Postgres 17 in `us-east-1`, turn off the Data API, and set `DATABASE_URL` on Fly.
 
 ---
 

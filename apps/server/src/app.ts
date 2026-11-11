@@ -23,7 +23,8 @@ function loggerOptions(config: Config): FastifyServerOptions["logger"] {
 export function buildApp(config: Config): FastifyInstance {
   const app = Fastify({ logger: loggerOptions(config) });
 
-  app.get("/health", async () => ({ status: "ok" }));
+  // Fly calls this every 15s, so its per-request info logs would bury everything else.
+  app.get("/health", { logLevel: "warn" }, async () => ({ status: "ok" }));
 
   return app;
 }

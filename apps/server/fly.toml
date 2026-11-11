@@ -1,0 +1,32 @@
+# Deploy from the repo root (the Docker build context):
+#   fly deploy . --config apps/server/fly.toml --dockerfile apps/server/Dockerfile --ha=false
+#
+# --ha=false matters: rooms and timers live in memory, so there must be exactly
+# one machine. Without it, the first deploy creates two.
+
+app = "draft-party-api"
+primary_region = "iad"
+
+kill_signal = "SIGTERM"
+kill_timeout = "30s"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Always on: stopping the machine would end live drafts.
+  auto_stop_machines = "off"
+  # Safety net: a clean exit isn't restarted by Fly's on-failure policy, so if
+  # the machine ever stops, the next request starts it again.
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
