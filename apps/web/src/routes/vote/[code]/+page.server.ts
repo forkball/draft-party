@@ -10,7 +10,11 @@ export const load: PageServerLoad = async ({ params, fetch }) => {
     const health = await apiClient(fetch).get<{ status: string }>("/health");
     return { code: params.code, apiStatus: health.status };
   } catch (cause) {
-    if (cause instanceof ApiError) error(502, "The API is unreachable");
+    if (cause instanceof ApiError) {
+      // SvelteKit doesn't log errors thrown with error(), so without this the cause is lost.
+      console.error(cause);
+      error(502, "The API is unreachable");
+    }
     throw cause;
   }
 };

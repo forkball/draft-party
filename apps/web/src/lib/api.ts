@@ -51,7 +51,8 @@ export function createApiClient({
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     } catch (cause) {
-      throw new ApiError(0, "network_error", `Could not reach the API: ${method} ${path}`, {
+      // The full URL, so a wrong base URL shows up in the logs.
+      throw new ApiError(0, "network_error", `Could not reach the API: ${method} ${url}`, {
         cause,
       });
     }

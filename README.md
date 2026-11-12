@@ -316,8 +316,8 @@ For one app or package, filter by name: `pnpm --filter server test`. To add a de
 
 1. Branch off `main`.
 2. Before pushing, run what CI runs: `pnpm lint && pnpm typecheck && pnpm test`.
-3. Open a pull request. CI runs the same checks.
-4. Merge. **`main` is production:** CI runs the checks again, then deploys the API.
+3. Open a pull request. CI runs the same checks, and Vercel comments with a preview URL when the web app changed.
+4. Merge. **`main` is production:** CI runs the checks again, then deploys the API, and Vercel deploys the web app.
 
 ### Configuration
 
@@ -332,7 +332,7 @@ For one app or package, filter by name: `pnpm --filter server test`. To add a de
 Both apps refuse to start with an invalid value, naming the variable.
 
 - **Locally:** settings go in `.env` at the repo root, which both apps read in development and Git ignores. Tests use the committed `.env.test`.
-- **Web app in production:** `PUBLIC_API_URL` is set in the Vercel project's environment variables, for Production and Preview.
+- **Web app in production:** `PUBLIC_API_URL` is set in the Vercel project's environment variables, for Production and Preview. Running deployments keep the values they started with, so redeploy after changing it.
 - **API in production:** secrets live in Fly, never in the repo. Staged secrets take effect on the next deploy.
 
   ```sh
@@ -350,7 +350,7 @@ Both apps deploy from `main`. To undo a release, revert the pull request: the re
 
 #### API (Fly.io)
 
-Every merge to `main` deploys the API once the checks pass (the `deploy` job in `.github/workflows/ci.yml`). Fly builds `apps/server/Dockerfile` and replaces the single machine. There's exactly one machine because rooms and timers live in memory, so the API restarts for a few seconds on each deploy.
+Live at `https://draft-party-api.fly.dev`. Every merge to `main` deploys the API once the checks pass (the `deploy` job in `.github/workflows/ci.yml`). Fly builds `apps/server/Dockerfile` and replaces the single machine. There's exactly one machine because rooms and timers live in memory, so the API restarts for a few seconds on each deploy.
 
 | Task              | How                             |
 | ----------------- | ------------------------------- |
@@ -372,7 +372,16 @@ docker run --rm -p 8080:8080 draft-party-api
 
 #### Web app (Vercel)
 
-Vercel builds `apps/web` on every push: `main` goes to production, and each pull request gets its own preview URL. Previews talk to the production API. `apps/web/vercel.json` installs pnpm through Corepack, because Vercel would otherwise pick a pnpm version from the lockfile format.
+Live at `https://draft-party-topaz.vercel.app`. Vercel builds `apps/web` on every push: `main` goes to production, and each pull request gets its own preview URL. Previews talk to the production API.
+
+- **Skipped builds:** a commit that only changes other workspace packages, like `apps/server`, doesn't build the web app (Vercel's **Skip deployment** setting, under Root Directory). Changes outside the workspace packages, like this README, still build it.
+- **Rendering:** the home page is prerendered and served from Vercel's CDN. Other pages run as functions in `iad1`.
+- **pnpm:** `apps/web/vercel.json` installs pnpm through Corepack, because Vercel would otherwise pick a pnpm version from the lockfile format.
+
+| Task                           | How                                                 |
+| ------------------------------ | --------------------------------------------------- |
+| See logs                       | The Vercel project's **Logs** tab                   |
+| Change an environment variable | **Settings → Environment Variables**, then redeploy |
 
 #### Setting up from scratch
 
@@ -385,7 +394,7 @@ This is already done, and only needed to recreate the services.
    fly tokens create deploy -a draft-party-api | gh secret set FLY_API_TOKEN
    ```
 2. Create a Supabase project on Postgres 17 in `us-east-1`, turn off the Data API, and set `DATABASE_URL` on Fly.
-3. Import the GitHub repo into Vercel with **Root Directory** `apps/web`, and set `PUBLIC_API_URL` to the API's URL for Production and Preview.
+3. Import the GitHub repo into Vercel with **Root Directory** `apps/web`, leaving the build and install commands as they are. Set `PUBLIC_API_URL` to the API's URL for Production and Preview, with visibility **config**: Vercel doesn't allow `secret` for `PUBLIC_` variables. Check that **Skip deployment** is on, under Root Directory.
 
 ---
 
