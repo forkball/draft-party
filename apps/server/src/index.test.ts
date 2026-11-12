@@ -2,7 +2,8 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
+import { databaseUrl } from "./test/database.ts";
 
 const serverDir = fileURLToPath(new URL("..", import.meta.url));
 
@@ -28,19 +29,29 @@ async function listeningAddress(child: ReturnType<typeof spawn>): Promise<string
   throw new Error("server exited before listening");
 }
 
-test("starts, serves /health and exits 0 on SIGTERM", { timeout: 20_000 }, async () => {
-  const { child, exited } = startServer({});
-  const address = await listeningAddress(child);
+// The server only needs a database for /health to answer ok; it doesn't touch
+// any tables, so the server's maintenance database will do.
+describe.skipIf(!databaseUrl)("with a database", () => {
+  test("starts, serves /health and exits 0 on SIGTERM", { timeout: 20_000 }, async () => {
+    const { child, exited } = startServer({ DATABASE_URL: databaseUrl! });
+    const address = await listeningAddress(child);
 
-  const response = await fetch(`${address}/health`);
-  expect(await response.json()).toEqual({ status: "ok" });
+    const response = await fetch(`${address}/health`);
+    expect(await response.json()).toEqual({ status: "ok" });
 
-  child.kill("SIGTERM");
-  expect((await exited).code).toBe(0);
+    child.kill("SIGTERM");
+    expect((await exited).code).toBe(0);
+  });
 });
 
 test("exits non-zero and names the variable on invalid config", { timeout: 20_000 }, async () => {
   const { code, stderr } = await startServer({ PORT: "abc" }).exited;
   expect(code).toBe(1);
   expect(stderr).toMatch(/PORT:/);
+});
+
+test("refuses to start without DATABASE_URL", { timeout: 20_000 }, async () => {
+  const { code, stderr } = await startServer({ DATABASE_URL: "" }).exited;
+  expect(code).toBe(1);
+  expect(stderr).toMatch(/DATABASE_URL:/);
 });

@@ -13,7 +13,13 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit && pnpm -r --if-present typecheck",
     "lint": "eslint . && prettier --check .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter server db:migrate",
+    "db:migrate:down": "pnpm --filter server db:migrate:down",
+    "db:migration:new": "pnpm --filter server db:migration:new",
+    "db:types": "pnpm --filter server db:types"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
