@@ -7,14 +7,14 @@ describeWithDatabase("rooms queries", () => {
   const db = useTestDatabase();
 
   test("InsertRoom and FindRoomByCode round-trip a room", async () => {
-    const owner_guest_id = randomUUID();
+    const owner_player_id = randomUUID();
     const [inserted] = await insertRoom.run(
-      { code: "H9WCZD", owner_guest_id, settings: { budget: 30 } },
+      { code: "H9WCZD", owner_player_id, settings: { budget: 30 } },
       db.pool,
     );
     expect(inserted).toMatchObject({
       code: "H9WCZD",
-      owner_guest_id,
+      owner_player_id,
       status: "lobby",
       settings: { budget: 30 },
     });
