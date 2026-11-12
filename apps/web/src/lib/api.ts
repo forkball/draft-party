@@ -18,8 +18,15 @@ export interface ApiClientOptions {
   /** Pass SvelteKit's `fetch` inside `load` functions. */
   fetch?: typeof globalThis.fetch;
   /** Returns the guest token to send as a bearer token, if there is one. */
-  getToken?: () => string | null | undefined;
+  getToken?: () => MaybePromise<string | null | undefined>;
+  /**
+   * Called when the API rejects the token that was sent (401). Returns a new
+   * token, and the request is retried once with it.
+   */
+  renewToken?: () => MaybePromise<string | null | undefined>;
 }
+
+type MaybePromise<T> = T | Promise<T>;
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -27,25 +34,29 @@ export interface ApiClient {
   request<T>(method: Method, path: string, body?: unknown): Promise<T>;
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body?: unknown): Promise<T>;
+  patch<T>(path: string, body?: unknown): Promise<T>;
+  delete<T>(path: string): Promise<T>;
 }
 
 export function createApiClient({
   baseUrl,
   fetch = globalThis.fetch,
   getToken,
+  renewToken,
 }: ApiClientOptions): ApiClient {
   const base = baseUrl.replace(/\/+$/, "");
 
-  async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
-    const url = base + (path.startsWith("/") ? path : `/${path}`);
+  async function send(
+    method: Method,
+    url: string,
+    body: unknown,
+    token: string | null | undefined,
+  ) {
     const headers = new Headers({ accept: "application/json" });
     if (body !== undefined) headers.set("content-type", "application/json");
-    const token = getToken?.();
     if (token) headers.set("authorization", `Bearer ${token}`);
-
-    let response: Response;
     try {
-      response = await fetch(url, {
+      return await fetch(url, {
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -55,6 +66,19 @@ export function createApiClient({
       throw new ApiError(0, "network_error", `Could not reach the API: ${method} ${url}`, {
         cause,
       });
+    }
+  }
+
+  async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
+    const url = base + (path.startsWith("/") ? path : `/${path}`);
+    const token = await getToken?.();
+    let response = await send(method, url, body, token);
+
+    // A stored token can go bad (corrupted, expired, or signed with an old
+    // secret). Get a new one and try once more.
+    if (response.status === 401 && token && renewToken) {
+      const renewed = await renewToken();
+      if (renewed) response = await send(method, url, body, renewed);
     }
 
     const data = await readJson(response);
@@ -73,6 +97,8 @@ export function createApiClient({
     request,
     get: (path) => request("GET", path),
     post: (path, body) => request("POST", path, body),
+    patch: (path, body) => request("PATCH", path, body),
+    delete: (path) => request("DELETE", path),
   };
 }
 

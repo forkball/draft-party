@@ -1,0 +1,62 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { createGuestSession, GUEST_TOKEN_KEY } from "./guest.ts";
+
+beforeEach(() => localStorage.clear());
+
+function session(storage: () => Storage | undefined = () => localStorage) {
+  let issued = 0;
+  const issueToken = vi.fn(async () => `token-${++issued}`);
+  return { guest: createGuestSession({ storage, issueToken }), issueToken };
+}
+
+describe("createGuestSession", () => {
+  test("the first visit gets a token from the API and stores it", async () => {
+    const { guest, issueToken } = session();
+    await expect(guest.getToken()).resolves.toBe("token-1");
+    expect(localStorage.getItem(GUEST_TOKEN_KEY)).toBe("token-1");
+    expect(issueToken).toHaveBeenCalledOnce();
+  });
+
+  test("later visits reuse the stored token", async () => {
+    localStorage.setItem(GUEST_TOKEN_KEY, "stored");
+    const { guest, issueToken } = session();
+    await expect(guest.getToken()).resolves.toBe("stored");
+    await expect(guest.getToken()).resolves.toBe("stored");
+    expect(issueToken).not.toHaveBeenCalled();
+  });
+
+  test("requests that start together share one new token", async () => {
+    const { guest, issueToken } = session();
+    const tokens = await Promise.all([guest.getToken(), guest.getToken(), guest.getToken()]);
+    expect(tokens).toEqual(["token-1", "token-1", "token-1"]);
+    expect(issueToken).toHaveBeenCalledOnce();
+  });
+
+  test("renewing replaces the stored token", async () => {
+    localStorage.setItem(GUEST_TOKEN_KEY, "corrupted");
+    const { guest } = session();
+    await expect(guest.renewToken()).resolves.toBe("token-1");
+    expect(localStorage.getItem(GUEST_TOKEN_KEY)).toBe("token-1");
+    await expect(guest.getToken()).resolves.toBe("token-1");
+  });
+
+  test("works in memory when storage throws", async () => {
+    const blocked = () => {
+      throw new DOMException("The operation is insecure.", "SecurityError");
+    };
+    const { guest, issueToken } = session(blocked);
+    await expect(guest.getToken()).resolves.toBe("token-1");
+    await expect(guest.getToken()).resolves.toBe("token-1");
+    expect(issueToken).toHaveBeenCalledOnce();
+  });
+
+  test("tries again after the API fails to issue a token", async () => {
+    const issueToken = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce("token-2");
+    const guest = createGuestSession({ storage: () => localStorage, issueToken });
+    await expect(guest.getToken()).rejects.toThrow("down");
+    await expect(guest.getToken()).resolves.toBe("token-2");
+  });
+});

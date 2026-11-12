@@ -1,0 +1,77 @@
+import { createSigner, createDecoder } from "fast-jwt";
+import { describe, expect, test } from "vitest";
+import { createGuestTokens, GUEST_TOKEN_TTL_MS } from "./guest-token.ts";
+
+const SECRET = "a".repeat(32);
+const OTHER_SECRET = "b".repeat(32);
+const NOW = Date.UTC(2026, 10, 12);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+const tokens = createGuestTokens(SECRET, () => NOW);
+
+/** Signs an arbitrary payload, to build tokens the API would never issue. */
+function sign(payload: Record<string, unknown>, { key = SECRET, algorithm = "HS256" } = {}) {
+  return createSigner({
+    key,
+    algorithm: algorithm as "HS256",
+    expiresIn: 60_000,
+    clockTimestamp: NOW,
+  })(payload);
+}
+
+describe("createGuestTokens", () => {
+  test("issues a token whose sub is a UUIDv7 and which expires in a year", () => {
+    const { token, guestId } = tokens.issue();
+    expect(guestId).toMatch(UUID);
+
+    const claims = createDecoder()(token) as Record<string, unknown>;
+    expect(claims).toEqual({
+      sub: guestId,
+      typ: "guest",
+      iat: NOW / 1000,
+      exp: (NOW + GUEST_TOKEN_TTL_MS) / 1000,
+    });
+  });
+
+  test("gives every guest a new ID", () => {
+    expect(tokens.issue().guestId).not.toBe(tokens.issue().guestId);
+  });
+
+  test("verifies its own tokens", () => {
+    const { token, guestId } = tokens.issue();
+    expect(tokens.verify(token)).toEqual({ guestId });
+  });
+
+  const guestId = "0194c2a4-6a3e-7cc1-9f3a-0123456789ab";
+  const valid = tokens.issue().token;
+  const [header, payload, signature] = valid.split(".");
+
+  test.each([
+    { name: "an empty string", token: "" },
+    { name: "garbage", token: "not-a-jwt" },
+    { name: "a tampered payload", token: `${header}.${btoa('{"sub":"x"}')}.${signature}` },
+    { name: "a tampered signature", token: `${header}.${payload}.${signature!.slice(0, -2)}xx` },
+    { name: "an unsigned token", token: `${btoa('{"alg":"none"}')}.${payload}.` },
+    {
+      name: "a token signed with another key",
+      token: sign({ sub: guestId, typ: "guest" }, { key: OTHER_SECRET }),
+    },
+    {
+      name: "a token signed with HS512",
+      token: sign({ sub: guestId, typ: "guest" }, { algorithm: "HS512" }),
+    },
+    { name: "a token without typ", token: sign({ sub: guestId }) },
+    { name: "a token of another type", token: sign({ sub: guestId, typ: "admin" }) },
+    { name: "a token whose sub isn't a UUID", token: sign({ sub: "ana", typ: "guest" }) },
+    { name: "a token without sub", token: sign({ typ: "guest" }) },
+  ])("rejects $name", ({ token }) => {
+    expect(tokens.verify(token)).toBeNull();
+  });
+
+  test("rejects a token once it has expired", () => {
+    const { token } = tokens.issue();
+    const later = (ms: number) => createGuestTokens(SECRET, () => NOW + ms);
+    expect(later(GUEST_TOKEN_TTL_MS - 1000).verify(token)).not.toBeNull();
+    expect(later(GUEST_TOKEN_TTL_MS + 1000).verify(token)).toBeNull();
+  });
+});
