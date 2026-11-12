@@ -262,23 +262,25 @@ In a 2-player room where only the players vote, the only possible vote is for yo
 
 ### At a glance
 
-| Part                | Code                     | Runs on                                                     |
-| ------------------- | ------------------------ | ----------------------------------------------------------- |
-| API                 | `apps/server` (Fastify)  | Fly.io: one always-on machine in `iad`                      |
-| Database            | Not used by the code yet | Supabase: Postgres 17 in `us-east-1`, with the Data API off |
-| Web app             | `apps/web` (SvelteKit)   | Vercel: functions in `iad1`, next to the API                |
-| Game rules, catalog | `packages/*`, planned    | Bundled into the apps                                       |
+| Part                | Code                    | Runs on                                                     |
+| ------------------- | ----------------------- | ----------------------------------------------------------- |
+| API                 | `apps/server` (Fastify) | Fly.io: one always-on machine in `iad`                      |
+| Database            | `apps/server/db`        | Supabase: Postgres 17 in `us-east-1`, with the Data API off |
+| Web app             | `apps/web` (SvelteKit)  | Vercel: functions in `iad1`, next to the API                |
+| Game rules, catalog | `packages/*`, planned   | Bundled into the apps                                       |
 
 ### Getting started
 
-You need **Node 26** (pinned in `.nvmrc`; installs fail on other major versions) and **pnpm** (pinned in `package.json`, provided by Corepack). Docker is optional, for testing the production image.
+You need **Node 26** (pinned in `.nvmrc`; installs fail on other major versions), **pnpm** (pinned in `package.json`, provided by Corepack) and **Docker**, for the local database.
 
 ```sh
 nvm install                # Node 26, from .nvmrc
 npm install -g corepack    # Node 25 and later no longer bundle it
 corepack enable            # `pnpm` now runs the pinned version
 pnpm install
-cp .env.example .env       # the web app needs PUBLIC_API_URL
+cp .env.example .env       # DATABASE_URL for the API, PUBLIC_API_URL for the web app
+pnpm db:up                 # Postgres 17 in Docker, on port 55432
+pnpm db:migrate            # create the tables
 pnpm --filter server dev   # API at http://localhost:8080/health
 pnpm --filter web dev      # web app at http://localhost:5173
 ```
@@ -312,6 +314,40 @@ Apps may import packages, and packages may import each other. Packages never imp
 
 For one app or package, filter by name: `pnpm --filter server test`. To add a dependency: `pnpm --filter server add <pkg>` (with `-D` if it's only needed in development).
 
+### Database
+
+The API talks to Postgres with [`pg`](https://node-postgres.com) and hand-written SQL. There's no ORM, and Supabase is only the host: no Supabase client libraries. Locally, and in CI, it's a `postgres:17` container, the same version as Supabase.
+
+| Command                        | What it does                                                   |
+| ------------------------------ | -------------------------------------------------------------- |
+| `pnpm db:up`                   | Starts the local database (`docker-compose.yml`, port 55432)   |
+| `pnpm db:down`                 | Stops it. Data is kept in a Docker volume                      |
+| `pnpm db:migrate`              | Applies new migrations                                         |
+| `pnpm db:migrate:down`         | Reverts the last migration                                     |
+| `pnpm db:migration:new <name>` | Creates an empty SQL migration                                 |
+| `pnpm db:types`                | Regenerates query types from the SQL files and the live schema |
+
+All of them read `DATABASE_URL` from `.env`. **Never point it at the hosted database.**
+
+**Migrations** are plain SQL files in `apps/server/db/migrations/`, run by [node-pg-migrate](https://salsita.github.io/node-pg-migrate/). Each file has an `-- Up Migration` and a `-- Down Migration` section. Never edit a migration that's on `main`: add a new one. Migrations take an advisory lock, so two migrators can't apply the same one twice. Every new table needs `enable row level security`, like the existing ones (see [Supabase's Data API](#supabases-data-api)).
+
+**Queries** live in `apps/server/src/db/queries/*.sql`, one name per query:
+
+```sql
+/* @name FindRoomByCode */
+SELECT id, code, status FROM rooms WHERE code = :code!;
+```
+
+`pnpm db:types` runs [PgTyped](https://pgtyped.dev) against the migrated local database and writes a typed function next to each file (`rooms.queries.ts`, committed, never edited by hand). Call it with the pool: `await findRoomByCode.run({ code }, pool)`. Rows keep the database's snake_case column names. `int8` and `numeric` come back as numbers, not strings. CI regenerates the types and fails if they differ from the committed ones, so a renamed column breaks the build instead of production.
+
+To add a query: write it in a `.sql` file, run `pnpm db:migrate` if the schema changed, then `pnpm db:types`.
+
+**Tests** that need the database create their own: a test run migrates one template database, and each test file gets a fresh copy of it (`useTestDatabase()` in `apps/server/src/test/database.ts`), which is dropped afterwards. They use the server `DATABASE_URL` points at, and never touch the database it names. Without `DATABASE_URL`, they're skipped with a message. CI always runs them.
+
+#### Supabase's Data API
+
+Supabase serves the `public` schema over a REST API to the `anon` and `authenticated` roles. Only our API may touch the database, so the **Data API is turned off** in the Supabase project settings. As a backstop, migrations enable row-level security with no policies on every table, and revoke all privileges from those two roles when they exist (they don't on plain Postgres).
+
 ### Workflow
 
 1. Branch off `main`.
@@ -328,6 +364,7 @@ For one app or package, filter by name: `pnpm --filter server test`. To add a de
 | `HOST`           | API     | `0.0.0.0`     | Interface to listen on                                       |
 | `PORT`           | API     | `8080`        | `0`–`65535` (`0` picks a free port)                          |
 | `LOG_LEVEL`      | API     | `info`        | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
+| `DATABASE_URL`   | API     | Required      | A `postgres://` URL. In production, a secret on Fly          |
 
 Both apps refuse to start with an invalid value, naming the variable.
 

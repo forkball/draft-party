@@ -1,0 +1,23 @@
+# Local Postgres for development and tests. Matches the hosted version (Supabase, Postgres 17).
+# Start it with `pnpm db:up`. Never point local development at the hosted database.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: draft_party
+      # No password: the port only listens on this machine, and the data is throwaway.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    # A non-default port, so it doesn't clash with a Postgres already running on 5432.
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d draft_party"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  postgres-data:

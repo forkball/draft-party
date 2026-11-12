@@ -16,6 +16,22 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17 # matches Supabase
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: draft_party
+          POSTGRES_HOST_AUTH_METHOD: trust # a throwaway database, reachable only from this job
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgres://postgres@localhost:5432/draft_party
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4 # reads the version from packageManager
@@ -26,6 +42,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: pnpm db:migrate
+      - name: Check that generated query types match the schema
+        run: |
+          pnpm db:types
+          git diff --exit-code
       - run: pnpm test
 
   deploy:
