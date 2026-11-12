@@ -1,0 +1,67 @@
+import { describe, expect, test, vi } from "vitest";
+import { ApiError, createApiClient } from "./api.ts";
+
+function fakeFetch(response: Response | Error) {
+  return vi.fn<typeof fetch>(async () => {
+    if (response instanceof Error) throw response;
+    return response;
+  });
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+describe("createApiClient", () => {
+  test("joins the base URL and path, and parses JSON", async () => {
+    const fetch = fakeFetch(json({ status: "ok" }));
+    const api = createApiClient({ baseUrl: "https://api.example.com/", fetch });
+
+    await expect(api.get("/health")).resolves.toEqual({ status: "ok" });
+    expect(fetch.mock.calls[0]?.[0]).toBe("https://api.example.com/health");
+  });
+
+  test("sends JSON bodies", async () => {
+    const fetch = fakeFetch(json({ id: 1 }, 201));
+    const api = createApiClient({ baseUrl: "https://api.example.com", fetch });
+
+    await api.post("/rooms", { name: "Friday" });
+    const init = fetch.mock.calls[0]?.[1];
+    expect(init?.method).toBe("POST");
+    expect(init?.body).toBe('{"name":"Friday"}');
+    expect(new Headers(init?.headers).get("content-type")).toBe("application/json");
+  });
+
+  test.each([
+    { token: "abc123", expected: "Bearer abc123" },
+    { token: null, expected: null },
+    { token: undefined, expected: null },
+  ])("authorization header is $expected for token $token", async ({ token, expected }) => {
+    const fetch = fakeFetch(json({}));
+    const api = createApiClient({
+      baseUrl: "https://api.example.com",
+      fetch,
+      getToken: () => token,
+    });
+
+    await api.get("/me");
+    expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get("authorization")).toBe(expected);
+  });
+
+  test.each([
+    { response: json({ error: "unauthorized" }, 401), status: 401, code: "unauthorized" },
+    {
+      response: json({ error: { code: "room_full", message: "The room is full" } }, 409),
+      status: 409,
+      code: "room_full",
+    },
+    { response: new Response("oops", { status: 500 }), status: 500, code: "http_500" },
+    { response: new Response(null, { status: 503 }), status: 503, code: "http_503" },
+    { response: new TypeError("fetch failed"), status: 0, code: "network_error" },
+  ])("maps failures to ApiError $status $code", async ({ response, status, code }) => {
+    const api = createApiClient({ baseUrl: "https://api.example.com", fetch: fakeFetch(response) });
+
+    const error = await api.get("/health").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status, code });
+  });
+});
