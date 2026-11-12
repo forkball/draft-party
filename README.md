@@ -372,7 +372,7 @@ docker run --rm -p 8080:8080 draft-party-api
 
 #### Web app (Vercel)
 
-Live at `https://draft-party-topaz.vercel.app`. Vercel builds `apps/web` on every push: `main` goes to production, and each pull request gets its own preview URL. Previews talk to the production API.
+Live at `https://draft-party-topaz.vercel.app`. Vercel builds `apps/web` on every push: `main` goes to production, and each pull request gets its own preview URL. Previews talk to the production API, and need a Vercel login to open (Vercel's default deployment protection), so they can't be shared with players.
 
 - **Skipped builds:** a commit that only changes other workspace packages, like `apps/server`, doesn't build the web app (Vercel's **Skip deployment** setting, under Root Directory). Changes outside the workspace packages, like this README, still build it.
 - **Rendering:** the home page is prerendered and served from Vercel's CDN. Other pages run as functions in `iad1`.
