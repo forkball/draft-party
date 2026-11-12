@@ -4,5 +4,7 @@ packages:
 
 allowBuilds:
   esbuild: false
+  # Telemetry, pulled in by @pgtyped/cli. Never needed.
+  "@scarf/scarf": false
 
 engineStrict: true
