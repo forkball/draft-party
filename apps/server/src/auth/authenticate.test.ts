@@ -5,11 +5,13 @@ import { createGuestTokens } from "./guest-token.ts";
 
 const tokens = createGuestTokens("x".repeat(32));
 const app = Fastify();
-app.decorateRequest("guest", null);
-app.get("/private", { preHandler: authenticate(tokens) }, async (request) => request.guest);
+app.decorateRequest("playerId", null);
+app.get("/private", { preHandler: authenticate(tokens) }, async (request) => ({
+  playerId: request.playerId,
+}));
 afterAll(() => app.close());
 
-const { token, guestId } = tokens.issue();
+const { token, playerId } = tokens.issue();
 
 test.each([
   { authorization: `Bearer ${token}`, status: 200 },
@@ -28,7 +30,7 @@ test.each([
   expect(response.statusCode).toBe(status);
   expect(response.json()).toEqual(
     status === 200
-      ? { guestId }
+      ? { playerId }
       : { error: { code: "unauthorized", message: "A valid guest token is required" } },
   );
 });

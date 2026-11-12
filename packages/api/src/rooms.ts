@@ -75,7 +75,7 @@ export type UpdateRoomSettingsRequest = z.input<typeof UpdateRoomSettingsRequest
 // --- Responses ---
 
 export interface RoomPlayer {
-  guestId: string;
+  playerId: string;
   displayName: string;
   isOwner: boolean;
 }

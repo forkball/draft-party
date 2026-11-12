@@ -1,32 +1,32 @@
 /* @name FindRoomByCode */
-SELECT id, code, owner_guest_id, status, settings, created_at, started_at, draft_completed_at
+SELECT id, code, owner_player_id, status, settings, created_at, started_at, draft_completed_at
 FROM rooms
 WHERE code = :code!;
 
 /* @name LockRoomByCode */
 -- Locks the room's row until the transaction ends, so joins and leaves for the same room run one at a time.
-SELECT id, code, owner_guest_id, status, settings, created_at
+SELECT id, code, owner_player_id, status, settings, created_at
 FROM rooms
 WHERE code = :code!
 FOR UPDATE;
 
 /* @name InsertRoom */
-INSERT INTO rooms (code, owner_guest_id, settings)
-VALUES (:code!, :owner_guest_id!, :settings!)
-RETURNING id, code, owner_guest_id, status, settings, created_at;
+INSERT INTO rooms (code, owner_player_id, settings)
+VALUES (:code!, :owner_player_id!, :settings!)
+RETURNING id, code, owner_player_id, status, settings, created_at;
 
 /* @name UpdateRoomSettings */
 UPDATE rooms
 SET settings = :settings!
 WHERE id = :id!;
 
-/* @name ListRoomsForGuest */
--- The rooms a guest is in, most recently joined first.
-SELECT r.code, r.status, r.owner_guest_id,
+/* @name ListRoomsForPlayer */
+-- The rooms a player is in, most recently joined first.
+SELECT r.code, r.status, r.owner_player_id,
   (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS "player_count!"
 FROM room_players me
 JOIN rooms r ON r.id = me.room_id
-WHERE me.guest_id = :guest_id!
+WHERE me.player_id = :player_id!
 ORDER BY me.joined_at DESC, r.id
 LIMIT :limit!;
 

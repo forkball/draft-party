@@ -85,7 +85,7 @@ describe("createApiClient", () => {
       new Headers(fetch.mock.calls[call]?.[1]?.headers).get("authorization");
 
     test("renews the token and retries once", async () => {
-      const fetch = responses(json({ error: "unauthorized" }, 401), json({ guestId: "g" }));
+      const fetch = responses(json({ error: "unauthorized" }, 401), json({ playerId: "g" }));
       const api = createApiClient({
         baseUrl: "https://api.example.com",
         fetch,
@@ -93,7 +93,7 @@ describe("createApiClient", () => {
         renewToken: async () => "fresh",
       });
 
-      await expect(api.get("/api/me")).resolves.toEqual({ guestId: "g" });
+      await expect(api.get("/api/me")).resolves.toEqual({ playerId: "g" });
       expect(authOf(fetch, 0)).toBe("Bearer corrupted");
       expect(authOf(fetch, 1)).toBe("Bearer fresh");
     });

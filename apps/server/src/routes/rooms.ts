@@ -47,14 +47,14 @@ export async function roomRoutes(app: FastifyInstance, ctx: AppContext) {
     {
       preHandler: [
         auth,
-        rateLimit.all(rateLimit.perIp(20, "1 minute"), rateLimit.perGuest(5, "1 minute")),
+        rateLimit.all(rateLimit.perIp(20, "1 minute"), rateLimit.perPlayer(5, "1 minute")),
       ],
     },
     async (request, reply) => {
       const body = parse(CreateRoomRequestSchema, request.body);
       if (!body.ok) return sendError(reply, "validation_failed", body.message);
       const { displayName, settings } = body.data;
-      const room = await rooms.createRoom(request.guest!.guestId, displayName, settings);
+      const room = await rooms.createRoom(request.playerId!, displayName, settings);
       return reply.code(201).send(room);
     },
   );
@@ -65,13 +65,13 @@ export async function roomRoutes(app: FastifyInstance, ctx: AppContext) {
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendRoomError(reply, "room_not_found");
-      const result = await rooms.getRoom(code, request.guest?.guestId);
+      const result = await rooms.getRoom(code, request.playerId ?? undefined);
       return result.ok ? result.value : sendRoomError(reply, result.error);
     },
   );
 
   app.get<{ Reply: RoomSummary[] }>("/api/me/rooms", { preHandler: auth }, async (request) =>
-    rooms.listRoomsForGuest(request.guest!.guestId),
+    rooms.listRoomsForPlayer(request.playerId!),
   );
 
   app.get<{ Reply: RoomSummary[] }>(
@@ -88,7 +88,7 @@ export async function roomRoutes(app: FastifyInstance, ctx: AppContext) {
       if (!code) return sendRoomError(reply, "room_not_found");
       const body = parse(JoinRoomRequestSchema, request.body);
       if (!body.ok) return sendError(reply, "validation_failed", body.message);
-      const result = await rooms.joinRoom(code, request.guest!.guestId, body.data.displayName);
+      const result = await rooms.joinRoom(code, request.playerId!, body.data.displayName);
       return result.ok ? result.value : sendRoomError(reply, result.error);
     },
   );
@@ -99,7 +99,7 @@ export async function roomRoutes(app: FastifyInstance, ctx: AppContext) {
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendRoomError(reply, "room_not_found");
-      const result = await rooms.leaveRoom(code, request.guest!.guestId);
+      const result = await rooms.leaveRoom(code, request.playerId!);
       return result.ok ? reply.code(204).send() : sendRoomError(reply, result.error);
     },
   );
@@ -112,7 +112,7 @@ export async function roomRoutes(app: FastifyInstance, ctx: AppContext) {
       if (!code) return sendRoomError(reply, "room_not_found");
       const body = parse(UpdateRoomSettingsRequestSchema, request.body);
       if (!body.ok) return sendError(reply, "validation_failed", body.message);
-      const result = await rooms.updateSettings(code, request.guest!.guestId, body.data);
+      const result = await rooms.updateSettings(code, request.playerId!, body.data);
       return result.ok ? result.value : sendRoomError(reply, result.error);
     },
   );

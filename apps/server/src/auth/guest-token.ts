@@ -6,23 +6,24 @@ export const GUEST_TOKEN_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-export interface Guest {
-  guestId: string;
+/** Who a token belongs to. The player ID is the same for a guest and, later, a registered user. */
+export interface Identity {
+  playerId: string;
 }
 
 export interface GuestTokens {
   /** Creates a new guest identity and its token. */
-  issue(): { token: string; guestId: string };
+  issue(): { token: string; playerId: string };
   /**
-   * Returns the guest a token belongs to, or null if it's malformed, tampered
+   * Returns the player a token belongs to, or null if it's malformed, tampered
    * with, expired, signed with another key or not a guest token. A plain
    * function, so the socket handshake can use it too.
    */
-  verify(token: string): Guest | null;
+  verify(token: string): Identity | null;
 }
 
 /**
- * Guest tokens are HS256 JWTs: `sub` is the guest ID (a UUIDv7), `typ` is
+ * Guest tokens are HS256 JWTs: `sub` is the player ID (a UUIDv7), `typ` is
  * "guest", and they expire after a year. They're stateless: nothing is stored.
  * `clock` is for tests, as epoch milliseconds.
  */
@@ -37,14 +38,14 @@ export function createGuestTokens(secret: string, clock: () => number = Date.now
 
   return {
     issue() {
-      const guestId = uuidv7();
+      const playerId = uuidv7();
       const sign = createSigner({
         key: secret,
         algorithm: "HS256",
         expiresIn: GUEST_TOKEN_TTL_MS,
         clockTimestamp: clock(),
       });
-      return { token: sign({ sub: guestId, typ: "guest" }), guestId };
+      return { token: sign({ sub: playerId, typ: "guest" }), playerId };
     },
 
     verify(token) {
@@ -57,7 +58,7 @@ export function createGuestTokens(secret: string, clock: () => number = Date.now
       if (payload.typ !== "guest" || typeof payload.sub !== "string" || !UUID.test(payload.sub)) {
         return null;
       }
-      return { guestId: payload.sub };
+      return { playerId: payload.sub };
     },
   };
 }

@@ -17,7 +17,7 @@ import {
   findRoomByCode,
   insertRoom,
   listOpenLobbies,
-  listRoomsForGuest,
+  listRoomsForPlayer,
   lockRoomByCode,
   updateRoomSettings,
 } from "../db/queries/rooms.queries.ts";
@@ -45,7 +45,7 @@ const fail = (error: RoomError): Result<never> => ({ ok: false, error });
 interface RoomRow {
   id: string;
   code: string;
-  owner_guest_id: string;
+  owner_player_id: string;
   status: string;
   settings: unknown;
   created_at: Date;
@@ -80,13 +80,13 @@ export function createRoomService({
   async function view(
     client: Pool | PoolClient,
     room: RoomRow,
-    viewerGuestId?: string,
+    viewerPlayerId?: string,
   ): Promise<RoomView> {
     const rows = await listPlayers.run({ room_id: room.id }, client);
     const players: RoomPlayer[] = rows.map((row) => ({
-      guestId: row.guest_id,
+      playerId: row.player_id,
       displayName: row.display_name,
-      isOwner: row.guest_id === room.owner_guest_id,
+      isOwner: row.player_id === room.owner_player_id,
     }));
     return {
       code: room.code,
@@ -95,10 +95,10 @@ export function createRoomService({
       players,
       maxPlayers: MAX_PLAYERS,
       createdAt: room.created_at.toISOString(),
-      ...(viewerGuestId !== undefined && {
+      ...(viewerPlayerId !== undefined && {
         you: {
-          joined: players.some((player) => player.guestId === viewerGuestId),
-          isOwner: room.owner_guest_id === viewerGuestId,
+          joined: players.some((player) => player.playerId === viewerPlayerId),
+          isOwner: room.owner_player_id === viewerPlayerId,
         },
       }),
     };
@@ -119,7 +119,7 @@ export function createRoomService({
   return {
     /** Creates a room. The creator becomes its owner and first player. */
     async createRoom(
-      guestId: string,
+      playerId: string,
       displayName: string,
       settings: RoomSettingsPatch = {},
     ): Promise<RoomView> {
@@ -128,14 +128,14 @@ export function createRoomService({
         try {
           return await withTransaction(db, async (client) => {
             const [room] = await insertRoom.run(
-              { code: generateCode(), owner_guest_id: guestId, settings: fullSettings },
+              { code: generateCode(), owner_player_id: playerId, settings: fullSettings },
               client,
             );
             await insertPlayer.run(
-              { room_id: room!.id, guest_id: guestId, display_name: displayName },
+              { room_id: room!.id, player_id: playerId, display_name: displayName },
               client,
             );
-            return view(client, room!, guestId);
+            return view(client, room!, playerId);
           });
         } catch (error) {
           // Another room already has this code: pick another.
@@ -146,21 +146,24 @@ export function createRoomService({
     },
 
     /** The room with this code, and whether the viewer (if any) is in it. */
-    async getRoom(code: string, viewerGuestId?: string): Promise<Result<RoomView>> {
+    async getRoom(code: string, viewerPlayerId?: string): Promise<Result<RoomView>> {
       const [room] = await findRoomByCode.run({ code }, db);
       if (!room) return fail("room_not_found");
-      return ok(await view(db, room, viewerGuestId));
+      return ok(await view(db, room, viewerPlayerId));
     },
 
-    /** The rooms a guest is in, most recently joined first. */
-    async listRoomsForGuest(guestId: string): Promise<RoomSummary[]> {
-      const rows = await listRoomsForGuest.run({ guest_id: guestId, limit: ROOM_LIST_LIMIT }, db);
+    /** The rooms a player is in, most recently joined first. */
+    async listRoomsForPlayer(playerId: string): Promise<RoomSummary[]> {
+      const rows = await listRoomsForPlayer.run(
+        { player_id: playerId, limit: ROOM_LIST_LIMIT },
+        db,
+      );
       return rows.map((row) => ({
         code: row.code,
         status: row.status as RoomStatus,
         players: row.player_count,
         maxPlayers: MAX_PLAYERS,
-        isOwner: row.owner_guest_id === guestId,
+        isOwner: row.owner_player_id === playerId,
       }));
     },
 
@@ -179,14 +182,14 @@ export function createRoomService({
     },
 
     /**
-     * Adds a guest to a room's lobby. Idempotent: a guest who's already in gets
+     * Adds a player to a room's lobby. Idempotent: a player who's already in gets
      * the room back unchanged, even if the draft has started.
      */
-    async joinRoom(code: string, guestId: string, displayName: string): Promise<Result<RoomView>> {
+    async joinRoom(code: string, playerId: string, displayName: string): Promise<Result<RoomView>> {
       const result = await withLockedRoom(code, async (client, room) => {
         const players = await listPlayers.run({ room_id: room.id }, client);
-        if (players.some((player) => player.guest_id === guestId)) {
-          return ok({ room: await view(client, room, guestId), changed: false });
+        if (players.some((player) => player.player_id === playerId)) {
+          return ok({ room: await view(client, room, playerId), changed: false });
         }
         if (room.status !== "lobby") return fail("room_locked");
         // The room's row is locked, so nobody else can take a seat between this count and the insert.
@@ -196,7 +199,7 @@ export function createRoomService({
         await client.query("savepoint before_insert");
         try {
           await insertPlayer.run(
-            { room_id: room.id, guest_id: guestId, display_name: displayName },
+            { room_id: room.id, player_id: playerId, display_name: displayName },
             client,
           );
         } catch (error) {
@@ -204,7 +207,7 @@ export function createRoomService({
           await client.query("rollback to savepoint before_insert");
           return fail("name_taken");
         }
-        return ok({ room: await view(client, room, guestId), changed: true });
+        return ok({ room: await view(client, room, playerId), changed: true });
       });
       if (!result.ok) return result;
       if (result.value.changed) events.emit("roomChanged", code);
@@ -212,14 +215,14 @@ export function createRoomService({
     },
 
     /**
-     * Removes a guest from a room's lobby. Leaving a room you're not in does
+     * Removes a player from a room's lobby. Leaving a room you're not in does
      * nothing. The owner can't leave: handing the room over isn't supported yet.
      */
-    async leaveRoom(code: string, guestId: string): Promise<Result<void>> {
+    async leaveRoom(code: string, playerId: string): Promise<Result<void>> {
       const result = await withLockedRoom(code, async (client, room) => {
         if (room.status !== "lobby") return fail("room_locked");
-        if (room.owner_guest_id === guestId) return fail("owner_cannot_leave");
-        const deleted = await deletePlayer.run({ room_id: room.id, guest_id: guestId }, client);
+        if (room.owner_player_id === playerId) return fail("owner_cannot_leave");
+        const deleted = await deletePlayer.run({ room_id: room.id, player_id: playerId }, client);
         return ok(deleted.length > 0);
       });
       if (!result.ok) return result;
@@ -230,15 +233,15 @@ export function createRoomService({
     /** Changes some of a room's settings. Owner only, and only in the lobby. */
     async updateSettings(
       code: string,
-      guestId: string,
+      playerId: string,
       patch: RoomSettingsPatch,
     ): Promise<Result<RoomView>> {
       const result = await withLockedRoom(code, async (client, room) => {
-        if (room.owner_guest_id !== guestId) return fail("not_owner");
+        if (room.owner_player_id !== playerId) return fail("not_owner");
         if (room.status !== "lobby") return fail("room_locked");
         const settings = RoomSettingsSchema.parse({ ...readSettings(room.settings), ...patch });
         await updateRoomSettings.run({ id: room.id, settings }, client);
-        return ok(await view(client, { ...room, settings }, guestId));
+        return ok(await view(client, { ...room, settings }, playerId));
       });
       if (result.ok) events.emit("roomChanged", code);
       return result;

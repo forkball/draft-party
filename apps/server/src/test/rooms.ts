@@ -4,7 +4,7 @@ import type { FastifyInstance } from "fastify";
 /** A guest that can call the API: its token and ID, and the IP it calls from. */
 export interface TestGuest {
   token: string;
-  guestId: string;
+  playerId: string;
   ip: string;
 }
 
@@ -16,7 +16,7 @@ export async function newGuest(app: FastifyInstance): Promise<TestGuest> {
   const remoteAddress = `10.1.${Math.floor(ip / 250)}.${ip % 250}`;
   const response = await app.inject({ method: "POST", url: "/api/guests", remoteAddress });
   if (response.statusCode !== 201) throw new Error(`POST /api/guests: ${response.body}`);
-  return { ...response.json<{ token: string; guestId: string }>(), ip: remoteAddress };
+  return { ...response.json<{ token: string; playerId: string }>(), ip: remoteAddress };
 }
 
 /** Calls the API as `guest` (or anonymously). */

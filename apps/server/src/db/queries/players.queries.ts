@@ -9,8 +9,8 @@ export interface IListPlayersParams {
 /** 'ListPlayers' return type */
 export interface IListPlayersResult {
   display_name: string;
-  guest_id: string;
   joined_at: Date;
+  player_id: string;
 }
 
 /** 'ListPlayers' query type */
@@ -19,15 +19,15 @@ export interface IListPlayersQuery {
   result: IListPlayersResult;
 }
 
-const listPlayersIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":75,"b":83}]}],"statement":"SELECT guest_id, display_name, joined_at\nFROM room_players\nWHERE room_id = :room_id!\nORDER BY joined_at, guest_id"};
+const listPlayersIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":76,"b":84}]}],"statement":"SELECT player_id, display_name, joined_at\nFROM room_players\nWHERE room_id = :room_id!\nORDER BY joined_at, player_id"};
 
 /**
  * Query generated from SQL:
  * ```
- * SELECT guest_id, display_name, joined_at
+ * SELECT player_id, display_name, joined_at
  * FROM room_players
  * WHERE room_id = :room_id!
- * ORDER BY joined_at, guest_id
+ * ORDER BY joined_at, player_id
  * ```
  */
 export const listPlayers = new PreparedQuery<IListPlayersParams,IListPlayersResult>(listPlayersIR);
@@ -36,7 +36,7 @@ export const listPlayers = new PreparedQuery<IListPlayersParams,IListPlayersResu
 /** 'InsertPlayer' parameters type */
 export interface IInsertPlayerParams {
   display_name: string;
-  guest_id: string;
+  player_id: string;
   room_id: string;
 }
 
@@ -49,13 +49,13 @@ export interface IInsertPlayerQuery {
   result: IInsertPlayerResult;
 }
 
-const insertPlayerIR: any = {"usedParamSet":{"room_id":true,"guest_id":true,"display_name":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":67,"b":75}]},{"name":"guest_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":78,"b":87}]},{"name":"display_name","required":true,"transform":{"type":"scalar"},"locs":[{"a":90,"b":103}]}],"statement":"INSERT INTO room_players (room_id, guest_id, display_name)\nVALUES (:room_id!, :guest_id!, :display_name!)"};
+const insertPlayerIR: any = {"usedParamSet":{"room_id":true,"player_id":true,"display_name":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":68,"b":76}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":79,"b":89}]},{"name":"display_name","required":true,"transform":{"type":"scalar"},"locs":[{"a":92,"b":105}]}],"statement":"INSERT INTO room_players (room_id, player_id, display_name)\nVALUES (:room_id!, :player_id!, :display_name!)"};
 
 /**
  * Query generated from SQL:
  * ```
- * INSERT INTO room_players (room_id, guest_id, display_name)
- * VALUES (:room_id!, :guest_id!, :display_name!)
+ * INSERT INTO room_players (room_id, player_id, display_name)
+ * VALUES (:room_id!, :player_id!, :display_name!)
  * ```
  */
 export const insertPlayer = new PreparedQuery<IInsertPlayerParams,IInsertPlayerResult>(insertPlayerIR);
@@ -63,13 +63,13 @@ export const insertPlayer = new PreparedQuery<IInsertPlayerParams,IInsertPlayerR
 
 /** 'DeletePlayer' parameters type */
 export interface IDeletePlayerParams {
-  guest_id: string;
+  player_id: string;
   room_id: string;
 }
 
 /** 'DeletePlayer' return type */
 export interface IDeletePlayerResult {
-  guest_id: string;
+  player_id: string;
 }
 
 /** 'DeletePlayer' query type */
@@ -78,14 +78,14 @@ export interface IDeletePlayerQuery {
   result: IDeletePlayerResult;
 }
 
-const deletePlayerIR: any = {"usedParamSet":{"room_id":true,"guest_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":41,"b":49}]},{"name":"guest_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":66,"b":75}]}],"statement":"DELETE FROM room_players\nWHERE room_id = :room_id! AND guest_id = :guest_id!\nRETURNING guest_id"};
+const deletePlayerIR: any = {"usedParamSet":{"room_id":true,"player_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":41,"b":49}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":67,"b":77}]}],"statement":"DELETE FROM room_players\nWHERE room_id = :room_id! AND player_id = :player_id!\nRETURNING player_id"};
 
 /**
  * Query generated from SQL:
  * ```
  * DELETE FROM room_players
- * WHERE room_id = :room_id! AND guest_id = :guest_id!
- * RETURNING guest_id
+ * WHERE room_id = :room_id! AND player_id = :player_id!
+ * RETURNING player_id
  * ```
  */
 export const deletePlayer = new PreparedQuery<IDeletePlayerParams,IDeletePlayerResult>(deletePlayerIR);

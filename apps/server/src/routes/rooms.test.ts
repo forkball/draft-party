@@ -37,7 +37,7 @@ describeWithDatabase("room routes", () => {
           votingWindowHours: 24,
           visibility: "private",
         },
-        players: [{ guestId: owner.guestId, displayName: "Ana", isOwner: true }],
+        players: [{ playerId: owner.playerId, displayName: "Ana", isOwner: true }],
         maxPlayers: 4,
         createdAt: expect.any(String),
         you: { joined: true, isOwner: true },
@@ -133,7 +133,7 @@ describeWithDatabase("room routes", () => {
       let guest = owner;
       if (who !== "the owner") guest = await newGuest(app);
       if (who === "a player")
-        await join(app, guest, room.code, `Player ${guest.guestId.slice(-6)}`);
+        await join(app, guest, room.code, `Player ${guest.playerId.slice(-6)}`);
       const response = await call(app, guest, "GET", `/api/rooms/${room.code}`);
       expect(response.json<RoomView>().you).toEqual(you);
     });
@@ -274,8 +274,8 @@ describeWithDatabase("room routes", () => {
 
       const joined = await join(app, ben, room.code, "Ben");
       expect(joined.players).toEqual([
-        { guestId: owner.guestId, displayName: "Ana", isOwner: true },
-        { guestId: ben.guestId, displayName: "Ben", isOwner: false },
+        { playerId: owner.playerId, displayName: "Ana", isOwner: true },
+        { playerId: ben.playerId, displayName: "Ben", isOwner: false },
       ]);
       expect(joined.you).toEqual({ joined: true, isOwner: false });
     });

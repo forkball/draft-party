@@ -19,12 +19,12 @@ export interface AppContext {
   rooms: RoomService;
   /** A preHandler that requires a valid guest token and sets `request.guest`. */
   auth: preHandlerAsyncHookHandler;
-  /** Like `auth`, but lets requests without a token through, with `request.guest` null. */
+  /** Like `auth`, but lets requests without a token through, with `request.playerId` null. */
   optionalAuth: preHandlerAsyncHookHandler;
   rateLimit: {
     perIp(max: number, timeWindow: string): RouteRateLimit;
-    /** Per guest. Only after `auth`. */
-    perGuest(max: number, timeWindow: string): RouteRateLimit;
+    /** Per player. Only after `auth`. */
+    perPlayer(max: number, timeWindow: string): RouteRateLimit;
     /**
      * A preHandler enforcing several limits at once (a route's `config.rateLimit`
      * only takes one). Replies 429 when any is exceeded.

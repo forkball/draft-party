@@ -6,9 +6,9 @@ export * from "./rooms.ts";
 
 export interface GuestResponse {
   token: string;
-  guestId: string;
+  playerId: string;
 }
 
 export interface MeResponse {
-  guestId: string;
+  playerId: string;
 }
