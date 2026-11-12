@@ -20,7 +20,7 @@ Run what CI runs: `pnpm lint && pnpm typecheck && pnpm test`. `pnpm format` fixe
 
 - Branch off `main` and open one pull request per issue, with `Closes #N` (or `Part of #N` when the issue isn't finished).
 - **The owner merges pull requests.** Don't merge them yourself.
-- Vercel builds a preview of the web app for each pull request, against the production API. Check UI changes there.
+- Vercel builds a preview of the web app for each pull request, against the production API. Previews need a Vercel login, so you can't open them from a cloud session: the owner checks UI changes there. Say in the pull request what to look at.
 - `main` is production. Merging deploys the API to Fly (the `deploy` job in CI) and the web app to Vercel.
 - When the scope of an issue changes, update the issue itself so it stays the source of truth.
 
