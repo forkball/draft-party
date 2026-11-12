@@ -1,0 +1,106 @@
+import { z } from "zod";
+
+/** A room holds 2–4 players. */
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 4;
+
+/** Room codes use characters that can't be mistaken for each other: no 0/O or 1/I/L. */
+export const ROOM_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+export const ROOM_CODE_LENGTH = 6;
+
+/** A room code as typed by a person: surrounding spaces and lowercase are fine. */
+export const RoomCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(new RegExp(`^[${ROOM_CODE_ALPHABET}]{${ROOM_CODE_LENGTH}}$`), "must be a room code");
+
+export const RoomStatusSchema = z.enum(["lobby", "drafting", "voting", "closed"]);
+export type RoomStatus = z.infer<typeof RoomStatusSchema>;
+
+/** A player's name in one room. Trimmed, 1–24 characters, no control characters. */
+export const DisplayNameSchema = z
+  .string()
+  .trim()
+  .min(1, "can't be empty")
+  .max(24, "must be at most 24 characters")
+  .regex(/^[^\p{Cc}]*$/u, "can't contain control characters");
+
+/** A room's settings, all set. The owner can change them while the room is in the lobby. */
+export const RoomSettingsSchema = z.object({
+  /** Each player's starting budget, in dollars. */
+  budget: z.int().min(5).max(500),
+  /** How long the auction opener has to make the opening offer. */
+  openTimeoutSec: z.int().min(5).max(60),
+  /** The bidding countdown, reset by every bid. */
+  bidTimeoutSec: z.int().min(5).max(60),
+  /** Who can vote on the lineups. */
+  votingAudience: z.enum(["players", "link", "public"]),
+  /** How long voting stays open. */
+  votingWindowHours: z.int().min(1).max(168),
+  /** Public rooms are listed on the home page while they're in the lobby. */
+  visibility: z.enum(["private", "public"]),
+});
+export type RoomSettings = z.infer<typeof RoomSettingsSchema>;
+
+export const DEFAULT_ROOM_SETTINGS: Readonly<RoomSettings> = Object.freeze({
+  budget: 30,
+  openTimeoutSec: 15,
+  bidTimeoutSec: 10,
+  votingAudience: "players",
+  votingWindowHours: 24,
+  visibility: "private",
+});
+
+/** Some settings, to change. Unknown keys are rejected rather than ignored. */
+export const RoomSettingsPatchSchema = RoomSettingsSchema.partial().strict();
+export type RoomSettingsPatch = z.infer<typeof RoomSettingsPatchSchema>;
+
+// --- Requests ---
+
+export const CreateRoomRequestSchema = z.strictObject({
+  displayName: DisplayNameSchema,
+  settings: RoomSettingsPatchSchema.optional(),
+});
+export type CreateRoomRequest = z.input<typeof CreateRoomRequestSchema>;
+
+export const JoinRoomRequestSchema = z.strictObject({
+  displayName: DisplayNameSchema,
+});
+export type JoinRoomRequest = z.input<typeof JoinRoomRequestSchema>;
+
+export const UpdateRoomSettingsRequestSchema = RoomSettingsPatchSchema;
+export type UpdateRoomSettingsRequest = z.input<typeof UpdateRoomSettingsRequestSchema>;
+
+// --- Responses ---
+
+export interface RoomPlayer {
+  guestId: string;
+  displayName: string;
+  isOwner: boolean;
+}
+
+/** A room, as `GET /api/rooms/:code` and the lobby endpoints return it. */
+export interface RoomView {
+  code: string;
+  status: RoomStatus;
+  settings: RoomSettings;
+  /** In the order they joined. The owner is first. */
+  players: RoomPlayer[];
+  maxPlayers: number;
+  /** ISO 8601. */
+  createdAt: string;
+  /** Only when the request carried a guest token. */
+  you?: { joined: boolean; isOwner: boolean };
+}
+
+/** A room as it appears in a list: `GET /api/me/rooms` and `GET /api/lobbies`. */
+export interface RoomSummary {
+  code: string;
+  status: RoomStatus;
+  /** How many players have joined. */
+  players: number;
+  maxPlayers: number;
+  /** Only in "your rooms". */
+  isOwner?: boolean;
+}

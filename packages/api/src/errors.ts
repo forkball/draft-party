@@ -1,0 +1,22 @@
+/** Every error code the API sends, and its HTTP status. */
+export const ERROR_STATUS = {
+  validation_failed: 400,
+  bad_request: 400,
+  unauthorized: 401,
+  not_owner: 403,
+  not_found: 404,
+  room_not_found: 404,
+  room_locked: 409,
+  room_full: 409,
+  name_taken: 409,
+  owner_cannot_leave: 409,
+  rate_limited: 429,
+  internal_error: 500,
+} as const;
+
+export type ErrorCode = keyof typeof ERROR_STATUS;
+
+/** The body of every error response. */
+export interface ErrorBody {
+  error: { code: ErrorCode; message: string };
+}

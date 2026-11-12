@@ -1,12 +1,6 @@
-/** A room as it appears in a list. The room API (#10) will provide this type. */
-export interface RoomSummary {
-  code: string;
-  status: "lobby" | "drafting" | "voting" | "closed";
-  players: number;
-  maxPlayers: number;
-  /** Only in "your rooms". */
-  isOwner?: boolean;
-}
+import type { RoomSummary } from "@draft/api";
+
+export type { RoomSummary };
 
 export const STATUS_LABELS: Record<RoomSummary["status"], string> = {
   lobby: "In the lobby",

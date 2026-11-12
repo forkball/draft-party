@@ -30,6 +30,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@draft/api": "workspace:*",
     "@pgtyped/cli": "^2.4.3",
     "@types/node": "^26.6.6",
     "@types/pg": "^8.23.1",

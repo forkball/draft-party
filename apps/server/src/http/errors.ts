@@ -1,14 +1,11 @@
+import { ERROR_STATUS, type ErrorBody, type ErrorCode } from "@draft/api";
 import type { FastifyReply } from "fastify";
 
-/** Every error response has this shape. */
-export interface ErrorBody {
-  error: { code: string; message: string };
-}
-
-export function errorBody(code: string, message: string): ErrorBody {
+export function errorBody(code: ErrorCode, message: string): ErrorBody {
   return { error: { code, message } };
 }
 
-export function sendError(reply: FastifyReply, status: number, code: string, message: string) {
-  return reply.code(status).send(errorBody(code, message));
+/** Replies with the error's HTTP status and the standard error body. */
+export function sendError(reply: FastifyReply, code: ErrorCode, message: string) {
+  return reply.code(ERROR_STATUS[code]).send(errorBody(code, message));
 }

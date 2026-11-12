@@ -267,6 +267,7 @@ In a 2-player room where only the players vote, the only possible vote is for yo
 | API                 | `apps/server` (Fastify) | Fly.io: one always-on machine in `iad`                      |
 | Database            | `apps/server/db`        | Supabase: Postgres 17 in `us-east-1`, with the Data API off |
 | Web app             | `apps/web` (SvelteKit)  | Vercel: functions in `iad1`, next to the API                |
+| API contract        | `packages/api`          | Bundled into the apps                                       |
 | Game rules, catalog | `packages/*`, planned   | Bundled into the apps                                       |
 
 ### Getting started
@@ -287,10 +288,10 @@ pnpm --filter web dev      # web app at http://localhost:5173
 
 ### Project layout
 
-| Folder      | What goes there                                                     |
-| ----------- | ------------------------------------------------------------------- |
-| `apps/`     | Things that run or get deployed: `server`, `web`                    |
-| `packages/` | Libraries the apps import, named `@draft/<name>`: `game`, `catalog` |
+| Folder      | What goes there                                                                         |
+| ----------- | --------------------------------------------------------------------------------------- |
+| `apps/`     | Things that run or get deployed: `server`, `web`                                        |
+| `packages/` | Libraries the apps import, named `@draft/<name>`: `api`, and later `game` and `catalog` |
 
 Apps may import packages, and packages may import each other. Packages never import apps, and apps never import each other.
 
@@ -355,6 +356,34 @@ There are no accounts. The first time a browser calls the API, it gets a **guest
 On the API, a route that needs a guest adds `preHandler: auth` (see `apps/server/src/routes/guests.ts`), and reads `request.guest.guestId`. `GET /api/me` returns the caller's guest ID. Tokens aren't stored anywhere, and they're never logged.
 
 Every error response has the same shape: `{ "error": { "code": "unauthorized", "message": "…" } }`.
+
+### Room API
+
+Everything before the draft starts is plain HTTP. The request schemas, response types and error codes live in `packages/api` (`@draft/api`): the API validates requests with the schemas, and the web app imports the types.
+
+| Endpoint                             | Token    | What it does                                                                          |
+| ------------------------------------ | -------- | ------------------------------------------------------------------------------------- |
+| `POST /api/rooms`                    | Required | Creates a room (`{ displayName, settings? }`). The creator is owner and first player  |
+| `GET /api/rooms/:code`               | Optional | The room. With a token, `you` says whether you've joined and whether you're the owner |
+| `GET /api/me/rooms`                  | Required | The rooms you're in, most recent first, at most 20                                    |
+| `GET /api/lobbies`                   | None     | Public rooms in the lobby with a free seat, newest first, at most 20                  |
+| `POST /api/rooms/:code/players`      | Required | Joins the lobby (`{ displayName }`). Joining a room you're already in changes nothing |
+| `DELETE /api/rooms/:code/players/me` | Required | Leaves the lobby. The owner can't leave                                               |
+| `PATCH /api/rooms/:code/settings`    | Required | Changes some settings. Owner only, lobby only                                         |
+
+| Error                | Status | When                                                            |
+| -------------------- | ------ | --------------------------------------------------------------- |
+| `validation_failed`  | 400    | A bad request body. The message names each bad field            |
+| `unauthorized`       | 401    | A missing or invalid guest token                                |
+| `not_owner`          | 403    | Someone other than the owner changed settings                   |
+| `room_not_found`     | 404    | No room has that code                                           |
+| `room_locked`        | 409    | The draft has started, so the lobby is closed                   |
+| `room_full`          | 409    | The room already has 4 players                                  |
+| `name_taken`         | 409    | Someone in the room has that name, ignoring case                |
+| `owner_cannot_leave` | 409    | The owner tried to leave                                        |
+| `rate_limited`       | 429    | Too many requests: creating rooms, guest tokens, or lobby lists |
+
+Codes are case-insensitive in URLs. Joins and leaves lock the room's row, so two people can't both take the last seat. In `apps/server`, routes (`src/routes/`) validate requests and call the room service (`src/rooms/service.ts`), which applies the lobby rules and runs the queries. After each join, leave or settings change, the service emits `roomChanged` on `app.roomEvents`, for live lobby updates later.
 
 ### Workflow
 

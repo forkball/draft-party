@@ -1,6 +1,6 @@
 import type { RoomSummary } from "./rooms.ts";
 
-// Placeholder data for the home page until the room API exists (#10).
+// Placeholder data for the home page until it calls the room API.
 // #15 replaces these with GET /api/me/rooms and GET /api/lobbies.
 
 export const sampleYourRooms: RoomSummary[] = [
