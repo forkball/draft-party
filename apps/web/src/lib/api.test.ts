@@ -64,4 +64,16 @@ describe("createApiClient", () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status, code });
   });
+
+  test("names the full URL when the API can't be reached", async () => {
+    const api = createApiClient({
+      baseUrl: "https://api.example.com",
+      fetch: fakeFetch(new TypeError("fetch failed")),
+    });
+
+    const error = await api.get("/health").catch((e: unknown) => e);
+    expect(error).toMatchObject({
+      message: "Could not reach the API: GET https://api.example.com/health",
+    });
+  });
 });
