@@ -21,12 +21,12 @@ function sign(payload: Record<string, unknown>, { key = SECRET, algorithm = "HS2
 
 describe("createGuestTokens", () => {
   test("issues a token whose sub is a UUIDv7 and which expires in a year", () => {
-    const { token, guestId } = tokens.issue();
-    expect(guestId).toMatch(UUID);
+    const { token, playerId } = tokens.issue();
+    expect(playerId).toMatch(UUID);
 
     const claims = createDecoder()(token) as Record<string, unknown>;
     expect(claims).toEqual({
-      sub: guestId,
+      sub: playerId,
       typ: "guest",
       iat: NOW / 1000,
       exp: (NOW + GUEST_TOKEN_TTL_MS) / 1000,
@@ -34,15 +34,15 @@ describe("createGuestTokens", () => {
   });
 
   test("gives every guest a new ID", () => {
-    expect(tokens.issue().guestId).not.toBe(tokens.issue().guestId);
+    expect(tokens.issue().playerId).not.toBe(tokens.issue().playerId);
   });
 
   test("verifies its own tokens", () => {
-    const { token, guestId } = tokens.issue();
-    expect(tokens.verify(token)).toEqual({ guestId });
+    const { token, playerId } = tokens.issue();
+    expect(tokens.verify(token)).toEqual({ playerId });
   });
 
-  const guestId = "0194c2a4-6a3e-7cc1-9f3a-0123456789ab";
+  const playerId = "0194c2a4-6a3e-7cc1-9f3a-0123456789ab";
   const valid = tokens.issue().token;
   const [header, payload, signature] = valid.split(".");
 
@@ -54,14 +54,14 @@ describe("createGuestTokens", () => {
     { name: "an unsigned token", token: `${btoa('{"alg":"none"}')}.${payload}.` },
     {
       name: "a token signed with another key",
-      token: sign({ sub: guestId, typ: "guest" }, { key: OTHER_SECRET }),
+      token: sign({ sub: playerId, typ: "guest" }, { key: OTHER_SECRET }),
     },
     {
       name: "a token signed with HS512",
-      token: sign({ sub: guestId, typ: "guest" }, { algorithm: "HS512" }),
+      token: sign({ sub: playerId, typ: "guest" }, { algorithm: "HS512" }),
     },
-    { name: "a token without typ", token: sign({ sub: guestId }) },
-    { name: "a token of another type", token: sign({ sub: guestId, typ: "admin" }) },
+    { name: "a token without typ", token: sign({ sub: playerId }) },
+    { name: "a token of another type", token: sign({ sub: playerId, typ: "admin" }) },
     { name: "a token whose sub isn't a UUID", token: sign({ sub: "ana", typ: "guest" }) },
     { name: "a token without sub", token: sign({ typ: "guest" }) },
   ])("rejects $name", ({ token }) => {

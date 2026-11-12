@@ -71,7 +71,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   // The pool connects lazily, so the app starts even while the database is down.
   app.decorate("db", createPool(config.databaseUrl));
   app.addHook("onClose", () => app.db.end());
-  app.decorateRequest("guest", null);
+  app.decorateRequest("playerId", null);
 
   const tokens = createGuestTokens(config.guestTokenSecret);
   const ctx: AppContext = {
@@ -85,11 +85,11 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
         timeWindow,
         keyGenerator: (request) => `ip:${clientIp(request, behindFly)}`,
       }),
-      perGuest: (max, timeWindow) => ({
+      perPlayer: (max, timeWindow) => ({
         max,
         timeWindow,
         keyGenerator: (request) =>
-          request.guest ? `guest:${request.guest.guestId}` : `ip:${clientIp(request, behindFly)}`,
+          request.playerId ? `player:${request.playerId}` : `ip:${clientIp(request, behindFly)}`,
       }),
     },
   };

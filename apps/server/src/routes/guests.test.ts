@@ -14,18 +14,18 @@ afterEach(async () => {
 
 async function newGuest() {
   const response = await app.inject({ method: "POST", url: "/api/guests" });
-  return response.json<{ token: string; guestId: string }>();
+  return response.json<{ token: string; playerId: string }>();
 }
 
 describe("POST /api/guests", () => {
   test("returns a token for a new guest ID", async () => {
     const response = await app.inject({ method: "POST", url: "/api/guests" });
     expect(response.statusCode).toBe(201);
-    const { token, guestId } = response.json();
-    expect(guestId).toMatch(/^[0-9a-f-]{36}$/);
+    const { token, playerId } = response.json();
+    expect(playerId).toMatch(/^[0-9a-f-]{36}$/);
 
     const claims = createDecoder()(token) as { sub: string; exp: number };
-    expect(claims.sub).toBe(guestId);
+    expect(claims.sub).toBe(playerId);
     const yearFromNow = Date.now() / 1000 + 365 * 24 * 60 * 60;
     expect(claims.exp).toBeGreaterThan(yearFromNow - 60);
     expect(claims.exp).toBeLessThanOrEqual(yearFromNow + 1);
@@ -57,13 +57,13 @@ describe("POST /api/guests", () => {
 
 describe("GET /api/me", () => {
   test("returns the token's guest ID", async () => {
-    const { token, guestId } = await newGuest();
+    const { token, playerId } = await newGuest();
     const response = await app.inject({
       url: "/api/me",
       headers: { authorization: `Bearer ${token}` },
     });
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ guestId });
+    expect(response.json()).toEqual({ playerId });
   });
 
   test("returns 401 without a valid token", async () => {

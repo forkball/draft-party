@@ -350,9 +350,11 @@ Supabase serves the `public` schema over a REST API to the `anon` and `authentic
 
 ### Guest identity
 
-There are no accounts. The first time a browser calls the API, it gets a **guest token** from `POST /api/guests`: a JWT signed with `GUEST_TOKEN_SECRET`, whose `sub` is the guest's ID, valid for a year. The web app keeps it in `localStorage` (`apps/web/src/lib/guest.ts`) and sends it as `Authorization: Bearer <token>`. When the API rejects it with a 401, the web app gets a new one and retries once.
+There are no accounts. The first time a browser calls the API, it gets a **guest token** from `POST /api/guests`: a JWT signed with `GUEST_TOKEN_SECRET`, whose `sub` is a new **player ID**, valid for a year. The web app keeps it in `localStorage` (`apps/web/src/lib/guest.ts`) and sends it as `Authorization: Bearer <token>`. When the API rejects it with a 401, the web app gets a new one and retries once.
 
-On the API, a route that needs a guest adds `preHandler: auth` (see `apps/server/src/routes/guests.ts`), and reads `request.guest.guestId`. `GET /api/me` returns the caller's guest ID. Tokens aren't stored anywhere, and they're never logged.
+On the API, a route that needs a player adds `preHandler: auth` (see `apps/server/src/routes/guests.ts`), and reads `request.playerId`. `GET /api/me` returns the caller's `playerId`. Tokens aren't stored anywhere, and they're never logged.
+
+The player ID is deliberately not called a guest ID: the database stores it as `player_id`, and if accounts are added, a guest who registers keeps the same ID, so their rooms and lineups come with them. Only the token type (`typ: "guest"`) says how they signed in.
 
 Every error response has the same shape: `{ "error": { "code": "unauthorized", "message": "…" } }`.
 

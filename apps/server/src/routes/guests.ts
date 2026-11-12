@@ -11,6 +11,6 @@ export async function guestRoutes(app: FastifyInstance, { tokens, auth, rateLimi
   );
 
   app.get("/api/me", { preHandler: auth }, async (request) => ({
-    guestId: request.guest!.guestId,
+    playerId: request.playerId!,
   }));
 }

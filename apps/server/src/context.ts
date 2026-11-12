@@ -15,11 +15,11 @@ export interface AppContext {
   config: Config;
   db: Pool;
   tokens: GuestTokens;
-  /** A preHandler that requires a valid guest token and sets `request.guest`. */
+  /** A preHandler that requires a valid guest token and sets `request.playerId`. */
   auth: preHandlerAsyncHookHandler;
   rateLimit: {
     perIp(max: number, timeWindow: string): RouteRateLimit;
-    /** Per guest. Only on routes that run `auth` first. */
-    perGuest(max: number, timeWindow: string): RouteRateLimit;
+    /** Per player. Only on routes that run `auth` first. */
+    perPlayer(max: number, timeWindow: string): RouteRateLimit;
   };
 }
