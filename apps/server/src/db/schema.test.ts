@@ -13,12 +13,12 @@ describeWithDatabase("schema", () => {
   const sql = (text: string, values: unknown[] = []) => db.pool.query(text, values);
 
   beforeAll(async () => {
-    await sql("insert into rooms (id, code, owner_guest_id) values ($1, 'K7MPQ2', $2)", [
+    await sql("insert into rooms (id, code, owner_player_id) values ($1, 'K7MPQ2', $2)", [
       roomId,
       ana,
     ]);
     await sql(
-      `insert into room_players (room_id, guest_id, display_name)
+      `insert into room_players (room_id, player_id, display_name)
        values ($1, $2, 'Ana'), ($1, $3, 'Ben')`,
       [roomId, ana, ben],
     );
@@ -31,7 +31,7 @@ describeWithDatabase("schema", () => {
       roomId,
     ]);
     await sql(
-      `insert into lineup_picks (room_id, guest_id, artist_id, tier, price, lot_number)
+      `insert into lineup_picks (room_id, player_id, artist_id, tier, price, lot_number)
        values ($1, $2, 'radiohead', 1, 22, 1)`,
       [roomId, ana],
     );
@@ -40,33 +40,33 @@ describeWithDatabase("schema", () => {
   test.each([
     {
       name: "a duplicate room code",
-      text: "insert into rooms (code, owner_guest_id) values ('K7MPQ2', $1)",
+      text: "insert into rooms (code, owner_player_id) values ('K7MPQ2', $1)",
       values: () => [randomUUID()],
       error: /rooms_code_key/,
     },
     ...["K7MPQ", "K7MPQ22", "k7mpq2", "K7MPQ0", "OOOOOO", "IIIIII", "LLLLLL", "111111"].map(
       (code) => ({
         name: `an invalid room code ${JSON.stringify(code)}`,
-        text: "insert into rooms (code, owner_guest_id) values ($2, $1)",
+        text: "insert into rooms (code, owner_player_id) values ($2, $1)",
         values: () => [randomUUID(), code],
         error: /rooms_code_check/,
       }),
     ),
     {
       name: "an unknown room status",
-      text: "insert into rooms (code, owner_guest_id, status) values ('BX4TRN', $1, 'paused')",
+      text: "insert into rooms (code, owner_player_id, status) values ('BX4TRN', $1, 'paused')",
       values: () => [randomUUID()],
       error: /rooms_status_check/,
     },
     {
       name: "a display name that differs only in case",
-      text: "insert into room_players (room_id, guest_id, display_name) values ($1, $2, 'aNA')",
+      text: "insert into room_players (room_id, player_id, display_name) values ($1, $2, 'aNA')",
       values: () => [roomId, randomUUID()],
       error: /room_players_display_name_key/,
     },
     {
-      name: "the same guest joining twice",
-      text: "insert into room_players (room_id, guest_id, display_name) values ($1, $2, 'Ana 2')",
+      name: "the same player joining twice",
+      text: "insert into room_players (room_id, player_id, display_name) values ($1, $2, 'Ana 2')",
       values: () => [roomId, ana],
       error: /room_players_pkey/,
     },
@@ -78,28 +78,28 @@ describeWithDatabase("schema", () => {
     },
     {
       name: "the same artist picked twice in a room",
-      text: `insert into lineup_picks (room_id, guest_id, artist_id, tier, price, lot_number)
+      text: `insert into lineup_picks (room_id, player_id, artist_id, tier, price, lot_number)
              values ($1, $2, 'radiohead', 1, 5, 2)`,
       values: () => [roomId, ben],
       error: /lineup_picks_room_id_artist_id_key/,
     },
     {
       name: "two picks for the same lot",
-      text: `insert into lineup_picks (room_id, guest_id, artist_id, tier, price, lot_number)
+      text: `insert into lineup_picks (room_id, player_id, artist_id, tier, price, lot_number)
              values ($1, $2, 'bjork', 1, 5, 1)`,
       values: () => [roomId, ben],
       error: /lineup_picks_room_id_lot_number_key/,
     },
     {
       name: "a pick by someone who isn't a player",
-      text: `insert into lineup_picks (room_id, guest_id, artist_id, tier, price, lot_number)
+      text: `insert into lineup_picks (room_id, player_id, artist_id, tier, price, lot_number)
              values ($1, $2, 'bjork', 1, 5, 2)`,
       values: () => [roomId, randomUUID()],
-      error: /lineup_picks_room_id_guest_id_fkey/,
+      error: /lineup_picks_room_id_player_id_fkey/,
     },
     {
       name: "a player in a room that doesn't exist",
-      text: "insert into room_players (room_id, guest_id, display_name) values ($1, $2, 'Cal')",
+      text: "insert into room_players (room_id, player_id, display_name) values ($1, $2, 'Cal')",
       values: () => [randomUUID(), randomUUID()],
       error: /room_players_room_id_fkey/,
     },
