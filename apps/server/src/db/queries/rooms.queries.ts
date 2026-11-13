@@ -39,6 +39,42 @@ const findRoomByCodeIR: any = {"usedParamSet":{"code":true},"params":[{"name":"c
 export const findRoomByCode = new PreparedQuery<IFindRoomByCodeParams,IFindRoomByCodeResult>(findRoomByCodeIR);
 
 
+/** 'LockRoomByCode' parameters type */
+export interface ILockRoomByCodeParams {
+  code: string;
+}
+
+/** 'LockRoomByCode' return type */
+export interface ILockRoomByCodeResult {
+  code: string;
+  created_at: Date;
+  id: string;
+  owner_player_id: string;
+  settings: Json;
+  status: string;
+}
+
+/** 'LockRoomByCode' query type */
+export interface ILockRoomByCodeQuery {
+  params: ILockRoomByCodeParams;
+  result: ILockRoomByCodeResult;
+}
+
+const lockRoomByCodeIR: any = {"usedParamSet":{"code":true},"params":[{"name":"code","required":true,"transform":{"type":"scalar"},"locs":[{"a":196,"b":201}]}],"statement":"-- Locks the room's row until the transaction ends, so joins and leaves for the same room run one at a time.\nSELECT id, code, owner_player_id, status, settings, created_at\nFROM rooms\nWHERE code = :code!\nFOR UPDATE"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- Locks the room's row until the transaction ends, so joins and leaves for the same room run one at a time.
+ * SELECT id, code, owner_player_id, status, settings, created_at
+ * FROM rooms
+ * WHERE code = :code!
+ * FOR UPDATE
+ * ```
+ */
+export const lockRoomByCode = new PreparedQuery<ILockRoomByCodeParams,ILockRoomByCodeResult>(lockRoomByCodeIR);
+
+
 /** 'InsertRoom' parameters type */
 export interface IInsertRoomParams {
   code: string;
@@ -73,5 +109,112 @@ const insertRoomIR: any = {"usedParamSet":{"code":true,"owner_player_id":true,"s
  * ```
  */
 export const insertRoom = new PreparedQuery<IInsertRoomParams,IInsertRoomResult>(insertRoomIR);
+
+
+/** 'UpdateRoomSettings' parameters type */
+export interface IUpdateRoomSettingsParams {
+  id: string;
+  settings: Json;
+}
+
+/** 'UpdateRoomSettings' return type */
+export type IUpdateRoomSettingsResult = void;
+
+/** 'UpdateRoomSettings' query type */
+export interface IUpdateRoomSettingsQuery {
+  params: IUpdateRoomSettingsParams;
+  result: IUpdateRoomSettingsResult;
+}
+
+const updateRoomSettingsIR: any = {"usedParamSet":{"settings":true,"id":true},"params":[{"name":"settings","required":true,"transform":{"type":"scalar"},"locs":[{"a":28,"b":37}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":50,"b":53}]}],"statement":"UPDATE rooms\nSET settings = :settings!\nWHERE id = :id!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * UPDATE rooms
+ * SET settings = :settings!
+ * WHERE id = :id!
+ * ```
+ */
+export const updateRoomSettings = new PreparedQuery<IUpdateRoomSettingsParams,IUpdateRoomSettingsResult>(updateRoomSettingsIR);
+
+
+/** 'ListRoomsForPlayer' parameters type */
+export interface IListRoomsForPlayerParams {
+  limit: number;
+  player_id: string;
+}
+
+/** 'ListRoomsForPlayer' return type */
+export interface IListRoomsForPlayerResult {
+  code: string;
+  owner_player_id: string;
+  player_count: number;
+  status: string;
+}
+
+/** 'ListRoomsForPlayer' query type */
+export interface IListRoomsForPlayerQuery {
+  params: IListRoomsForPlayerParams;
+  result: IListRoomsForPlayerResult;
+}
+
+const listRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true,"limit":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":259,"b":269}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":310,"b":316}]}],"statement":"-- The rooms a player is in, most recently joined first.\nSELECT r.code, r.status, r.owner_player_id,\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS \"player_count!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nWHERE me.player_id = :player_id!\nORDER BY me.joined_at DESC, r.id\nLIMIT :limit!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- The rooms a player is in, most recently joined first.
+ * SELECT r.code, r.status, r.owner_player_id,
+ *   (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS "player_count!"
+ * FROM room_players me
+ * JOIN rooms r ON r.id = me.room_id
+ * WHERE me.player_id = :player_id!
+ * ORDER BY me.joined_at DESC, r.id
+ * LIMIT :limit!
+ * ```
+ */
+export const listRoomsForPlayer = new PreparedQuery<IListRoomsForPlayerParams,IListRoomsForPlayerResult>(listRoomsForPlayerIR);
+
+
+/** 'ListOpenLobbies' parameters type */
+export interface IListOpenLobbiesParams {
+  limit: number;
+  max_players: number;
+}
+
+/** 'ListOpenLobbies' return type */
+export interface IListOpenLobbiesResult {
+  code: string;
+  player_count: number;
+  status: string;
+}
+
+/** 'ListOpenLobbies' query type */
+export interface IListOpenLobbiesQuery {
+  params: IListOpenLobbiesParams;
+  result: IListOpenLobbiesResult;
+}
+
+const listOpenLobbiesIR: any = {"usedParamSet":{"max_players":true,"limit":true},"params":[{"name":"max_players","required":true,"transform":{"type":"scalar"},"locs":[{"a":415,"b":427}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":468,"b":474}]}],"statement":"-- Public rooms in the lobby with a free seat, newest first.\nSELECT r.code, r.status, counts.player_count AS \"player_count!\"\nFROM rooms r\nCROSS JOIN LATERAL (\n  SELECT count(*) AS player_count FROM room_players p WHERE p.room_id = r.id\n) counts\n-- These two conditions match the rooms_open_lobbies_idx partial index.\nWHERE r.status = 'lobby'\n  AND r.settings ->> 'visibility' = 'public'\n  AND counts.player_count < :max_players!\nORDER BY r.created_at DESC, r.id\nLIMIT :limit!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- Public rooms in the lobby with a free seat, newest first.
+ * SELECT r.code, r.status, counts.player_count AS "player_count!"
+ * FROM rooms r
+ * CROSS JOIN LATERAL (
+ *   SELECT count(*) AS player_count FROM room_players p WHERE p.room_id = r.id
+ * ) counts
+ * -- These two conditions match the rooms_open_lobbies_idx partial index.
+ * WHERE r.status = 'lobby'
+ *   AND r.settings ->> 'visibility' = 'public'
+ *   AND counts.player_count < :max_players!
+ * ORDER BY r.created_at DESC, r.id
+ * LIMIT :limit!
+ * ```
+ */
+export const listOpenLobbies = new PreparedQuery<IListOpenLobbiesParams,IListOpenLobbiesResult>(listOpenLobbiesIR);
 
 

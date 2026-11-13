@@ -21,7 +21,20 @@ export function authenticate(tokens: GuestTokens): preHandlerAsyncHookHandler {
   return async function (request: FastifyRequest, reply: FastifyReply) {
     request.playerId = playerIdFromRequest(request, tokens);
     if (!request.playerId) {
-      return sendError(reply, 401, "unauthorized", "A valid guest token is required");
+      return sendError(reply, "unauthorized", "A valid guest token is required");
     }
+  };
+}
+
+/**
+ * Like `authenticate`, but a request without an Authorization header is let
+ * through as anonymous (`request.playerId` stays null). A token that's sent
+ * must be valid, so the web app knows to replace it.
+ */
+export function authenticateOptional(tokens: GuestTokens): preHandlerAsyncHookHandler {
+  const required = authenticate(tokens);
+  return async function (request: FastifyRequest, reply: FastifyReply) {
+    if (request.headers.authorization === undefined) return;
+    return required.call(this, request, reply);
   };
 }

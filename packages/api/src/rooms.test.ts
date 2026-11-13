@@ -1,0 +1,98 @@
+import { describe, expect, test } from "vitest";
+import {
+  CreateRoomRequestSchema,
+  DEFAULT_ROOM_SETTINGS,
+  DisplayNameSchema,
+  RoomCodeSchema,
+  RoomSettingsPatchSchema,
+  RoomSettingsSchema,
+} from "./rooms.ts";
+
+describe("RoomCodeSchema", () => {
+  test.each(["K7MPQ2", "k7mpq2", " K7MPQ2 "])("accepts %j as K7MPQ2", (code) => {
+    expect(RoomCodeSchema.parse(code)).toBe("K7MPQ2");
+  });
+
+  test.each(["", "K7MPQ", "K7MPQ22", "K7MPQ0", "OOOOOO", "IIIIII", "LLLLLL", "111111", "K7-MPQ"])(
+    "rejects %j",
+    (code) => {
+      expect(RoomCodeSchema.safeParse(code).success).toBe(false);
+    },
+  );
+});
+
+describe("DisplayNameSchema", () => {
+  test.each([
+    { input: "Ana", output: "Ana" },
+    { input: "  Ana  ", output: "Ana" },
+    { input: "x".repeat(24), output: "x".repeat(24) },
+    { input: "DJ 🎧 Ünïcödé", output: "DJ 🎧 Ünïcödé" },
+  ])("accepts $input", ({ input, output }) => {
+    expect(DisplayNameSchema.parse(input)).toBe(output);
+  });
+
+  test.each(["", "   ", "x".repeat(25), "Ana\nBen", "Ana\u0000", "tab\there", "\u007f"])(
+    "rejects %j",
+    (name) => {
+      expect(DisplayNameSchema.safeParse(name).success).toBe(false);
+    },
+  );
+});
+
+describe("room settings", () => {
+  test("the defaults are valid", () => {
+    expect(RoomSettingsSchema.parse(DEFAULT_ROOM_SETTINGS)).toEqual({
+      budget: 30,
+      openTimeoutSec: 15,
+      bidTimeoutSec: 10,
+      votingAudience: "players",
+      votingWindowHours: 24,
+      visibility: "private",
+    });
+  });
+
+  test.each([
+    { budget: 5 },
+    { budget: 500 },
+    { openTimeoutSec: 5 },
+    { openTimeoutSec: 60 },
+    { bidTimeoutSec: 5 },
+    { bidTimeoutSec: 60 },
+    { votingWindowHours: 1 },
+    { votingWindowHours: 168 },
+    { votingAudience: "link" },
+    { votingAudience: "public" },
+    { visibility: "public" },
+    {},
+  ])("a patch accepts %o", (patch) => {
+    expect(RoomSettingsPatchSchema.parse(patch)).toEqual(patch);
+  });
+
+  test.each([
+    { patch: { budget: 4 }, field: "budget" },
+    { patch: { budget: 501 }, field: "budget" },
+    { patch: { budget: 30.5 }, field: "budget" },
+    { patch: { budget: "30" }, field: "budget" },
+    { patch: { openTimeoutSec: 4 }, field: "openTimeoutSec" },
+    { patch: { openTimeoutSec: 61 }, field: "openTimeoutSec" },
+    { patch: { bidTimeoutSec: 4 }, field: "bidTimeoutSec" },
+    { patch: { bidTimeoutSec: 61 }, field: "bidTimeoutSec" },
+    { patch: { votingWindowHours: 0 }, field: "votingWindowHours" },
+    { patch: { votingWindowHours: 169 }, field: "votingWindowHours" },
+    { patch: { votingAudience: "everyone" }, field: "votingAudience" },
+    { patch: { visibility: "secret" }, field: "visibility" },
+    { patch: { budget: null }, field: "budget" },
+  ])("a patch rejects $patch, naming $field", ({ patch, field }) => {
+    const result = RoomSettingsPatchSchema.safeParse(patch);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([[field]]);
+  });
+
+  test("a patch rejects unknown settings", () => {
+    expect(RoomSettingsPatchSchema.safeParse({ theme: "sports" }).success).toBe(false);
+  });
+});
+
+test("CreateRoomRequestSchema trims the name and allows leaving out settings", () => {
+  expect(CreateRoomRequestSchema.parse({ displayName: " Ana " })).toEqual({ displayName: "Ana" });
+});

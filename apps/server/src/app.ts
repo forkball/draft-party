@@ -5,20 +5,25 @@ import Fastify, {
   type FastifyInstance,
   type FastifyServerOptions,
 } from "fastify";
-import { authenticate } from "./auth/authenticate.ts";
+import { authenticate, authenticateOptional } from "./auth/authenticate.ts";
 import { createGuestTokens } from "./auth/guest-token.ts";
 import type { Config } from "./config.ts";
 import type { AppContext } from "./context.ts";
 import { createPool, type Pool } from "./db/pool.ts";
 import { clientIp } from "./http/client-ip.ts";
-import { sendError } from "./http/errors.ts";
+import { errorBody, sendError } from "./http/errors.ts";
 import { createOriginCheck } from "./http/origins.ts";
+import { RoomEvents } from "./rooms/events.ts";
+import { createRoomService } from "./rooms/service.ts";
 import { guestRoutes } from "./routes/guests.ts";
+import { roomRoutes } from "./routes/rooms.ts";
 
 declare module "fastify" {
   interface FastifyInstance {
     /** The database connection pool, closed when the app closes. */
     db: Pool;
+    /** Notifications about rooms: `roomChanged` after joins, leaves and settings changes. */
+    roomEvents: RoomEvents;
   }
 }
 
@@ -72,13 +77,16 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   app.decorate("db", createPool(config.databaseUrl));
   app.addHook("onClose", () => app.db.end());
   app.decorateRequest("playerId", null);
+  app.decorate("roomEvents", new RoomEvents());
 
   const tokens = createGuestTokens(config.guestTokenSecret);
   const ctx: AppContext = {
     config,
     db: app.db,
     tokens,
+    rooms: createRoomService({ db: app.db, events: app.roomEvents }),
     auth: authenticate(tokens),
+    optionalAuth: authenticateOptional(tokens),
     rateLimit: {
       perIp: (max, timeWindow) => ({
         max,
@@ -91,6 +99,20 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
         keyGenerator: (request) =>
           request.playerId ? `player:${request.playerId}` : `ip:${clientIp(request, behindFly)}`,
       }),
+      all: (...limits) => {
+        // Created lazily: the rate-limit plugin adds createRateLimit once it has loaded.
+        let limiters: ReturnType<FastifyInstance["createRateLimit"]>[] | undefined;
+        return async (request, reply) => {
+          limiters ??= limits.map((limit) => app.createRateLimit(limit));
+          for (const limiter of limiters) {
+            const result = await limiter(request);
+            if (!result.isAllowed && result.isExceeded) {
+              reply.header("retry-after", result.ttlInSeconds);
+              return sendError(reply, "rate_limited", "Too many requests. Try again shortly.");
+            }
+          }
+        };
+      },
     },
   };
 
@@ -107,20 +129,20 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
 
   app.setErrorHandler<FastifyError>((error, request, reply) => {
     if (error.validation) {
-      return sendError(reply, 400, "validation_failed", error.message);
+      return sendError(reply, "validation_failed", error.message);
     }
     if (error.statusCode === 429) {
-      return sendError(reply, 429, "rate_limited", "Too many requests. Try again shortly.");
+      return sendError(reply, "rate_limited", "Too many requests. Try again shortly.");
     }
     if (error.statusCode && error.statusCode < 500) {
       // Malformed JSON, a wrong content type, a body that's too large…
-      return sendError(reply, error.statusCode, "bad_request", error.message);
+      return reply.code(error.statusCode).send(errorBody("bad_request", error.message));
     }
     request.log.error(error);
-    return sendError(reply, 500, "internal_error", "Something went wrong");
+    return sendError(reply, "internal_error", "Something went wrong");
   });
   app.setNotFoundHandler((request, reply) =>
-    sendError(reply, 404, "not_found", `No route for ${request.method} ${request.url}`),
+    sendError(reply, "not_found", `No route for ${request.method} ${request.url}`),
   );
 
   // Fly calls this every 15s, so its per-request info logs would bury everything else.
@@ -135,6 +157,7 @@ export function buildApp(config: Config, options: BuildAppOptions = {}): Fastify
   });
 
   app.register(guestRoutes, ctx);
+  app.register(roomRoutes, ctx);
 
   return app;
 }
