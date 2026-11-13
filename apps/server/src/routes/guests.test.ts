@@ -94,11 +94,11 @@ describe("GET /api/me", () => {
 });
 
 describe("CORS", () => {
-  const PATTERN = "^https://draft-party-[a-z0-9-]+-forkball\\.vercel\\.app$";
+  const PATTERN = "^https://draft-party-[a-z0-9-]+-forkballs-projects\\.vercel\\.app$";
 
   test.each([
     { origin: "http://localhost:5173", allowed: true },
-    { origin: "https://draft-party-git-main-forkball.vercel.app", allowed: true },
+    { origin: "https://draft-party-git-main-forkballs-projects.vercel.app", allowed: true },
     { origin: "http://localhost:3000", allowed: false },
     { origin: "https://evil.vercel.app", allowed: false },
     { origin: "https://draft-party-x-someoneelse.vercel.app", allowed: false },
