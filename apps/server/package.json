@@ -19,10 +19,14 @@
     "db:types": "node --env-file-if-exists=../../.env node_modules/@pgtyped/cli/lib/index.js -c pgtyped.config.json"
   },
   "dependencies": {
+    "@fastify/cors": "^11.4.1",
+    "@fastify/rate-limit": "^11.2.2",
     "@pgtyped/runtime": "^2.4.2",
+    "fast-jwt": "^6.3.6",
     "fastify": "^5.12.8",
     "node-pg-migrate": "^9.0.0",
     "pg": "^8.23.1",
+    "uuid": "^14.0.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {

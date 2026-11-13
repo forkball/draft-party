@@ -1,17 +1,22 @@
 import { describe, expect, test } from "vitest";
 import { ConfigError, loadConfig } from "./config.ts";
 
-// The only required variable.
+// The required variables.
 const DATABASE_URL = "postgres://user:secret@localhost:55432/draft_party";
+const GUEST_TOKEN_SECRET = "s".repeat(32);
+const required = { DATABASE_URL, GUEST_TOKEN_SECRET };
 
 describe("loadConfig", () => {
   test("uses defaults when only the required variables are set", () => {
-    expect(loadConfig({ DATABASE_URL })).toEqual({
+    expect(loadConfig(required)).toEqual({
       nodeEnv: "development",
       host: "0.0.0.0",
       port: 8080,
       logLevel: "info",
       databaseUrl: DATABASE_URL,
+      guestTokenSecret: GUEST_TOKEN_SECRET,
+      allowedOrigins: [],
+      allowedOriginPattern: null,
     });
   });
 
@@ -23,6 +28,9 @@ describe("loadConfig", () => {
         PORT: "3000",
         LOG_LEVEL: "debug",
         DATABASE_URL: "postgresql://db.example.com:5432/postgres",
+        GUEST_TOKEN_SECRET,
+        ALLOWED_ORIGINS: "https://draft.example.com, http://localhost:5173",
+        ALLOWED_ORIGIN_PATTERN: "^https://draft-[a-z0-9]+\\.example\\.com$",
       }),
     ).toEqual({
       nodeEnv: "production",
@@ -30,11 +38,14 @@ describe("loadConfig", () => {
       port: 3000,
       logLevel: "debug",
       databaseUrl: "postgresql://db.example.com:5432/postgres",
+      guestTokenSecret: GUEST_TOKEN_SECRET,
+      allowedOrigins: ["https://draft.example.com", "http://localhost:5173"],
+      allowedOriginPattern: /^https:\/\/draft-[a-z0-9]+\.example\.com$/,
     });
   });
 
   test("treats empty strings as unset", () => {
-    expect(loadConfig({ DATABASE_URL, PORT: "", LOG_LEVEL: "" })).toMatchObject({
+    expect(loadConfig({ ...required, PORT: "", LOG_LEVEL: "" })).toMatchObject({
       port: 8080,
       logLevel: "info",
     });
@@ -51,22 +62,32 @@ describe("loadConfig", () => {
     { env: { DATABASE_URL: "" }, variable: "DATABASE_URL" },
     { env: { DATABASE_URL: "not a url" }, variable: "DATABASE_URL" },
     { env: { DATABASE_URL: "mysql://localhost/db" }, variable: "DATABASE_URL" },
+    { env: { GUEST_TOKEN_SECRET: undefined }, variable: "GUEST_TOKEN_SECRET" },
+    { env: { GUEST_TOKEN_SECRET: "s".repeat(31) }, variable: "GUEST_TOKEN_SECRET" },
+    { env: { ALLOWED_ORIGINS: "localhost:5173" }, variable: "ALLOWED_ORIGINS" },
+    { env: { ALLOWED_ORIGINS: "https://example.com/" }, variable: "ALLOWED_ORIGINS" },
+    { env: { ALLOWED_ORIGINS: "https://example.com/app" }, variable: "ALLOWED_ORIGINS" },
+    { env: { ALLOWED_ORIGINS: "https://ok.com,*" }, variable: "ALLOWED_ORIGINS" },
+    {
+      env: { ALLOWED_ORIGIN_PATTERN: "https://.*\\.vercel\\.app" },
+      variable: "ALLOWED_ORIGIN_PATTERN",
+    },
+    { env: { ALLOWED_ORIGIN_PATTERN: "^https://(unclosed$" }, variable: "ALLOWED_ORIGIN_PATTERN" },
   ])("rejects $env and names $variable", ({ env, variable }) => {
-    expect(() => loadConfig({ DATABASE_URL, ...env })).toThrow(ConfigError);
-    expect(() => loadConfig({ DATABASE_URL, ...env })).toThrow(
-      new RegExp(`^\\s+${variable}:`, "m"),
-    );
+    expect(() => loadConfig({ ...required, ...env })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...required, ...env })).toThrow(new RegExp(`^\\s+${variable}:`, "m"));
   });
 
   test("names every invalid variable at once", () => {
     expect(() => loadConfig({ PORT: "abc", LOG_LEVEL: "verbose" })).toThrow(
-      /PORT:[\s\S]*LOG_LEVEL:[\s\S]*DATABASE_URL:/,
+      /PORT:[\s\S]*LOG_LEVEL:[\s\S]*DATABASE_URL:[\s\S]*GUEST_TOKEN_SECRET:/,
     );
   });
 
-  test("never shows the database URL, which holds the password", () => {
-    expect(() => loadConfig({ DATABASE_URL: "http://user:secret@localhost/db" })).toThrow(
-      /^(?![\s\S]*secret)/,
-    );
+  test.each([
+    { DATABASE_URL: "http://user:hunter2@localhost/db" },
+    { GUEST_TOKEN_SECRET: "hunter2" },
+  ])("never shows the value of a secret: %o", (env) => {
+    expect(() => loadConfig({ ...required, ...env })).toThrow(/^(?![\s\S]*hunter2)/);
   });
 });

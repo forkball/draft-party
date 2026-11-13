@@ -76,4 +76,66 @@ describe("createApiClient", () => {
       message: "Could not reach the API: GET https://api.example.com/health",
     });
   });
+
+  describe("when the API rejects the token", () => {
+    function responses(...list: Response[]) {
+      return vi.fn<typeof fetch>(async () => list.shift()!);
+    }
+    const authOf = (fetch: ReturnType<typeof responses>, call: number) =>
+      new Headers(fetch.mock.calls[call]?.[1]?.headers).get("authorization");
+
+    test("renews the token and retries once", async () => {
+      const fetch = responses(json({ error: "unauthorized" }, 401), json({ playerId: "g" }));
+      const api = createApiClient({
+        baseUrl: "https://api.example.com",
+        fetch,
+        getToken: () => "corrupted",
+        renewToken: async () => "fresh",
+      });
+
+      await expect(api.get("/api/me")).resolves.toEqual({ playerId: "g" });
+      expect(authOf(fetch, 0)).toBe("Bearer corrupted");
+      expect(authOf(fetch, 1)).toBe("Bearer fresh");
+    });
+
+    test("gives up after one retry", async () => {
+      const fetch = responses(
+        json({ error: "unauthorized" }, 401),
+        json({ error: "unauthorized" }, 401),
+      );
+      const renewToken = vi.fn(async () => "fresh");
+      const api = createApiClient({
+        baseUrl: "https://api.example.com",
+        fetch,
+        getToken: () => "corrupted",
+        renewToken,
+      });
+
+      await expect(api.get("/api/me")).rejects.toMatchObject({ status: 401 });
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(renewToken).toHaveBeenCalledOnce();
+    });
+
+    test("doesn't retry a request that had no token", async () => {
+      const fetch = responses(json({ error: "unauthorized" }, 401));
+      const renewToken = vi.fn(async () => "fresh");
+      const api = createApiClient({ baseUrl: "https://api.example.com", fetch, renewToken });
+
+      await expect(api.get("/api/me")).rejects.toMatchObject({ status: 401 });
+      expect(renewToken).not.toHaveBeenCalled();
+    });
+
+    test("resends the body on the retry", async () => {
+      const fetch = responses(json({ error: "unauthorized" }, 401), json({}, 201));
+      const api = createApiClient({
+        baseUrl: "https://api.example.com",
+        fetch,
+        getToken: () => "old",
+        renewToken: () => "new",
+      });
+
+      await api.post("/api/rooms", { displayName: "Ana" });
+      expect(fetch.mock.calls[1]?.[1]?.body).toBe('{"displayName":"Ana"}');
+    });
+  });
 });

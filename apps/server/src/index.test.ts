@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import { TEST_GUEST_TOKEN_SECRET } from "./test/app.ts";
 import { databaseUrl } from "./test/database.ts";
 
 const serverDir = fileURLToPath(new URL("..", import.meta.url));
@@ -11,7 +12,14 @@ const serverDir = fileURLToPath(new URL("..", import.meta.url));
 function startServer(env: Record<string, string>) {
   const child = spawn(process.execPath, ["--import", "tsx", "src/index.ts"], {
     cwd: serverDir, // so `--import tsx` resolves from this package
-    env: { ...process.env, NODE_ENV: "production", HOST: "127.0.0.1", PORT: "0", ...env },
+    env: {
+      ...process.env,
+      NODE_ENV: "production",
+      HOST: "127.0.0.1",
+      PORT: "0",
+      GUEST_TOKEN_SECRET: TEST_GUEST_TOKEN_SECRET,
+      ...env,
+    },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let stderr = "";

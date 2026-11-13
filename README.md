@@ -348,6 +348,16 @@ To add a query: write it in a `.sql` file, run `pnpm db:migrate` if the schema c
 
 Supabase serves the `public` schema over a REST API to the `anon` and `authenticated` roles. Only our API may touch the database, so the **Data API is turned off** in the Supabase project settings. As a backstop, migrations enable row-level security with no policies on every table, and revoke all privileges from those two roles when they exist (they don't on plain Postgres).
 
+### Guest identity
+
+There are no accounts. The first time a browser calls the API, it gets a **guest token** from `POST /api/guests`: a JWT signed with `GUEST_TOKEN_SECRET`, whose `sub` is a new **player ID**, valid for a year. The web app keeps it in `localStorage` (`apps/web/src/lib/guest.ts`) and sends it as `Authorization: Bearer <token>`. When the API rejects it with a 401, the web app gets a new one and retries once.
+
+On the API, a route that needs a player adds `preHandler: auth` (see `apps/server/src/routes/guests.ts`), and reads `request.playerId`. `GET /api/me` returns the caller's `playerId`. Tokens aren't stored anywhere, and they're never logged.
+
+The player ID is deliberately not called a guest ID: the database stores it as `player_id`, and if accounts are added, a guest who registers keeps the same ID, so their rooms and lineups come with them. Only the token type (`typ: "guest"`) says how they signed in.
+
+Every error response has the same shape: `{ "error": { "code": "unauthorized", "message": "…" } }`.
+
 ### Workflow
 
 1. Branch off `main`.
@@ -357,29 +367,33 @@ Supabase serves the `public` schema over a REST API to the `anon` and `authentic
 
 ### Configuration
 
-| Variable         | Used by | Default       | Values                                                       |
-| ---------------- | ------- | ------------- | ------------------------------------------------------------ |
-| `PUBLIC_API_URL` | Web app | Required      | The API's base URL, like `http://localhost:8080`             |
-| `NODE_ENV`       | API     | `development` | `development` (pretty logs), `production`, `test`            |
-| `HOST`           | API     | `0.0.0.0`     | Interface to listen on                                       |
-| `PORT`           | API     | `8080`        | `0`–`65535` (`0` picks a free port)                          |
-| `LOG_LEVEL`      | API     | `info`        | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
-| `DATABASE_URL`   | API     | Required      | A `postgres://` URL. In production, a secret on Fly          |
+| Variable                 | Used by | Default       | Values                                                                                                  |
+| ------------------------ | ------- | ------------- | ------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_API_URL`         | Web app | Required      | The API's base URL, like `http://localhost:8080`                                                        |
+| `NODE_ENV`               | API     | `development` | `development` (pretty logs), `production`, `test`                                                       |
+| `HOST`                   | API     | `0.0.0.0`     | Interface to listen on                                                                                  |
+| `PORT`                   | API     | `8080`        | `0`–`65535` (`0` picks a free port)                                                                     |
+| `LOG_LEVEL`              | API     | `info`        | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`                                            |
+| `DATABASE_URL`           | API     | Required      | A `postgres://` URL. In production, a secret on Fly                                                     |
+| `GUEST_TOKEN_SECRET`     | API     | Required      | Signs guest tokens. At least 32 characters: `openssl rand -base64 32`. In production, a secret on Fly   |
+| `ALLOWED_ORIGINS`        | API     | None          | Comma-separated web origins that may call the API, like `http://localhost:5173`                         |
+| `ALLOWED_ORIGIN_PATTERN` | API     | None          | A regex for more allowed origins (the web app's preview deployments). Must be anchored with `^` and `$` |
 
 Both apps refuse to start with an invalid value, naming the variable.
 
 - **Locally:** settings go in `.env` at the repo root, which both apps read in development and Git ignores. Tests use the committed `.env.test`.
 - **Web app in production:** `PUBLIC_API_URL` is set in the Vercel project's environment variables, for Production and Preview. Running deployments keep the values they started with, so redeploy after changing it.
-- **API in production:** secrets live in Fly, never in the repo. Staged secrets take effect on the next deploy.
+- **API in production:** the CORS origins are in `apps/server/fly.toml`. Secrets live in Fly, never in the repo. Staged secrets take effect on the next deploy.
 
   ```sh
   fly secrets list -a draft-party-api
   fly secrets set --stage -a draft-party-api NAME="$VALUE"
   ```
 
-| Secret         | Value                                                       |
-| -------------- | ----------------------------------------------------------- |
-| `DATABASE_URL` | Supabase's **session pooler** connection string (port 5432) |
+| Secret               | Value                                                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`       | Supabase's **session pooler** connection string (port 5432)                                                                    |
+| `GUEST_TOKEN_SECRET` | A random string of at least 32 characters. Changing it signs every guest out: browsers get a new identity and lose their rooms |
 
 ### Deployment
 

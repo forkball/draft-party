@@ -2,6 +2,15 @@ import { z } from "zod";
 
 const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
 
+/** A web origin exactly as browsers send it: scheme, host and port, nothing else. */
+function isOrigin(value: string): boolean {
+  try {
+    return new URL(value).origin === value;
+  } catch {
+    return false;
+  }
+}
+
 const EnvSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   HOST: z.string().min(1).default("0.0.0.0"),
@@ -12,10 +21,38 @@ const EnvSchema = z.object({
     protocol: /^postgres(ql)?$/,
     error: "must be a postgres:// or postgresql:// URL",
   }),
+  GUEST_TOKEN_SECRET: z.string({ error: "is required" }).min(32, "must be at least 32 characters"),
+  ALLOWED_ORIGINS: z
+    .string()
+    .default("")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((origin) => origin.trim())
+        .filter(Boolean),
+    )
+    .refine((origins) => origins.every(isOrigin), {
+      error: "must be comma-separated origins, like https://example.com,http://localhost:5173",
+    }),
+  ALLOWED_ORIGIN_PATTERN: z
+    .string()
+    .optional()
+    .refine((value) => value === undefined || (value.startsWith("^") && value.endsWith("$")), {
+      error: "must be anchored with ^ and $",
+    })
+    .transform((value, ctx) => {
+      if (value === undefined) return null;
+      try {
+        return new RegExp(value);
+      } catch {
+        ctx.addIssue({ code: "custom", message: "must be a valid regular expression" });
+        return z.NEVER;
+      }
+    }),
 });
 
 /** Variables whose values never appear in error messages, because they hold secrets. */
-const SECRET_VARIABLES: ReadonlySet<string> = new Set(["DATABASE_URL"]);
+const SECRET_VARIABLES: ReadonlySet<string> = new Set(["DATABASE_URL", "GUEST_TOKEN_SECRET"]);
 
 export interface Config {
   nodeEnv: "development" | "production" | "test";
@@ -23,6 +60,12 @@ export interface Config {
   port: number;
   logLevel: (typeof LOG_LEVELS)[number];
   databaseUrl: string;
+  /** Signs guest tokens. */
+  guestTokenSecret: string;
+  /** Web origins allowed to call the API (CORS). */
+  allowedOrigins: string[];
+  /** Also allowed: origins matching this, like the web app's preview deployments. */
+  allowedOriginPattern: RegExp | null;
 }
 
 export class ConfigError extends Error {
@@ -47,12 +90,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     });
     throw new ConfigError(`Invalid environment variables:\n${problems.join("\n")}`);
   }
-  const { NODE_ENV, HOST, PORT, LOG_LEVEL, DATABASE_URL } = result.data;
+  const data = result.data;
   return {
-    nodeEnv: NODE_ENV,
-    host: HOST,
-    port: PORT,
-    logLevel: LOG_LEVEL,
-    databaseUrl: DATABASE_URL,
+    nodeEnv: data.NODE_ENV,
+    host: data.HOST,
+    port: data.PORT,
+    logLevel: data.LOG_LEVEL,
+    databaseUrl: data.DATABASE_URL,
+    guestTokenSecret: data.GUEST_TOKEN_SECRET,
+    allowedOrigins: data.ALLOWED_ORIGINS,
+    allowedOriginPattern: data.ALLOWED_ORIGIN_PATTERN,
   };
 }
