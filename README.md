@@ -432,6 +432,8 @@ Both apps deploy from `main`. To undo a release, revert the pull request: the re
 
 Live at `https://draft-party-api.fly.dev`. Every merge to `main` deploys the API once the checks pass (the `deploy` job in `.github/workflows/ci.yml`). Fly builds `apps/server/Dockerfile` and replaces the single machine. There's exactly one machine because rooms and timers live in memory, so the API restarts for a few seconds on each deploy.
 
+**Migrations run on deploy.** Before replacing the machine, Fly applies new migrations to the production database (the `release_command` in `apps/server/fly.toml`). If a migration fails, the deploy stops and the old version keeps running. The old version runs against the new schema until the machine is replaced, so a migration must not break the code already on `main`: add columns and tables in one release, and drop or rename them in a later one. Reverting a pull request doesn't undo its migrations: add a new migration that does.
+
 | Task              | How                             |
 | ----------------- | ------------------------------- |
 | See logs          | `fly logs -a draft-party-api`   |
