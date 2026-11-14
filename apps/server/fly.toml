@@ -10,6 +10,12 @@ primary_region = "iad"
 kill_signal = "SIGTERM"
 kill_timeout = "30s"
 
+# Applies new migrations in a temporary machine before the new version starts.
+# If it fails, the deploy stops and the running version stays. The image has no
+# pnpm, so node-pg-migrate runs directly; it reads DATABASE_URL from Fly's secrets.
+[deploy]
+  release_command = "node node_modules/node-pg-migrate/bin/node-pg-migrate.js up -m db/migrations --advisory-lock-mode wait"
+
 [env]
   # CORS: the production web app, and its preview deployments. Secrets
   # (DATABASE_URL, GUEST_TOKEN_SECRET) are set with `fly secrets`, not here.
