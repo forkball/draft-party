@@ -3,10 +3,13 @@
   import { untrack } from "svelte";
   import { errorMessage } from "#lib/errors.ts";
   import { changedSettings } from "#lib/settings.ts";
+  import ErrorAlert from "./ErrorAlert.svelte";
   import PlayerList from "./PlayerList.svelte";
   import SettingsFields from "./SettingsFields.svelte";
   import SettingsSummary from "./SettingsSummary.svelte";
   import ShareButton from "./ShareButton.svelte";
+  import { Button } from "./ui/button/index.ts";
+  import * as Card from "./ui/card/index.ts";
 
   let {
     room,
@@ -69,42 +72,58 @@
   }
 </script>
 
-<section class="card room-code" aria-label="Room code">
-  <p class="muted">Room code</p>
-  <p class="code">{room.code}</p>
-  <div class="share"><ShareButton code={room.code} url={shareUrl} /></div>
+<section aria-label="Room code">
+  <Card.Root>
+    <Card.Content class="items-center gap-1 text-center">
+      <p class="text-sm text-muted-foreground">Room code</p>
+      <p class="font-mono text-4xl leading-none font-bold tracking-[0.15em]">{room.code}</p>
+      <div class="mt-2 flex flex-col items-center gap-1">
+        <ShareButton code={room.code} url={shareUrl} />
+      </div>
+    </Card.Content>
+  </Card.Root>
 </section>
 
-<section class="card">
-  <h2>Players ({room.players.length}/{room.maxPlayers})</h2>
-  <PlayerList players={room.players} maxPlayers={room.maxPlayers} />
-</section>
+<Card.Root>
+  <Card.Header>
+    <Card.Title><h2>Players ({room.players.length}/{room.maxPlayers})</h2></Card.Title>
+  </Card.Header>
+  <Card.Content>
+    <PlayerList players={room.players} maxPlayers={room.maxPlayers} />
+  </Card.Content>
+</Card.Root>
 
-<section class="card">
-  <h2>Settings</h2>
-  {#if isOwner}
-    <form onsubmit={save}>
-      <SettingsFields bind:settings={draft} disabled={busy} />
-      <button type="submit" class="secondary" disabled={busy || !dirty}>Save settings</button>
-    </form>
-  {:else}
-    <SettingsSummary settings={room.settings} />
-    <p class="muted">Only the room owner can change these.</p>
-  {/if}
-</section>
+<Card.Root>
+  <Card.Header>
+    <Card.Title><h2>Settings</h2></Card.Title>
+    {#if !isOwner}
+      <Card.Description>Only the room owner can change these.</Card.Description>
+    {/if}
+  </Card.Header>
+  <Card.Content>
+    {#if isOwner}
+      <form class="flex flex-col gap-4" onsubmit={save}>
+        <SettingsFields bind:settings={draft} disabled={busy} />
+        <Button type="submit" variant="outline" disabled={busy || !dirty}>Save settings</Button>
+      </form>
+    {:else}
+      <SettingsSummary settings={room.settings} />
+    {/if}
+  </Card.Content>
+</Card.Root>
 
-{#if error}<p class="error" role="alert">{error}</p>{/if}
+{#if error}<ErrorAlert message={error} />{/if}
 
 {#if isOwner}
-  <button
-    type="button"
-    class="start"
+  <Button
+    size="lg"
+    class="h-12 text-base"
     disabled={busy || !enoughPlayers || !start}
     onclick={() => start && run(start)}
   >
     Start the draft
-  </button>
-  <p class="muted center">
+  </Button>
+  <p class="text-center text-sm text-muted-foreground">
     {#if !enoughPlayers}
       You need at least {MIN_PLAYERS} players to start.
     {:else if !start}
@@ -112,10 +131,10 @@
     {/if}
   </p>
 {:else}
-  <p class="muted center">Waiting for the owner to start the draft.</p>
-  <button
-    type="button"
-    class="link"
+  <p class="text-center text-sm text-muted-foreground">Waiting for the owner to start the draft.</p>
+  <Button
+    variant="link"
+    class="self-center text-muted-foreground"
     disabled={busy}
     onclick={() =>
       run(async () => {
@@ -124,5 +143,5 @@
       })}
   >
     Leave room
-  </button>
+  </Button>
 {/if}

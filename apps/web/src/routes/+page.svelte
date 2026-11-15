@@ -14,12 +14,14 @@
   <title>Draft Party</title>
 </svelte:head>
 
-<header class="hero">
-  <h1>Draft Party</h1>
-  <p>Run live auction drafts with your friends, then let people vote on who drafted best.</p>
+<header class="pt-4 pb-2">
+  <h1 class="text-3xl leading-tight font-bold tracking-tight">Draft Party</h1>
+  <p class="mt-2 text-muted-foreground">
+    Run live auction drafts with your friends, then let people vote on who drafted best.
+  </p>
 </header>
 
-<div class="forms">
+<div class="flex flex-col gap-4">
   <CreateRoomForm
     create={(body) => rooms().create(body)}
     oncreated={(room) => openRoom(room.code)}

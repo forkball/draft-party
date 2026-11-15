@@ -61,6 +61,14 @@ export default defineConfig(
     },
   },
   {
+    // shadcn-svelte's components, added by its CLI. A Button with an `href` passes it
+    // through, so the resolve() belongs to whoever renders the Button.
+    files: ["apps/web/src/lib/components/ui/**"],
+    rules: {
+      "svelte/no-navigation-without-resolve": "off",
+    },
+  },
+  {
     // The game rules run in the browser and on the server, so they can't use
     // Node or DOM APIs. Their tsconfig has no Node types or DOM lib, which also
     // catches globals; this names the problem for imports.

@@ -5,7 +5,7 @@
   let { settings }: { settings: RoomSettings } = $props();
 </script>
 
-<dl class="summary">
+<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm [&_dt]:text-muted-foreground">
   <dt>Visibility</dt>
   <dd>{VISIBILITY_LABELS[settings.visibility]}</dd>
   <dt>Budget per player</dt>

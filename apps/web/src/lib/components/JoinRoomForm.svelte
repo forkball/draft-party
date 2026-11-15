@@ -2,6 +2,11 @@
   import type { RoomView } from "@draft/api";
   import { loadDisplayName, saveDisplayName } from "#lib/display-name.ts";
   import { errorMessage } from "#lib/errors.ts";
+  import ErrorAlert from "./ErrorAlert.svelte";
+  import { Button } from "./ui/button/index.ts";
+  import * as Card from "./ui/card/index.ts";
+  import { Input } from "./ui/input/index.ts";
+  import { Label } from "./ui/label/index.ts";
 
   let {
     room,
@@ -34,20 +39,33 @@
   }
 </script>
 
-<form class="card" onsubmit={submit} aria-labelledby="join-room-heading">
-  <h2 id="join-room-heading">Join this room</h2>
-  <p class="muted">
-    {room.players.length} of {room.maxPlayers} players:
-    {room.players.map((p) => p.displayName).join(", ")}
-  </p>
-  {#if full}
-    <p class="error" role="alert">This room is full.</p>
-  {:else}
-    <label>
-      Your name
-      <input bind:value={displayName} required maxlength="24" autocomplete="nickname" />
-    </label>
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
-    <button type="submit" disabled={busy}>{busy ? "Joining…" : "Join"}</button>
-  {/if}
-</form>
+<Card.Root>
+  <form class="contents" onsubmit={submit} aria-labelledby="join-room-heading">
+    <Card.Header>
+      <Card.Title><h2 id="join-room-heading">Join this room</h2></Card.Title>
+      <Card.Description>
+        {room.players.length} of {room.maxPlayers} players:
+        {room.players.map((p) => p.displayName).join(", ")}
+      </Card.Description>
+    </Card.Header>
+    <Card.Content class="gap-4">
+      {#if full}
+        <ErrorAlert message="This room is full." />
+      {:else}
+        <div class="flex flex-col gap-1.5">
+          <Label for="join-room-name">Your name</Label>
+          <Input
+            id="join-room-name"
+            class="h-10"
+            bind:value={displayName}
+            required
+            maxlength={24}
+            autocomplete="nickname"
+          />
+        </div>
+        {#if error}<ErrorAlert message={error} />{/if}
+        <Button type="submit" size="lg" disabled={busy}>{busy ? "Joining…" : "Join"}</Button>
+      {/if}
+    </Card.Content>
+  </form>
+</Card.Root>

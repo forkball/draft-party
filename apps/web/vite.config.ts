@@ -1,5 +1,6 @@
 import adapter from "@sveltejs/adapter-vercel";
 import { sveltekit } from "@sveltejs/kit/vite";
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
 /** Where `pnpm --filter server dev` listens. */
@@ -9,6 +10,7 @@ export default defineConfig({
   // SvelteKit finds src/ and tsconfig.json from here, even when Vitest runs from the repo root.
   root: import.meta.dirname,
   plugins: [
+    tailwindcss(),
     sveltekit({
       compilerOptions: {
         // Runes mode for our components; libraries keep their own setting.

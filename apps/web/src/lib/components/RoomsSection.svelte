@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { RoomSummary } from "@draft/api";
   import { errorMessage } from "#lib/errors.ts";
+  import ErrorAlert from "./ErrorAlert.svelte";
   import RoomList from "./RoomList.svelte";
 
   let { title, empty, load }: { title: string; empty: string; load: () => Promise<RoomSummary[]> } =
@@ -10,13 +11,13 @@
   const rooms = $derived(load());
 </script>
 
-<section>
-  <h2>{title}</h2>
+<section class="flex flex-col gap-2">
+  <h2 class="text-lg font-semibold">{title}</h2>
   {#await rooms}
-    <p class="muted">Loading…</p>
+    <p class="text-sm text-muted-foreground">Loading…</p>
   {:then list}
     <RoomList rooms={list} {empty} />
   {:catch error}
-    <p class="error" role="alert">{errorMessage(error)}</p>
+    <ErrorAlert message={errorMessage(error)} />
   {/await}
 </section>

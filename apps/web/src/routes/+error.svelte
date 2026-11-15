@@ -7,6 +7,8 @@
   <title>{page.status} · Draft Party</title>
 </svelte:head>
 
-<h1>{page.status === 404 ? "Page not found" : "Something went wrong"}</h1>
+<h1 class="text-2xl font-bold tracking-tight">
+  {page.status === 404 ? "Page not found" : "Something went wrong"}
+</h1>
 <p>{page.error?.message}</p>
 <p><a href={resolve("/")}>Back to the start</a></p>

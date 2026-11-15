@@ -441,7 +441,27 @@ The package can't use Node or DOM APIs. Its `tsconfig.json` has no Node types an
 - **Error messages:** `#lib/errors.ts` turns any API error into a sentence for players. It maps every `ErrorCode`, so a new code fails the typecheck until it has a message.
 - **The display name** the player last used is remembered in `localStorage`.
 - **Lobby updates:** until the socket server exists, the lobby asks for the room every 3 seconds while the tab is visible, so joins and settings changes show up without reloading.
-- **Mobile first:** pages work from 360px wide. The baseline styles are in `src/app.css`.
+- **Mobile first:** pages work from 320px wide, in light and dark mode (dark follows the system setting).
+
+#### UI components
+
+The UI is built with [shadcn-svelte](https://shadcn-svelte.com): [Tailwind CSS](https://tailwindcss.com) v4 (through its Vite plugin) and [Bits UI](https://bits-ui.com) components, copied into the repo rather than installed as a package.
+
+| Path                     | What it holds                                                                            |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| `src/app.css`            | Tailwind and the theme: colors as CSS variables, for light and dark                      |
+| `src/lib/components/ui/` | The shadcn-svelte components, as the CLI generated them. Restyle them with `class` props |
+| `src/lib/components/`    | The app's own components, built from those                                               |
+| `src/lib/utils.ts`       | `cn()`, which merges Tailwind classes, and the prop types the components use             |
+| `components.json`        | The CLI's settings: the style, and where generated files go                              |
+
+To add a component, find it in the [shadcn-svelte docs](https://shadcn-svelte.com/docs/components) and run, for example:
+
+```sh
+pnpm --filter web ui:add dialog
+```
+
+It runs `shadcn-svelte add`, which downloads the component and adds its dependencies, then rewrites its `#lib/…` imports to name `.ts` files, as the rest of the app does, and formats it. Commit the new files under `ui/`. Import components from their folder's `index.ts`, like `import { Button } from "#lib/components/ui/button/index.ts"`.
 
 ### Workflow
 

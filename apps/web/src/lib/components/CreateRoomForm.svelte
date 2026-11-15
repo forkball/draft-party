@@ -4,7 +4,14 @@
   import { loadDisplayName, saveDisplayName } from "#lib/display-name.ts";
   import { errorMessage } from "#lib/errors.ts";
   import { changedSettings } from "#lib/settings.ts";
+  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import SettingsFields from "./SettingsFields.svelte";
+  import ErrorAlert from "./ErrorAlert.svelte";
+  import { Button } from "./ui/button/index.ts";
+  import * as Card from "./ui/card/index.ts";
+  import * as Collapsible from "./ui/collapsible/index.ts";
+  import { Input } from "./ui/input/index.ts";
+  import { Label } from "./ui/label/index.ts";
 
   let {
     create,
@@ -42,18 +49,42 @@
   }
 </script>
 
-<form class="card" onsubmit={submit} aria-labelledby="create-heading">
-  <h2 id="create-heading">Create a room</h2>
-  <fieldset disabled={!ready}>
-    <label>
-      Your name
-      <input bind:value={displayName} required maxlength="24" autocomplete="nickname" />
-    </label>
-    <details>
-      <summary>Settings</summary>
-      <SettingsFields bind:settings disabled={busy} />
-    </details>
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
-    <button type="submit" disabled={busy}>{busy ? "Creating…" : "Create room"}</button>
-  </fieldset>
-</form>
+<Card.Root>
+  <form class="contents" onsubmit={submit} aria-labelledby="create-heading">
+    <Card.Header>
+      <Card.Title><h2 id="create-heading">Create a room</h2></Card.Title>
+    </Card.Header>
+    <Card.Content>
+      <fieldset class="flex min-w-0 flex-col gap-4" disabled={!ready}>
+        <div class="flex flex-col gap-1.5">
+          <Label for="create-name">Your name</Label>
+          <Input
+            id="create-name"
+            class="h-10"
+            bind:value={displayName}
+            required
+            maxlength={24}
+            autocomplete="nickname"
+          />
+        </div>
+        <Collapsible.Root>
+          <Collapsible.Trigger
+            class="group flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          >
+            Settings
+            <ChevronDownIcon
+              class="size-4 transition-transform group-data-[state=open]:rotate-180"
+              aria-hidden="true"
+            />
+          </Collapsible.Trigger>
+          <Collapsible.Content class="pt-3">
+            <SettingsFields bind:settings disabled={busy} />
+          </Collapsible.Content>
+        </Collapsible.Root>
+        {#if error}<ErrorAlert message={error} />{/if}
+        <Button type="submit" size="lg" disabled={busy}>{busy ? "Creating…" : "Create room"}</Button
+        >
+      </fieldset>
+    </Card.Content>
+  </form>
+</Card.Root>
