@@ -5,10 +5,18 @@ export const VISIBILITY_LABELS: Record<RoomSettings["visibility"], string> = {
   public: "Public: listed on the home page",
 };
 
+/** Short enough for the settings dropdown, which is half the width of a phone screen. */
+export const AUDIENCE_OPTIONS: Record<RoomSettings["votingAudience"], string> = {
+  players: "Players only",
+  link: "Friends",
+  public: "Public",
+};
+
+/** The same choices, spelled out for the read-only summary. */
 export const AUDIENCE_LABELS: Record<RoomSettings["votingAudience"], string> = {
   players: "Players only",
-  link: "Anyone with the link",
-  public: "Everyone",
+  link: "Friends: anyone with the link",
+  public: "Public: anyone browsing",
 };
 
 /** The settings that differ from `before`, so a save sends only what the owner changed. */

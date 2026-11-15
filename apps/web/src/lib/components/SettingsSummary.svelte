@@ -10,9 +10,9 @@
   <dd>{VISIBILITY_LABELS[settings.visibility]}</dd>
   <dt>Budget per player</dt>
   <dd>${settings.budget}</dd>
-  <dt>Opening offer time</dt>
+  <dt>Opening offer</dt>
   <dd>{settings.openTimeoutSec}s</dd>
-  <dt>Bidding countdown</dt>
+  <dt>Bid countdown</dt>
   <dd>{settings.bidTimeoutSec}s</dd>
   <dt>Who can vote</dt>
   <dd>{AUDIENCE_LABELS[settings.votingAudience]}</dd>

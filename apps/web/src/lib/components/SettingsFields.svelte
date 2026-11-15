@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { RoomSettings } from "@draft/api";
   import { AUCTION_SETTINGS } from "@draft/game";
-  import { AUDIENCE_LABELS, VISIBILITY_LABELS } from "#lib/settings.ts";
+  import { AUDIENCE_OPTIONS, VISIBILITY_LABELS } from "#lib/settings.ts";
 
   let { settings = $bindable(), disabled = false }: { settings: RoomSettings; disabled?: boolean } =
     $props();
@@ -10,6 +10,7 @@
   const uid = $props.id();
 </script>
 
+<!-- Units sit inside the inputs, so labels stay short enough for one line at 360px. -->
 <fieldset class="settings" {disabled}>
   <legend class="visually-hidden">Room settings</legend>
 
@@ -23,62 +24,76 @@
     {/each}
   </fieldset>
 
-  <label>
-    Budget per player ($)
-    <input
-      type="number"
-      inputmode="numeric"
-      required
-      min={budget.min}
-      max={budget.max}
-      bind:value={settings.budget}
-    />
-  </label>
-
   <div class="row">
     <label>
-      Opening offer time (s)
-      <input
-        type="number"
-        inputmode="numeric"
-        required
-        min={openTimeoutSec.min}
-        max={openTimeoutSec.max}
-        bind:value={settings.openTimeoutSec}
-      />
-    </label>
-    <label>
-      Bidding countdown (s)
-      <input
-        type="number"
-        inputmode="numeric"
-        required
-        min={bidTimeoutSec.min}
-        max={bidTimeoutSec.max}
-        bind:value={settings.bidTimeoutSec}
-      />
+      <span class="label-text">Budget per player</span>
+      <span class="with-unit prefix">
+        <span class="unit">$</span>
+        <input
+          type="number"
+          inputmode="numeric"
+          required
+          min={budget.min}
+          max={budget.max}
+          bind:value={settings.budget}
+        />
+      </span>
     </label>
   </div>
 
   <div class="row">
     <label>
-      Who can vote
+      <span class="label-text">Opening offer</span>
+      <span class="with-unit">
+        <input
+          type="number"
+          inputmode="numeric"
+          required
+          min={openTimeoutSec.min}
+          max={openTimeoutSec.max}
+          bind:value={settings.openTimeoutSec}
+        />
+        <span class="unit">sec</span>
+      </span>
+    </label>
+    <label>
+      <span class="label-text">Bid countdown</span>
+      <span class="with-unit">
+        <input
+          type="number"
+          inputmode="numeric"
+          required
+          min={bidTimeoutSec.min}
+          max={bidTimeoutSec.max}
+          bind:value={settings.bidTimeoutSec}
+        />
+        <span class="unit">sec</span>
+      </span>
+    </label>
+  </div>
+
+  <div class="row">
+    <label>
+      <span class="label-text">Who can vote</span>
       <select bind:value={settings.votingAudience}>
-        {#each Object.entries(AUDIENCE_LABELS) as [value, label] (value)}
+        {#each Object.entries(AUDIENCE_OPTIONS) as [value, label] (value)}
           <option {value}>{label}</option>
         {/each}
       </select>
     </label>
     <label>
-      Voting window (hours)
-      <input
-        type="number"
-        inputmode="numeric"
-        required
-        min="1"
-        max="168"
-        bind:value={settings.votingWindowHours}
-      />
+      <span class="label-text">Voting window</span>
+      <span class="with-unit">
+        <input
+          type="number"
+          inputmode="numeric"
+          required
+          min="1"
+          max="168"
+          bind:value={settings.votingWindowHours}
+        />
+        <span class="unit">hours</span>
+      </span>
     </label>
   </div>
 </fieldset>
