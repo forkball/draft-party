@@ -391,20 +391,24 @@ Codes are case-insensitive in URLs. Joins and leaves lock the room's row, so two
 
 ### Game rules
 
-The auction rules live in `packages/game` (`@draft/game`), so the server and the browser agree on them exactly: the server enforces them, and the web app uses them to show which bids are valid. For now they cover one lot; whole drafts come next.
+Every game rule lives in `packages/game` (`@draft/game`), so the server and the browser agree on them exactly: the server enforces them, and the web app uses them to show which bids are valid. Apps don't hard-code rules. For now the auction covers one lot; whole drafts come next.
 
-Everything goes through `apply(state, action, now)`, which returns `{ ok: true, state, events }` or `{ ok: false, reason }`. It's pure and synchronous: it never reads the clock, so time comes in as `now` (epoch ms), and it never mutates `state`. Money is integer dollars.
+The fixed numbers are in `src/rules.ts`: room size, lineup size, and the limits and defaults for the budget and the two countdowns. `@draft/api` builds its room settings schema from them.
+
+The auction goes through `apply(state, action, now)`, which returns `{ ok: true, state, events }` or `{ ok: false, reason }`. It's a plain function call: no I/O, and it never mutates `state`. It doesn't read the clock either, so the time comes in as `now` (epoch ms). Money is integer dollars.
 
 | Action                          | What it does                                                       |
 | ------------------------------- | ------------------------------------------------------------------ |
-| `setOffer { playerId, amount }` | The opener edits their offer field, submitted at the open deadline |
+| `setOffer { playerId, amount }` | The opener edits their offer field                                 |
 | `open { playerId, amount }`     | The opener makes the opening offer, which starts the bid countdown |
 | `bid { playerId, amount }`      | A bid. It must beat the high bid by $1 and fit the bidder's budget |
-| `tick`                          | Time passes. Resolves any deadline that has been reached           |
+| `tick`                          | Tells the rules what time it is, so a countdown that ran out ends  |
 
-Every call first resolves deadlines at or before `now`, so a late bid is rejected with `lot_closed` even if no `tick` ran in time. Deadlines resolve at the deadline rather than at `now`, so the result doesn't depend on how late a timer fires. A rejection returns no state: the caller keeps its state, and the next `tick` resolves anything that was due.
+Players send offers and bids. Only the server sends `tick`: it sets a timer for `nextDeadline(state)` and calls `apply` with a `tick` when it fires. When the open countdown runs out, the offer field is submitted. When the bid countdown runs out, the high bidder wins.
 
-The events (`offerChanged`, `opened`, `bidAccepted`, `lotWon`) are what the server broadcasts. `nextDeadline(state)` tells it when to `tick` next, and `canBid(state, playerId, amount, now?)` gives the web app the same answer `apply` would. The rejection reasons are in `src/reasons.ts`.
+Every call checks the time first, so a bid after the deadline is rejected with `lot_closed` even if the timer hasn't fired yet. A rejection returns no state, so the lot is still awarded by the server's `tick`. A countdown ends at its deadline, not at `now`, so a late timer gives the same result.
+
+The events (`offerChanged`, `opened`, `bidAccepted`, `lotWon`) are what the server broadcasts. `canBid(state, playerId, amount, now)` returns `"ok"` or the reason `apply` would reject the bid, for the web app's bid button. The reasons are in `src/reasons.ts`.
 
 The package can't use Node or DOM APIs. Its `tsconfig.json` has no Node types and no DOM lib, and ESLint blocks Node imports. Tests have their own `tsconfig.test.json`, because Vitest's types bring in Node's.
 

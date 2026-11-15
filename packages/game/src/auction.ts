@@ -1,31 +1,16 @@
 import type { RejectionReason } from "./reasons.ts";
-import type {
-  Action,
-  ApplyResult,
-  Check,
-  GameEvent,
-  GameState,
-  Lot,
-  Player,
-  PlayerId,
-} from "./types.ts";
+import { LINEUP_SIZE } from "./rules.ts";
+import type { Action, ApplyResult, GameEvent, GameState, Lot, Player, PlayerId } from "./types.ts";
 
-export interface NewLot {
-  readonly artistId: string;
-  readonly tier: number;
-  readonly openerId: PlayerId;
-}
-
-/** Puts an artist up for auction. The open countdown starts now. */
-export function startLot(state: GameState, lot: NewLot, now: number): GameState {
+/** Puts an artist up for auction and starts the open countdown. */
+export function startLot(
+  state: GameState,
+  lot: Pick<Lot, "artistId" | "tier" | "openerId">,
+  now: number,
+): GameState {
   return {
     ...state,
-    lot: {
-      ...lot,
-      phase: "opening",
-      offerField: 0,
-      deadline: now + state.settings.openTimeoutMs,
-    },
+    lot: { ...lot, phase: "opening", offerField: 0, deadline: now + state.settings.openTimeoutMs },
   };
 }
 
@@ -33,100 +18,90 @@ export function startLot(state: GameState, lot: NewLot, now: number): GameState 
  * Applies one action at time `now`. Deadlines that have passed are resolved
  * first, so a late bid is rejected even if no `tick` ran at the deadline.
  *
- * A rejection returns no state: the caller keeps the state it had, and any
- * deadline that had passed is resolved by the next accepted action or `tick`.
+ * A rejection returns no state: the caller keeps the state it had, and the
+ * next `tick` resolves any deadline that had passed.
  */
 export function apply(state: GameState, action: Action, now: number): ApplyResult {
   const events: GameEvent[] = [];
-  const current = resolveDeadlines(state, now, events);
+  state = resolveDeadlines(state, now, events);
+  if (action.type === "tick") return { ok: true, state, events };
+
+  const { playerId, amount } = action;
+  const reason =
+    action.type === "bid"
+      ? bidRejection(state, playerId, amount)
+      : offerRejection(state, playerId, amount);
+  if (reason) return { ok: false, reason };
+  const lot = state.lot!; // the checks reject when there's no lot
 
   switch (action.type) {
-    case "tick":
-      return { ok: true, state: current, events };
-
-    case "setOffer": {
-      const check = checkOffer(current, action.playerId, action.amount);
-      if (!check.ok) return check;
-      events.push({ type: "offerChanged", playerId: action.playerId, amount: action.amount });
-      const lot = current.lot as Lot;
-      return {
-        ok: true,
-        state: { ...current, lot: { ...lot, offerField: action.amount } },
-        events,
-      };
-    }
-
-    case "open": {
-      const check = checkOffer(current, action.playerId, action.amount);
-      if (!check.ok) return check;
-      return { ok: true, state: open(current, action.amount, now, events), events };
-    }
-
+    case "setOffer":
+      events.push({ type: "offerChanged", playerId, amount });
+      state = { ...state, lot: { ...lot, offerField: amount } };
+      break;
+    case "open":
+      state = open(state, lot, amount, now, events);
+      break;
     case "bid": {
-      // Bids are checked against the state left by the previous action, so the
-      // first bid at an amount takes the lead and an equal one after it is
-      // `too_low`. The README's draft-order fallback for equal bids at exactly
-      // the same time can't arise: actions are applied one at a time.
-      const check = checkBid(current, action.playerId, action.amount);
-      if (!check.ok) return check;
-      const lot = current.lot as Lot;
-      const deadline = now + current.settings.bidTimeoutMs;
-      const highBid = { playerId: action.playerId, amount: action.amount };
-      events.push({ type: "bidAccepted", ...highBid, deadline });
-      return { ok: true, state: { ...current, lot: { ...lot, highBid, deadline } }, events };
+      // Bids apply one at a time, in the order they arrive, so an equal bid
+      // after the first is `too_low`. The README's draft-order tie-break, for
+      // equal bids at exactly the same time, can't arise.
+      const deadline = now + state.settings.bidTimeoutMs;
+      events.push({ type: "bidAccepted", playerId, amount, deadline });
+      state = { ...state, lot: { ...lot, highBid: { playerId, amount }, deadline } };
+      break;
     }
   }
+  return { ok: true, state, events };
 }
 
-/**
- * Whether `apply` would accept this bid, for the UI's bid button. Pass `now`
- * to also account for deadlines that have passed.
- */
-export function canBid(state: GameState, playerId: PlayerId, amount: number, now?: number): Check {
-  const current = now === undefined ? state : resolveDeadlines(state, now, []);
-  return checkBid(current, playerId, amount);
+/** What `apply` would say to this bid at `now`, for the UI's bid button. */
+export function canBid(
+  state: GameState,
+  playerId: PlayerId,
+  amount: number,
+  now: number,
+): "ok" | RejectionReason {
+  return bidRejection(resolveDeadlines(state, now, []), playerId, amount) ?? "ok";
 }
 
-/** When the room server should next `tick`, or `undefined` if nothing is pending. */
+/** When the server should next `tick`, or `undefined` once the lot is awarded. */
 export function nextDeadline(state: GameState): number | undefined {
   return state.lot?.deadline;
 }
 
+// Deadlines resolve at the deadline rather than at `now`, so the result is the
+// same however late the timer fires.
 function resolveDeadlines(state: GameState, now: number, events: GameEvent[]): GameState {
-  let current = state;
-  while (current.lot && current.lot.deadline <= now) {
-    // Resolving at the deadline rather than at `now` keeps the result the same
-    // however late the timer fires.
-    const { phase, offerField, deadline } = current.lot;
-    current =
-      phase === "opening" ? open(current, offerField, deadline, events) : award(current, events);
+  while (state.lot && state.lot.deadline <= now) {
+    const { lot } = state;
+    state =
+      lot.phase === "opening"
+        ? open(state, lot, lot.offerField, lot.deadline, events)
+        : award(state, lot, events);
   }
-  return current;
+  return state;
 }
 
-function open(state: GameState, amount: number, at: number, events: GameEvent[]): GameState {
-  const lot = state.lot as Lot;
+function open(
+  state: GameState,
+  lot: Lot,
+  amount: number,
+  at: number,
+  events: GameEvent[],
+): GameState {
+  const playerId = lot.openerId;
   const deadline = at + state.settings.bidTimeoutMs;
-  events.push({ type: "opened", playerId: lot.openerId, amount, deadline });
+  events.push({ type: "opened", playerId, amount, deadline });
   return {
     ...state,
-    lot: {
-      ...lot,
-      phase: "bidding",
-      offerField: amount,
-      highBid: { playerId: lot.openerId, amount },
-      deadline,
-    },
+    lot: { ...lot, phase: "bidding", offerField: amount, highBid: { playerId, amount }, deadline },
   };
 }
 
-function award(state: GameState, events: GameEvent[]): GameState {
-  const lot = state.lot as Lot;
-  if (!lot.highBid) throw new Error("A lot in bidding always has a high bid");
-  const { playerId, amount: price } = lot.highBid;
-  const winner = getPlayer(state, playerId);
-  if (!winner) throw new Error(`High bidder ${playerId} is not a player`);
-
+function award(state: GameState, lot: Lot, events: GameEvent[]): GameState {
+  const { playerId, amount: price } = lot.highBid!; // set when the lot opened
+  const winner = state.players[playerId]!; // bids are only accepted from players
   events.push({ type: "lotWon", playerId, artistId: lot.artistId, price });
   return {
     ...state,
@@ -141,38 +116,34 @@ function award(state: GameState, events: GameEvent[]): GameState {
   };
 }
 
-function checkOffer(state: GameState, playerId: PlayerId, amount: number): Check {
+function offerRejection(state: GameState, playerId: PlayerId, amount: number) {
   const { lot } = state;
-  if (!lot) return reject("lot_closed");
   const player = getPlayer(state, playerId);
-  if (!player) return reject("unknown_player");
-  if (!Number.isSafeInteger(amount)) return reject("invalid_amount");
-  if (playerId !== lot.openerId) return reject("not_opener");
-  if (lot.phase !== "opening") return reject("wrong_phase");
-  if (amount < 0) return reject("too_low");
-  if (amount > player.budget) return reject("over_budget");
-  return { ok: true };
+  if (!lot) return "lot_closed";
+  if (!player) return "unknown_player";
+  if (!Number.isSafeInteger(amount)) return "invalid_amount";
+  if (playerId !== lot.openerId) return "not_opener";
+  if (lot.phase !== "opening") return "wrong_phase";
+  if (amount < 0) return "too_low";
+  if (amount > player.budget) return "over_budget";
+  return undefined;
 }
 
-function checkBid(state: GameState, playerId: PlayerId, amount: number): Check {
+function bidRejection(state: GameState, playerId: PlayerId, amount: number) {
   const { lot } = state;
-  if (!lot) return reject("lot_closed");
   const player = getPlayer(state, playerId);
-  if (!player) return reject("unknown_player");
-  if (!Number.isSafeInteger(amount)) return reject("invalid_amount");
-  if (lot.phase !== "bidding" || !lot.highBid) return reject("wrong_phase");
-  if (player.lineup.length >= state.settings.lineupSize) return reject("lineup_full");
-  if (lot.highBid.playerId === playerId) return reject("already_high_bidder");
-  if (amount < lot.highBid.amount + 1) return reject("too_low");
-  if (amount > player.budget) return reject("over_budget");
-  return { ok: true };
+  if (!lot) return "lot_closed";
+  if (!player) return "unknown_player";
+  if (!Number.isSafeInteger(amount)) return "invalid_amount";
+  if (lot.phase !== "bidding" || !lot.highBid) return "wrong_phase";
+  if (player.lineup.length >= LINEUP_SIZE) return "lineup_full";
+  if (playerId === lot.highBid.playerId) return "already_high_bidder";
+  if (amount <= lot.highBid.amount) return "too_low";
+  if (amount > player.budget) return "over_budget";
+  return undefined;
 }
 
-// `Object.hasOwn` keeps IDs like "constructor" from reading the prototype.
+// `Object.hasOwn` keeps an ID like "constructor" from reading the prototype.
 function getPlayer(state: GameState, playerId: PlayerId): Player | undefined {
   return Object.hasOwn(state.players, playerId) ? state.players[playerId] : undefined;
-}
-
-function reject(reason: RejectionReason): Check {
-  return { ok: false, reason };
 }

@@ -7,7 +7,7 @@ export const REJECTION_REASONS = [
   "already_high_bidder",
   "lineup_full",
   "lot_closed",
-  // The server validates input before calling `apply`, but the rules don't rely on that.
+  // Input the rules can't trust, even if the caller validated it.
   "unknown_player",
   "invalid_amount",
 ] as const;

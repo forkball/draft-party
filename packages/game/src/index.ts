@@ -3,4 +3,5 @@
 // no clock, and no Node or DOM APIs.
 export * from "./auction.ts";
 export * from "./reasons.ts";
+export * from "./rules.ts";
 export * from "./types.ts";

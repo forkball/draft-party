@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   apply,
   canBid,
+  LINEUP_SIZE,
   nextDeadline,
   startLot,
   type Action,
@@ -20,13 +21,13 @@ const entry = (n: number): LineupEntry => ({ artistId: `old-${n}`, tier: 1, pric
 
 /** Ana opens. Broke has $0 left; Full already has 5 artists. */
 const initial: GameState = {
-  settings: { openTimeoutMs: OPEN_MS, bidTimeoutMs: BID_MS, lineupSize: 5 },
+  settings: { openTimeoutMs: OPEN_MS, bidTimeoutMs: BID_MS },
   players: {
     ana: { budget: 30, lineup: [] },
     ben: { budget: 30, lineup: [] },
     cal: { budget: 15, lineup: [entry(1)] },
     broke: { budget: 0, lineup: [entry(1), entry(2)] },
-    full: { budget: 30, lineup: [1, 2, 3, 4, 5].map(entry) },
+    full: { budget: 30, lineup: Array.from({ length: LINEUP_SIZE }, (_, i) => entry(i)) },
   },
   lot: null,
 };
@@ -241,19 +242,9 @@ describe("bids: canBid and apply agree", () => {
   ];
 
   test.each(cases)("%s", (_, state, playerId, amount, now, expected) => {
-    const check = canBid(state, playerId, amount, now);
     const result = apply(state, bid(playerId, amount), now);
-    if (expected === "ok") {
-      expect(check).toEqual({ ok: true });
-      expect(result.ok).toBe(true);
-    } else {
-      expect(check).toEqual({ ok: false, reason: expected });
-      expect(result).toEqual({ ok: false, reason: expected });
-    }
-  });
-
-  test("without now, canBid ignores deadlines", () => {
-    expect(canBid(bidding, "ben", 6)).toEqual({ ok: true });
+    expect(canBid(state, playerId, amount, now)).toBe(expected);
+    expect(result.ok ? "ok" : result.reason).toBe(expected);
   });
 });
 
@@ -324,7 +315,7 @@ describe("outcomes", () => {
   test("every bid a broke player tries is rejected", () => {
     const atZero = run(lotFor("ben"), [[open("ben", 0), T0]]).state;
     for (const amount of [0, 1, 2, 30]) {
-      expect(canBid(atZero, "broke", amount, T0 + 1).ok).toBe(false);
+      expect(canBid(atZero, "broke", amount, T0 + 1)).not.toBe("ok");
       expect(apply(atZero, bid("broke", amount), T0 + 1).ok).toBe(false);
     }
   });
