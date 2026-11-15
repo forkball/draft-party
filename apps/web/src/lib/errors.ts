@@ -1,0 +1,30 @@
+import type { ErrorCode } from "@draft/api";
+import { ApiError } from "./api-client.ts";
+
+/**
+ * What a player sees for each API error. A `Record` over every code, so adding a
+ * code to `@draft/api` fails the typecheck here until it has a message.
+ */
+const MESSAGES: Record<ErrorCode, string> = {
+  validation_failed: "Something in the form isn't right. Check it and try again.",
+  bad_request: "Something in the form isn't right. Check it and try again.",
+  unauthorized: "We couldn't confirm who you are. Reload the page and try again.",
+  not_owner: "Only the room owner can do that.",
+  not_found: "That doesn't exist.",
+  room_not_found: "There's no room with that code. Check it and try again.",
+  room_locked: "The draft has already started, so nobody new can join.",
+  room_full: "This room is full.",
+  name_taken: "Someone in this room already has that name. Pick another one.",
+  owner_cannot_leave: "As the room owner, you can't leave the room.",
+  rate_limited: "Too many tries. Wait a minute and try again.",
+  internal_error: "Something went wrong on our side. Try again in a moment.",
+};
+
+const FALLBACK = "Something went wrong. Try again in a moment.";
+
+/** A readable message for anything an API call can throw. */
+export function errorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) return FALLBACK;
+  if (error.code === "network_error") return "Can't reach the server. Check your connection.";
+  return MESSAGES[error.code as ErrorCode] ?? FALLBACK;
+}

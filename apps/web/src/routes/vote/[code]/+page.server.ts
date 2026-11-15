@@ -1,6 +1,5 @@
 import { error } from "@sveltejs/kit";
-import { ApiError } from "#lib/api.ts";
-import { apiClient } from "#lib/api-client.ts";
+import { ApiError, apiClient } from "#lib/api.ts";
 import type { PageServerLoad } from "./$types";
 
 // Rendered on the server, so shared links get a real title and preview.

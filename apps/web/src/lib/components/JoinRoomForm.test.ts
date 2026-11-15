@@ -1,0 +1,54 @@
+import type { ErrorCode } from "@draft/api";
+import { render, screen } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, test, vi } from "vitest";
+import { apiError, roomView } from "./fixtures.ts";
+import JoinRoomForm from "./JoinRoomForm.svelte";
+
+beforeEach(() => localStorage.clear());
+
+const visitor = () => roomView({ you: { joined: false, isOwner: false } });
+
+test("joins with the name entered", async () => {
+  const joined = roomView({ you: { joined: true, isOwner: false } });
+  const join = vi.fn(async () => joined);
+  const onjoined = vi.fn();
+  render(JoinRoomForm, { room: visitor(), join, onjoined });
+
+  await userEvent.type(screen.getByLabelText("Your name"), "Cy");
+  await userEvent.click(screen.getByRole("button", { name: "Join" }));
+
+  expect(join).toHaveBeenCalledWith("Cy");
+  expect(onjoined).toHaveBeenCalledWith(joined);
+});
+
+test.each<[ErrorCode, number, RegExp]>([
+  ["name_taken", 409, /already has that name/],
+  ["room_full", 409, /room is full/],
+  ["room_locked", 409, /draft has already started/],
+  ["validation_failed", 400, /isn't right/],
+])("shows a readable message for %s", async (code, status, message) => {
+  const join = vi.fn(() => Promise.reject(apiError(status, code)));
+  render(JoinRoomForm, { room: visitor(), join, onjoined: vi.fn() });
+
+  await userEvent.type(screen.getByLabelText("Your name"), "Ana");
+  await userEvent.click(screen.getByRole("button", { name: "Join" }));
+
+  expect((await screen.findByRole("alert")).textContent).toMatch(message);
+});
+
+test("says the room is full instead of showing the form", () => {
+  const players = ["A", "B", "C", "D"].map((name, i) => ({
+    playerId: `p${i}`,
+    displayName: name,
+    isOwner: i === 0,
+  }));
+  render(JoinRoomForm, {
+    room: roomView({ players, you: { joined: false, isOwner: false } }),
+    join: vi.fn(),
+    onjoined: vi.fn(),
+  });
+
+  expect(screen.getByRole("alert").textContent).toMatch(/full/);
+  expect(screen.queryByRole("button", { name: "Join" })).toBeNull();
+});

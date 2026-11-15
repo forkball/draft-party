@@ -1,0 +1,96 @@
+import type { RoomView } from "@draft/api";
+import { render, screen } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { expect, test, vi } from "vitest";
+import { apiError, roomView } from "./fixtures.ts";
+import Lobby from "./Lobby.svelte";
+
+function renderLobby(room: RoomView, overrides: Record<string, unknown> = {}) {
+  const props = {
+    room,
+    shareUrl: "https://draft.example/r/K7MPQ2",
+    updateSettings: vi.fn(async (patch) => ({ ...room, settings: { ...room.settings, ...patch } })),
+    leave: vi.fn(async () => {}),
+    onchange: vi.fn(),
+    onleft: vi.fn(),
+    ...overrides,
+  };
+  render(Lobby, props);
+  return props;
+}
+
+test("shows the code, and the players with the owner's badge", () => {
+  renderLobby(roomView());
+
+  expect(screen.getByText("K7MPQ2")).toBeTruthy();
+  const items = screen.getAllByRole("listitem");
+  expect(items[0]?.textContent).toMatch(/Ana\s*Owner/);
+  expect(items[1]?.textContent).not.toMatch(/Owner/);
+  expect(screen.getAllByText("Open seat")).toHaveLength(2);
+});
+
+test("the owner can edit settings and saves only what changed", async () => {
+  const props = renderLobby(roomView());
+
+  const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save settings" });
+  expect(save.disabled).toBe(true);
+  await userEvent.clear(screen.getByLabelText(/Budget/));
+  await userEvent.type(screen.getByLabelText(/Budget/), "75");
+  await userEvent.click(save);
+
+  expect(props.updateSettings).toHaveBeenCalledWith({ budget: 75 });
+  expect(props.onchange).toHaveBeenCalled();
+});
+
+test("the owner sees why a save failed", async () => {
+  renderLobby(roomView(), {
+    updateSettings: vi.fn(() => Promise.reject(apiError(409, "room_locked"))),
+  });
+
+  await userEvent.click(screen.getByLabelText(/Public/));
+  await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
+
+  expect((await screen.findByRole("alert")).textContent).toMatch(/draft has already started/);
+});
+
+test("the owner gets a Start button, enabled with 2 or more players", async () => {
+  const start = vi.fn(async () => {});
+  renderLobby(roomView(), { start });
+
+  await userEvent.click(screen.getByRole("button", { name: "Start the draft" }));
+  expect(start).toHaveBeenCalledOnce();
+});
+
+test("Start stays off with fewer than 2 players", () => {
+  const room = roomView();
+  renderLobby({ ...room, players: room.players.slice(0, 1) }, { start: vi.fn() });
+
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start the draft" }).disabled).toBe(
+    true,
+  );
+  expect(screen.getByText(/at least 2 players/)).toBeTruthy();
+});
+
+test("Start stays off until starting is wired up", () => {
+  renderLobby(roomView());
+
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start the draft" }).disabled).toBe(
+    true,
+  );
+});
+
+test("other players see read-only settings, no Start button, and can leave", async () => {
+  const props = renderLobby(roomView({ you: { joined: true, isOwner: false } }), {
+    start: vi.fn(),
+  });
+
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByRole("spinbutton")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Save settings" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Start the draft" })).toBeNull();
+  expect(screen.getByText("$30")).toBeTruthy();
+
+  await userEvent.click(screen.getByRole("button", { name: "Leave room" }));
+  expect(props.leave).toHaveBeenCalledOnce();
+  expect(props.onleft).toHaveBeenCalledOnce();
+});

@@ -6,14 +6,18 @@
 </script>
 
 {#if rooms.length === 0}
-  <p>{empty}</p>
+  <p class="muted">{empty}</p>
 {:else}
-  <ul>
+  <ul class="room-list">
     {#each rooms as room (room.code)}
       <li>
-        <a href={resolve("/r/[code]", { code: room.code })}>{room.code}</a>
-        · {STATUS_LABELS[room.status]} · {room.players}/{room.maxPlayers} players
-        {#if room.isOwner}· You're the owner{/if}
+        <a href={resolve("/r/[code]", { code: room.code })}>
+          <span class="code">{room.code}</span>
+          <span class="muted">
+            {STATUS_LABELS[room.status]} · {room.players}/{room.maxPlayers} players
+            {#if room.isOwner}· You're the owner{/if}
+          </span>
+        </a>
       </li>
     {/each}
   </ul>

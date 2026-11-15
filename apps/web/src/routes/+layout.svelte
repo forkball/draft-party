@@ -1,4 +1,5 @@
 <script lang="ts">
+  import "../app.css";
   import { page } from "$app/state";
   import favicon from "#lib/assets/favicon.svg";
   import SiteHeader from "#lib/components/SiteHeader.svelte";
