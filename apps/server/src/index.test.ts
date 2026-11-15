@@ -3,8 +3,8 @@ import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
-import { TEST_GUEST_TOKEN_SECRET } from "./test/app.ts";
 import { databaseUrl } from "./test/database.ts";
+import { TEST_GUEST_TOKEN_SECRET } from "./test/services.ts";
 
 const serverDir = fileURLToPath(new URL("..", import.meta.url));
 

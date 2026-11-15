@@ -1,9 +1,8 @@
 import { Writable } from "node:stream";
 import { createDecoder } from "fast-jwt";
 import { afterEach, describe, expect, test } from "vitest";
-import { buildApp } from "../app.ts";
-import { loadConfig } from "../config.ts";
-import { buildTestApp, testEnv, UNREACHABLE_DATABASE_URL } from "../test/app.ts";
+import { buildTestApp } from "../../test/http.ts";
+import { UNREACHABLE_DATABASE_URL } from "../../test/services.ts";
 
 // None of these routes touch the database.
 let app = buildTestApp(UNREACHABLE_DATABASE_URL);
@@ -46,7 +45,7 @@ describe("POST /api/guests", () => {
 
   test("on Fly, limits by Fly-Client-IP", async () => {
     await app.close();
-    app = buildApp(loadConfig(testEnv(UNREACHABLE_DATABASE_URL, { NODE_ENV: "production" })));
+    app = buildTestApp(UNREACHABLE_DATABASE_URL, { NODE_ENV: "production" });
     const post = (ip: string) =>
       app.inject({ method: "POST", url: "/api/guests", headers: { "fly-client-ip": ip } });
     for (let i = 0; i < 10; i++) expect((await post("203.0.113.1")).statusCode).toBe(201);
@@ -144,8 +143,7 @@ test("tokens never appear in the logs", async () => {
     },
   });
   await app.close();
-  const config = loadConfig(testEnv(UNREACHABLE_DATABASE_URL, { LOG_LEVEL: "trace" }));
-  app = buildApp(config, { logStream: stream });
+  app = buildTestApp(UNREACHABLE_DATABASE_URL, { LOG_LEVEL: "trace" }, { logStream: stream });
 
   const { token } = await newGuest();
   await app.inject({ url: "/api/me", headers: { authorization: `Bearer ${token}` } });

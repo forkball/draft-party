@@ -302,6 +302,18 @@ Apps may import packages, and packages may import each other. Packages never imp
 - a `vitest.config.ts` using `defineProject`, if it has tests
 - to be added to apps as a **dev dependency** (`"@draft/<name>": "workspace:*"`). The app's build bundles it, so it shouldn't be installed in the production image.
 
+**Inside `apps/server/src`**, the API is split by whether code knows about HTTP:
+
+| Path                                   | What it holds                                                                                                        |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `services.ts`                          | `createServices(config)`: the pool, guest tokens, origin check, room service and room events, created once           |
+| `auth/`, `rooms/`, `db/`, `origins.ts` | The rules and the data, as plain functions. They never import Fastify, so the room server can use them too           |
+| `http/`                                | The Fastify app (`buildApp(services)`), auth preHandlers, rate limits, error replies and the routes (`http/routes/`) |
+| `index.ts`                             | Creates the services, builds the app, listens, and on shutdown closes the app before the services                    |
+| `test/`                                | Test helpers: `database.ts` (a database per test file), `services.ts` and `http.ts` (`buildTestApp`)                 |
+
+A lint rule keeps `fastify` imports inside `http/` (and test helpers). Route plugins get the services and the HTTP pieces as their options (`RouteDeps`).
+
 ### Commands
 
 | Command          | What it does                                        |
@@ -353,7 +365,7 @@ Supabase serves the `public` schema over a REST API to the `anon` and `authentic
 
 There are no accounts. The first time a browser calls the API, it gets a **guest token** from `POST /api/guests`: a JWT signed with `GUEST_TOKEN_SECRET`, whose `sub` is a new **player ID**, valid for a year. The web app keeps it in `localStorage` (`apps/web/src/lib/guest.ts`) and sends it as `Authorization: Bearer <token>`. When the API rejects it with a 401, the web app gets a new one and retries once.
 
-On the API, a route that needs a player adds `preHandler: auth` (see `apps/server/src/routes/guests.ts`), and reads `request.playerId`. `GET /api/me` returns the caller's `playerId`. Tokens aren't stored anywhere, and they're never logged.
+On the API, a route that needs a player adds `preHandler: auth` (see `apps/server/src/http/routes/guests.ts`), and reads the player with `requirePlayer(request)`. `GET /api/me` returns the caller's `playerId`. Tokens aren't stored anywhere, and they're never logged.
 
 The player ID is deliberately not called a guest ID: the database stores it as `player_id`, and if accounts are added, a guest who registers keeps the same ID, so their rooms and lineups come with them. Only the token type (`typ: "guest"`) says how they signed in.
 
@@ -385,7 +397,7 @@ Everything before the draft starts is plain HTTP. The request schemas, response 
 | `owner_cannot_leave` | 409    | The owner tried to leave                                        |
 | `rate_limited`       | 429    | Too many requests: creating rooms, guest tokens, or lobby lists |
 
-Codes are case-insensitive in URLs. Joins and leaves lock the room's row, so two people can't both take the last seat. In `apps/server`, routes (`src/routes/`) validate requests and call the room service (`src/rooms/service.ts`), which applies the lobby rules and runs the queries. After each join, leave or settings change, the service emits `roomChanged` on `app.roomEvents`, for live lobby updates later.
+Codes are case-insensitive in URLs. Joins and leaves lock the room's row, so two people can't both take the last seat. In `apps/server`, routes (`src/http/routes/`) validate requests and call the room service (`src/rooms/service.ts`), which applies the lobby rules and runs the queries. Its errors and their messages are in `src/rooms/errors.ts`. After each join, leave or settings change, the service emits `roomChanged` on `services.roomEvents`, for live lobby updates later.
 
 ### Workflow
 

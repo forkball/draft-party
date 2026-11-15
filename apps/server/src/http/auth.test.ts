@@ -1,7 +1,7 @@
 import Fastify from "fastify";
 import { afterAll, expect, test } from "vitest";
-import { authenticate } from "./authenticate.ts";
-import { createGuestTokens } from "./guest-token.ts";
+import { createGuestTokens } from "../auth/guest-token.ts";
+import { authenticate } from "./auth.ts";
 
 const tokens = createGuestTokens("x".repeat(32));
 const app = Fastify();

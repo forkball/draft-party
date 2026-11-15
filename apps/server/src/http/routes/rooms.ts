@@ -7,22 +7,14 @@ import {
   type RoomView,
 } from "@draft/api";
 import type { FastifyInstance, FastifyReply } from "fastify";
-import type { AppContext } from "../context.ts";
-import { sendError } from "../http/errors.ts";
-import { parse } from "../http/validate.ts";
-import type { RoomError } from "../rooms/service.ts";
-
-const MESSAGES: Record<RoomError, string> = {
-  room_not_found: "There's no room with that code",
-  room_locked: "The draft has started, so the lobby is closed",
-  room_full: "The room is full",
-  name_taken: "Someone in the room already has that name",
-  not_owner: "Only the room owner can do that",
-  owner_cannot_leave: "The room owner can't leave the room",
-};
+import { ROOM_ERROR_MESSAGES, type RoomError } from "../../rooms/errors.ts";
+import { requirePlayer } from "../auth.ts";
+import { sendError } from "../errors.ts";
+import type { RouteDeps } from "../route-deps.ts";
+import { parse } from "../validate.ts";
 
 function sendRoomError(reply: FastifyReply, error: RoomError) {
-  return sendError(reply, error, MESSAGES[error]);
+  return sendError(reply, error, ROOM_ERROR_MESSAGES[error]);
 }
 
 interface CodeParams {
@@ -33,8 +25,11 @@ interface CodeParams {
  * Everything before the draft starts: creating rooms, looking them up, joining
  * and leaving the lobby, and the owner changing settings.
  */
-export async function roomRoutes(app: FastifyInstance, ctx: AppContext) {
-  const { rooms, auth, optionalAuth, rateLimit } = ctx;
+export async function roomRoutes(
+  app: FastifyInstance,
+  { services, auth, optionalAuth, rateLimit }: RouteDeps,
+) {
+  const { rooms } = services;
 
   /** The room code from the URL, normalized. Unknown formats are just rooms that don't exist. */
   function codeFrom(params: CodeParams): string | null {
@@ -54,7 +49,7 @@ export async function roomRoutes(app: FastifyInstance, ctx: AppContext) {
       const body = parse(CreateRoomRequestSchema, request.body);
       if (!body.ok) return sendError(reply, "validation_failed", body.message);
       const { displayName, settings } = body.data;
-      const room = await rooms.createRoom(request.playerId!, displayName, settings);
+      const room = await rooms.createRoom(requirePlayer(request), displayName, settings);
       return reply.code(201).send(room);
     },
   );
@@ -71,7 +66,7 @@ export async function roomRoutes(app: FastifyInstance, ctx: AppContext) {
   );
 
   app.get<{ Reply: RoomSummary[] }>("/api/me/rooms", { preHandler: auth }, async (request) =>
-    rooms.listRoomsForPlayer(request.playerId!),
+    rooms.listRoomsForPlayer(requirePlayer(request)),
   );
 
   app.get<{ Reply: RoomSummary[] }>(
@@ -88,7 +83,7 @@ export async function roomRoutes(app: FastifyInstance, ctx: AppContext) {
       if (!code) return sendRoomError(reply, "room_not_found");
       const body = parse(JoinRoomRequestSchema, request.body);
       if (!body.ok) return sendError(reply, "validation_failed", body.message);
-      const result = await rooms.joinRoom(code, request.playerId!, body.data.displayName);
+      const result = await rooms.joinRoom(code, requirePlayer(request), body.data.displayName);
       return result.ok ? result.value : sendRoomError(reply, result.error);
     },
   );
@@ -99,7 +94,7 @@ export async function roomRoutes(app: FastifyInstance, ctx: AppContext) {
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendRoomError(reply, "room_not_found");
-      const result = await rooms.leaveRoom(code, request.playerId!);
+      const result = await rooms.leaveRoom(code, requirePlayer(request));
       return result.ok ? reply.code(204).send() : sendRoomError(reply, result.error);
     },
   );
@@ -112,7 +107,7 @@ export async function roomRoutes(app: FastifyInstance, ctx: AppContext) {
       if (!code) return sendRoomError(reply, "room_not_found");
       const body = parse(UpdateRoomSettingsRequestSchema, request.body);
       if (!body.ok) return sendError(reply, "validation_failed", body.message);
-      const result = await rooms.updateSettings(code, request.playerId!, body.data);
+      const result = await rooms.updateSettings(code, requirePlayer(request), body.data);
       return result.ok ? result.value : sendRoomError(reply, result.error);
     },
   );

@@ -28,6 +28,24 @@ export default defineConfig(
       ],
     },
   },
+  {
+    // Only the HTTP layer knows about Fastify, so the room server can reuse everything else.
+    files: ["apps/server/src/**/*.ts"],
+    ignores: ["apps/server/src/http/**", "apps/server/src/test/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["fastify", "@fastify/*"],
+              message: "Fastify belongs in apps/server/src/http/. Pass plain values in instead.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   svelte.configs.recommended,
   {
     files: ["**/*.svelte", "**/*.svelte.ts"],

@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "vitest";
-import { buildTestApp, UNREACHABLE_DATABASE_URL } from "./test/app.ts";
-import { describeWithDatabase, useTestDatabase } from "./test/database.ts";
+import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
+import { buildTestApp } from "../test/http.ts";
+import { UNREACHABLE_DATABASE_URL } from "../test/services.ts";
 
 describeWithDatabase("with a database", () => {
   const db = useTestDatabase({ migrated: false });

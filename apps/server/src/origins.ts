@@ -1,4 +1,4 @@
-import type { Config } from "../config.ts";
+import type { Config } from "./config.ts";
 
 /**
  * Whether a browser on `origin` may call the API: an exact match with
