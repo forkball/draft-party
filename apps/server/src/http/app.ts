@@ -12,14 +12,8 @@ import { errorBody, sendError } from "./errors.ts";
 import { createRateLimits } from "./rate-limit.ts";
 import type { RouteDeps } from "./route-deps.ts";
 import { guestRoutes } from "./routes/guests.ts";
+import { healthRoutes } from "./routes/health.ts";
 import { roomRoutes } from "./routes/rooms.ts";
-
-const LEVEL_ORDER = ["trace", "debug", "info", "warn", "error", "fatal", "silent"] as const;
-
-/** The quieter of two log levels, so a route can raise LOG_LEVEL but never lower it. */
-function atLeast(level: Config["logLevel"], configured: Config["logLevel"]): Config["logLevel"] {
-  return LEVEL_ORDER.indexOf(level) > LEVEL_ORDER.indexOf(configured) ? level : configured;
-}
 
 export interface BuildAppOptions {
   /** Where logs go instead of stdout (tests). */
@@ -49,7 +43,7 @@ function loggerOptions(
 
 /**
  * Creates the HTTP API on top of `services`, without listening, so tests can
- * use `app.inject()`. The app doesn't own the services: closing it stops HTTP
+ * use `app.inject()`. Routes are plugins in `routes/`. The app doesn't own the services: closing it stops HTTP
  * only, and whoever created the services closes them afterwards.
  */
 export function buildApp(services: Services, options: BuildAppOptions = {}): FastifyInstance {
@@ -97,17 +91,7 @@ export function buildApp(services: Services, options: BuildAppOptions = {}): Fas
     sendError(reply, "not_found", `No route for ${request.method} ${request.url}`),
   );
 
-  // Fly calls this every 15s, so its per-request info logs would bury everything else.
-  app.get("/health", { logLevel: atLeast("warn", config.logLevel) }, async (request, reply) => {
-    try {
-      await services.db.query("select 1");
-      return { status: "ok" };
-    } catch (error) {
-      request.log.error(error, "database unreachable");
-      return reply.code(503).send({ status: "unavailable" });
-    }
-  });
-
+  app.register(healthRoutes, deps);
   app.register(guestRoutes, deps);
   app.register(roomRoutes, deps);
 
