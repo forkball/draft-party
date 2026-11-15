@@ -33,6 +33,7 @@
   "devDependencies": {
     "@draft/api": "workspace:*",
     "@draft/catalog": "workspace:*",
+    "@draft/game": "workspace:*",
     "@pgtyped/cli": "^2.4.3",
     "@types/node": "^26.6.6",
     "@types/pg": "^8.23.1",

@@ -1,8 +1,9 @@
+import { AUCTION_SETTINGS } from "@draft/game";
 import { z } from "zod";
 
-/** A room holds 2–4 players. */
-export const MIN_PLAYERS = 2;
-export const MAX_PLAYERS = 4;
+export { MAX_PLAYERS, MIN_PLAYERS } from "@draft/game";
+
+const { budget, openTimeoutSec, bidTimeoutSec } = AUCTION_SETTINGS;
 
 /** Room codes use characters that can't be mistaken for each other: no 0/O or 1/I/L. */
 export const ROOM_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -29,11 +30,11 @@ export const DisplayNameSchema = z
 /** A room's settings, all set. The owner can change them while the room is in the lobby. */
 export const RoomSettingsSchema = z.object({
   /** Each player's starting budget, in dollars. */
-  budget: z.int().min(5).max(500),
+  budget: z.int().min(budget.min).max(budget.max),
   /** How long the auction opener has to make the opening offer. */
-  openTimeoutSec: z.int().min(5).max(60),
+  openTimeoutSec: z.int().min(openTimeoutSec.min).max(openTimeoutSec.max),
   /** The bidding countdown, reset by every bid. */
-  bidTimeoutSec: z.int().min(5).max(60),
+  bidTimeoutSec: z.int().min(bidTimeoutSec.min).max(bidTimeoutSec.max),
   /** Who can vote on the lineups. */
   votingAudience: z.enum(["players", "link", "public"]),
   /** How long voting stays open. */
@@ -44,9 +45,9 @@ export const RoomSettingsSchema = z.object({
 export type RoomSettings = z.infer<typeof RoomSettingsSchema>;
 
 export const DEFAULT_ROOM_SETTINGS: Readonly<RoomSettings> = Object.freeze({
-  budget: 30,
-  openTimeoutSec: 15,
-  bidTimeoutSec: 10,
+  budget: budget.default,
+  openTimeoutSec: openTimeoutSec.default,
+  bidTimeoutSec: bidTimeoutSec.default,
   votingAudience: "players",
   votingWindowHours: 24,
   visibility: "private",
