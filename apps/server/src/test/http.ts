@@ -1,5 +1,23 @@
 import type { RoomView } from "@draft/api";
 import type { FastifyInstance } from "fastify";
+import { buildApp, type BuildAppOptions } from "../http/app.ts";
+import type { ServiceOptions } from "../services.ts";
+import { createTestServices } from "./services.ts";
+
+/**
+ * Builds the HTTP app as the tests run it, on its own services. `env` overrides
+ * individual variables. Closing the app also closes its services.
+ */
+export function buildTestApp(
+  databaseUrl: string,
+  env: NodeJS.ProcessEnv = {},
+  options: BuildAppOptions & ServiceOptions = {},
+): FastifyInstance {
+  const services = createTestServices(databaseUrl, env, options);
+  const app = buildApp(services, options);
+  app.addHook("onClose", () => services.close());
+  return app;
+}
 
 /** A guest that can call the API: its token and ID, and the IP it calls from. */
 export interface TestGuest {

@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from "fastify";
-import { sendError } from "../http/errors.ts";
-import type { GuestTokens } from "./guest-token.ts";
+import type { GuestTokens } from "../auth/guest-token.ts";
+import { sendError } from "./errors.ts";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -37,4 +37,15 @@ export function authenticateOptional(tokens: GuestTokens): preHandlerAsyncHookHa
     if (request.headers.authorization === undefined) return;
     return required.call(this, request, reply);
   };
+}
+
+/**
+ * The player on a route that uses `authenticate`. Throws (a 500) if the route
+ * forgot it, rather than acting for nobody.
+ */
+export function requirePlayer(request: FastifyRequest): string {
+  if (!request.playerId) {
+    throw new Error(`${request.routeOptions.url} has no authenticate preHandler`);
+  }
+  return request.playerId;
 }

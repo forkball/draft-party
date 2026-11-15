@@ -2,7 +2,6 @@ import {
   DEFAULT_ROOM_SETTINGS,
   MAX_PLAYERS,
   RoomSettingsSchema,
-  type ErrorCode,
   type RoomPlayer,
   type RoomSettings,
   type RoomSettingsPatch,
@@ -23,6 +22,7 @@ import {
 } from "../db/queries/rooms.queries.ts";
 import { isUniqueViolation, withTransaction } from "../db/transaction.ts";
 import { generateRoomCode } from "./codes.ts";
+import type { RoomError } from "./errors.ts";
 import type { RoomEvents } from "./events.ts";
 
 /** How many rooms the home page lists in each section. */
@@ -30,12 +30,6 @@ export const ROOM_LIST_LIMIT = 20;
 
 /** How many times creating a room picks a new code after a collision. */
 const CODE_ATTEMPTS = 5;
-
-/** A lobby rule that was broken. The routes turn these into error responses. */
-export type RoomError = Extract<
-  ErrorCode,
-  "room_not_found" | "room_locked" | "room_full" | "name_taken" | "not_owner" | "owner_cannot_leave"
->;
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: RoomError };
 
