@@ -27,7 +27,6 @@ test("starts with the remembered name, and sends only the settings that changed"
   render(CreateRoomForm, { create, oncreated: vi.fn() });
 
   expect(screen.getByLabelText<HTMLInputElement>("Your name").value).toBe("Ana");
-  await userEvent.click(screen.getByText("Settings"));
   await userEvent.click(screen.getByLabelText(/Public/));
   await userEvent.clear(screen.getByLabelText(/Budget/));
   await userEvent.type(screen.getByLabelText(/Budget/), "50");

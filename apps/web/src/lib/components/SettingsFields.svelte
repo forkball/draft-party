@@ -17,7 +17,8 @@
   type Audience = RoomSettings["votingAudience"];
 </script>
 
-<!-- Paired fields share a row at every width, so their labels stay short and their units sit inside the inputs. -->
+<!-- Paired fields share a row at every width, so their labels stay short and their units sit inside the inputs.
+     A field with no partner takes the whole row. -->
 <fieldset class="flex min-w-0 flex-col gap-4" {disabled}>
   <legend class="sr-only">Room settings</legend>
 
@@ -38,18 +39,14 @@
     </RadioGroup.Root>
   </div>
 
-  <div class="grid grid-cols-2 gap-3">
-    <NumberField
-      label="Budget per player"
-      class="col-span-2"
-      inputClass="w-[calc(50%-0.375rem)]"
-      unit="$"
-      unitBefore
-      min={budget.min}
-      max={budget.max}
-      bind:value={settings.budget}
-    />
-  </div>
+  <NumberField
+    label="Budget per player"
+    unit="$"
+    unitBefore
+    min={budget.min}
+    max={budget.max}
+    bind:value={settings.budget}
+  />
 
   <div class="grid grid-cols-2 gap-3">
     <NumberField

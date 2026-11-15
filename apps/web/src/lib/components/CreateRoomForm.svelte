@@ -4,14 +4,13 @@
   import { loadDisplayName, saveDisplayName } from "#lib/display-name.ts";
   import { errorMessage } from "#lib/errors.ts";
   import { changedSettings } from "#lib/settings.ts";
-  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import SettingsFields from "./SettingsFields.svelte";
   import ErrorAlert from "./ErrorAlert.svelte";
   import { Button } from "./ui/button/index.ts";
   import * as Card from "./ui/card/index.ts";
-  import * as Collapsible from "./ui/collapsible/index.ts";
   import { Input } from "./ui/input/index.ts";
   import { Label } from "./ui/label/index.ts";
+  import { Separator } from "./ui/separator/index.ts";
 
   let {
     create,
@@ -67,20 +66,8 @@
             autocomplete="nickname"
           />
         </div>
-        <Collapsible.Root>
-          <Collapsible.Trigger
-            class="group flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-          >
-            Settings
-            <ChevronDownIcon
-              class="size-4 transition-transform group-data-[state=open]:rotate-180"
-              aria-hidden="true"
-            />
-          </Collapsible.Trigger>
-          <Collapsible.Content class="pt-3">
-            <SettingsFields bind:settings disabled={busy} />
-          </Collapsible.Content>
-        </Collapsible.Root>
+        <Separator />
+        <SettingsFields bind:settings disabled={busy} />
         {#if error}<ErrorAlert message={error} />{/if}
         <Button type="submit" size="lg" disabled={busy}>{busy ? "Creating…" : "Create room"}</Button
         >

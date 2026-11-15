@@ -10,8 +10,6 @@
     min,
     max,
     value = $bindable(),
-    class: className,
-    inputClass,
   }: {
     label: string;
     /** Shown inside the input, so the label can stay short enough for half a phone screen. */
@@ -20,17 +18,14 @@
     min: number;
     max: number;
     value: number;
-    class?: string;
-    /** For the input's box, so a field alone on its row can keep the width of a paired one. */
-    inputClass?: string;
   } = $props();
 
   const id = $props.id();
 </script>
 
-<div class={cn("flex min-w-0 flex-col gap-1.5", className)}>
+<div class="flex min-w-0 flex-col gap-1.5">
   <Label for={id} class="block truncate leading-normal">{label}</Label>
-  <div class={cn("relative flex items-center", inputClass)}>
+  <div class="relative flex items-center">
     <Input
       {id}
       type="number"
