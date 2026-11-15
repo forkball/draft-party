@@ -359,6 +359,8 @@ To add a query: write it in a `.sql` file, run `pnpm db:migrate` if the schema c
 
 **Tests** that need the database create their own: a test run migrates one template database, and each test file gets a fresh copy of it (`useTestDatabase()` in `apps/server/src/test/database.ts`), which is dropped afterwards. They use the server `DATABASE_URL` points at, and never touch the database it names. Without `DATABASE_URL`, they're skipped with a message. CI always runs them.
 
+Test each rule where it lives. The lobby rules (who can join, leave or change settings, and when) are tested against the room service (`src/rooms/service.test.ts`), so the room server can rely on them too. Route tests (`src/http/routes/`) cover what HTTP adds: parsing and validation, auth, rate limits, the status and message each error maps to, and the response shapes.
+
 #### Supabase's Data API
 
 Supabase serves the `public` schema over a REST API to the `anon` and `authenticated` roles. Only our API may touch the database, so the **Data API is turned off** in the Supabase project settings. As a backstop, migrations enable row-level security with no policies on every table, and revoke all privileges from those two roles when they exist (they don't on plain Postgres).
