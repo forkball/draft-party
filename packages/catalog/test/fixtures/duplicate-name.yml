@@ -1,0 +1,6 @@
+- id: the-band
+  name: The Band
+  popularity: 50
+- id: the-band-again
+  name: THE BAND
+  popularity: 40

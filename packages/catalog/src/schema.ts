@@ -1,0 +1,87 @@
+import { z } from "zod";
+
+/** Lowercase letters and digits, in groups joined by single hyphens: `the-national`. */
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export const ArtistSchema = z.strictObject({
+  /** A stable slug. Lineups and votes will refer to artists by it, so it never changes. */
+  id: z.string().regex(SLUG, "must be a lowercase slug, like the-national"),
+  name: z.string().trim().min(1, "can't be empty"),
+  /** Bigger means more popular. Only the order matters: tiers come from percentiles. */
+  popularity: z.number().positive("must be greater than 0"),
+});
+
+export type Artist = z.infer<typeof ArtistSchema>;
+
+/** Thrown when a catalog file can't be read or fails validation. Lists every problem found. */
+export class CatalogError extends Error {
+  override name = "CatalogError";
+
+  constructor(
+    readonly path: string,
+    readonly problems: string[],
+    options?: ErrorOptions,
+  ) {
+    super(
+      `Invalid artist catalog ${path}:\n${problems.map((p) => `  - ${p}`).join("\n")}`,
+      options,
+    );
+  }
+}
+
+/** Entries are numbered from 1, as a person counts them in the file. */
+function label(index: number, raw: unknown): string {
+  const id =
+    typeof raw === "object" && raw !== null && "id" in raw && typeof raw.id === "string"
+      ? ` (id "${raw.id}")`
+      : "";
+  return `entry ${index + 1}${id}`;
+}
+
+/**
+ * Validates parsed YAML as a list of artists. Duplicate ids and names (ignoring case) are
+ * errors, because a name shown twice in one draft would confuse players.
+ */
+export function parseCatalog(data: unknown, path: string): Artist[] {
+  if (!Array.isArray(data)) {
+    throw new CatalogError(path, ["must be a list of artists"]);
+  }
+
+  const problems: string[] = [];
+  const artists: Artist[] = [];
+  const ids = new Map<string, number>();
+  const names = new Map<string, number>();
+
+  data.forEach((raw: unknown, index) => {
+    const where = label(index, raw);
+    const result = ArtistSchema.safeParse(raw);
+    if (!result.success) {
+      for (const issue of result.error.issues) {
+        const field = issue.path.join(".");
+        problems.push(`${where}: ${field ? `${field}: ` : ""}${issue.message}`);
+      }
+      return;
+    }
+
+    const artist = result.data;
+    const sameId = ids.get(artist.id);
+    if (sameId !== undefined) {
+      problems.push(`${where}: duplicate id "${artist.id}" (also entry ${sameId + 1})`);
+    } else {
+      ids.set(artist.id, index);
+    }
+
+    const key = artist.name.toLowerCase();
+    const sameName = names.get(key);
+    if (sameName !== undefined) {
+      problems.push(`${where}: duplicate name "${artist.name}" (also entry ${sameName + 1})`);
+    } else {
+      names.set(key, index);
+    }
+
+    artists.push(artist);
+  });
+
+  if (problems.length > 0) throw new CatalogError(path, problems);
+  return artists;
+}

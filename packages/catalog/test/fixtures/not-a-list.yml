@@ -1,0 +1,4 @@
+artists:
+  - id: nested-act
+    name: Nested Act
+    popularity: 50
