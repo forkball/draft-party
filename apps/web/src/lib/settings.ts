@@ -1,8 +1,8 @@
 import type { RoomSettings, RoomSettingsPatch } from "@draft/api";
 
 export const VISIBILITY_LABELS: Record<RoomSettings["visibility"], string> = {
-  private: "Private: only people with the link or code",
-  public: "Public: listed on the home page",
+  private: "Private",
+  public: "Public",
 };
 
 /** Short enough for the settings dropdown, which is half the width of a phone screen. */
