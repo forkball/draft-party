@@ -13,7 +13,7 @@ test("links each room to its page, with status and player count", () => {
 
   const items = screen.getAllByRole("listitem");
   expect(items).toHaveLength(2);
-  expect(screen.getByRole("link", { name: "K7MPQ2" }).getAttribute("href")).toBe("/r/K7MPQ2");
+  expect(screen.getByRole("link", { name: /K7MPQ2/ }).getAttribute("href")).toBe("/r/K7MPQ2");
   expect(items[0]?.textContent).toMatch(/In the lobby · 2\/4 players\s*· You're the owner/);
   expect(items[1]?.textContent).toMatch(/Voting · 4\/4 players/);
   expect(items[1]?.textContent).not.toMatch(/owner/);

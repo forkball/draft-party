@@ -1,0 +1,53 @@
+import { render, screen } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, test, vi } from "vitest";
+import { DISPLAY_NAME_KEY } from "#lib/display-name.ts";
+import CreateRoomForm from "./CreateRoomForm.svelte";
+import { apiError, roomView } from "./fixtures.ts";
+
+beforeEach(() => localStorage.clear());
+
+test("creates a private room with the default settings, and remembers the name", async () => {
+  const room = roomView();
+  const create = vi.fn(async () => room);
+  const oncreated = vi.fn();
+  render(CreateRoomForm, { create, oncreated });
+
+  await userEvent.type(screen.getByLabelText("Your name"), "Ana");
+  await userEvent.click(screen.getByRole("button", { name: "Create room" }));
+
+  expect(create).toHaveBeenCalledWith({ displayName: "Ana" });
+  expect(oncreated).toHaveBeenCalledWith(room);
+  expect(localStorage.getItem(DISPLAY_NAME_KEY)).toBe("Ana");
+});
+
+test("starts with the remembered name, and sends only the settings that changed", async () => {
+  localStorage.setItem(DISPLAY_NAME_KEY, "Ana");
+  const create = vi.fn(async () => roomView());
+  render(CreateRoomForm, { create, oncreated: vi.fn() });
+
+  expect(screen.getByLabelText<HTMLInputElement>("Your name").value).toBe("Ana");
+  await userEvent.click(screen.getByText("Settings"));
+  await userEvent.click(screen.getByLabelText(/Public/));
+  await userEvent.clear(screen.getByLabelText(/Budget/));
+  await userEvent.type(screen.getByLabelText(/Budget/), "50");
+  await userEvent.click(screen.getByRole("button", { name: "Create room" }));
+
+  expect(create).toHaveBeenCalledWith({
+    displayName: "Ana",
+    settings: { visibility: "public", budget: 50 },
+  });
+});
+
+test("shows a readable error and lets the player try again", async () => {
+  const create = vi.fn(() => Promise.reject(apiError(429, "rate_limited")));
+  render(CreateRoomForm, { create, oncreated: vi.fn() });
+
+  await userEvent.type(screen.getByLabelText("Your name"), "Ana");
+  await userEvent.click(screen.getByRole("button", { name: "Create room" }));
+
+  expect((await screen.findByRole("alert")).textContent).toMatch(/Too many tries/);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Create room" }).disabled).toBe(
+    false,
+  );
+});

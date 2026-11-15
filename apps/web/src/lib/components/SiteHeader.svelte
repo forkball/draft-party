@@ -4,6 +4,6 @@
   let { title = "Draft Party" }: { title?: string } = $props();
 </script>
 
-<header>
+<header class="site">
   <a href={resolve("/")}>{title}</a>
 </header>

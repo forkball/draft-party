@@ -2,6 +2,9 @@ node_modules/
 dist/
 build/
 coverage/
+# Playwright
+test-results/
+playwright-report/
 .svelte-kit/
 .vercel/
 vite.config.ts.timestamp-*

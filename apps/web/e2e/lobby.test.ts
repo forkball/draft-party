@@ -1,0 +1,72 @@
+import { expect, test, type Browser, type Page } from "@playwright/test";
+
+// Each player is a separate browser context: their own storage, so their own guest.
+// The API allows 10 new guests per IP per minute, so keep the count per run low:
+// running the tests again right away against the same API gets rate limited.
+async function player(browser: Browser): Promise<Page> {
+  const context = await browser.newContext();
+  return context.newPage();
+}
+
+test("create a room, a friend joins, both see each other, and the owner controls the lobby", async ({
+  browser,
+}) => {
+  const owner = await player(browser);
+  const friend = await player(browser);
+
+  // The owner's first visit gets a guest token, and the lists show their empty states.
+  await owner.goto("/");
+  await expect(owner.getByText("You haven't joined any rooms yet.")).toBeVisible();
+
+  await owner.getByLabel("Your name").fill("Ana");
+  await owner.getByRole("button", { name: "Create room" }).click();
+  await expect(owner).toHaveURL(/\/r\/[A-Z0-9]{6}$/);
+  const code = owner.url().split("/r/")[1]!;
+  await expect(owner.getByText(code, { exact: true })).toBeVisible();
+
+  // The friend joins by typing the code on the home page.
+  await friend.goto("/");
+  await friend.getByLabel("Room code").fill(code.toLowerCase());
+  await friend.getByRole("button", { name: "Join" }).click();
+  await expect(friend.getByRole("heading", { name: "Join this room" })).toBeVisible();
+
+  // Ana's name is taken, ignoring case.
+  await friend.getByLabel("Your name").fill("ana");
+  await friend.getByRole("button", { name: "Join" }).click();
+  await expect(friend.getByRole("alert")).toHaveText(/already has that name/);
+
+  await friend.getByLabel("Your name").fill("Ben");
+  await friend.getByRole("button", { name: "Join" }).click();
+
+  // Both see both players. The owner's page picks Ben up without a reload.
+  for (const page of [owner, friend]) {
+    await expect(page.getByRole("listitem").filter({ hasText: "Ana" })).toContainText("Owner");
+    await expect(page.getByRole("listitem").filter({ hasText: "Ben" })).toBeVisible();
+  }
+
+  // Only the owner gets editable settings and the Start button.
+  await expect(friend.getByRole("button", { name: "Start the draft" })).toHaveCount(0);
+  await expect(friend.getByRole("button", { name: "Save settings" })).toHaveCount(0);
+  await expect(owner.getByRole("button", { name: "Save settings" })).toBeVisible();
+
+  // The owner's settings changes reach the other players.
+  await expect(friend.getByText("$30")).toBeVisible();
+  await owner.getByLabel(/Budget/).fill("75");
+  await owner.getByRole("button", { name: "Save settings" }).click();
+  await expect(owner.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  await expect(friend.getByText("$75")).toBeVisible();
+
+  // The draft starts over the live connection, which comes with #12. Until then
+  // Start stays off, even with enough players.
+  await expect(owner.getByRole("button", { name: "Start the draft" })).toBeDisabled();
+  await expect(owner.getByText("Starting the draft isn't available yet.")).toBeVisible();
+
+  // The room shows up in the friend's rooms on the home page.
+  await friend.goto("/");
+  await expect(friend.getByRole("link", { name: new RegExp(code) })).toBeVisible();
+});
+
+test("an unknown room code says so", async ({ page }) => {
+  await page.goto("/r/ZZZZZZ");
+  await expect(page.getByRole("alert")).toHaveText(/no room with that code/);
+});

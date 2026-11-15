@@ -48,6 +48,16 @@ jobs:
           pnpm db:types
           git diff --exit-code
       - run: pnpm test
+      - name: Install the browser for end-to-end tests
+        run: pnpm --filter web exec playwright install --with-deps chromium
+      # Starts the API and the web app against the job's Postgres.
+      - run: pnpm --filter web test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: apps/web/test-results/
+          retention-days: 7
 
   deploy:
     needs: check

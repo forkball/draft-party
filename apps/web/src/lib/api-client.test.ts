@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { ApiError, createApiClient } from "./api.ts";
+import { ApiError, createApiClient } from "./api-client.ts";
 
 function fakeFetch(response: Response | Error) {
   return vi.fn<typeof fetch>(async () => {

@@ -327,7 +327,9 @@ A lint rule keeps `fastify` imports inside `http/` (and test helpers). Route plu
 | `pnpm typecheck` | Type-checks every app and package                   |
 | `pnpm build`     | Builds every app                                    |
 
-For one app or package, filter by name: `pnpm --filter server test`. To add a dependency: `pnpm --filter server add <pkg>` (with `-D` if it's only needed in development).
+For one app or package, filter by name: `pnpm --filter server test`.
+
+`pnpm --filter web test:e2e` runs the end-to-end tests (`apps/web/e2e/`) in Chromium with Playwright. It starts the API and the web app against the database in `DATABASE_URL` (or `.env`), or reuses ones already running. The API allows 10 new guests per IP per minute and each run creates a few, so running it several times in a row against the same API gets rate limited. Restarting the API resets the limits. To add a dependency: `pnpm --filter server add <pkg>` (with `-D` if it's only needed in development).
 
 ### Database
 
@@ -425,6 +427,21 @@ Every call checks the time first, so a bid after the deadline is rejected with `
 The events (`offerChanged`, `opened`, `bidAccepted`, `lotWon`) are what the server broadcasts. `canBid(state, playerId, amount, now)` returns `"ok"` or the reason `apply` would reject the bid, for the web app's bid button. The reasons are in `src/reasons.ts`.
 
 The package can't use Node or DOM APIs. Its `tsconfig.json` has no Node types and no DOM lib, and ESLint blocks Node imports. Tests have their own `tsconfig.test.json`, because Vitest's types bring in Node's.
+
+### Web app
+
+`apps/web` is a SvelteKit app with Svelte 5 runes.
+
+| Route       | Rendering                      | What's there                                                                                      |
+| ----------- | ------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `/`         | Prerendered, served by the CDN | Create a room, join one by code, and the lists of your rooms and open lobbies                     |
+| `/r/[code]` | In the browser only            | The join form, or the lobby: code and share link, players, settings, and the owner's Start button |
+
+- **Calling the API:** `#lib/api.ts` has a typed function for each endpoint, like `rooms().get(code)`, which returns a `RoomView`. It's built on `#lib/api-client.ts`, which sends requests, adds the guest token, and throws an `ApiError` whose `code` is an `ErrorCode` from `@draft/api`. Per-user data, such as your rooms, loads in the browser, because the server side has no guest token.
+- **Error messages:** `#lib/errors.ts` turns any API error into a sentence for players. It maps every `ErrorCode`, so a new code fails the typecheck until it has a message.
+- **The display name** the player last used is remembered in `localStorage`.
+- **Lobby updates:** until the socket server exists, the lobby asks for the room every 3 seconds while the tab is visible, so joins and settings changes show up without reloading.
+- **Mobile first:** pages work from 360px wide. The baseline styles are in `src/app.css`.
 
 ### Workflow
 
