@@ -21,7 +21,7 @@ Before the draft starts, the room owner configures:
 - **Visibility:** **private** (default), reachable only by link or code, or **public**, listed on the home page as an open lobby until the draft starts
 - **Budget:** how much each player can spend (default: **$30**)
 - **Timers:** the opening time limit (default **15s**) and the bidding countdown (default **10s**)
-- **Pool parameters:** what kinds of artists can come up for auction (see [Artist pool](#artist-pool))
+- **Pool parameters:** none yet. Every room drafts from the whole catalog (see [Room settings](#room-settings))
 - **Voting audience:** whether voting is for players only, or also open to people outside the group (see [Voting](#voting)). The room owner can change this when the draft ends.
 - **Voting window:** how long voting stays open (default **24 hours**). The room owner can change it when the draft ends too.
 
@@ -122,47 +122,47 @@ Every player with an open lineup slot can bid in every tier, even if they alread
 
 ### Pool depth
 
-Each tier must hold enough artists to cover every player. In practice, a tier needs at least **2× the number of players**, so a 4-player room needs 8 or more artists in each tier. If the room's genre filters don't match enough artists, the room owner is told to widen the filters before the draft can start.
+Each tier must hold enough artists to cover every player. In practice, a tier needs at least **2× the number of players**, so a 4-player room needs 8 or more artists in each tier. The catalog holds enough artists for a full room, and a test fails the build if an edit cuts it below that (5 tiers × 2 × 4 players = 40 artists).
 
 ### Room settings
 
-The room owner shapes the pool before the draft:
-
-| Parameter | Examples                                 |
-| --------- | ---------------------------------------- |
-| Genres    | Hip-hop, indie, electronic, pop, rock, … |
+There are no pool parameters for now: every room drafts from the whole catalog. Genre filters, such as hip-hop, indie or electronic, are planned for when the catalog has genres (see [Planned](#planned)).
 
 ---
 
 ## Artist data
 
-Artists come from **our own catalog**, which is built ahead of time from Last.fm data. The game never calls an API in the middle of a draft, so rate limits, slow responses and bad data can't break a game.
+Artists come from **our own catalog**, a hand-curated list in `packages/catalog/artists.yml`. The game never calls an API in the middle of a draft, so rate limits, slow responses and bad data can't break a game, and every game and test is reproducible.
 
-### Sources
+### The catalog
 
-| Source      | What we use it for                                                                               |
-| ----------- | ------------------------------------------------------------------------------------------------ |
-| **Last.fm** | Listener and play counts for popularity, genre tags, and top artists per tag to seed the catalog |
+Each artist has a stable `id` (a lowercase slug), a `name` and a `popularity`:
 
-### Building the catalog
+```yaml
+- id: radiohead
+  name: Radiohead
+  popularity: 92 # bigger = more popular; only the order matters
+```
 
-1. A scheduled job pulls a few thousand artists, starting with Last.fm's top artists for each genre tag.
-2. It stores each artist's genres and a **popularity score** based on Last.fm listeners.
-3. It reruns weekly or monthly to keep the scores fresh.
+- **Popularity is a ranking, not a tier.** The numbers are hand-made, and only their order matters.
+- **Rules:** ids and names are unique (names ignoring case), and popularity is greater than 0. Loading fails if the file breaks one, with an error naming each bad entry.
+- **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A 4-player room needs 40.
+- **Editing:** add or reorder entries freely, but never change an `id`: lineups and votes refer to it. `pnpm --filter @draft/catalog test` checks the file.
+
+Code reads the catalog through the `CatalogSource` interface in `@draft/catalog`, so another source can replace the YAML file without touching game code. `YamlCatalogSource` reads the file from `CATALOG_PATH`, or the package's own `artists.yml` by default, validates it once and keeps it in memory.
 
 ### Assigning tiers
 
-Tiers are assigned **separately for each room, within the room's filters**, not across the whole catalog. When a draft starts:
+When a draft starts:
 
-1. Filter the catalog by the room's genres.
-2. Sort the matching artists by popularity score.
-3. Split them by percentile into the 5 tiers. The top slice becomes headliners, the next slice sub-headliners, and so on.
+1. Sort the catalog by popularity, breaking ties by `id` so tier boundaries are always the same.
+2. Split it by percentile into the 5 tiers. The top slice becomes headliners, the next slice sub-headliners, and so on.
 
-This way every pool has headliners. For example, a "jazz" room gets the biggest jazz acts as its headliners, even though they'd rank below today's pop stars across the whole catalog.
+### Planned
 
-### Manual overrides
-
-We keep a small hand-edited list that can **promote, demote or exclude** artists when the numbers get it wrong. Duplicate names, side projects and joke entries are typical cases.
+- **Last.fm import:** a scheduled job that builds a catalog of a few thousand artists from Last.fm's listener counts and genre tags, and refreshes it weekly or monthly.
+- **Genre filters:** tiers assigned within the room's genres, so a "jazz" room gets the biggest jazz acts as its headliners even though they'd rank below today's pop stars across the whole catalog.
+- **Manual overrides:** a small hand-edited list that can **promote, demote or exclude** artists when the imported numbers get it wrong, such as duplicate names, side projects and joke entries.
 
 ---
 
@@ -240,7 +240,7 @@ In a 2-player room where only the players vote, the only possible vote is for yo
 
 - Create and join rooms by link or code
 - Home page listing your rooms and public open lobbies
-- Room settings: visibility, budget, timers, pool parameters, voting audience, voting window
+- Room settings: visibility, budget, timers, voting audience, voting window
 - Live auction with countdown timers and real-time bid updates
 - A random, rotating draft order that decides who makes the opening offer and who wins ties
 - Budget enforcement, and continuing the draft until every lineup has 5 artists
@@ -254,6 +254,7 @@ In a 2-player room where only the players vote, the only possible vote is for yo
 - Player nomination of artists
 - Accounts beyond simple guest names
 - Leagues, seasons and stats over time
+- Genre filters and the Last.fm catalog (see [Planned](#planned))
 - Era or decade filters. Last.fm measures today's listening, so it can't rank how big an artist was in past decades.
 
 ---
@@ -262,13 +263,14 @@ In a 2-player room where only the players vote, the only possible vote is for yo
 
 ### At a glance
 
-| Part                | Code                    | Runs on                                                     |
-| ------------------- | ----------------------- | ----------------------------------------------------------- |
-| API                 | `apps/server` (Fastify) | Fly.io: one always-on machine in `iad`                      |
-| Database            | `apps/server/db`        | Supabase: Postgres 17 in `us-east-1`, with the Data API off |
-| Web app             | `apps/web` (SvelteKit)  | Vercel: functions in `iad1`, next to the API                |
-| API contract        | `packages/api`          | Bundled into the apps                                       |
-| Game rules, catalog | `packages/*`, planned   | Bundled into the apps                                       |
+| Part           | Code                     | Runs on                                                     |
+| -------------- | ------------------------ | ----------------------------------------------------------- |
+| API            | `apps/server` (Fastify)  | Fly.io: one always-on machine in `iad`                      |
+| Database       | `apps/server/db`         | Supabase: Postgres 17 in `us-east-1`, with the Data API off |
+| Web app        | `apps/web` (SvelteKit)   | Vercel: functions in `iad1`, next to the API                |
+| API contract   | `packages/api`           | Bundled into the apps                                       |
+| Artist catalog | `packages/catalog`       | The API (server-only: it reads `artists.yml` from disk)     |
+| Game rules     | `packages/game`, planned | Bundled into the apps                                       |
 
 ### Getting started
 
@@ -288,10 +290,10 @@ pnpm --filter web dev      # web app at http://localhost:5173
 
 ### Project layout
 
-| Folder      | What goes there                                                                         |
-| ----------- | --------------------------------------------------------------------------------------- |
-| `apps/`     | Things that run or get deployed: `server`, `web`                                        |
-| `packages/` | Libraries the apps import, named `@draft/<name>`: `api`, and later `game` and `catalog` |
+| Folder      | What goes there                                                                      |
+| ----------- | ------------------------------------------------------------------------------------ |
+| `apps/`     | Things that run or get deployed: `server`, `web`                                     |
+| `packages/` | Libraries the apps import, named `@draft/<name>`: `api`, `catalog`, and later `game` |
 
 Apps may import packages, and packages may import each other. Packages never import apps, and apps never import each other.
 
@@ -396,17 +398,18 @@ Codes are case-insensitive in URLs. Joins and leaves lock the room's row, so two
 
 ### Configuration
 
-| Variable                 | Used by | Default       | Values                                                                                                  |
-| ------------------------ | ------- | ------------- | ------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_API_URL`         | Web app | Required      | The API's base URL, like `http://localhost:8080`                                                        |
-| `NODE_ENV`               | API     | `development` | `development` (pretty logs), `production`, `test`                                                       |
-| `HOST`                   | API     | `0.0.0.0`     | Interface to listen on                                                                                  |
-| `PORT`                   | API     | `8080`        | `0`–`65535` (`0` picks a free port)                                                                     |
-| `LOG_LEVEL`              | API     | `info`        | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`                                            |
-| `DATABASE_URL`           | API     | Required      | A `postgres://` URL. In production, a secret on Fly                                                     |
-| `GUEST_TOKEN_SECRET`     | API     | Required      | Signs guest tokens. At least 32 characters: `openssl rand -base64 32`. In production, a secret on Fly   |
-| `ALLOWED_ORIGINS`        | API     | None          | Comma-separated web origins that may call the API, like `http://localhost:5173`                         |
-| `ALLOWED_ORIGIN_PATTERN` | API     | None          | A regex for more allowed origins (the web app's preview deployments). Must be anchored with `^` and `$` |
+| Variable                 | Used by | Default                     | Values                                                                                                            |
+| ------------------------ | ------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_API_URL`         | Web app | Required                    | The API's base URL, like `http://localhost:8080`                                                                  |
+| `NODE_ENV`               | API     | `development`               | `development` (pretty logs), `production`, `test`                                                                 |
+| `HOST`                   | API     | `0.0.0.0`                   | Interface to listen on                                                                                            |
+| `PORT`                   | API     | `8080`                      | `0`–`65535` (`0` picks a free port)                                                                               |
+| `LOG_LEVEL`              | API     | `info`                      | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`                                                      |
+| `DATABASE_URL`           | API     | Required                    | A `postgres://` URL. In production, a secret on Fly                                                               |
+| `GUEST_TOKEN_SECRET`     | API     | Required                    | Signs guest tokens. At least 32 characters: `openssl rand -base64 32`. In production, a secret on Fly             |
+| `ALLOWED_ORIGINS`        | API     | None                        | Comma-separated web origins that may call the API, like `http://localhost:5173`                                   |
+| `CATALOG_PATH`           | API     | The package's `artists.yml` | Path to the artist catalog. The server's bundle doesn't include it, so production must copy the file and set this |
+| `ALLOWED_ORIGIN_PATTERN` | API     | None                        | A regex for more allowed origins (the web app's preview deployments). Must be anchored with `^` and `$`           |
 
 Both apps refuse to start with an invalid value, naming the variable.
 
