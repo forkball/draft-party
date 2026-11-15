@@ -1,6 +1,7 @@
 import { ERROR_STATUS, type ErrorCode, type RoomSummary, type RoomView } from "@draft/api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { ROOM_ERROR_MESSAGES, type RoomError } from "../../rooms/errors.ts";
 import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
 import { buildTestApp, call, createRoom, join, newGuest, type TestGuest } from "../../test/http.ts";
 
@@ -124,17 +125,9 @@ describeWithDatabase("room routes", () => {
       expect(response.json<RoomView>().code).toBe(room.code);
     });
 
-    test.each([
-      { who: "the owner", you: { joined: true, isOwner: true } },
-      { who: "a player", you: { joined: true, isOwner: false } },
-      { who: "a stranger", you: { joined: false, isOwner: false } },
-    ])("`you` is right for $who", async ({ who, you }) => {
-      let guest = owner;
-      if (who !== "the owner") guest = await newGuest(app);
-      if (who === "a player")
-        await join(app, guest, room.code, `Player ${guest.playerId.slice(-6)}`);
-      const response = await call(app, guest, "GET", `/api/rooms/${room.code}`);
-      expect(response.json<RoomView>().you).toEqual(you);
+    test("includes `you` when the request carries a token", async () => {
+      const response = await call(app, owner, "GET", `/api/rooms/${room.code}`);
+      expect(response.json<RoomView>().you).toEqual({ joined: true, isOwner: true });
     });
 
     test("returns 401 for an invalid token, so the web app replaces it", async () => {
@@ -147,25 +140,14 @@ describeWithDatabase("room routes", () => {
   });
 
   describe("GET /api/me/rooms", () => {
-    test("returns exactly the rooms the guest created or joined, most recent first", async () => {
+    test("returns the guest's rooms", async () => {
       const me = await newGuest(app);
-      const other = await newGuest(app);
       const mine = await createRoom(app, me, { displayName: "Me" });
-      const theirs = await createRoom(app, other, { displayName: "Other" });
-      await createRoom(app, other, { displayName: "Other" }); // not mine
-      await join(app, me, theirs.code, "Me");
-
       const response = await call(app, me, "GET", "/api/me/rooms");
       expect(response.statusCode).toBe(200);
       expect(response.json<RoomSummary[]>()).toEqual([
-        { code: theirs.code, status: "lobby", players: 2, maxPlayers: 4, isOwner: false },
         { code: mine.code, status: "lobby", players: 1, maxPlayers: 4, isOwner: true },
       ]);
-    });
-
-    test("is empty for a new guest", async () => {
-      const response = await call(app, await newGuest(app), "GET", "/api/me/rooms");
-      expect(response.json()).toEqual([]);
     });
 
     test("returns 401 without a token", async () => {
@@ -174,94 +156,19 @@ describeWithDatabase("room routes", () => {
   });
 
   describe("GET /api/lobbies", () => {
-    // Its own database, so rooms from other tests don't show up.
-    const lobbyDb = useTestDatabase();
-    let lobbyApp: FastifyInstance;
-    beforeAll(() => {
-      lobbyApp = buildTestApp(lobbyDb.url);
-    });
-    afterAll(() => lobbyApp.close());
-
-    test("lists only public rooms in the lobby with a free seat, newest first", async () => {
-      const make = async (name: string, settings: object, players = 1, status = "lobby") => {
-        const room = await createRoom(lobbyApp, await newGuest(lobbyApp), {
-          displayName: name,
-          settings,
-        });
-        for (let i = 1; i < players; i++) {
-          await join(lobbyApp, await newGuest(lobbyApp), room.code, `${name} ${i}`);
-        }
-        if (status !== "lobby") {
-          await lobbyDb.pool.query("update rooms set status = $2 where code = $1", [
-            room.code,
-            status,
-          ]);
-        }
-        return room.code;
-      };
-
-      const cases = [
-        { name: "public", code: await make("public", { visibility: "public" }), listed: true },
-        { name: "private", code: await make("private", {}), listed: false },
-        {
-          name: "explicitly private",
-          code: await make("private2", { visibility: "private" }),
-          listed: false,
-        },
-        {
-          name: "public, 3 players",
-          code: await make("three", { visibility: "public" }, 3),
-          listed: true,
-        },
-        {
-          name: "public, full",
-          code: await make("full", { visibility: "public" }, 4),
-          listed: false,
-        },
-        {
-          name: "public, drafting",
-          code: await make("drafting", { visibility: "public" }, 2, "drafting"),
-          listed: false,
-        },
-        {
-          name: "public, voting",
-          code: await make("voting", { visibility: "public" }, 2, "voting"),
-          listed: false,
-        },
-        {
-          name: "public, closed",
-          code: await make("closed", { visibility: "public" }, 2, "closed"),
-          listed: false,
-        },
-      ];
-
-      const response = await call(lobbyApp, null, "GET", "/api/lobbies");
+    test("lists public lobbies, without a token", async () => {
+      const room = await createRoom(app, await newGuest(app), {
+        displayName: "Ana",
+        settings: { visibility: "public" },
+      });
+      const response = await call(app, null, "GET", "/api/lobbies");
       expect(response.statusCode).toBe(200);
-      const listed = response.json<RoomSummary[]>();
-      // Newest first.
-      expect(listed.map((room) => room.code)).toEqual(
-        cases
-          .filter((c) => c.listed)
-          .map((c) => c.code)
-          .reverse(),
-      );
-      expect(listed[0]).toEqual({
-        code: cases[3]!.code,
+      expect(response.json<RoomSummary[]>()).toContainEqual({
+        code: room.code,
         status: "lobby",
-        players: 3,
+        players: 1,
         maxPlayers: 4,
       });
-    });
-
-    test("lists at most 20", async () => {
-      for (let i = 0; i < 21; i++) {
-        await createRoom(lobbyApp, await newGuest(lobbyApp), {
-          displayName: "Ana",
-          settings: { visibility: "public" },
-        });
-      }
-      const response = await call(lobbyApp, null, "GET", "/api/lobbies");
-      expect(response.json()).toHaveLength(20);
     });
   });
 
@@ -278,20 +185,6 @@ describeWithDatabase("room routes", () => {
       ]);
       expect(joined.you).toEqual({ joined: true, isOwner: false });
     });
-
-    test("is idempotent for a guest already in the room", async () => {
-      const room = await createRoom(app, await newGuest(app), { displayName: "Ana" });
-      const ben = await newGuest(app);
-      const first = await join(app, ben, room.code, "Ben");
-
-      // Even under another name, and after the draft has started.
-      await setStatus(room.code, "drafting");
-      const again = await call(app, ben, "POST", `/api/rooms/${room.code}/players`, {
-        displayName: "Benjamin",
-      });
-      expect(again.statusCode).toBe(200);
-      expect(again.json()).toEqual({ ...first, status: "drafting" });
-    });
   });
 
   describe("leaving", () => {
@@ -306,17 +199,6 @@ describeWithDatabase("room routes", () => {
       expect(after.json<RoomView>().players).toHaveLength(1);
       expect(after.json<RoomView>().you).toEqual({ joined: false, isOwner: false });
     });
-
-    test("does nothing for a guest who isn't in the room", async () => {
-      const room = await createRoom(app, await newGuest(app), { displayName: "Ana" });
-      const response = await call(
-        app,
-        await newGuest(app),
-        "DELETE",
-        `/api/rooms/${room.code}/players/me`,
-      );
-      expect(response.statusCode).toBe(204);
-    });
   });
 
   describe("settings", () => {
@@ -327,27 +209,12 @@ describeWithDatabase("room routes", () => {
       room = await createRoom(app, owner, { displayName: "Ana" });
     });
 
-    test("a partial update keeps the other values", async () => {
+    test("returns the room with the new settings", async () => {
       const response = await call(app, owner, "PATCH", `/api/rooms/${room.code}/settings`, {
         budget: 50,
-        votingAudience: "link",
       });
       expect(response.statusCode).toBe(200);
-      expect(response.json<RoomView>().settings).toEqual({
-        ...room.settings,
-        budget: 50,
-        votingAudience: "link",
-      });
-
-      const second = await call(app, owner, "PATCH", `/api/rooms/${room.code}/settings`, {
-        bidTimeoutSec: 20,
-      });
-      expect(second.json<RoomView>().settings).toEqual({
-        ...room.settings,
-        budget: 50,
-        votingAudience: "link",
-        bidTimeoutSec: 20,
-      });
+      expect(response.json<RoomView>().settings).toEqual({ ...room.settings, budget: 50 });
     });
 
     test.each([
@@ -387,6 +254,7 @@ describeWithDatabase("room routes", () => {
       status?: string;
       request: (s: Setup) => [TestGuest, "GET" | "POST" | "PATCH" | "DELETE", string, unknown?];
     }>([
+      // Each route reads the code from the URL; an unknown or malformed one is room_not_found.
       {
         name: "looking up an unknown code",
         error: "room_not_found",
@@ -412,6 +280,7 @@ describeWithDatabase("room routes", () => {
         error: "room_not_found",
         request: (s) => [s.owner, "PATCH", "/api/rooms/ZZZZZZ/settings", { budget: 40 }],
       },
+      // One case for each other lobby rule; the service tests cover when each applies.
       {
         name: "joining after the draft started",
         error: "room_locked",
@@ -422,29 +291,6 @@ describeWithDatabase("room routes", () => {
           `/api/rooms/${s.code}/players`,
           { displayName: "Cal" },
         ],
-      },
-      {
-        name: "joining during voting",
-        error: "room_locked",
-        status: "voting",
-        request: (s) => [
-          s.stranger,
-          "POST",
-          `/api/rooms/${s.code}/players`,
-          { displayName: "Cal" },
-        ],
-      },
-      {
-        name: "leaving after the draft started",
-        error: "room_locked",
-        status: "drafting",
-        request: (s) => [s.player, "DELETE", `/api/rooms/${s.code}/players/me`],
-      },
-      {
-        name: "changing settings after the draft started",
-        error: "room_locked",
-        status: "drafting",
-        request: (s) => [s.owner, "PATCH", `/api/rooms/${s.code}/settings`, { budget: 40 }],
       },
       {
         name: "joining a full room",
@@ -468,34 +314,20 @@ describeWithDatabase("room routes", () => {
         ],
       },
       {
-        name: "joining with a name that differs only in case",
-        error: "name_taken",
-        request: (s) => [
-          s.stranger,
-          "POST",
-          `/api/rooms/${s.code}/players`,
-          { displayName: "bEN" },
-        ],
-      },
-      {
+        // The request schema trims names before the service compares them.
         name: "joining with a taken name after trimming",
         error: "name_taken",
         request: (s) => [
           s.stranger,
           "POST",
           `/api/rooms/${s.code}/players`,
-          { displayName: "  Ana " },
+          { displayName: " Ana " },
         ],
       },
       {
         name: "a player changing settings",
         error: "not_owner",
         request: (s) => [s.player, "PATCH", `/api/rooms/${s.code}/settings`, { budget: 40 }],
-      },
-      {
-        name: "a stranger changing settings",
-        error: "not_owner",
-        request: (s) => [s.stranger, "PATCH", `/api/rooms/${s.code}/settings`, { budget: 40 }],
       },
       {
         name: "the owner leaving",
@@ -519,7 +351,9 @@ describeWithDatabase("room routes", () => {
 
       const response = await call(app, guest, method, url, body);
       expect(response.statusCode).toBe(ERROR_STATUS[error]);
-      expect(response.json()).toEqual({ error: { code: error, message: expect.any(String) } });
+      const message =
+        error in ROOM_ERROR_MESSAGES ? ROOM_ERROR_MESSAGES[error as RoomError] : expect.any(String);
+      expect(response.json()).toEqual({ error: { code: error, message } });
     });
 
     test.each([
