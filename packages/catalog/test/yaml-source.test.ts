@@ -1,0 +1,146 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { MAX_PLAYERS } from "@draft/api";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  CatalogError,
+  DEFAULT_CATALOG_PATH,
+  parseCatalog,
+  YamlCatalogSource,
+} from "../src/index.ts";
+
+const fixture = (name: string) => fileURLToPath(new URL(`fixtures/${name}`, import.meta.url));
+
+// TODO(#7): import the tier count from @draft/game once it exists, so the rule lives in one place.
+const TIER_COUNT = 5;
+/** Each tier needs 2× the players in artists, so the auction never runs a tier dry. */
+const ARTISTS_PER_TIER_PER_PLAYER = 2;
+const MIN_CATALOG_SIZE = TIER_COUNT * ARTISTS_PER_TIER_PER_PLAYER * MAX_PLAYERS;
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("YamlCatalogSource", () => {
+  it("loads the committed catalog by default", async () => {
+    vi.stubEnv("CATALOG_PATH", "");
+    const source = new YamlCatalogSource();
+    expect(source.path).toBe(DEFAULT_CATALOG_PATH);
+
+    const artists = await source.getArtists();
+    expect(artists.length).toBeGreaterThanOrEqual(60);
+    for (const artist of artists) {
+      expect(artist).toEqual({
+        id: expect.any(String),
+        name: expect.any(String),
+        popularity: expect.any(Number),
+      });
+    }
+  });
+
+  it("reads an explicit path", async () => {
+    const artists = await new YamlCatalogSource(fixture("valid.yml")).getArtists();
+    expect(artists).toEqual([
+      { id: "fixture-headliner", name: "Fixture Headliner", popularity: 90 },
+      { id: "fixture-opener", name: "Fixture Opener", popularity: 10.5 },
+    ]);
+  });
+
+  it("reads CATALOG_PATH when no path is given", async () => {
+    vi.stubEnv("CATALOG_PATH", fixture("valid.yml"));
+    const artists = await new YamlCatalogSource().getArtists();
+    expect(artists.map((a) => a.id)).toEqual(["fixture-headliner", "fixture-opener"]);
+  });
+
+  it("prefers an explicit path over CATALOG_PATH", () => {
+    vi.stubEnv("CATALOG_PATH", fixture("does-not-exist.yml"));
+    expect(new YamlCatalogSource(fixture("valid.yml")).path).toBe(fixture("valid.yml"));
+  });
+
+  it("reads the file once, even for concurrent calls", async () => {
+    const source = new YamlCatalogSource(fixture("valid.yml"));
+    const [first, second] = await Promise.all([source.getArtists(), source.getArtists()]);
+    expect(second).toBe(first);
+    expect(await source.getArtists()).toBe(first);
+  });
+
+  it("doesn't cache a failed load", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "catalog-"));
+    try {
+      const path = join(dir, "artists.yml");
+      const source = new YamlCatalogSource(path);
+      await expect(source.getArtists()).rejects.toThrow(CatalogError);
+
+      await writeFile(path, "- { id: late-act, name: Late Act, popularity: 1 }\n");
+      expect(await source.getArtists()).toHaveLength(1);
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+  });
+});
+
+describe("validation", () => {
+  it.each([
+    ["duplicate-id.yml", 'entry 2 (id "same-act"): duplicate id "same-act" (also entry 1)'],
+    [
+      "duplicate-name.yml",
+      'entry 2 (id "the-band-again"): duplicate name "THE BAND" (also entry 1)',
+    ],
+    ["missing-field.yml", 'entry 2 (id "nameless-act"): name:'],
+    ["zero-popularity.yml", 'entry 1 (id "unknown-act"): popularity: must be greater than 0'],
+    ["negative-popularity.yml", 'entry 1 (id "negative-act"): popularity: must be greater than 0'],
+    ["bad-slug.yml", 'entry 1 (id "Not A Slug"): id: must be a lowercase slug'],
+    ["not-a-list.yml", "must be a list of artists"],
+    ["invalid-yaml.yml", "invalid-yaml.yml"],
+  ])("rejects %s", async (file, message) => {
+    const error = await new YamlCatalogSource(fixture(file)).getArtists().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(CatalogError);
+    expect((error as CatalogError).message).toContain(message);
+  });
+
+  it("reports every bad entry, not just the first", () => {
+    const data = [
+      { id: "ok-act", name: "OK Act", popularity: 1 },
+      { id: "no-popularity", name: "No Popularity" },
+      { id: "ok-act", name: "Ok act", popularity: 2 },
+    ];
+    expect(() => parseCatalog(data, "inline")).toThrow(
+      expect.objectContaining({
+        problems: [
+          'entry 2 (id "no-popularity"): popularity: Invalid input: expected number, received undefined',
+          'entry 3 (id "ok-act"): duplicate id "ok-act" (also entry 1)',
+          'entry 3 (id "ok-act"): duplicate name "Ok act" (also entry 1)',
+        ],
+      }),
+    );
+  });
+});
+
+describe("catalog depth", () => {
+  // A catalog too small for a full room should fail CI, not a lobby.
+  async function expectEnoughArtists(path: string) {
+    const artists = await new YamlCatalogSource(path).getArtists();
+    expect(artists.length, `${path} has too few artists`).toBeGreaterThanOrEqual(MIN_CATALOG_SIZE);
+  }
+
+  it(`the committed catalog has at least ${MIN_CATALOG_SIZE} artists`, async () => {
+    await expectEnoughArtists(DEFAULT_CATALOG_PATH);
+  });
+
+  it(`fails for a catalog of ${MIN_CATALOG_SIZE - 1}`, async () => {
+    const dir = await mkdtemp(join(tmpdir(), "catalog-"));
+    try {
+      const path = join(dir, "artists.yml");
+      const entries = Array.from(
+        { length: MIN_CATALOG_SIZE - 1 },
+        (_, i) => `- { id: act-${i}, name: Act ${i}, popularity: ${i + 1} }`,
+      );
+      await writeFile(path, `${entries.join("\n")}\n`);
+      await expect(expectEnoughArtists(path)).rejects.toThrow("too few artists");
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+  });
+});

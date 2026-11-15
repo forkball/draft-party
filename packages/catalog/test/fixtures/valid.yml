@@ -1,0 +1,6 @@
+- id: fixture-headliner
+  name: Fixture Headliner
+  popularity: 90
+- id: fixture-opener
+  name: Fixture Opener
+  popularity: 10.5
