@@ -1,9 +1,8 @@
 import { ERROR_STATUS, type ErrorCode, type RoomSummary, type RoomView } from "@draft/api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { buildTestApp } from "../test/app.ts";
-import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
-import { call, createRoom, join, newGuest, type TestGuest } from "../test/rooms.ts";
+import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
+import { buildTestApp, call, createRoom, join, newGuest, type TestGuest } from "../../test/http.ts";
 
 describeWithDatabase("room routes", () => {
   const db = useTestDatabase();

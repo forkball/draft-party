@@ -1,5 +1,6 @@
-import { buildApp } from "./app.ts";
 import { ConfigError, loadConfig, type Config } from "./config.ts";
+import { buildApp } from "./http/app.ts";
+import { createServices } from "./services.ts";
 
 /** How long shutdown may take before exiting non-zero. Stays under fly.toml's kill_timeout. */
 const SHUTDOWN_TIMEOUT_MS = 25_000;
@@ -15,7 +16,14 @@ try {
   throw error;
 }
 
-const app = buildApp(config);
+const services = createServices(config);
+const app = buildApp(services);
+
+/** Stops taking requests and lets in-flight ones finish, then releases the database. */
+async function shutdown() {
+  await app.close();
+  await services.close();
+}
 
 let shuttingDown = false;
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
@@ -30,7 +38,7 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
     }, SHUTDOWN_TIMEOUT_MS);
     timer.unref();
 
-    app.close().then(
+    shutdown().then(
       () => process.exit(0),
       (error: unknown) => {
         app.log.error(error, "error during shutdown");
