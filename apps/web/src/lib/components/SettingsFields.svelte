@@ -15,15 +15,17 @@
 
   type Visibility = RoomSettings["visibility"];
   type Audience = RoomSettings["votingAudience"];
+
+  const groupTitle = "mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase";
 </script>
 
 <!-- Paired fields share a row at every width, so their labels stay short and their units sit inside the inputs.
      A field with no partner takes the whole row. -->
-<fieldset class="flex min-w-0 flex-col gap-4" {disabled}>
+<fieldset class="flex min-w-0 flex-col gap-6" {disabled}>
   <legend class="sr-only">Room settings</legend>
 
-  <div class="flex flex-col gap-2.5">
-    <span id="{uid}-visibility" class="text-sm font-medium">Visibility</span>
+  <fieldset class="min-w-0">
+    <legend id="{uid}-visibility" class={groupTitle}>Visibility</legend>
     <RadioGroup.Root
       {disabled}
       class="flex gap-6"
@@ -37,58 +39,65 @@
         </div>
       {/each}
     </RadioGroup.Root>
-  </div>
+  </fieldset>
 
-  <NumberField
-    label="Budget per player"
-    unit="$"
-    unitBefore
-    min={budget.min}
-    max={budget.max}
-    bind:value={settings.budget}
-  />
-
-  <div class="grid grid-cols-2 gap-3">
+  <fieldset class="flex min-w-0 flex-col gap-4">
+    <legend class={groupTitle}>Auction</legend>
     <NumberField
-      label="Opening offer"
-      unit="sec"
-      min={openTimeoutSec.min}
-      max={openTimeoutSec.max}
-      bind:value={settings.openTimeoutSec}
+      label="Budget per player"
+      unit="$"
+      unitBefore
+      min={budget.min}
+      max={budget.max}
+      bind:value={settings.budget}
     />
-    <NumberField
-      label="Bid countdown"
-      unit="sec"
-      min={bidTimeoutSec.min}
-      max={bidTimeoutSec.max}
-      bind:value={settings.bidTimeoutSec}
-    />
-  </div>
-
-  <div class="grid grid-cols-2 gap-3">
-    <div class="flex min-w-0 flex-col gap-1.5">
-      <Label for="{uid}-audience" class="block truncate leading-normal">Who can vote</Label>
-      <Select.Root
-        type="single"
-        {disabled}
-        bind:value={() => settings.votingAudience, (v) => (settings.votingAudience = v as Audience)}
-      >
-        <Select.Trigger id="{uid}-audience" class="w-full data-[size=default]:h-10">
-          {AUDIENCE_OPTIONS[settings.votingAudience]}
-        </Select.Trigger>
-        <Select.Content>
-          {#each Object.entries(AUDIENCE_OPTIONS) as [value, label] (value)}
-            <Select.Item {value} {label} />
-          {/each}
-        </Select.Content>
-      </Select.Root>
+    <div class="grid grid-cols-2 gap-3">
+      <NumberField
+        label="Opening offer"
+        unit="sec"
+        min={openTimeoutSec.min}
+        max={openTimeoutSec.max}
+        bind:value={settings.openTimeoutSec}
+      />
+      <NumberField
+        label="Bid countdown"
+        unit="sec"
+        min={bidTimeoutSec.min}
+        max={bidTimeoutSec.max}
+        bind:value={settings.bidTimeoutSec}
+      />
     </div>
-    <NumberField
-      label="Voting window"
-      unit="hours"
-      min={1}
-      max={168}
-      bind:value={settings.votingWindowHours}
-    />
-  </div>
+  </fieldset>
+
+  <fieldset class="min-w-0">
+    <legend class={groupTitle}>Voting</legend>
+    <div class="grid grid-cols-2 gap-3">
+      <div class="flex min-w-0 flex-col gap-1.5">
+        <Label for="{uid}-audience" class="block truncate leading-normal">Who can vote</Label>
+        <Select.Root
+          type="single"
+          {disabled}
+          bind:value={
+            () => settings.votingAudience, (v) => (settings.votingAudience = v as Audience)
+          }
+        >
+          <Select.Trigger id="{uid}-audience" class="w-full data-[size=default]:h-10">
+            {AUDIENCE_OPTIONS[settings.votingAudience]}
+          </Select.Trigger>
+          <Select.Content>
+            {#each Object.entries(AUDIENCE_OPTIONS) as [value, label] (value)}
+              <Select.Item {value} {label} />
+            {/each}
+          </Select.Content>
+        </Select.Root>
+      </div>
+      <NumberField
+        label="Voting window"
+        unit="hours"
+        min={1}
+        max={168}
+        bind:value={settings.votingWindowHours}
+      />
+    </div>
+  </fieldset>
 </fieldset>
