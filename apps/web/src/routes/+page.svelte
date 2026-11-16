@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { browser } from "$app/env";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
@@ -6,8 +7,15 @@
   import CreateRoomForm from "#lib/components/CreateRoomForm.svelte";
   import JoinByCodeForm from "#lib/components/JoinByCodeForm.svelte";
   import RoomsSection from "#lib/components/RoomsSection.svelte";
+  import { buttonVariants } from "#lib/components/ui/button/index.ts";
+  import * as Dialog from "#lib/components/ui/dialog/index.ts";
 
   const openRoom = (code: string) => goto(resolve("/r/[code]", { code }));
+
+  // The page is prerendered, and a dialog can only open once it hydrates.
+  // Until then the buttons are off, rather than doing nothing when tapped.
+  let ready = $state(false);
+  onMount(() => (ready = true));
 </script>
 
 <svelte:head>
@@ -21,12 +29,35 @@
   </p>
 </header>
 
-<div class="flex flex-col gap-4">
-  <CreateRoomForm
-    create={(body) => rooms().create(body)}
-    oncreated={(room) => openRoom(room.code)}
-  />
-  <JoinByCodeForm onjoin={openRoom} />
+<div class="grid grid-cols-2 gap-3">
+  <Dialog.Root>
+    <Dialog.Trigger class={buttonVariants({ size: "lg" })} disabled={!ready}>
+      Create a room
+    </Dialog.Trigger>
+    <!-- The settings make this one tall, so it scrolls on short screens. -->
+    <Dialog.Content class="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+      <Dialog.Header>
+        <Dialog.Title>Create a room</Dialog.Title>
+      </Dialog.Header>
+      <CreateRoomForm
+        create={(body) => rooms().create(body)}
+        oncreated={(room) => openRoom(room.code)}
+      />
+    </Dialog.Content>
+  </Dialog.Root>
+
+  <Dialog.Root>
+    <Dialog.Trigger class={buttonVariants({ size: "lg", variant: "outline" })} disabled={!ready}>
+      Join a room
+    </Dialog.Trigger>
+    <Dialog.Content>
+      <Dialog.Header>
+        <Dialog.Title>Join a room</Dialog.Title>
+        <Dialog.Description>Enter the code the room owner shared with you.</Dialog.Description>
+      </Dialog.Header>
+      <JoinByCodeForm onjoin={openRoom} />
+    </Dialog.Content>
+  </Dialog.Root>
 </div>
 
 <!-- Prerendered without the lists: they belong to this browser's guest, so they load here. -->

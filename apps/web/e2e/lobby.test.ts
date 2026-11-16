@@ -18,6 +18,7 @@ test("create a room, a friend joins, both see each other, and the owner controls
   await owner.goto("/");
   await expect(owner.getByText("You haven't joined any rooms yet.")).toBeVisible();
 
+  await owner.getByRole("button", { name: "Create a room" }).click();
   await owner.getByLabel("Your name").fill("Ana");
   await owner.getByRole("button", { name: "Create room" }).click();
   await expect(owner).toHaveURL(/\/r\/[A-Z0-9]{6}$/);
@@ -26,8 +27,9 @@ test("create a room, a friend joins, both see each other, and the owner controls
 
   // The friend joins by typing the code on the home page.
   await friend.goto("/");
+  await friend.getByRole("button", { name: "Join a room" }).click();
   await friend.getByLabel("Room code").fill(code.toLowerCase());
-  await friend.getByRole("button", { name: "Join" }).click();
+  await friend.getByRole("button", { name: "Join", exact: true }).click();
   await expect(friend.getByRole("heading", { name: "Join this room" })).toBeVisible();
 
   // Ana's name is taken, ignoring case.

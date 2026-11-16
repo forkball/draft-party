@@ -12,7 +12,14 @@ if (names.length === 0) {
 }
 
 const UI = "src/lib/components/ui";
-execFileSync("pnpm", ["exec", "shadcn-svelte", "add", ...names], { stdio: "inherit" });
+let failed = false;
+try {
+  execFileSync("pnpm", ["exec", "shadcn-svelte", "add", ...names], { stdio: "inherit" });
+} catch {
+  // The CLI can fail after writing files (say, while installing dependencies),
+  // so fix whatever it wrote before reporting the failure.
+  failed = true;
+}
 
 for (const entry of readdirSync(UI, { recursive: true, withFileTypes: true })) {
   if (!entry.isFile()) continue;
@@ -23,3 +30,4 @@ for (const entry of readdirSync(UI, { recursive: true, withFileTypes: true })) {
 }
 
 execFileSync("pnpm", ["exec", "prettier", "--write", UI, "package.json"], { stdio: "inherit" });
+if (failed) process.exit(1);
