@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Share2Icon from "@lucide/svelte/icons/share-2";
+  import { Button } from "./ui/button/index.ts";
+
   let { code, url }: { code: string; url: string } = $props();
 
   let status = $state("");
@@ -24,5 +27,10 @@
   }
 </script>
 
-<button type="button" class="secondary" onclick={share}>Share link</button>
-<span class="muted" role="status">{status}</span>
+<Button variant="secondary" onclick={share}>
+  <Share2Icon aria-hidden="true" />
+  Share link
+</Button>
+<span class="text-sm [overflow-wrap:anywhere] text-muted-foreground" role="status">
+  {status}
+</span>

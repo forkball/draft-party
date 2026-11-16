@@ -17,6 +17,6 @@
   <SiteHeader />
 {/if}
 
-<main>
+<main class="mx-auto flex max-w-lg flex-col gap-4 px-4 pt-4 pb-12">
   {@render children()}
 </main>

@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { RoomPlayer } from "@draft/api";
+  import { cn } from "#lib/utils.ts";
+  import { Badge } from "./ui/badge/index.ts";
 
   let {
     players,
@@ -13,21 +15,20 @@
   } = $props();
 </script>
 
-<ul class="players">
+<ul class="flex flex-col divide-y">
   {#each players as player (player.playerId)}
-    <li>
+    <li class="flex items-center gap-2 py-2.5 first:pt-0">
       {#if online}
         <span
-          class="dot"
-          class:on={online.has(player.playerId)}
+          class={cn("size-2 rounded-full bg-border", online.has(player.playerId) && "bg-online")}
           title={online.has(player.playerId) ? "Online" : "Offline"}
         ></span>
       {/if}
-      <span class="name">{player.displayName}</span>
-      {#if player.isOwner}<span class="badge">Owner</span>{/if}
+      <span class="flex-1 [overflow-wrap:anywhere]">{player.displayName}</span>
+      {#if player.isOwner}<Badge>Owner</Badge>{/if}
     </li>
   {/each}
   {#each { length: maxPlayers - players.length }, i (i)}
-    <li class="open-seat">Open seat</li>
+    <li class="py-2.5 text-muted-foreground italic last:pb-0">Open seat</li>
   {/each}
 </ul>

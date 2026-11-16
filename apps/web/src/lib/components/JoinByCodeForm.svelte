@@ -1,15 +1,14 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import { ROOM_CODE_LENGTH, RoomCodeSchema } from "@draft/api";
+  import ErrorAlert from "./ErrorAlert.svelte";
+  import { Button } from "./ui/button/index.ts";
+  import { Input } from "./ui/input/index.ts";
+  import { Label } from "./ui/label/index.ts";
 
   let { onjoin }: { onjoin: (code: string) => void } = $props();
 
   let code = $state("");
   let error = $state("");
-  // The home page is prerendered. Until it hydrates, typing would be wiped and
-  // a submit would be the browser's own, reloading the page.
-  let ready = $state(false);
-  onMount(() => (ready = true));
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -23,22 +22,20 @@
   }
 </script>
 
-<form class="card" onsubmit={submit} aria-labelledby="join-heading">
-  <h2 id="join-heading">Join a room</h2>
-  <fieldset disabled={!ready}>
-    <label>
-      Room code
-      <input
-        bind:value={code}
-        required
-        autocapitalize="characters"
-        autocomplete="off"
-        spellcheck="false"
-        maxlength={ROOM_CODE_LENGTH + 4}
-        class="code-input"
-      />
-    </label>
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
-    <button type="submit">Join</button>
-  </fieldset>
+<form class="flex flex-col gap-4" onsubmit={submit}>
+  <div class="flex flex-col gap-1.5">
+    <Label for="join-code">Room code</Label>
+    <Input
+      id="join-code"
+      class="h-10 font-mono tracking-[0.15em] uppercase"
+      bind:value={code}
+      required
+      autocapitalize="characters"
+      autocomplete="off"
+      spellcheck="false"
+      maxlength={ROOM_CODE_LENGTH + 4}
+    />
+  </div>
+  {#if error}<ErrorAlert message={error} />{/if}
+  <Button type="submit" size="lg">Join</Button>
 </form>

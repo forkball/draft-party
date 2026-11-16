@@ -10,5 +10,5 @@
   <meta property="og:title" content={title} />
 </svelte:head>
 
-<h1>Vote on room {data.code}</h1>
+<h1 class="text-2xl font-bold tracking-tight">Vote on room {data.code}</h1>
 <p>API status, fetched on the server: <strong>{data.apiStatus}</strong></p>

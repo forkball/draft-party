@@ -34,5 +34,6 @@ Run what CI runs: `pnpm lint && pnpm typecheck && pnpm test`. `pnpm format` fixe
 - **SvelteKit 3:** its config lives in `apps/web/vite.config.ts`. Environment variables are declared in `apps/web/src/env.ts` and imported from `$app/env/public`, because `$env/dynamic/public` no longer exists. Internal links go through `resolve()` from `$app/paths`, which a lint rule enforces.
 - **Imports:** the `#lib/*` alias needs the file extension, as in `#lib/api.ts`.
 - **One API machine:** rooms and timers live in memory, so the API runs on exactly one Fly machine. Deploys by hand need `--ha=false`.
+- **shadcn-svelte CLI in cloud sessions:** on Node 26 it fails to fetch through the session's proxy ("invalid onError method"). Run it with Node 22 first on `PATH` (`PATH=/opt/node22/bin:$PATH pnpm --filter web ui:add …`), and it needs a terminal for its prompts.
 - **No Fly access from cloud sessions:** deploys go through CI, so there's no need to run `fly` yourself.
 - **Secrets:** never put secrets in the repo or in chat. The owner sets Fly secrets and Vercel variables.

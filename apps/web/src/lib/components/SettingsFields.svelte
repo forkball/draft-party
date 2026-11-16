@@ -2,98 +2,102 @@
   import type { RoomSettings } from "@draft/api";
   import { AUCTION_SETTINGS } from "@draft/game";
   import { AUDIENCE_OPTIONS, VISIBILITY_LABELS } from "#lib/settings.ts";
+  import NumberField from "./NumberField.svelte";
+  import { Label } from "./ui/label/index.ts";
+  import * as RadioGroup from "./ui/radio-group/index.ts";
+  import * as Select from "./ui/select/index.ts";
 
   let { settings = $bindable(), disabled = false }: { settings: RoomSettings; disabled?: boolean } =
     $props();
 
   const { budget, openTimeoutSec, bidTimeoutSec } = AUCTION_SETTINGS;
   const uid = $props.id();
+
+  type Visibility = RoomSettings["visibility"];
+  type Audience = RoomSettings["votingAudience"];
+
+  const groupTitle = "mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase";
 </script>
 
-<!-- Units sit inside the inputs, so labels stay short enough for one line at 360px. -->
-<fieldset class="settings" {disabled}>
-  <legend class="visually-hidden">Room settings</legend>
+<!-- Paired fields share a row at every width, so their labels stay short and their units sit inside the inputs.
+     A field with no partner takes the whole row. -->
+<fieldset class="flex min-w-0 flex-col gap-6" {disabled}>
+  <legend class="sr-only">Room settings</legend>
 
-  <fieldset>
-    <legend>Visibility</legend>
-    {#each Object.entries(VISIBILITY_LABELS) as [value, label] (value)}
-      <label class="choice">
-        <input type="radio" name="{uid}-visibility" {value} bind:group={settings.visibility} />
-        {label}
-      </label>
-    {/each}
+  <fieldset class="min-w-0">
+    <legend id="{uid}-visibility" class={groupTitle}>Visibility</legend>
+    <RadioGroup.Root
+      {disabled}
+      class="flex gap-6"
+      aria-labelledby="{uid}-visibility"
+      bind:value={() => settings.visibility, (v) => (settings.visibility = v as Visibility)}
+    >
+      {#each Object.entries(VISIBILITY_LABELS) as [value, label] (value)}
+        <div class="flex items-center gap-2">
+          <RadioGroup.Item {value} id="{uid}-{value}" />
+          <Label for="{uid}-{value}" class="font-normal">{label}</Label>
+        </div>
+      {/each}
+    </RadioGroup.Root>
   </fieldset>
 
-  <div class="row">
-    <label>
-      <span class="label-text">Budget per player</span>
-      <span class="with-unit prefix">
-        <span class="unit">$</span>
-        <input
-          type="number"
-          inputmode="numeric"
-          required
-          min={budget.min}
-          max={budget.max}
-          bind:value={settings.budget}
-        />
-      </span>
-    </label>
-  </div>
+  <fieldset class="flex min-w-0 flex-col gap-4">
+    <legend class={groupTitle}>Auction</legend>
+    <NumberField
+      label="Budget per player"
+      unit="$"
+      unitBefore
+      min={budget.min}
+      max={budget.max}
+      bind:value={settings.budget}
+    />
+    <div class="grid grid-cols-2 gap-3">
+      <NumberField
+        label="Opening offer"
+        unit="sec"
+        min={openTimeoutSec.min}
+        max={openTimeoutSec.max}
+        bind:value={settings.openTimeoutSec}
+      />
+      <NumberField
+        label="Bid countdown"
+        unit="sec"
+        min={bidTimeoutSec.min}
+        max={bidTimeoutSec.max}
+        bind:value={settings.bidTimeoutSec}
+      />
+    </div>
+  </fieldset>
 
-  <div class="row">
-    <label>
-      <span class="label-text">Opening offer</span>
-      <span class="with-unit">
-        <input
-          type="number"
-          inputmode="numeric"
-          required
-          min={openTimeoutSec.min}
-          max={openTimeoutSec.max}
-          bind:value={settings.openTimeoutSec}
-        />
-        <span class="unit">sec</span>
-      </span>
-    </label>
-    <label>
-      <span class="label-text">Bid countdown</span>
-      <span class="with-unit">
-        <input
-          type="number"
-          inputmode="numeric"
-          required
-          min={bidTimeoutSec.min}
-          max={bidTimeoutSec.max}
-          bind:value={settings.bidTimeoutSec}
-        />
-        <span class="unit">sec</span>
-      </span>
-    </label>
-  </div>
-
-  <div class="row">
-    <label>
-      <span class="label-text">Who can vote</span>
-      <select bind:value={settings.votingAudience}>
-        {#each Object.entries(AUDIENCE_OPTIONS) as [value, label] (value)}
-          <option {value}>{label}</option>
-        {/each}
-      </select>
-    </label>
-    <label>
-      <span class="label-text">Voting window</span>
-      <span class="with-unit">
-        <input
-          type="number"
-          inputmode="numeric"
-          required
-          min="1"
-          max="168"
-          bind:value={settings.votingWindowHours}
-        />
-        <span class="unit">hours</span>
-      </span>
-    </label>
-  </div>
+  <fieldset class="min-w-0">
+    <legend class={groupTitle}>Voting</legend>
+    <div class="grid grid-cols-2 gap-3">
+      <div class="flex min-w-0 flex-col gap-1.5">
+        <Label for="{uid}-audience" class="block truncate leading-normal">Who can vote</Label>
+        <Select.Root
+          type="single"
+          {disabled}
+          bind:value={
+            () => settings.votingAudience, (v) => (settings.votingAudience = v as Audience)
+          }
+        >
+          <Select.Trigger id="{uid}-audience" class="w-full data-[size=default]:h-10">
+            {AUDIENCE_OPTIONS[settings.votingAudience]}
+          </Select.Trigger>
+          <Select.Content>
+            {#each Object.entries(AUDIENCE_OPTIONS) as [value, label] (value)}
+              <Select.Item {value} {label} />
+            {/each}
+          </Select.Content>
+        </Select.Root>
+      </div>
+      <NumberField
+        label="Voting window"
+        unit="hours"
+        min={1}
+        max={168}
+        bind:value={settings.votingWindowHours}
+      />
+    </div>
+  </fieldset>
 </fieldset>

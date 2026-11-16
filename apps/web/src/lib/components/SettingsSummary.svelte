@@ -3,19 +3,36 @@
   import { AUDIENCE_LABELS, VISIBILITY_LABELS } from "#lib/settings.ts";
 
   let { settings }: { settings: RoomSettings } = $props();
+
+  // The same groups and titles as the owner's form.
+  const groupTitle = "mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase";
+  // A fixed label column keeps the values lined up across groups.
+  const list = "grid grid-cols-[8.5rem_1fr] gap-x-4 gap-y-1.5 [&_dt]:text-muted-foreground";
 </script>
 
-<dl class="summary">
-  <dt>Visibility</dt>
-  <dd>{VISIBILITY_LABELS[settings.visibility]}</dd>
-  <dt>Budget per player</dt>
-  <dd>${settings.budget}</dd>
-  <dt>Opening offer</dt>
-  <dd>{settings.openTimeoutSec}s</dd>
-  <dt>Bid countdown</dt>
-  <dd>{settings.bidTimeoutSec}s</dd>
-  <dt>Who can vote</dt>
-  <dd>{AUDIENCE_LABELS[settings.votingAudience]}</dd>
-  <dt>Voting window</dt>
-  <dd>{settings.votingWindowHours} hours</dd>
-</dl>
+<div class="flex flex-col gap-5 text-sm">
+  <section>
+    <h3 class={groupTitle}>Visibility</h3>
+    <p>{VISIBILITY_LABELS[settings.visibility]}</p>
+  </section>
+  <section>
+    <h3 class={groupTitle}>Auction</h3>
+    <dl class={list}>
+      <dt>Budget per player</dt>
+      <dd>${settings.budget}</dd>
+      <dt>Opening offer</dt>
+      <dd>{settings.openTimeoutSec}s</dd>
+      <dt>Bid countdown</dt>
+      <dd>{settings.bidTimeoutSec}s</dd>
+    </dl>
+  </section>
+  <section>
+    <h3 class={groupTitle}>Voting</h3>
+    <dl class={list}>
+      <dt>Who can vote</dt>
+      <dd>{AUDIENCE_LABELS[settings.votingAudience]}</dd>
+      <dt>Voting window</dt>
+      <dd>{settings.votingWindowHours} hours</dd>
+    </dl>
+  </section>
+</div>
