@@ -1,0 +1,518 @@
+import { describe, expect, test } from "vitest";
+import {
+  apply,
+  canBid,
+  isComplete,
+  LINEUP_SIZE,
+  lineupFor,
+  LOT_BREAK_MS,
+  nextDeadline,
+  splitTiers,
+  startDraft,
+  type Action,
+  type DraftOptions,
+  type DraftState,
+  type GameEvent,
+  type PoolArtist,
+  type StartRejectionReason,
+} from "./index.ts";
+
+const T0 = 1_000_000;
+const OPEN_MS = 15_000;
+const BID_MS = 10_000;
+
+const ana = { id: "ana", name: "Ana" };
+const ben = { id: "ben", name: "Ben" };
+const cal = { id: "cal", name: "Cal" };
+const dee = { id: "dee", name: "Dee" };
+
+/** `n` artists with distinct popularity, `a000` the most popular. */
+function makePool(n: number): PoolArtist[] {
+  return Array.from({ length: n }, (_, i) => ({
+    id: `a${String(i).padStart(3, "0")}`,
+    name: `Artist ${i}`,
+    popularity: n - i,
+  }));
+}
+
+function start(options: Partial<DraftOptions> = {}) {
+  const result = startDraft({
+    players: [ana, ben, cal],
+    pool: makePool(30),
+    seed: 1,
+    now: T0,
+    ...options,
+  });
+  if (!result.ok) throw new Error(`startDraft rejected: ${result.reason}`);
+  return result;
+}
+
+function must(state: DraftState, action: Action, now: number) {
+  const result = apply(state, action, now);
+  if (!result.ok) throw new Error(`${action.type} at ${now} rejected: ${result.reason}`);
+  return result;
+}
+
+const tick: Action = { type: "tick" };
+const open = (playerId: string, amount: number): Action => ({ type: "open", playerId, amount });
+const bid = (playerId: string, amount: number): Action => ({ type: "bid", playerId, amount });
+
+/** Ticks at each deadline until the draft ends: every opener times out at $0. */
+function tickToEnd(state: DraftState) {
+  const events: GameEvent[] = [];
+  for (let at = nextDeadline(state); at !== undefined; at = nextDeadline(state)) {
+    const result = must(state, tick, at);
+    state = result.state;
+    events.push(...result.events);
+  }
+  return { state, events };
+}
+
+/**
+ * Plays the current lot: `script` gets the opener and returns the actions, which
+ * arrive a second apart. Then ticks at the bid deadline, and at the end of the
+ * break so the next lot starts.
+ */
+function playLot(state: DraftState, script: (openerId: string) => Action[]) {
+  const events: GameEvent[] = [];
+  const step = (action: Action, at: number) => {
+    const result = must(state, action, at);
+    state = result.state;
+    events.push(...result.events);
+  };
+  let at = state.lot!.deadline - OPEN_MS;
+  for (const action of script(state.lot!.openerId)) step(action, (at += 1_000));
+  step(tick, nextDeadline(state)!);
+  if (state.nextLotAt !== null) step(tick, state.nextLotAt);
+  return { state, events };
+}
+
+const started = (events: GameEvent[]) =>
+  events.flatMap((e) => (e.type === "lotStarted" ? [e] : []));
+const won = (events: GameEvent[]) => events.flatMap((e) => (e.type === "lotWon" ? [e] : []));
+
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === "object") {
+    Object.values(value).forEach(deepFreeze);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+describe("startDraft", () => {
+  test("puts the first lot up in opening, from tier 1, for the first player in the order", () => {
+    const { state, events } = start({ order: ["cal", "ana", "ben"] });
+    expect(state.phase).toBe("drafting");
+    expect(state.order).toEqual(["cal", "ana", "ben"]);
+    expect(state.lot).toMatchObject({
+      tier: 1,
+      openerId: "cal",
+      phase: "opening",
+      deadline: T0 + OPEN_MS,
+    });
+    expect(state.pool[0]).not.toContain(state.lot!.artistId);
+    expect(events).toEqual([
+      {
+        type: "lotStarted",
+        artistId: state.lot!.artistId,
+        tier: 1,
+        openerId: "cal",
+        deadline: T0 + OPEN_MS,
+      },
+    ]);
+    expect(nextDeadline(state)).toBe(T0 + OPEN_MS);
+  });
+
+  test("gives everyone the default budget and an empty lineup", () => {
+    const { state } = start();
+    expect(state.players.ana).toEqual({ name: "Ana", budget: 30, lineup: [] });
+    expect(state.settings).toEqual({ openTimeoutMs: 15_000, bidTimeoutMs: 10_000 });
+  });
+
+  test("uses the settings it's given", () => {
+    const { state } = start({
+      settings: { budget: 500, openTimeoutMs: 5_000, bidTimeoutMs: 60_000 },
+    });
+    expect(state.players.ben?.budget).toBe(500);
+    expect(state.settings).toEqual({ openTimeoutMs: 5_000, bidTimeoutMs: 60_000 });
+    expect(state.lot?.deadline).toBe(T0 + 5_000);
+  });
+
+  test("the state is plain JSON", () => {
+    const { state } = start();
+    expect(copy(state)).toEqual(state);
+  });
+
+  const rejections: [string, Partial<DraftOptions>, StartRejectionReason][] = [
+    ["one player", { players: [ana] }, "invalid_players"],
+    [
+      "five players",
+      { players: [ana, ben, cal, dee, { id: "eve", name: "Eve" }] },
+      "invalid_players",
+    ],
+    [
+      "a duplicate player ID",
+      { players: [ana, ben, { id: "ana", name: "Ana 2" }] },
+      "invalid_players",
+    ],
+    ["an order missing a player", { order: ["ana", "ben"] }, "invalid_order"],
+    ["an order with an extra player", { order: ["ana", "ben", "cal", "dee"] }, "invalid_order"],
+    ["an order with a duplicate", { order: ["ana", "ana", "ben"] }, "invalid_order"],
+    ["an order with an unknown player", { order: ["ana", "ben", "zed"] }, "invalid_order"],
+    ["a budget below the minimum", { settings: { budget: 4 } }, "invalid_settings"],
+    ["a budget above the maximum", { settings: { budget: 501 } }, "invalid_settings"],
+    ["a fractional budget", { settings: { budget: 10.5 } }, "invalid_settings"],
+    ["an open timeout too short", { settings: { openTimeoutMs: 4_999 } }, "invalid_settings"],
+    ["an open timeout too long", { settings: { openTimeoutMs: 60_001 } }, "invalid_settings"],
+    ["a NaN bid timeout", { settings: { bidTimeoutMs: NaN } }, "invalid_settings"],
+    [
+      "a duplicate artist ID",
+      { pool: [...makePool(30), { id: "a000", name: "Again", popularity: 1 }] },
+      "invalid_pool",
+    ],
+    [
+      "a NaN popularity",
+      { pool: [...makePool(30), { id: "zz", name: "Odd", popularity: NaN }] },
+      "invalid_pool",
+    ],
+  ];
+
+  test.each(rejections)("rejects %s", (_, options, reason) => {
+    expect(
+      startDraft({ players: [ana, ben, cal], pool: makePool(30), seed: 1, now: T0, ...options }),
+    ).toEqual({
+      ok: false,
+      reason,
+    });
+  });
+
+  test("accepts the settings limits", () => {
+    for (const budget of [5, 500])
+      expect(start({ settings: { budget } }).state.players.ana?.budget).toBe(budget);
+    start({ settings: { openTimeoutMs: 5_000, bidTimeoutMs: 60_000 } });
+  });
+});
+
+describe("pool depth", () => {
+  test.each([
+    [2, 20],
+    [3, 30],
+    [4, 40],
+  ])("%i players: %i artists (2 × players per tier) pass, one fewer fails", (count, size) => {
+    const players = [ana, ben, cal, dee].slice(0, count);
+    const options = { players, seed: 1, now: T0 };
+    expect(startDraft({ ...options, pool: makePool(size) }).ok).toBe(true);
+    expect(startDraft({ ...options, pool: makePool(size - 1) })).toEqual({
+      ok: false,
+      reason: "pool_too_small",
+    });
+  });
+});
+
+describe("tiers", () => {
+  test("60 artists give 5 tiers of 12, most popular first", () => {
+    const pool = makePool(60);
+    const tiers = splitTiers([...pool].reverse());
+    expect(tiers.map((t) => t.length)).toEqual([12, 12, 12, 12, 12]);
+    expect(tiers.flat()).toEqual(pool.map((a) => a.id));
+  });
+
+  test("ties are broken by ID", () => {
+    const pool = ["d", "b", "e", "a", "c"].map((id) => ({ id, name: id, popularity: 50 }));
+    expect(splitTiers([{ id: "z", name: "z", popularity: 99 }, ...pool]).flat()).toEqual([
+      "z",
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+    ]);
+  });
+
+  test("uneven totals differ by at most 1 per tier, the extras in the top tiers", () => {
+    expect(splitTiers(makePool(62)).map((t) => t.length)).toEqual([13, 13, 12, 12, 12]);
+    for (let n = 40; n <= 70; n++) {
+      const sizes = splitTiers(makePool(n)).map((t) => t.length);
+      expect(sizes.reduce((a, b) => a + b)).toBe(n);
+      expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test("startDraft keeps the split, minus the first lot's artist", () => {
+    const pool = makePool(30);
+    const { state } = start({ pool });
+    expect([...state.pool[0]!, state.lot!.artistId].sort()).toEqual(splitTiers(pool)[0]);
+    expect(state.pool.slice(1)).toEqual(splitTiers(pool).slice(1));
+  });
+});
+
+describe("the README example", () => {
+  // [opener, actions, then each player's money · artists won]
+  const lots: [string, Action[], Record<string, [number, number]>][] = [
+    [
+      "ana",
+      [open("ana", 5), bid("cal", 10), bid("ben", 22)],
+      { ana: [30, 0], ben: [8, 1], cal: [30, 0] },
+    ],
+    ["ben", [open("ben", 1), bid("cal", 15)], { ana: [30, 0], ben: [8, 1], cal: [15, 1] }],
+    ["cal", [open("cal", 2), bid("ben", 8)], { ana: [30, 0], ben: [0, 2], cal: [15, 1] }],
+    [
+      "ana",
+      [open("ana", 1), bid("cal", 10), bid("ana", 11)],
+      { ana: [19, 1], ben: [0, 2], cal: [15, 1] },
+    ],
+    ["ben", [open("ben", 0)], { ana: [19, 1], ben: [0, 3], cal: [15, 1] }],
+  ];
+
+  test("budgets and lineup counts match the table after each lot", () => {
+    let { state } = start({ order: ["ana", "ben", "cal"], seed: 42 });
+    const tiers: number[] = [];
+    for (const [opener, actions, after] of lots) {
+      expect(state.lot?.openerId).toBe(opener);
+      tiers.push(state.lot!.tier);
+      state = playLot(state, () => actions).state;
+      const table = Object.fromEntries(
+        Object.entries(state.players).map(([id, p]) => [id, [p.budget, p.lineup.length]]),
+      );
+      expect(table).toEqual(after);
+    }
+    // Lot 5 is the first one after everyone has a headliner.
+    expect(tiers).toEqual([1, 1, 1, 1, 2]);
+    expect(state.lot?.openerId).toBe("cal");
+  });
+});
+
+describe("a draft driven by ticks only", () => {
+  const { state: first, events: startEvents } = start({
+    players: [ana, ben, cal, dee],
+    pool: makePool(40),
+  });
+  const { state, events } = tickToEnd(first);
+  const all = [...startEvents, ...events];
+
+  test("completes after 20 lots, with full lineups and every dollar left", () => {
+    expect(won(all)).toHaveLength(20);
+    for (const player of Object.values(state.players)) {
+      expect(player.lineup).toHaveLength(LINEUP_SIZE);
+      expect(player.budget).toBe(30);
+    }
+    expect(all.at(-1)).toEqual({ type: "draftCompleted" });
+    expect(all.filter((e) => e.type === "draftCompleted")).toHaveLength(1);
+    expect(isComplete(state)).toBe(true);
+    expect(state.phase).toBe("complete");
+    expect(nextDeadline(state)).toBeUndefined();
+  });
+
+  test("each lot starts 5 seconds after the last one was won", () => {
+    // A lot takes OPEN_MS to time out and BID_MS to award, then the break.
+    const lot = OPEN_MS + BID_MS + LOT_BREAK_MS;
+    expect(started(all).map((e) => e.deadline)).toEqual(
+      Array.from({ length: 20 }, (_, i) => T0 + i * lot + OPEN_MS),
+    );
+  });
+
+  test("every player opens once per tier, in draft order", () => {
+    expect(started(all).map((e) => e.openerId)).toEqual(Array(5).fill(first.order).flat());
+    expect(started(all).map((e) => e.tier)).toEqual([1, 2, 3, 4, 5].flatMap((t) => [t, t, t, t]));
+  });
+
+  test("one very late tick gives the same result as ticking on time", () => {
+    const late = must(first, tick, T0 + 10_000_000);
+    expect(late.state).toEqual(state);
+    expect(late.events).toEqual(events);
+  });
+
+  test("after the draft, ticks do nothing and actions are rejected", () => {
+    expect(apply(state, tick, T0 + 99_000_000)).toEqual({ ok: true, state, events: [] });
+    expect(apply(state, open("ana", 0), T0 + 99_000_000)).toEqual({
+      ok: false,
+      reason: "lot_closed",
+    });
+  });
+});
+
+describe("the break between lots", () => {
+  const { state: opening } = start({ order: ["ana", "ben", "cal"] });
+  const awardAt = T0 + 1_000 + BID_MS;
+  const { state: inBreak } = must(must(opening, open("ana", 3), T0 + 1_000).state, tick, awardAt);
+  const breakEnds = awardAt + LOT_BREAK_MS;
+
+  test("after a lot is won there's no lot, and the next one is due 5 seconds later", () => {
+    expect(inBreak.lot).toBeNull();
+    expect(inBreak.nextLotAt).toBe(breakEnds);
+    expect(nextDeadline(inBreak)).toBe(breakEnds);
+  });
+
+  test("actions during the break are rejected as lot_closed", () => {
+    for (const action of [
+      open("ben", 0),
+      bid("cal", 5),
+      { type: "setOffer", playerId: "ben", amount: 1 } as const,
+    ]) {
+      expect(apply(inBreak, action, breakEnds - 1)).toEqual({ ok: false, reason: "lot_closed" });
+    }
+    expect(canBid(inBreak, "cal", 5, breakEnds - 1)).toBe("lot_closed");
+  });
+
+  test("a tick before the break ends changes nothing", () => {
+    expect(apply(inBreak, tick, breakEnds - 1)).toEqual({ ok: true, state: inBreak, events: [] });
+  });
+
+  test("a tick at the end of the break starts the next lot", () => {
+    const { state, events } = must(inBreak, tick, breakEnds);
+    expect(state.lot).toMatchObject({
+      openerId: "ben",
+      phase: "opening",
+      deadline: breakEnds + OPEN_MS,
+    });
+    expect(state.nextLotAt).toBeNull();
+    expect(events.map((e) => e.type)).toEqual(["lotStarted"]);
+  });
+
+  test("an opening offer just after the break, before any tick, is accepted", () => {
+    const { events } = must(inBreak, open("ben", 2), breakEnds + 1);
+    expect(events.map((e) => e.type)).toEqual(["lotStarted", "opened"]);
+  });
+
+  test("canBid agrees with apply about a lot that started without a tick", () => {
+    expect(canBid(inBreak, "cal", 5, breakEnds + 1)).toBe("wrong_phase");
+    expect(apply(inBreak, bid("cal", 5), breakEnds + 1)).toEqual({
+      ok: false,
+      reason: "wrong_phase",
+    });
+  });
+
+  test("the time comes from the deadline, not the tick", () => {
+    const { state } = must(opening, tick, T0 + OPEN_MS + BID_MS + 3_000);
+    expect(state.nextLotAt).toBe(T0 + OPEN_MS + BID_MS + LOT_BREAK_MS);
+  });
+});
+
+describe("tiers and openers over a draft", () => {
+  // Ben wins every lot until his lineup is full: he bids $1 on other openers'
+  // lots and wins his own at $0. Then Ana and Cal take turns.
+  function draft() {
+    let { state, events } = start({ order: ["ana", "ben", "cal"] });
+    const all = [...events];
+    while (!isComplete(state)) {
+      const benFull = state.players.ben!.lineup.length >= LINEUP_SIZE;
+      ({ state, events } = playLot(state, (opener) =>
+        opener === "ben" || benFull ? [open(opener, 0)] : [open(opener, 0), bid("ben", 1)],
+      ));
+      all.push(...events);
+    }
+    return { state, events: all };
+  }
+  const { state, events } = draft();
+
+  test("lots stay in tier 1 until everyone has an artist, even after one player wins several", () => {
+    expect(
+      started(events)
+        .slice(0, 6)
+        .map((e) => e.tier),
+    ).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(
+      won(events)
+        .slice(0, 5)
+        .map((e) => e.playerId),
+    ).toEqual(Array(5).fill("ben"));
+  });
+
+  test("a tier that runs out moves to the next tier down, then each tier waits for everyone", () => {
+    // Tier 1 has 6 artists: after lot 6 only Cal has one, but tier 1 is empty.
+    expect(started(events).map((e) => e.tier)).toEqual([
+      1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 5,
+    ]);
+  });
+
+  test("the opener rotates one player per lot, wraps around and skips full lineups", () => {
+    expect(started(events).map((e) => e.openerId)).toEqual([
+      ...["ana", "ben", "cal", "ana", "ben"],
+      // Ben is full from here on.
+      ...["cal", "ana", "cal", "ana", "cal", "ana", "cal", "ana", "cal", "ana"],
+    ]);
+  });
+
+  test("lineupFor bills by tier, then price paid, highest first", () => {
+    expect(lineupFor(state, "ben").map((e) => e.price)).toEqual([1, 1, 1, 0, 0]);
+    const custom: DraftState = {
+      ...state,
+      players: {
+        ...state.players,
+        ana: {
+          name: "Ana",
+          budget: 0,
+          lineup: [
+            { artistId: "w", tier: 2, price: 3 },
+            { artistId: "x", tier: 1, price: 5 },
+            { artistId: "y", tier: 1, price: 9 },
+            { artistId: "z", tier: 2, price: 7 },
+          ],
+        },
+      },
+    };
+    expect(lineupFor(custom, "ana").map((e) => e.artistId)).toEqual(["y", "x", "z", "w"]);
+    expect(custom.players.ana?.lineup[0]?.artistId).toBe("w");
+    expect(lineupFor(custom, "zed")).toEqual([]);
+  });
+});
+
+describe("randomness", () => {
+  const draftWith = (seed: number) => {
+    const { state, events } = start({ seed });
+    const rest = tickToEnd(state);
+    return { state: rest.state, events: [...events, ...rest.events] };
+  };
+  const picks = (seed: number) => started(draftWith(seed).events).map((e) => e.artistId);
+
+  test("the same seed, pool and actions give the same events and final state", () => {
+    expect(draftWith(7)).toEqual(draftWith(7));
+  });
+
+  test("different seeds give different orders and picks", () => {
+    expect(picks(1)).not.toEqual(picks(2));
+    const orders = new Set(
+      Array.from({ length: 10 }, (_, seed) => start({ seed }).state.order.join()),
+    );
+    expect(orders.size).toBeGreaterThan(1);
+  });
+
+  test("the shuffled order is a permutation of the players", () => {
+    for (let seed = 0; seed < 20; seed++) {
+      expect([...start({ seed }).state.order].sort()).toEqual(["ana", "ben", "cal"]);
+    }
+  });
+
+  test("no artist is ever picked twice", () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const { state, events } = draftWith(seed);
+      const ids = won(events).map((e) => e.artistId);
+      expect(ids).toHaveLength(15);
+      expect(new Set(ids).size).toBe(15);
+      const lineups = Object.values(state.players).flatMap((p) => p.lineup.map((e) => e.artistId));
+      expect(lineups.sort()).toEqual([...ids].sort());
+      expect(state.pool.flat().some((id) => ids.includes(id))).toBe(false);
+    }
+  });
+});
+
+describe("purity", () => {
+  const { state: opening } = start({ order: ["ana", "ben", "cal"] });
+  const bidding = must(opening, open("ana", 5), T0 + 1_000).state;
+  const cases: [string, DraftState, Action, number][] = [
+    ["open", opening, open("ana", 3), T0 + 1],
+    ["bid", bidding, bid("ben", 6), T0 + 2_000],
+    ["award and start the next lot on one tick", bidding, tick, T0 + 99_000],
+    ["the whole draft on one tick", opening, tick, T0 + 10_000_000],
+    ["rejected bid", bidding, bid("ana", 6), T0 + 2_000],
+  ];
+
+  test.each(cases)("%s: same input, same result, input untouched", (_, state, action, now) => {
+    const frozen = deepFreeze(copy(state));
+    const before = copy(frozen);
+    expect(apply(frozen, action, now)).toEqual(apply(frozen, action, now));
+    expect(frozen).toEqual(before);
+  });
+});

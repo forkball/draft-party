@@ -1,4 +1,4 @@
-import type { RejectionReason } from "./reasons.ts";
+import type { RejectionReason, StartRejectionReason } from "./reasons.ts";
 
 export type PlayerId = string;
 
@@ -35,7 +35,7 @@ export interface Lot {
   deadline: number;
 }
 
-/** Plain JSON, so the server can broadcast it as-is. */
+/** One lot's auction. Plain JSON, so the server can broadcast it as-is. */
 export interface GameState {
   settings: GameSettings;
   players: Record<PlayerId, Player>;
@@ -43,17 +43,68 @@ export interface GameState {
   lot: Lot | null;
 }
 
-export type Action =
+/** An artist the draft can put up. `@draft/catalog`'s `Artist` has this shape. */
+export interface PoolArtist {
+  id: string;
+  name: string;
+  /** Bigger is more popular. Only the order matters. */
+  popularity: number;
+}
+
+export interface DraftPlayer extends Player {
+  name: string;
+}
+
+export type DraftPhase = "drafting" | "complete";
+
+/** A whole draft: the auction of the current lot, plus everything that picks the next one. */
+export interface DraftState extends GameState {
+  phase: DraftPhase;
+  players: Record<PlayerId, DraftPlayer>;
+  /** The draft order. Openers rotate through it. */
+  order: PlayerId[];
+  /** The unpicked artist IDs, by tier: `pool[0]` is tier 1, the headliners. */
+  pool: string[][];
+  /** Every artist in the draft, picked or not, so lineups can show names. */
+  artists: Record<string, PoolArtist>;
+  /** The current lot's opener, or the last one's, as an index into `order`. */
+  openerIndex: number;
+  /** When the next lot starts, during the break after a lot is won. */
+  nextLotAt: number | null;
+  /** The seeded random generator's state. The draft order and every pick come from it. */
+  rngState: number;
+}
+
+export interface DraftOptions {
+  players: { id: PlayerId; name: string }[];
+  pool: PoolArtist[];
+  /** Each one defaults to `AUCTION_SETTINGS`. */
+  settings?: { budget?: number; openTimeoutMs?: number; bidTimeoutMs?: number };
+  /** Seeds the random generator, as a 32-bit unsigned integer. */
+  seed: number;
+  now: number;
+  /** For tests and replays only: an explicit draft order that skips the shuffle. */
+  order?: PlayerId[];
+}
+
+export type Action = PlayerAction | { type: "tick" };
+
+export type PlayerAction =
   | { type: "setOffer"; playerId: PlayerId; amount: number }
   | { type: "open"; playerId: PlayerId; amount: number }
-  | { type: "bid"; playerId: PlayerId; amount: number }
-  | { type: "tick" };
+  | { type: "bid"; playerId: PlayerId; amount: number };
 
 export type GameEvent =
   | { type: "offerChanged"; playerId: PlayerId; amount: number }
   | { type: "opened"; playerId: PlayerId; amount: number; deadline: number }
   | { type: "bidAccepted"; playerId: PlayerId; amount: number; deadline: number }
-  | { type: "lotWon"; playerId: PlayerId; artistId: string; price: number };
+  | { type: "lotWon"; playerId: PlayerId; artistId: string; price: number }
+  | { type: "lotStarted"; artistId: string; tier: number; openerId: PlayerId; deadline: number }
+  | { type: "draftCompleted" };
 
-export type ApplyResult =
-  { ok: true; state: GameState; events: GameEvent[] } | { ok: false; reason: RejectionReason };
+export type ApplyResult<S extends GameState = DraftState> =
+  { ok: true; state: S; events: GameEvent[] } | { ok: false; reason: RejectionReason };
+
+export type StartResult =
+  | { ok: true; state: DraftState; events: GameEvent[] }
+  | { ok: false; reason: StartRejectionReason };

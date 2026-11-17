@@ -1,10 +1,8 @@
 import { describe, expect, test } from "vitest";
+// The single-lot auction on its own. `draft.test.ts` covers whole drafts.
+import { apply, canBid, nextDeadline, startLot } from "./auction.ts";
 import {
-  apply,
-  canBid,
   LINEUP_SIZE,
-  nextDeadline,
-  startLot,
   type Action,
   type GameEvent,
   type GameState,

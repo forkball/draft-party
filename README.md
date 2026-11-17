@@ -39,6 +39,7 @@ Each round:
 4. Then bidding is **live and open**: any player can bid at any time, as long as their bid is higher than the current high bid.
 5. Every new bid **resets the countdown** (default 10 seconds).
 6. When the countdown reaches zero, the highest bidder wins the artist, and the price comes out of their budget. If nobody beats the opening offer, the auction opener wins the artist at that price.
+7. After a **5-second break**, the next artist comes up.
 
 Bidding rules:
 
@@ -156,7 +157,7 @@ Code reads the catalog through the `CatalogSource` interface in `@draft/catalog`
 When a draft starts:
 
 1. Sort the catalog by popularity, breaking ties by `id` so tier boundaries are always the same.
-2. Split it by percentile into the 5 tiers. The top slice becomes headliners, the next slice sub-headliners, and so on.
+2. Split it by percentile into the 5 tiers. The top slice becomes headliners, the next slice sub-headliners, and so on. When the total doesn't divide by 5, the slices differ by at most one artist, and the top tiers get the extras.
 
 ### Planned
 
@@ -407,11 +408,15 @@ Codes are case-insensitive in URLs. Joins and leaves lock the room's row, so two
 
 ### Game rules
 
-Every game rule lives in `packages/game` (`@draft/game`), so the server and the browser agree on them exactly: the server enforces them, and the web app uses them to show which bids are valid. Apps don't hard-code rules. For now the auction covers one lot; whole drafts come next.
+Every game rule lives in `packages/game` (`@draft/game`), so the server and the browser agree on them exactly: the server enforces them, and the web app uses them to show which bids are valid. Apps don't hard-code rules.
 
-The fixed numbers are in `src/rules.ts`: room size, lineup size, and the limits and defaults for the budget and the two countdowns. `@draft/api` builds its room settings schema from them.
+The fixed numbers are in `src/rules.ts`: room size, lineup size, tier count, pool depth, the break between lots, and the limits and defaults for the budget and the two countdowns. `@draft/api` builds its room settings schema from them.
 
-The auction goes through `apply(state, action, now)`, which returns `{ ok: true, state, events }` or `{ ok: false, reason }`. It's a plain function call: no I/O, and it never mutates `state`. It doesn't read the clock either, so the time comes in as `now` (epoch ms). Money is integer dollars.
+A draft starts with `startDraft({ players, pool, settings, seed, now, order? })`. It splits the pool into tiers, shuffles the draft order and puts the first lot up, and returns `{ ok: true, state, events }` or `{ ok: false, reason }`. It checks all of its input, even though `@draft/api` validates it too: 2–4 players with unique IDs, settings within their limits, a pool with unique IDs and enough artists in every tier. `pool` is `{ id, name, popularity }[]`, the same shape as the catalog's `Artist`, but `@draft/game` doesn't depend on `@draft/catalog`. `order` sets the draft order instead of shuffling it, for tests and replays only.
+
+**Randomness is seeded.** The draft order and every artist pick come from a small seeded generator (`src/random.ts`) whose state is stored in the draft state, never from `Math.random`. The same seed and the same actions give the same draft, so a draft can be replayed from its event log.
+
+After that, the draft goes through `apply(state, action, now)`, which returns `{ ok: true, state, events }` or `{ ok: false, reason }`. It's a plain function call: no I/O, and it never mutates `state`. It doesn't read the clock either, so the time comes in as `now` (epoch ms). Money is integer dollars.
 
 | Action                          | What it does                                                       |
 | ------------------------------- | ------------------------------------------------------------------ |
@@ -420,11 +425,13 @@ The auction goes through `apply(state, action, now)`, which returns `{ ok: true,
 | `bid { playerId, amount }`      | A bid. It must beat the high bid by $1 and fit the bidder's budget |
 | `tick`                          | Tells the rules what time it is, so a countdown that ran out ends  |
 
-Players send offers and bids. Only the server sends `tick`: it sets a timer for `nextDeadline(state)` and calls `apply` with a `tick` when it fires. When the open countdown runs out, the offer field is submitted. When the bid countdown runs out, the high bidder wins.
+Players send offers and bids. Only the server sends `tick`: it sets a timer for `nextDeadline(state)` and calls `apply` with a `tick` when it fires. When the open countdown runs out, the offer field is submitted. When the bid countdown runs out, the high bidder wins. The next lot starts 5 seconds after that, so `nextDeadline` is the end of the break until then, and `undefined` once the draft is complete. Actions during the break are rejected with `lot_closed`.
 
-Every call checks the time first, so a bid after the deadline is rejected with `lot_closed` even if the timer hasn't fired yet. A rejection returns no state, so the lot is still awarded by the server's `tick`. A countdown ends at its deadline, not at `now`, so a late timer gives the same result.
+Every call checks the time first, so a bid after the deadline is rejected with `lot_closed` even if the timer hasn't fired yet. A rejection returns no state, so the lot is still awarded by the server's `tick`. A countdown ends at its deadline, not at `now`, and the break is counted from the moment the lot was won, so a late timer gives the same result.
 
-The events (`offerChanged`, `opened`, `bidAccepted`, `lotWon`) are what the server broadcasts. `canBid(state, playerId, amount, now)` returns `"ok"` or the reason `apply` would reject the bid, for the web app's bid button. The reasons are in `src/reasons.ts`.
+The events (`lotStarted`, `offerChanged`, `opened`, `bidAccepted`, `lotWon`, `draftCompleted`) are what the server broadcasts. `canBid(state, playerId, amount, now)` returns `"ok"` or the reason `apply` would reject the bid, for the web app's bid button. `lineupFor(state, playerId)` returns a lineup as it's billed, by tier and then by price paid, and `isComplete(state)` says whether the draft is over. The reasons for both `apply` and `startDraft` are in `src/reasons.ts`.
+
+The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the draft on it: picking each lot's tier and artist, rotating the opener, the break between lots, and completion.
 
 The package can't use Node or DOM APIs. Its `tsconfig.json` has no Node types and no DOM lib, and ESLint blocks Node imports. Tests have their own `tsconfig.test.json`, because Vitest's types bring in Node's.
 
