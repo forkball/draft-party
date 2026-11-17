@@ -4,20 +4,18 @@
   import ErrorAlert from "./ErrorAlert.svelte";
   import RoomList from "./RoomList.svelte";
 
-  let { title, empty, load }: { title: string; empty: string; load: () => Promise<RoomSummary[]> } =
-    $props();
-
-  // Started once: the home page is prerendered, so the list can only load in the browser.
-  const rooms = $derived(load());
+  let {
+    title,
+    empty,
+    result,
+  }: { title: string; empty: string; result: PromiseSettledResult<RoomSummary[]> } = $props();
 </script>
 
 <section class="flex flex-col gap-2">
   <h2 class="text-lg font-semibold">{title}</h2>
-  {#await rooms}
-    <p class="text-sm text-muted-foreground">Loading…</p>
-  {:then list}
-    <RoomList rooms={list} {empty} />
-  {:catch error}
-    <ErrorAlert message={errorMessage(error)} />
-  {/await}
+  {#if result.status === "fulfilled"}
+    <RoomList rooms={result.value} {empty} />
+  {:else}
+    <ErrorAlert message={errorMessage(result.reason)} />
+  {/if}
 </section>

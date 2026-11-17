@@ -6,7 +6,7 @@
   import { rooms } from "#lib/api.ts";
   import CreateRoomForm from "#lib/components/CreateRoomForm.svelte";
   import JoinByCodeForm from "#lib/components/JoinByCodeForm.svelte";
-  import RoomsSection from "#lib/components/RoomsSection.svelte";
+  import HomeRooms from "#lib/components/HomeRooms.svelte";
   import { buttonVariants } from "#lib/components/ui/button/index.ts";
   import * as Dialog from "#lib/components/ui/dialog/index.ts";
 
@@ -62,14 +62,5 @@
 
 <!-- Prerendered without the lists: they belong to this browser's guest, so they load here. -->
 {#if browser}
-  <RoomsSection
-    title="Your rooms"
-    empty="You haven't joined any rooms yet."
-    load={() => rooms().mine()}
-  />
-  <RoomsSection
-    title="Open lobbies"
-    empty="No public rooms are waiting for players right now."
-    load={() => rooms().lobbies()}
-  />
+  <HomeRooms loadMine={() => rooms().mine()} loadLobbies={() => rooms().lobbies()} />
 {/if}
