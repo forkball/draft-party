@@ -6,6 +6,8 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+const browserSafe = "@draft/api and @draft/game run in the browser, so they can't use Node APIs.";
+
 export default defineConfig(
   globalIgnores([
     "**/dist/",
@@ -69,20 +71,17 @@ export default defineConfig(
     },
   },
   {
-    // The game rules run in the browser and on the server, so they can't use
+    // These packages run in the browser and on the server, so they can't use
     // Node or DOM APIs. Their tsconfig has no Node types or DOM lib, which also
     // catches globals; this names the problem for imports.
-    files: ["packages/game/src/**"],
+    files: ["packages/api/src/**", "packages/game/src/**"],
     ignores: ["**/*.test.ts"],
     rules: {
       "no-restricted-imports": [
         "error",
         {
-          paths: builtinModules.map((name) => ({
-            name,
-            message: "@draft/game can't use Node APIs.",
-          })),
-          patterns: [{ group: ["node:*"], message: "@draft/game can't use Node APIs." }],
+          paths: builtinModules.map((name) => ({ name, message: browserSafe })),
+          patterns: [{ group: ["node:*"], message: browserSafe }],
         },
       ],
     },

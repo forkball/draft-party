@@ -304,6 +304,8 @@ Apps may import packages, and packages may import each other. Packages never imp
 - a `vitest.config.ts` using `defineProject`, if it has tests
 - to be added to apps as a **dev dependency** (`"@draft/<name>": "workspace:*"`). The app's build bundles it, so it shouldn't be installed in the production image.
 
+**`@draft/api` and `@draft/game` run in the browser and on the server**, so their source can't use Node or DOM APIs. Their `tsconfig.json` covers only `src`, without the tests, and has no Node types (`"types": []`) and no DOM lib, so `process`, `Buffer` or `document` fail the typecheck. ESLint blocks Node imports in their `src`. The tests and `vitest.config.ts` have their own `tsconfig.test.json`, because Vitest's types bring in Node's, and types are global to a TypeScript program. The `typecheck` script runs both. `@draft/catalog` is server-only and keeps Node types.
+
 **Inside `apps/server/src`**, the API is split by whether code knows about HTTP:
 
 | Path                                   | What it holds                                                                                                        |
@@ -425,8 +427,6 @@ Players send offers and bids. Only the server sends `tick`: it sets a timer for 
 Every call checks the time first, so a bid after the deadline is rejected with `lot_closed` even if the timer hasn't fired yet. A rejection returns no state, so the lot is still awarded by the server's `tick`. A countdown ends at its deadline, not at `now`, so a late timer gives the same result.
 
 The events (`offerChanged`, `opened`, `bidAccepted`, `lotWon`) are what the server broadcasts. `canBid(state, playerId, amount, now)` returns `"ok"` or the reason `apply` would reject the bid, for the web app's bid button. The reasons are in `src/reasons.ts`.
-
-The package can't use Node or DOM APIs. Its `tsconfig.json` has no Node types and no DOM lib, and ESLint blocks Node imports. Tests have their own `tsconfig.test.json`, because Vitest's types bring in Node's.
 
 ### Web app
 
