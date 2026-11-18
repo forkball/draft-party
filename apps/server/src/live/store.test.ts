@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { RoomSettingsPatch } from "@draft/api";
 import { apply } from "@draft/game";
 import { expect, test } from "vitest";
 import { RoomEvents } from "../rooms/events.ts";
@@ -12,7 +13,7 @@ const NOW = 1_800_000_000_000;
 describeWithDatabase("createDraftStore", () => {
   const db = useTestDatabase();
 
-  async function started() {
+  async function started(settings: RoomSettingsPatch = {}) {
     const rooms = createRoomService({
       db: db.pool,
       events: new RoomEvents(),
@@ -20,7 +21,7 @@ describeWithDatabase("createDraftStore", () => {
       clock: () => NOW,
     });
     const [ana, ben] = [randomUUID(), randomUUID()];
-    const created = await rooms.createRoom(ana, "Ana");
+    const created = await rooms.createRoom(ana, "Ana", settings);
     if (!created.ok) throw new Error(created.error);
     const { code } = created.value;
     await rooms.joinRoom(code, ben, "Ben");
@@ -57,5 +58,30 @@ describeWithDatabase("createDraftStore", () => {
     await expect(store.save({ ...change, version: FIRST_DRAFT_VERSION + 1 })).rejects.toThrow(
       StaleVersionError,
     );
+  });
+
+  test("completing the draft moves the room to voting and opens the voting window", async () => {
+    const { roomId, state } = await started({ votingWindowHours: 6 });
+    const store = createDraftStore(db.pool);
+    // The store trusts the events it's given, so a lone draftCompleted is enough.
+    await store.save({
+      roomId,
+      version: FIRST_DRAFT_VERSION + 1,
+      action: { type: "tick" },
+      now: NOW,
+      state,
+      events: [{ type: "draftCompleted" }],
+    });
+
+    const { rows } = await db.pool.query(
+      "select status, draft_completed_at, voting_closes_at, voting_closed_at from rooms where id = $1",
+      [roomId],
+    );
+    expect(rows[0]).toEqual({
+      status: "voting",
+      draft_completed_at: new Date(NOW),
+      voting_closes_at: new Date(NOW + 6 * 3_600_000),
+      voting_closed_at: null,
+    });
   });
 });

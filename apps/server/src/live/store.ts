@@ -1,3 +1,4 @@
+import { DEFAULT_ROOM_SETTINGS } from "@draft/api";
 import type { Action, DraftState, GameEvent, LineupEntry, PlayerId } from "@draft/game";
 import type { Pool } from "../db/pool.ts";
 import {
@@ -62,7 +63,8 @@ export function picksOf({ state, events }: Pick<DraftChange, "state" | "events">
 /**
  * Saves changes to Postgres, in one transaction each: the new state (checked
  * against the version it was made from), the event log entry, the lineup picks,
- * and, when the draft completes, the room's move to voting.
+ * and, when the draft completes, the room's move to voting, which opens the
+ * voting window.
  */
 export function createDraftStore(db: Pool): DraftStore {
   return {
@@ -96,7 +98,14 @@ export function createDraftStore(db: Pool): DraftStore {
           );
         }
         if (events.some((event) => event.type === "draftCompleted")) {
-          await markRoomVoting.run({ id: room_id, draft_completed_at: new Date(now) }, client);
+          await markRoomVoting.run(
+            {
+              id: room_id,
+              draft_completed_at: new Date(now),
+              default_window_hours: DEFAULT_ROOM_SETTINGS.votingWindowHours,
+            },
+            client,
+          );
         }
       });
     },

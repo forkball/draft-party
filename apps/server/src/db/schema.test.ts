@@ -5,7 +5,7 @@ import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
 describeWithDatabase("schema", () => {
   const db = useTestDatabase();
 
-  // One room with two players, two artists, an event and a pick, created once.
+  // One room with two players, two artists, an event, a pick and a ballot, created once.
   const roomId = randomUUID();
   const ana = randomUUID();
   const ben = randomUUID();
@@ -34,6 +34,11 @@ describeWithDatabase("schema", () => {
       `insert into lineup_picks (room_id, player_id, artist_id, tier, price, lot_number)
        values ($1, $2, 'radiohead', 1, 22, 1)`,
       [roomId, ana],
+    );
+    await sql(
+      `insert into ballots (room_id, voter_player_id, voter_kind, ranking)
+       values ($1, $2, 'player', $3)`,
+      [roomId, ana, JSON.stringify([ben])],
     );
   });
 
@@ -103,6 +108,27 @@ describeWithDatabase("schema", () => {
       values: () => [randomUUID(), randomUUID()],
       error: /room_players_room_id_fkey/,
     },
+    {
+      name: "a second ballot from the same voter",
+      text: `insert into ballots (room_id, voter_player_id, voter_kind, ranking)
+             values ($1, $2, 'player', '[]')`,
+      values: () => [roomId, ana],
+      error: /ballots_pkey/,
+    },
+    {
+      name: "an unknown voter kind",
+      text: `insert into ballots (room_id, voter_player_id, voter_kind, ranking)
+             values ($1, $2, 'judge', '[]')`,
+      values: () => [roomId, randomUUID()],
+      error: /ballots_voter_kind_check/,
+    },
+    {
+      name: "a ranking that isn't a list",
+      text: `insert into ballots (room_id, voter_player_id, voter_kind, ranking)
+             values ($1, $2, 'crowd', '{}')`,
+      values: () => [roomId, randomUUID()],
+      error: /ballots_ranking_check/,
+    },
   ])("rejects $name", async ({ text, values, error }) => {
     await expect(sql(text, values())).rejects.toThrow(error);
   });
@@ -125,12 +151,13 @@ describeWithDatabase("schema", () => {
            (select count(*) from room_artists where room_id = $1) +
            (select count(*) from room_state where room_id = $1) +
            (select count(*) from room_events where room_id = $1) +
-           (select count(*) from lineup_picks where room_id = $1) as rows`,
+           (select count(*) from lineup_picks where room_id = $1) +
+           (select count(*) from ballots where room_id = $1) as rows`,
         [roomId],
       );
       return rows[0].rows as number;
     };
-    expect(await count()).toBe(7);
+    expect(await count()).toBe(8);
 
     await sql("delete from rooms where id = $1", [roomId]);
     expect(await count()).toBe(0);

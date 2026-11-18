@@ -12,6 +12,12 @@ export const ERROR_STATUS = {
   too_many_players: 409,
   name_taken: 409,
   owner_cannot_leave: 409,
+  own_lineup: 400,
+  incomplete_ranking: 400,
+  not_eligible: 403,
+  voting_not_open: 409,
+  already_voted: 409,
+  voting_closed: 409,
   rate_limited: 429,
   internal_error: 500,
 } as const;

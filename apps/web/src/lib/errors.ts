@@ -21,6 +21,12 @@ const MESSAGES: Record<ErrorCode, string> = {
   too_many_players: "More players have already joined than that. Pick a bigger number.",
   name_taken: "Someone in this room already has that name. Pick another one.",
   owner_cannot_leave: "As the room owner, you can't leave the room.",
+  own_lineup: "You can't vote for your own lineup.",
+  incomplete_ranking: "Rank every lineup on the ballot, each once.",
+  not_eligible: "Only the players in this room can vote.",
+  voting_not_open: "Voting opens when the draft ends.",
+  already_voted: "You've already voted, and ballots are final.",
+  voting_closed: "Voting has closed.",
   rate_limited: "Too many tries. Wait a minute and try again.",
   internal_error: "Something went wrong on our side. Try again in a moment.",
 };

@@ -8,6 +8,7 @@ import { createDraftStore, type DraftStore } from "./live/store.ts";
 import { createOriginCheck } from "./origins.ts";
 import { RoomEvents } from "./rooms/events.ts";
 import { createRoomService, type RoomService } from "./rooms/service.ts";
+import { createVotingService, type VotingService } from "./voting/service.ts";
 
 /**
  * Everything the API is made of, independent of how it's reached. The HTTP app
@@ -27,7 +28,9 @@ export interface Services {
   /** The artists drafts start from. */
   catalog: CatalogSource;
   rooms: RoomService;
-  /** `roomChanged` after joins, leaves and settings changes. */
+  /** Ballots, tallies and the owner's voting controls, once a draft has finished. */
+  voting: VotingService;
+  /** `roomChanged` after joins, leaves, settings changes and voting changes. */
   roomEvents: RoomEvents;
   /** The drafts running on this machine, by room code. */
   liveRooms: LiveRooms;
@@ -64,6 +67,7 @@ export function createServices(
     isAllowedOrigin: createOriginCheck(config),
     catalog,
     rooms: createRoomService({ db, events: roomEvents, catalog, clock }),
+    voting: createVotingService({ db, events: roomEvents, clock }),
     roomEvents,
     liveRooms: new Map(),
     draftStore: createDraftStore(db),

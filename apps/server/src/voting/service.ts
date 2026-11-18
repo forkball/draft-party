@@ -1,0 +1,303 @@
+import type {
+  Ballot,
+  BallotResponse,
+  RoomSettings,
+  UpdateVotingRequest,
+  VotesResponse,
+  VotingView,
+} from "@draft/api";
+import {
+  ballotCandidates,
+  ballotFormat,
+  checkBallot,
+  tallyVotes,
+  type VoterKind,
+} from "@draft/game";
+import type { PoolClient } from "pg";
+import type { Pool } from "../db/pool.ts";
+import { findRoomByCode, lockRoomByCode } from "../db/queries/rooms.queries.ts";
+import {
+  type Json,
+  closeVoting,
+  countBallots,
+  findBallot,
+  insertBallot,
+  listBallots,
+  listLineups,
+  updateVoting,
+} from "../db/queries/votes.queries.ts";
+import { withTransaction } from "../db/transaction.ts";
+import type { RoomEvents } from "../rooms/events.ts";
+import { readSettings, type Result } from "../rooms/service.ts";
+import type { VotingError } from "./errors.ts";
+import { isVotingClosed, type VotingWindow } from "./window.ts";
+
+const HOUR_MS = 3_600_000;
+
+const ok = <T>(value: T): Result<T, never> => ({ ok: true, value });
+const fail = <E extends string>(error: E): Result<never, E> => ({ ok: false, error });
+
+interface RoomRow extends VotingWindow {
+  id: string;
+  owner_player_id: string;
+  settings: unknown;
+  draft_completed_at: Date | null;
+}
+
+/** A room whose draft has finished, so it has lineups and a voting window. */
+interface VotingRoom {
+  row: RoomRow;
+  settings: RoomSettings;
+  draftCompletedAt: Date;
+  closesAt: Date;
+}
+
+interface Lineup {
+  playerId: string;
+  displayName: string;
+  spent: number;
+}
+
+export interface VotingServiceOptions {
+  db: Pool;
+  events: RoomEvents;
+  /** Epoch milliseconds. */
+  clock: () => number;
+}
+
+/**
+ * The voting rules around `@draft/game`'s ballot checks and tally: who may vote,
+ * storing ballots, who sees the tallies when, and the owner's controls. Like the
+ * room service, each method returns a Result for a broken rule and throws for
+ * unexpected failures.
+ */
+export function createVotingService({ db, events, clock }: VotingServiceOptions) {
+  /** The room's vote, or `voting_not_open` while it's still in the lobby or drafting. */
+  function votingRoom(row: RoomRow): Result<VotingRoom, "voting_not_open"> {
+    if (row.status !== "voting" && row.status !== "closed") return fail("voting_not_open");
+    // Both are set when the draft completes.
+    if (!row.draft_completed_at || !row.voting_closes_at) {
+      throw new Error(`room ${row.id} is ${row.status} without its draft's end or voting window`);
+    }
+    return ok({
+      row,
+      settings: readSettings(row.settings),
+      draftCompletedAt: row.draft_completed_at,
+      closesAt: row.voting_closes_at,
+    });
+  }
+
+  function isClosed(room: VotingRoom, now: number) {
+    return isVotingClosed({ ...room.row, voting_closes_at: room.closesAt }, now);
+  }
+
+  function votingView(room: VotingRoom, lineups: Lineup[], now: number): VotingView {
+    return {
+      format: ballotFormat(lineups.length),
+      audience: room.settings.votingAudience,
+      windowHours: room.settings.votingWindowHours,
+      closesAt: room.closesAt.toISOString(),
+      closed: isClosed(room, now),
+    };
+  }
+
+  async function lineupsOf(client: Pool | PoolClient, roomId: string): Promise<Lineup[]> {
+    const rows = await listLineups.run({ room_id: roomId }, client);
+    return rows.map((row) => ({
+      playerId: row.player_id,
+      displayName: row.display_name,
+      spent: row.spent,
+    }));
+  }
+
+  /** How `playerId` votes in this room, or `null` if they can't. */
+  function voterKindOf(
+    room: VotingRoom,
+    lineups: Lineup[],
+    playerId: string | null,
+  ): VoterKind | null {
+    if (playerId !== null && lineups.some((lineup) => lineup.playerId === playerId))
+      return "player";
+    return room.settings.votingAudience === "players" ? null : "crowd";
+  }
+
+  async function ballotOf(client: Pool | PoolClient, roomId: string, playerId: string | null) {
+    if (playerId === null) return null;
+    const [row] = await findBallot.run({ room_id: roomId, voter_player_id: playerId }, client);
+    return row ? toBallot(row) : null;
+  }
+
+  /** Runs `fn` with the room's row locked, so ballots, changes and closing happen one at a time. */
+  async function withVotingRoom<T>(
+    code: string,
+    fn: (client: PoolClient, room: VotingRoom, now: number) => Promise<Result<T, VotingError>>,
+  ): Promise<Result<T, VotingError>> {
+    return withTransaction(db, async (client) => {
+      const [row] = await lockRoomByCode.run({ code }, client);
+      if (!row) return fail("room_not_found");
+      const room = votingRoom(row);
+      if (!room.ok) return room;
+      return fn(client, room.value, clock());
+    });
+  }
+
+  /** The owner's changes, while voting is open. */
+  async function ownerChange(
+    code: string,
+    playerId: string,
+    change: (client: PoolClient, room: VotingRoom, now: number) => Promise<VotingRoom>,
+  ): Promise<Result<VotingView, VotingError>> {
+    const result = await withVotingRoom(code, async (client, room, now) => {
+      if (room.row.owner_player_id !== playerId) return fail("not_owner");
+      if (isClosed(room, now)) return fail("voting_closed");
+      const changed = await change(client, room, now);
+      return ok(votingView(changed, await lineupsOf(client, room.row.id), now));
+    });
+    // The room's settings or status changed: the room server pushes it to players.
+    if (result.ok) events.emit("roomChanged", code);
+    return result;
+  }
+
+  return {
+    /** The ballot: the format, the lineups, and how the viewer (if any) votes or voted. */
+    async getBallot(
+      code: string,
+      viewerId: string | null,
+    ): Promise<Result<BallotResponse, VotingError>> {
+      const [row] = await findRoomByCode.run({ code }, db);
+      if (!row) return fail("room_not_found");
+      const room = votingRoom(row);
+      if (!room.ok) return room;
+      const lineups = await lineupsOf(db, row.id);
+      const voterKind = voterKindOf(room.value, lineups, viewerId);
+      const ids = lineups.map((lineup) => lineup.playerId);
+      return ok({
+        voting: votingView(room.value, lineups, clock()),
+        lineups: lineups.map(({ playerId, displayName }) => ({ playerId, displayName })),
+        you: {
+          voterKind,
+          candidates: voterKind
+            ? ballotCandidates(ids, voterKind === "player" ? viewerId : null)
+            : [],
+          ballot: await ballotOf(db, row.id, viewerId),
+        },
+      });
+    },
+
+    /**
+     * Casts `voterId`'s ballot: player IDs, best first. Ballots are final, so a
+     * second one fails with `already_voted` and leaves the first as it was.
+     */
+    async submitBallot(
+      code: string,
+      voterId: string,
+      ranking: string[],
+    ): Promise<Result<Ballot, VotingError>> {
+      return withVotingRoom(code, async (client, room, now) => {
+        if (isClosed(room, now)) return fail("voting_closed");
+        const lineups = await lineupsOf(client, room.row.id);
+        const voterKind = voterKindOf(room, lineups, voterId);
+        if (!voterKind) return fail("not_eligible");
+        if (await ballotOf(client, room.row.id, voterId)) return fail("already_voted");
+
+        const ids = lineups.map((lineup) => lineup.playerId);
+        const check = checkBallot(ids, voterKind === "player" ? voterId : null, ranking);
+        if (check !== "ok") return fail(check);
+
+        const [inserted] = await insertBallot.run(
+          {
+            room_id: room.row.id,
+            voter_player_id: voterId,
+            voter_kind: voterKind,
+            // pg sends a JS array as a Postgres array, not as JSON.
+            ranking: JSON.stringify(ranking),
+            created_at: new Date(now),
+          },
+          client,
+        );
+        // The room's row is locked, so this only happens if that lock is ever dropped.
+        if (!inserted) return fail("already_voted");
+        return ok(toBallot(inserted));
+      });
+    },
+
+    /**
+     * The ballot counts, and the tallies for whoever may see them: while voting
+     * is open, players who've voted; once it closes, everyone.
+     */
+    async getVotes(
+      code: string,
+      viewerId: string | null,
+    ): Promise<Result<VotesResponse, VotingError>> {
+      const [row] = await findRoomByCode.run({ code }, db);
+      if (!row) return fail("room_not_found");
+      const room = votingRoom(row);
+      if (!room.ok) return room;
+      const final = isClosed(room.value, clock());
+      const [counts] = await countBallots.run({ room_id: row.id }, db);
+      const ballots = { players: counts!.players, crowd: counts!.crowd };
+
+      let visible = final;
+      if (!visible && viewerId !== null) {
+        const ballot = await findBallot.run({ room_id: row.id, voter_player_id: viewerId }, db);
+        visible = ballot[0]?.voter_kind === "player";
+      }
+      if (!visible) return ok({ final, ballots, tallies: null });
+
+      const lineups = await lineupsOf(db, row.id);
+      const rows = await listBallots.run({ room_id: row.id }, db);
+      const tally = tallyVotes(
+        lineups,
+        rows.map((ballot) => ({
+          voterKind: ballot.voter_kind as VoterKind,
+          ranking: ballot.ranking as string[],
+        })),
+      );
+      // Only the players' pick, unless the crowd could vote or ever did.
+      const withCrowd = room.value.settings.votingAudience !== "players" || ballots.crowd > 0;
+      return ok({
+        final,
+        ballots,
+        tallies: { players: tally.players, crowd: withCrowd ? tally.crowd : null },
+      });
+    },
+
+    /**
+     * Changes who can vote, or the window. Owner only, while voting is open. The
+     * window counts from the end of the draft, so a shorter one can end voting at once.
+     */
+    async updateVoting(
+      code: string,
+      playerId: string,
+      patch: UpdateVotingRequest,
+    ): Promise<Result<VotingView, VotingError>> {
+      return ownerChange(code, playerId, async (client, room) => {
+        const settings: RoomSettings = {
+          ...room.settings,
+          ...(patch.audience !== undefined && { votingAudience: patch.audience }),
+          ...(patch.windowHours !== undefined && { votingWindowHours: patch.windowHours }),
+        };
+        const closesAt = new Date(
+          room.draftCompletedAt.getTime() + settings.votingWindowHours * HOUR_MS,
+        );
+        await updateVoting.run({ id: room.row.id, settings, voting_closes_at: closesAt }, client);
+        return { ...room, settings, closesAt };
+      });
+    },
+
+    /** Ends voting now. Owner only, while voting is open. */
+    async closeVoting(code: string, playerId: string): Promise<Result<VotingView, VotingError>> {
+      return ownerChange(code, playerId, async (client, room, now) => {
+        const closedAt = new Date(now);
+        await closeVoting.run({ id: room.row.id, voting_closed_at: closedAt }, client);
+        return { ...room, row: { ...room.row, status: "closed", voting_closed_at: closedAt } };
+      });
+    },
+  };
+}
+
+function toBallot(row: { ranking: Json; created_at: Date }): Ballot {
+  return { ranking: row.ranking as string[], createdAt: row.created_at.toISOString() };
+}
+
+export type VotingService = ReturnType<typeof createVotingService>;
