@@ -99,10 +99,6 @@
         </Button>
       {/if}
     </div>
-    <p class="-mt-1 text-xs text-muted-foreground">
-      {#if canPass}Pass sits out this bid: you can bid again once someone else does.{/if}
-      {#if canFold}Fold sits out the rest of this artist.{/if}
-    </p>
   {/if}
 
   <form class="flex items-end gap-2" onsubmit={submitCustom}>
