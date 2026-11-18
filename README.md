@@ -12,7 +12,7 @@ Every player starts with the same budget. Each round, the game puts a new artist
 
 ### 1. Create a room
 
-One player creates a room and becomes the **room owner**. They share a link or code, and friends join the lobby. A room holds **2–4 players**, and the room owner picks the limit. The lobby **locks when the draft starts**, so nobody can join partway through. Until then, the room owner can **delete the room**: everyone in the lobby is sent out and the code stops working.
+One player creates a room and becomes the **room owner**. A player owns **one open room at a time** (in the lobby or drafting), so to create another they delete it or finish its draft. Joining other people's rooms doesn't count. They share a link or code, and friends join the lobby. A room holds **2–4 players**, and the room owner picks the limit. The lobby **locks when the draft starts**, so nobody can join partway through. Until then, the room owner can **delete the room**: everyone in the lobby is sent out and the code stops working.
 
 The home page lists **your rooms** (ones you created or joined on this device) and **open lobbies** (public rooms still waiting for players).
 
@@ -406,6 +406,7 @@ Everything before the draft starts is plain HTTP. The request schemas, response 
 | `room_not_found`     | 404    | No room has that code                                             |
 | `room_locked`        | 409    | The draft has started, so the lobby is closed                     |
 | `room_full`          | 409    | The room already has as many players as its limit allows          |
+| `already_own_room`   | 409    | Creating a room while you own one in the lobby or drafting        |
 | `too_many_players`   | 409    | The owner set the player limit below how many have joined         |
 | `name_taken`         | 409    | Someone in the room has that name, ignoring case                  |
 | `owner_cannot_leave` | 409    | The owner tried to leave                                          |
