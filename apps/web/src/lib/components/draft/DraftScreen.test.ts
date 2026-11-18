@@ -14,7 +14,13 @@ function renderScenario(name: ScenarioName) {
   const { state, now, before, events } = build();
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval", "setTimeout"] });
   vi.setSystemTime(now);
-  const actions = { setOffer: vi.fn(), open: vi.fn(), bid: vi.fn() };
+  const actions = {
+    setOffer: vi.fn(),
+    open: vi.fn(),
+    bid: vi.fn(),
+    pass: vi.fn(),
+    fold: vi.fn(),
+  };
   const rendered = render(DraftScreen, {
     view: viewOf(state, viewer),
     artists: ARTISTS,

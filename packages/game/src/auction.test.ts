@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 // The single-lot auction on its own. `draft.test.ts` covers whole drafts.
-import { apply, canBid, nextDeadline, startLot } from "./auction.ts";
+import { apply, canBid, nextDeadline, passRejection, startLot } from "./auction.ts";
 import {
   LINEUP_SIZE,
   type Action,
@@ -9,7 +9,19 @@ import {
   type LineupEntry,
   type RejectionReason,
 } from "./index.ts";
-import { BID_MS, bid, deepFreeze, jsonCopy, OPEN_MS, open, setOffer, T0, tick } from "./testing.ts";
+import {
+  BID_MS,
+  bid,
+  deepFreeze,
+  fold,
+  jsonCopy,
+  OPEN_MS,
+  open,
+  pass,
+  setOffer,
+  T0,
+  tick,
+} from "./testing.ts";
 
 const OPEN_DEADLINE = T0 + OPEN_MS;
 
@@ -57,6 +69,8 @@ describe("purity", () => {
     ["bid", bidding, bid("ben", 6), T0 + 1],
     ["award on tick", bidding, tick, BID_DEADLINE],
     ["rejected bid", bidding, bid("ana", 6), T0 + 1],
+    ["pass", bidding, pass("ben"), T0 + 1],
+    ["fold", bidding, fold("ben"), T0 + 1],
   ];
 
   test.each(cases)("%s: same input, same result, input untouched", (_, state, action, now) => {
@@ -77,6 +91,8 @@ describe("startLot", () => {
       openerId: "ana",
       phase: "opening",
       offerField: 0,
+      passed: [],
+      folded: [],
       deadline: OPEN_DEADLINE,
     });
   });
@@ -314,5 +330,109 @@ describe("nextDeadline", () => {
     expect(nextDeadline(opening)).toBe(OPEN_DEADLINE);
     expect(nextDeadline(bidding)).toBe(BID_DEADLINE);
     expect(nextDeadline(run(bidding, [[tick, BID_DEADLINE]]).state)).toBeUndefined();
+  });
+});
+
+// In `bidding`, Ana holds $5. Ben ($30) and Cal ($15) can outbid her; Broke ($0)
+// can't afford to, and Full has no room.
+describe("passing and folding", () => {
+  test("a pass keeps the lot going while someone else can still outbid", () => {
+    const { state, events } = run(bidding, [[pass("ben"), T0 + 1]]);
+    expect(events).toEqual([{ type: "passed", playerId: "ben" }]);
+    expect(state.lot).toMatchObject({ passed: ["ben"], folded: [], deadline: BID_DEADLINE });
+  });
+
+  test("once everyone who could outbid has passed, the high bidder wins at once", () => {
+    const { state, events } = run(bidding, [
+      [pass("ben"), T0 + 1],
+      [pass("cal"), T0 + 2],
+    ]);
+    expect(events).toEqual([
+      { type: "passed", playerId: "ben" },
+      { type: "passed", playerId: "cal" },
+      { type: "lotWon", playerId: "ana", artistId: "artist-1", price: 5 },
+    ]);
+    expect(state.lot).toBeNull();
+    expect(state.players.ana!.budget).toBe(25);
+  });
+
+  test("with two players, a pass ends the lot", () => {
+    const two: GameState = {
+      ...initial,
+      players: { ana: initial.players.ana!, ben: initial.players.ben! },
+    };
+    const lot = run(startLot(two, { artistId: "artist-1", tier: 2, openerId: "ana" }, T0), [
+      [open("ana", 5), T0],
+    ]).state;
+    const { state, events } = run(lot, [[pass("ben"), T0 + 1]]);
+    expect(events.at(-1)).toEqual({
+      type: "lotWon",
+      playerId: "ana",
+      artistId: "artist-1",
+      price: 5,
+    });
+    expect(state.lot).toBeNull();
+  });
+
+  test("a new bid clears passes: the passer can bid or pass again", () => {
+    const afterCal = run(bidding, [
+      [pass("ben"), T0 + 1],
+      [bid("cal", 6), T0 + 2],
+    ]).state;
+    expect(afterCal.lot!.passed).toEqual([]);
+    expect(canBid(afterCal, "ben", 7, T0 + 3)).toBe("ok");
+    // Ana was outbid, so now she and Ben both have to pass for Cal to win early.
+    const { state } = run(afterCal, [
+      [pass("ben"), T0 + 3],
+      [pass("ana"), T0 + 4],
+    ]);
+    expect(state.lot).toBeNull();
+    expect(state.players.cal!.budget).toBe(9);
+  });
+
+  test("a passer can't bid until someone else does", () => {
+    const passed = run(bidding, [[pass("ben"), T0 + 1]]).state;
+    expect(apply(passed, bid("ben", 6), T0 + 2)).toEqual({ ok: false, reason: "passed" });
+    expect(canBid(passed, "ben", 6, T0 + 2)).toBe("passed");
+  });
+
+  test("a fold lasts the whole lot, even after a new bid", () => {
+    const { state, events } = run(bidding, [
+      [fold("ben"), T0 + 1],
+      [bid("cal", 6), T0 + 2],
+    ]);
+    expect(events[0]).toEqual({ type: "folded", playerId: "ben" });
+    expect(state.lot).toMatchObject({ passed: [], folded: ["ben"] });
+    expect(apply(state, bid("ben", 7), T0 + 3)).toEqual({ ok: false, reason: "folded" });
+    // Ana is the only one left who can outbid Cal: her pass ends the lot.
+    expect(run(state, [[pass("ana"), T0 + 3]]).state.players.cal!.budget).toBe(9);
+  });
+
+  test("a player who passed can still fold", () => {
+    const { state } = run(bidding, [
+      [pass("ben"), T0 + 1],
+      [fold("ben"), T0 + 2],
+    ]);
+    expect(state.lot).toMatchObject({ passed: ["ben"], folded: ["ben"] });
+  });
+
+  const cases: [string, GameState, string, "pass" | "fold", RejectionReason][] = [
+    ["during opening", opening, "ben", "pass", "wrong_phase"],
+    ["by the high bidder", bidding, "ana", "pass", "already_high_bidder"],
+    ["with a full lineup", bidding, "full", "fold", "lineup_full"],
+    ["by someone not playing", bidding, "nobody", "pass", "unknown_player"],
+    ["twice", run(bidding, [[pass("ben"), T0 + 1]]).state, "ben", "pass", "passed"],
+    ["after folding", run(bidding, [[fold("ben"), T0 + 1]]).state, "ben", "pass", "folded"],
+    ["after the lot", run(bidding, [[tick, BID_DEADLINE]]).state, "ben", "fold", "lot_closed"],
+  ];
+
+  test.each(cases)("is rejected %s", (_, state, playerId, type, reason) => {
+    const action = type === "pass" ? pass(playerId) : fold(playerId);
+    expect(apply(state, action, T0 + 2)).toEqual({ ok: false, reason });
+    expect(passRejection(state, playerId, type)).toBe(reason);
+  });
+
+  test("a pass after the bid deadline is too late: the lot was already awarded", () => {
+    expect(apply(bidding, pass("ben"), BID_DEADLINE)).toEqual({ ok: false, reason: "lot_closed" });
   });
 });

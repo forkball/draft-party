@@ -1,5 +1,6 @@
 import {
   DraftActionPayloadSchema,
+  DraftPassPayloadSchema,
   RoomJoinPayloadSchema,
   RoomStartPayloadSchema,
   type ClientToServerEvents,
@@ -227,6 +228,17 @@ export function createRoomServer(
     handleAction("draft:setOffer", "setOffer");
     handleAction("draft:open", "open");
     handleAction("draft:bid", "bid");
+
+    for (const [event, type] of [
+      ["draft:pass", "pass"],
+      ["draft:fold", "fold"],
+    ] as const) {
+      handle(socket, event, DraftPassPayloadSchema, async ({ code }) => {
+        const live = liveRooms.get(code);
+        if (!live) return failure("draft_not_running");
+        return live.act({ type, playerId });
+      });
+    }
 
     // The draft carries on without them: a disconnect only changes presence.
     socket.on("disconnect", () => {
