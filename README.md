@@ -305,6 +305,8 @@ Apps may import packages, and packages may import each other. Packages never imp
 - a `vitest.config.ts` using `defineProject`, if it has tests
 - to be added to apps as a **dev dependency** (`"@draft/<name>": "workspace:*"`). The app's build bundles it, so it shouldn't be installed in the production image.
 
+**`@draft/api` and `@draft/game` run in the browser and on the server**, so their source can't use Node or DOM APIs. Their `tsconfig.json` covers only `src`, without the tests, and has no Node types (`"types": []`) and no DOM lib, so `process`, `Buffer` or `document` fail the typecheck. ESLint blocks Node imports in their `src`. The tests and `vitest.config.ts` have their own `tsconfig.test.json`, because Vitest's types bring in Node's, and types are global to a TypeScript program. The `typecheck` script runs both. `@draft/catalog` is server-only and keeps Node types.
+
 **Inside `apps/server/src`**, the API is split by whether code knows about HTTP:
 
 | Path                                   | What it holds                                                                                                                   |
@@ -476,8 +478,6 @@ Every call checks the time first, so a bid after the deadline is rejected with `
 The events (`lotStarted`, `offerChanged`, `opened`, `bidAccepted`, `lotWon`, `draftCompleted`) are what the server broadcasts. `canBid(state, playerId, amount, now)` returns `"ok"` or the reason `apply` would reject the bid, for the web app's bid button. `lineupFor(state, playerId)` returns a lineup as it's billed, by tier and then by price paid, and `isComplete(state)` says whether the draft is over. The reasons for both `apply` and `startDraft` are in `src/reasons.ts`.
 
 The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the draft on it: picking each lot's tier and artist, rotating the opener, the break between lots, and completion.
-
-The package can't use Node or DOM APIs. Its `tsconfig.json` has no Node types and no DOM lib, and ESLint blocks Node imports. Tests have their own `tsconfig.test.json`, because Vitest's types bring in Node's.
 
 ### Web app
 
