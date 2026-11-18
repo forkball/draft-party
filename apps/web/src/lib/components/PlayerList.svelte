@@ -10,7 +10,7 @@
   }: {
     players: RoomPlayer[];
     maxPlayers: number;
-    /** Who's connected. Unknown until the live connection exists (#12), so no dots are shown. */
+    /** Who's connected. Unknown until the live connection is up, so no dots are shown until then. */
     online?: ReadonlySet<string>;
   } = $props();
 </script>

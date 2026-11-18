@@ -1,0 +1,146 @@
+<script lang="ts">
+  import type { DraftArtists, DraftView } from "@draft/api";
+  import { LINEUP_SIZE, LOT_BREAK_MS } from "@draft/game";
+  import { serverTime } from "#lib/draft/clock.ts";
+  import type { UpdateFeedback } from "#lib/draft/feedback.ts";
+  import type { DraftActions } from "#lib/draft/live-draft-events.ts";
+  import { Button } from "../ui/button/index.ts";
+  import * as Card from "../ui/card/index.ts";
+  import BidPanel from "./BidPanel.svelte";
+  import Countdown from "./Countdown.svelte";
+  import LotCard from "./LotCard.svelte";
+  import MyLineup from "./MyLineup.svelte";
+  import OpenPanel from "./OpenPanel.svelte";
+  import PlayerStrip from "./PlayerStrip.svelte";
+
+  /** How often the bid controls recheck the clock, so they turn off when the countdown ends. */
+  const CLOCK_MS = 250;
+  /** How long "Outbid!" stays up. */
+  const OUTBID_MS = 2500;
+
+  let {
+    view,
+    artists,
+    you,
+    serverOffset,
+    online,
+    actions,
+    feedback,
+    resultsHref,
+  }: {
+    view: DraftView;
+    artists: DraftArtists;
+    /** The player whose screen this is. */
+    you: string;
+    serverOffset: number;
+    online?: ReadonlySet<string>;
+    actions: DraftActions;
+    /** What the latest update meant for this player. `id` changes with every update. */
+    feedback?: UpdateFeedback & { id: number };
+    /** Where the results are, for when the draft is over. */
+    resultsHref: string;
+  } = $props();
+
+  let now = $state(serverTime(0));
+  $effect(() => {
+    const offset = serverOffset;
+    now = serverTime(offset);
+    const timer = setInterval(() => (now = serverTime(offset)), CLOCK_MS);
+    return () => clearInterval(timer);
+  });
+
+  // The update that last outbid this player, while "Outbid!" shows. Its own effect
+  // hides it, so later updates that aren't outbids don't cut it short or keep it up.
+  let outbidBy = $state<number>();
+  $effect(() => {
+    if (feedback?.outbid) outbidBy = feedback.id;
+  });
+  $effect(() => {
+    if (outbidBy === undefined) return;
+    const timer = setTimeout(() => (outbidBy = undefined), OUTBID_MS);
+    return () => clearTimeout(timer);
+  });
+
+  const me = $derived(view.players[you]);
+  const full = $derived(!!me && me.lineup.length >= LINEUP_SIZE);
+  const broke = $derived(!!me && !full && me.budget === 0);
+  const lot = $derived(view.lot);
+</script>
+
+<!-- Read out politely, so new high bids and wins don't cut each other off. -->
+<div aria-live="polite" aria-atomic="true" class="sr-only" data-testid="announcer">
+  {feedback?.announcements.join(" ")}
+</div>
+
+{#if outbidBy !== undefined}
+  <div
+    class="animate-in rounded-lg bg-destructive px-4 py-3 text-center text-lg font-bold text-white zoom-in-95 fade-in"
+    aria-hidden="true"
+  >
+    Outbid!
+  </div>
+{/if}
+
+{#if view.phase === "complete"}
+  <Card.Root>
+    <Card.Header>
+      <Card.Title><h2>The draft is over</h2></Card.Title>
+      <Card.Description>Every lineup has {LINEUP_SIZE} artists.</Card.Description>
+    </Card.Header>
+    <Card.Content>
+      <Button href={resultsHref} size="lg" class="h-12 w-full text-base">See the lineups</Button>
+    </Card.Content>
+  </Card.Root>
+{:else if !lot}
+  <Card.Root role="region" aria-label="Between artists">
+    <Card.Content class="flex flex-col gap-3">
+      <p class="font-medium">{feedback?.announcements.at(-1) ?? "The next artist is coming up."}</p>
+      {#if view.nextLotAt !== null}
+        <Countdown
+          deadline={view.nextLotAt}
+          {serverOffset}
+          durationMs={LOT_BREAK_MS}
+          label="Next artist in"
+        />
+      {/if}
+    </Card.Content>
+  </Card.Root>
+{:else}
+  <LotCard {lot} artist={artists[lot.artistId]} players={view.players} {you} />
+  <Countdown
+    deadline={lot.deadline}
+    {serverOffset}
+    durationMs={lot.phase === "opening" ? view.settings.openTimeoutMs : view.settings.bidTimeoutMs}
+    label={lot.phase === "opening" ? "Opening offer due in" : "Bidding ends in"}
+  />
+
+  {#if lot.phase === "opening" && lot.openerId === you && me}
+    {#key lot.artistId}
+      <OpenPanel
+        offerField={lot.offerField ?? 0}
+        budget={me.budget}
+        setOffer={actions.setOffer}
+        open={actions.open}
+      />
+    {/key}
+  {:else if lot.phase === "bidding" && me && !full}
+    <BidPanel {view} {you} {now} bid={actions.bid} />
+  {/if}
+{/if}
+
+{#if view.phase !== "complete" && full}
+  <p class="rounded-lg bg-muted px-3 py-2 text-sm">
+    Your lineup is full, so you're watching the rest of the draft.
+  </p>
+{:else if view.phase !== "complete" && broke}
+  <p class="rounded-lg bg-muted px-3 py-2 text-sm">
+    You're out of money. You can still win an artist by opening at $0 when it's your turn, as long
+    as nobody bids.
+  </p>
+{/if}
+
+<PlayerStrip {view} {you} {online} />
+
+{#if me}
+  <MyLineup {view} {artists} {you} />
+{/if}

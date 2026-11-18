@@ -15,6 +15,7 @@
     room,
     shareUrl,
     updateSettings,
+    online,
     leave,
     start,
     onchange,
@@ -23,8 +24,10 @@
     room: RoomView;
     shareUrl: string;
     updateSettings: (patch: RoomSettingsPatch) => Promise<RoomView>;
+    /** Who's connected, once the live connection knows. */
+    online?: ReadonlySet<string>;
     leave: () => Promise<void>;
-    /** Starts the draft. Missing until the live connection exists (#12), so the button stays off. */
+    /** Starts the draft. Missing until the live connection is up, so the button stays off. */
     start?: () => Promise<void>;
     onchange: (room: RoomView) => void;
     onleft: () => void;
@@ -89,7 +92,7 @@
     <Card.Title><h2>Players ({room.players.length}/{room.maxPlayers})</h2></Card.Title>
   </Card.Header>
   <Card.Content>
-    <PlayerList players={room.players} maxPlayers={room.maxPlayers} />
+    <PlayerList players={room.players} maxPlayers={room.maxPlayers} {online} />
   </Card.Content>
 </Card.Root>
 
@@ -127,7 +130,7 @@
     {#if !enoughPlayers}
       You need at least {MIN_PLAYERS} players to start.
     {:else if !start}
-      Starting the draft isn't available yet.
+      Connecting to the room…
     {/if}
   </p>
 {:else}

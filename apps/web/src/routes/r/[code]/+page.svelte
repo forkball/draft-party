@@ -4,44 +4,80 @@
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { ApiError, rooms } from "#lib/api.ts";
+  import DraftScreen from "#lib/components/draft/DraftScreen.svelte";
   import ErrorAlert from "#lib/components/ErrorAlert.svelte";
   import JoinRoomForm from "#lib/components/JoinRoomForm.svelte";
   import Lobby from "#lib/components/Lobby.svelte";
+  import { openLiveRoom } from "#lib/draft/connect.ts";
+  import type { LiveRoom } from "#lib/draft/live-room.svelte.ts";
+  import { socketErrorMessage } from "#lib/draft/messages.ts";
   import { errorMessage } from "#lib/errors.ts";
 
-  // Until the live connection exists (#12), the lobby asks for the room this often.
+  // Until the live connection is up (or if it can't be), the page asks for the room this often.
   const REFRESH_MS = 3000;
   const heading = "text-2xl font-bold tracking-tight";
 
   const code = $derived(page.params.code!.toUpperCase());
   const api = rooms();
 
-  let room = $state<RoomView>();
+  let fetched = $state<RoomView>();
   let error = $state<unknown>();
+  let live = $state<LiveRoom>();
+
+  // The live connection's room is the freshest, once it has one. Its broadcasts
+  // leave out `you`, so that comes from the HTTP room when they do.
+  const room = $derived(
+    live?.room ? { ...live.room, you: live.room.you ?? fetched?.you } : fetched,
+  );
+  const joined = $derived(!!room?.you?.joined);
+  // Whether to connect: decided by the HTTP room, so the connection can't close itself.
+  const connect = $derived(!!fetched?.you?.joined);
+  const draft = $derived(live?.draft);
 
   async function refresh() {
     try {
-      room = await api.get(code);
+      fetched = await api.get(code);
       error = undefined;
     } catch (e) {
       // Keep showing the last room through a blip, unless the room is gone.
-      if (!room || (e instanceof ApiError && e.code === "room_not_found")) error = e;
+      if (!fetched || (e instanceof ApiError && e.code === "room_not_found")) error = e;
     }
   }
 
   $effect(() => {
     void code;
-    room = undefined;
+    fetched = undefined;
     error = undefined;
     void refresh();
     const timer = setInterval(() => {
-      if (!document.hidden) void refresh();
+      if (!document.hidden && live?.status !== "live") void refresh();
     }, REFRESH_MS);
-    const onVisible = () => !document.hidden && refresh();
+    const onVisible = () => !document.hidden && live?.status !== "live" && refresh();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
+    };
+  });
+
+  // Players get the live connection: lobby updates, presence, the start, and the draft.
+  $effect(() => {
+    if (!connect) return;
+    const roomCode = code;
+    let close: (() => void) | undefined;
+    let cancelled = false;
+    openLiveRoom(roomCode)
+      .then((opened) => {
+        if (cancelled) return;
+        live = opened;
+        close = opened.connect();
+      })
+      // Without it, the page keeps polling, and the draft waits for a reload.
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      close?.();
+      live = undefined;
     };
   });
 </script>
@@ -50,31 +86,62 @@
   <title>Room {code} · Draft Party</title>
 </svelte:head>
 
+{#if live?.status === "reconnecting"}
+  <p role="status" class="rounded-lg bg-muted px-3 py-2 text-center text-sm">Reconnecting…</p>
+{/if}
+
 {#if error}
   <h1 class={heading}>Room {code}</h1>
   <ErrorAlert message={errorMessage(error)} />
   <p><a href={resolve("/")}>Back to the start</a></p>
 {:else if !room}
   <p class="text-muted-foreground">Loading room…</p>
-{:else if room.you?.joined && room.status === "lobby"}
+{:else if live && draft}
+  <h1 class="sr-only">Draft in room {room.code}</h1>
+  <DraftScreen
+    view={draft.view}
+    artists={draft.artists}
+    you={live.you}
+    serverOffset={live.serverOffset}
+    online={live.online}
+    actions={live.actions}
+    feedback={live.feedback}
+    resultsHref={resolve("/vote/[code]", { code: room.code })}
+  />
+{:else if joined && room.status === "lobby"}
   <h1 class="sr-only">Room {room.code}</h1>
   <Lobby
     {room}
     shareUrl={page.url.href}
+    online={live?.online}
     updateSettings={(patch) => api.updateSettings(code, patch)}
     leave={() => api.leave(code)}
-    onchange={(updated) => (room = updated)}
+    start={live?.status === "live" ? () => live!.start() : undefined}
+    onchange={(updated) => (fetched = updated)}
     onleft={() => goto(resolve("/"))}
   />
-{:else if room.you?.joined}
+{:else if joined && room.status === "drafting"}
   <h1 class={heading}>Room {room.code}</h1>
-  <p>The draft has started. The draft screen is on its way.</p>
+  {#if live?.status === "failed" && live.failure}
+    <ErrorAlert message={socketErrorMessage(live.failure)} />
+  {:else if live?.status === "live"}
+    <p>
+      The server lost track of this draft, probably because it restarted. Picking a draft back up
+      after a restart isn't supported yet.
+    </p>
+  {:else}
+    <p class="text-muted-foreground">Connecting to the draft…</p>
+  {/if}
+{:else if joined}
+  <h1 class={heading}>Room {room.code}</h1>
+  <p>The draft is over.</p>
+  <p><a href={resolve("/vote/[code]", { code: room.code })}>See the lineups</a></p>
 {:else if room.status === "lobby"}
   <h1 class={heading}>Room {room.code}</h1>
   <JoinRoomForm
     {room}
     join={(displayName) => api.join(code, { displayName })}
-    onjoined={(updated) => (room = updated)}
+    onjoined={(updated) => (fetched = updated)}
   />
 {:else}
   <h1 class={heading}>Room {room.code}</h1>

@@ -1,0 +1,63 @@
+<script lang="ts">
+  import type { DraftView } from "@draft/api";
+  import { LINEUP_SIZE } from "@draft/game";
+  import { cn } from "#lib/utils.ts";
+  import { Badge } from "../ui/badge/index.ts";
+
+  let {
+    view,
+    you,
+    online,
+  }: {
+    view: DraftView;
+    you: string;
+    /** Who's connected, when it's known. */
+    online?: ReadonlySet<string>;
+  } = $props();
+
+  const opener = $derived(view.lot?.openerId);
+  const highBidder = $derived(view.lot?.highBid?.playerId);
+</script>
+
+<!-- In draft order, which is the order openers take turns in. -->
+<ol class="grid grid-cols-2 gap-2" aria-label="Players, in draft order">
+  {#each view.order as playerId (playerId)}
+    {@const player = view.players[playerId]!}
+    <li
+      class={cn(
+        "flex min-w-0 flex-col gap-1 rounded-lg border bg-card p-2.5 text-card-foreground",
+        playerId === you && "border-primary/50",
+        playerId === highBidder && "ring-2 ring-primary",
+      )}
+    >
+      <div class="flex min-w-0 items-center gap-1.5">
+        {#if online}
+          <span
+            class={cn(
+              "size-2 shrink-0 rounded-full bg-border",
+              online.has(playerId) && "bg-online",
+            )}
+            title={online.has(playerId) ? "Online" : "Offline"}
+          ></span>
+          <span class="sr-only">{online.has(playerId) ? "Online" : "Offline"},</span>
+        {/if}
+        <span class="truncate font-medium">
+          {player.name}{#if playerId === you}&nbsp;<span class="text-muted-foreground">(you)</span
+            >{/if}
+        </span>
+      </div>
+      <div class="flex items-baseline justify-between gap-1 text-sm">
+        <span class="font-mono font-semibold tabular-nums">${player.budget}</span>
+        <span class="text-muted-foreground tabular-nums">
+          {player.lineup.length}/{LINEUP_SIZE}<span class="sr-only"> artists</span>
+        </span>
+      </div>
+      {#if playerId === opener || playerId === highBidder}
+        <div class="flex flex-wrap gap-1">
+          {#if playerId === opener}<Badge variant="outline">Opener</Badge>{/if}
+          {#if playerId === highBidder}<Badge>High bid</Badge>{/if}
+        </div>
+      {/if}
+    </li>
+  {/each}
+</ol>
