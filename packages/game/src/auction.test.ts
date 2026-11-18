@@ -1,20 +1,16 @@
 import { describe, expect, test } from "vitest";
+// The single-lot auction on its own. `draft.test.ts` covers whole drafts.
+import { apply, canBid, nextDeadline, startLot } from "./auction.ts";
 import {
-  apply,
-  canBid,
   LINEUP_SIZE,
-  nextDeadline,
-  startLot,
   type Action,
   type GameEvent,
   type GameState,
   type LineupEntry,
   type RejectionReason,
 } from "./index.ts";
+import { BID_MS, bid, deepFreeze, jsonCopy, OPEN_MS, open, setOffer, T0, tick } from "./testing.ts";
 
-const T0 = 1_000_000;
-const OPEN_MS = 15_000;
-const BID_MS = 10_000;
 const OPEN_DEADLINE = T0 + OPEN_MS;
 
 const entry = (n: number): LineupEntry => ({ artistId: `old-${n}`, tier: 1, price: 1 });
@@ -49,26 +45,9 @@ function run(state: GameState, steps: [Action, number][]) {
   return { state, events };
 }
 
-const setOffer = (playerId: string, amount: number): Action => ({
-  type: "setOffer",
-  playerId,
-  amount,
-});
-const open = (playerId: string, amount: number): Action => ({ type: "open", playerId, amount });
-const bid = (playerId: string, amount: number): Action => ({ type: "bid", playerId, amount });
-const tick: Action = { type: "tick" };
-
 /** Ana opened at $5 at T0, so bidding closes at T0 + BID_MS. */
 const bidding = run(opening, [[open("ana", 5), T0]]).state;
 const BID_DEADLINE = T0 + BID_MS;
-
-function deepFreeze<T>(value: T): T {
-  if (value && typeof value === "object") {
-    Object.values(value).forEach(deepFreeze);
-    Object.freeze(value);
-  }
-  return value;
-}
 
 describe("purity", () => {
   const cases: [string, GameState, Action, number][] = [
@@ -81,18 +60,14 @@ describe("purity", () => {
   ];
 
   test.each(cases)("%s: same input, same result, input untouched", (_, state, action, now) => {
-    const frozen = deepFreeze(structuredCopy(state));
-    const before = structuredCopy(frozen);
+    const frozen = deepFreeze(jsonCopy(state));
+    const before = jsonCopy(frozen);
     const first = apply(frozen, action, now);
     const second = apply(frozen, action, now);
     expect(second).toEqual(first);
     expect(frozen).toEqual(before);
   });
 });
-
-function structuredCopy<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
-}
 
 describe("startLot", () => {
   test("starts in opening with an empty offer and the open deadline", () => {

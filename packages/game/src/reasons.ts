@@ -13,3 +13,19 @@ export const REJECTION_REASONS = [
 ] as const;
 
 export type RejectionReason = (typeof REJECTION_REASONS)[number];
+
+/** Every reason `startDraft` can refuse to start a draft with. */
+export const START_REJECTION_REASONS = [
+  // Fewer than MIN_PLAYERS or more than MAX_PLAYERS, or a duplicate ID.
+  "invalid_players",
+  // `order` isn't a permutation of the players.
+  "invalid_order",
+  // A setting outside AUCTION_SETTINGS, or not a whole number.
+  "invalid_settings",
+  // A duplicate artist ID, or a popularity that isn't a finite number.
+  "invalid_pool",
+  // A tier with fewer than POOL_DEPTH_PER_PLAYER × players artists.
+  "pool_too_small",
+] as const;
+
+export type StartRejectionReason = (typeof START_REJECTION_REASONS)[number];

@@ -14,3 +14,12 @@ export const AUCTION_SETTINGS = {
   openTimeoutSec: { min: 5, max: 60, default: 15 },
   bidTimeoutSec: { min: 5, max: 60, default: 10 },
 } as const;
+
+/** The pool splits into this many popularity tiers, one per lineup slot. Tier 1 is the headliners. */
+export const TIER_COUNT = 5;
+
+/** Every tier needs at least this many artists per player, or the draft can't start. */
+export const POOL_DEPTH_PER_PLAYER = 2;
+
+/** The break between a lot being won and the next lot starting. */
+export const LOT_BREAK_MS = 5_000;
