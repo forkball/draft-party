@@ -17,6 +17,7 @@ describe("loadConfig", () => {
       guestTokenSecret: GUEST_TOKEN_SECRET,
       allowedOrigins: [],
       allowedOriginPattern: null,
+      catalogPath: undefined,
     });
   });
 
@@ -31,6 +32,7 @@ describe("loadConfig", () => {
         GUEST_TOKEN_SECRET,
         ALLOWED_ORIGINS: "https://draft.example.com, http://localhost:5173",
         ALLOWED_ORIGIN_PATTERN: "^https://draft-[a-z0-9]+\\.example\\.com$",
+        CATALOG_PATH: "/app/artists.yml",
       }),
     ).toEqual({
       nodeEnv: "production",
@@ -41,6 +43,7 @@ describe("loadConfig", () => {
       guestTokenSecret: GUEST_TOKEN_SECRET,
       allowedOrigins: ["https://draft.example.com", "http://localhost:5173"],
       allowedOriginPattern: /^https:\/\/draft-[a-z0-9]+\.example\.com$/,
+      catalogPath: "/app/artists.yml",
     });
   });
 

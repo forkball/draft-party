@@ -1,4 +1,4 @@
-import type { ErrorCode } from "@draft/api";
+import type { ErrorCode, SocketErrorCode } from "@draft/api";
 
 /** A lobby rule that was broken. Each transport turns these into its own error responses. */
 export type RoomError = Extract<
@@ -15,3 +15,9 @@ export const ROOM_ERROR_MESSAGES: Record<RoomError, string> = {
   not_owner: "Only the room owner can do that",
   owner_cannot_leave: "The room owner can't leave the room",
 };
+
+/** Why the draft couldn't start. Only the room server starts drafts, so these are socket codes. */
+export type StartDraftError = Extract<
+  SocketErrorCode,
+  "room_not_found" | "not_owner" | "room_locked" | "not_enough_players" | "pool_too_small"
+>;
