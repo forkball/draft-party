@@ -27,6 +27,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   voting_not_open: "Voting opens when the draft ends.",
   already_voted: "You've already voted, and ballots are final.",
   voting_closed: "Voting has closed.",
+  not_a_player: "Only the players in this room can see that.",
+  draft_not_finished: "The lineups are ready once the draft ends.",
   rate_limited: "Too many tries. Wait a minute and try again.",
   internal_error: "Something went wrong on our side. Try again in a moment.",
 };

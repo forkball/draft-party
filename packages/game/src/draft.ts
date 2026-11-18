@@ -127,7 +127,19 @@ export function isComplete(state: DraftState): boolean {
 /** A player's lineup as it's billed: by tier, then by price paid, highest first. */
 export function lineupFor(state: DraftState, playerId: PlayerId): LineupEntry[] {
   const lineup = auction.getPlayer(state, playerId)?.lineup ?? [];
-  return [...lineup].sort((a, b) => a.tier - b.tier || b.price - a.price);
+  return [...lineup].sort(compareBilling);
+}
+
+/**
+ * The festival poster's billing order, for `Array.prototype.sort`: by tier
+ * (headliners first), then by price paid, highest first. For lineups that
+ * don't come from a `DraftState`, like the saved picks of a finished draft.
+ */
+export function compareBilling(
+  a: Pick<LineupEntry, "tier" | "price">,
+  b: Pick<LineupEntry, "tier" | "price">,
+): number {
+  return a.tier - b.tier || b.price - a.price;
 }
 
 /**

@@ -4,6 +4,7 @@
 export {
   apply,
   canBid,
+  compareBilling,
   canPass,
   isComplete,
   lineupFor,

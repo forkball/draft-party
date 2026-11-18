@@ -7,6 +7,7 @@ import { realScheduler, type Scheduler } from "./live/room.ts";
 import { createDraftStore, type DraftStore } from "./live/store.ts";
 import { createOriginCheck } from "./origins.ts";
 import { RoomEvents } from "./rooms/events.ts";
+import { createResultsService, type ResultsService } from "./results/service.ts";
 import { createRoomService, type RoomService } from "./rooms/service.ts";
 import { createVotingService, type VotingService } from "./voting/service.ts";
 
@@ -28,6 +29,8 @@ export interface Services {
   /** The artists drafts start from. */
   catalog: CatalogSource;
   rooms: RoomService;
+  /** The finished lineups. */
+  results: ResultsService;
   /** Ballots, tallies and the owner's voting controls, once a draft has finished. */
   voting: VotingService;
   /** `roomChanged` after joins, leaves, settings changes and voting changes. */
@@ -68,6 +71,7 @@ export function createServices(
     catalog,
     rooms: createRoomService({ db, events: roomEvents, catalog, clock }),
     voting: createVotingService({ db, events: roomEvents, clock }),
+    results: createResultsService({ db, clock }),
     roomEvents,
     liveRooms: new Map(),
     draftStore: createDraftStore(db),

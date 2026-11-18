@@ -3,6 +3,7 @@ import type {
   GuestResponse,
   JoinRoomRequest,
   MeResponse,
+  ResultsResponse,
   RoomSummary,
   RoomView,
   UpdateRoomSettingsRequest,
@@ -72,4 +73,6 @@ export const rooms = (api: ApiClient = apiClient()) => ({
   delete: (code: string) => api.delete<void>(path(code)),
   updateSettings: (code: string, body: UpdateRoomSettingsRequest) =>
     api.patch<RoomView>(`${path(code)}/settings`, body),
+  /** Every finished lineup. Players-only rooms need a player's token. */
+  results: (code: string) => api.get<ResultsResponse>(`${path(code)}/results`),
 });
