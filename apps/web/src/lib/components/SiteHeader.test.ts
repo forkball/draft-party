@@ -16,3 +16,19 @@ test("links to the artist catalog", () => {
   render(SiteHeader);
   expect(screen.getByRole("link", { name: "Artists" }).getAttribute("href")).toBe("/artists");
 });
+
+test("offers to sign in to a guest, once it knows", () => {
+  const { rerender } = render(SiteHeader, { accountLoaded: false });
+  expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+
+  rerender({ accountLoaded: true });
+  expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in");
+});
+
+test("links a signed-in player to their account", () => {
+  render(SiteHeader, {
+    accountLoaded: true,
+    account: { username: "ana", email: "ana@example.com", displayName: "Ana" },
+  });
+  expect(screen.getByRole("link", { name: "Account" }).getAttribute("href")).toBe("/account");
+});

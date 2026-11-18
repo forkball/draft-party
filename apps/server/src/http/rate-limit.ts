@@ -14,6 +14,11 @@ export interface RateLimits {
   /** Per player. Only after `authenticate`. */
   perPlayer(max: number, timeWindow: string): RouteRateLimit;
   /**
+   * Per account being signed in to: the body's `login`, ignoring case, so
+   * guessing one account's password is slow from any number of IPs.
+   */
+  perLogin(max: number, timeWindow: string): RouteRateLimit;
+  /**
    * A preHandler enforcing several limits at once (a route's `config.rateLimit`
    * only takes one). Replies 429 when any is exceeded.
    */
@@ -33,6 +38,15 @@ export function createRateLimits(app: FastifyInstance, behindFly: boolean): Rate
       timeWindow,
       keyGenerator: (request) =>
         request.playerId ? `player:${request.playerId}` : `ip:${clientIp(request, behindFly)}`,
+    }),
+    perLogin: (max, timeWindow) => ({
+      max,
+      timeWindow,
+      keyGenerator: (request) => {
+        const body = request.body as { login?: unknown } | undefined;
+        const login = typeof body?.login === "string" ? body.login.trim().toLowerCase() : "";
+        return `login:${login}`;
+      },
     }),
     all: (...limits) => {
       // Created lazily: the rate-limit plugin adds createRateLimit once it has loaded.

@@ -2,8 +2,11 @@
 export const ERROR_STATUS = {
   validation_failed: 400,
   bad_request: 400,
+  // 400 rather than 401: a 401 tells the web app its token was rejected.
+  invalid_credentials: 400,
   unauthorized: 401,
   not_owner: 403,
+  not_signed_in: 403,
   not_a_player: 403,
   not_found: 404,
   room_not_found: 404,
@@ -14,6 +17,8 @@ export const ERROR_STATUS = {
   too_many_players: 409,
   name_taken: 409,
   owner_cannot_leave: 409,
+  username_taken: 409,
+  email_taken: 409,
   artist_exists: 409,
   already_in_tier: 409,
   own_lineup: 400,

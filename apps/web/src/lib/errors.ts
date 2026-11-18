@@ -10,6 +10,10 @@ import { socketErrorMessage } from "./draft/messages.ts";
 const MESSAGES: Record<ErrorCode, string> = {
   validation_failed: "Something in the form isn't right. Check it and try again.",
   bad_request: "Something in the form isn't right. Check it and try again.",
+  invalid_credentials: "That username, email or password isn't right.",
+  not_signed_in: "Sign in to do that.",
+  username_taken: "That username is taken. Pick another one.",
+  email_taken: "There's already an account with that email. Sign in instead.",
   unauthorized: "We couldn't confirm who you are. Reload the page and try again.",
   not_owner: "Only the room owner can do that.",
   not_found: "That doesn't exist.",

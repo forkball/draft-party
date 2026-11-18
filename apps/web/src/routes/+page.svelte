@@ -7,6 +7,8 @@
   import CreateRoomForm from "#lib/components/CreateRoomForm.svelte";
   import JoinByCodeForm from "#lib/components/JoinByCodeForm.svelte";
   import HomeRooms from "#lib/components/HomeRooms.svelte";
+  import { accountState } from "#lib/account.svelte.ts";
+  import AccountLink from "#lib/components/account/AccountLink.svelte";
   import { buttonVariants } from "#lib/components/ui/button/index.ts";
   import * as Dialog from "#lib/components/ui/dialog/index.ts";
 
@@ -23,7 +25,12 @@
 </svelte:head>
 
 <header class="pt-4 pb-2">
-  <h1 class="text-3xl leading-tight font-bold tracking-tight">Draft Party</h1>
+  <div class="flex items-baseline justify-between gap-4">
+    <h1 class="text-3xl leading-tight font-bold tracking-tight">Draft Party</h1>
+    <nav aria-label="Site">
+      <AccountLink account={accountState.account} loaded={accountState.loaded} />
+    </nav>
+  </div>
   <p class="mt-2 text-muted-foreground">
     Run live auction drafts with your friends, then let people vote on who drafted best.
   </p>

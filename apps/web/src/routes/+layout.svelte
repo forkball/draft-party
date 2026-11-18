@@ -1,11 +1,16 @@
 <script lang="ts">
   import "../app.css";
+  import { onMount } from "svelte";
   import { page } from "$app/state";
+  import { accountState } from "#lib/account.svelte.ts";
   import favicon from "#lib/assets/favicon.svg";
   import SiteHeader from "#lib/components/SiteHeader.svelte";
   import type { LayoutProps } from "./$types";
 
   let { children }: LayoutProps = $props();
+
+  // In the browser only: the account belongs to this browser's token.
+  onMount(() => void accountState.load());
 </script>
 
 <svelte:head>
@@ -14,7 +19,7 @@
 
 <!-- The home page is the title itself, so it doesn't need the header. -->
 {#if page.route.id !== "/"}
-  <SiteHeader />
+  <SiteHeader account={accountState.account} accountLoaded={accountState.loaded} />
 {/if}
 
 <main class="mx-auto flex max-w-lg flex-col gap-4 px-4 pt-4 pb-12">

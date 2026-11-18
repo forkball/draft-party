@@ -1,6 +1,6 @@
 import { createSigner, createDecoder } from "fast-jwt";
 import { describe, expect, test } from "vitest";
-import { createGuestTokens, GUEST_TOKEN_TTL_MS } from "./guest-token.ts";
+import { ACCOUNT_TOKEN_TTL_MS, createGuestTokens, GUEST_TOKEN_TTL_MS } from "./guest-token.ts";
 
 const SECRET = "a".repeat(32);
 const OTHER_SECRET = "b".repeat(32);
@@ -39,7 +39,22 @@ describe("createGuestTokens", () => {
 
   test("verifies its own tokens", () => {
     const { token, playerId } = tokens.issue();
-    expect(tokens.verify(token)).toEqual({ playerId });
+    expect(tokens.verify(token)).toEqual({ playerId, signedIn: false });
+  });
+
+  test("issues account tokens that expire in 90 days and verify as signed in", () => {
+    const playerId = tokens.issue().playerId;
+    const token = tokens.issueForAccount(playerId);
+
+    expect(createDecoder()(token)).toEqual({
+      sub: playerId,
+      typ: "user",
+      iat: NOW / 1000,
+      exp: (NOW + ACCOUNT_TOKEN_TTL_MS) / 1000,
+    });
+    expect(tokens.verify(token)).toEqual({ playerId, signedIn: true });
+    const later = (ms: number) => createGuestTokens(SECRET, () => NOW + ms);
+    expect(later(ACCOUNT_TOKEN_TTL_MS + 1000).verify(token)).toBeNull();
   });
 
   const playerId = "0194c2a4-6a3e-7cc1-9f3a-0123456789ab";

@@ -1,9 +1,8 @@
 import type { FastifyInstance } from "fastify";
-import { requirePlayer } from "../auth.ts";
 import type { RouteDeps } from "../route-deps.ts";
 
-/** POST /api/guests issues a guest identity. GET /api/me says who a token belongs to. */
-export async function guestRoutes(app: FastifyInstance, { services, auth, rateLimit }: RouteDeps) {
+/** POST /api/guests issues a guest identity. */
+export async function guestRoutes(app: FastifyInstance, { services, rateLimit }: RouteDeps) {
   const { tokens, config } = services;
 
   app.post(
@@ -12,8 +11,4 @@ export async function guestRoutes(app: FastifyInstance, { services, auth, rateLi
     { config: { rateLimit: rateLimit.perIp(config.guestRateLimit, "1 minute") } },
     async (_request, reply) => reply.code(201).send(tokens.issue()),
   );
-
-  app.get("/api/me", { preHandler: auth }, async (request) => ({
-    playerId: requirePlayer(request),
-  }));
 }

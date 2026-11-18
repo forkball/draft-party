@@ -1,25 +1,29 @@
 import type { FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from "fastify";
-import type { GuestTokens } from "../auth/guest-token.ts";
+import type { GuestTokens, Identity } from "../auth/guest-token.ts";
 import { sendError } from "./errors.ts";
 
 declare module "fastify" {
   interface FastifyRequest {
-    /** The signed-in player's ID. Set by `authenticate`, so only on routes that use it. */
+    /** The caller's player ID. Set by `authenticate`, so only on routes that use it. */
     playerId: string | null;
+    /** Whether the caller signed in with their email, rather than being a guest. */
+    signedIn: boolean;
   }
 }
 
-/** Reads the player ID from `Authorization: Bearer <token>`, or null if there's no valid token. */
-export function playerIdFromRequest(request: FastifyRequest, tokens: GuestTokens): string | null {
+/** Reads who's calling from `Authorization: Bearer <token>`, or null if there's no valid token. */
+export function identityFromRequest(request: FastifyRequest, tokens: GuestTokens): Identity | null {
   const header = request.headers.authorization;
   const match = header ? /^Bearer (\S+)$/i.exec(header) : null;
-  return (match?.[1] && tokens.verify(match[1])?.playerId) || null;
+  return match?.[1] ? tokens.verify(match[1]) : null;
 }
 
 /** A preHandler that sets `request.playerId`, or replies 401 for a missing or invalid token. */
 export function authenticate(tokens: GuestTokens): preHandlerAsyncHookHandler {
   return async function (request: FastifyRequest, reply: FastifyReply) {
-    request.playerId = playerIdFromRequest(request, tokens);
+    const identity = identityFromRequest(request, tokens);
+    request.playerId = identity?.playerId ?? null;
+    request.signedIn = identity?.signedIn ?? false;
     if (!request.playerId) {
       return sendError(reply, "unauthorized", "A valid guest token is required");
     }

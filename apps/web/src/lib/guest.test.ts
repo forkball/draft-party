@@ -59,4 +59,15 @@ describe("createGuestSession", () => {
     await expect(guest.getToken()).rejects.toThrow("down");
     await expect(guest.getToken()).resolves.toBe("token-2");
   });
+
+  test("an account token replaces the guest's, and signing out goes back to a new guest", async () => {
+    const { guest } = session();
+    await guest.getToken();
+
+    guest.setToken("account");
+    await expect(guest.getToken()).resolves.toBe("account");
+    expect(localStorage.getItem(GUEST_TOKEN_KEY)).toBe("account");
+
+    await expect(guest.renewToken()).resolves.toBe("token-2");
+  });
 });

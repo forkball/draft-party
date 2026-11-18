@@ -71,7 +71,7 @@ describe("GET /api/me", () => {
       headers: { authorization: `Bearer ${token}` },
     });
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ playerId });
+    expect(response.json()).toEqual({ playerId, account: null });
   });
 
   test("returns 401 without a valid token", async () => {
