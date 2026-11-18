@@ -10,8 +10,8 @@ export interface CatalogSource {
 
 /**
  * The committed catalog, found from this source file. That works in development and tests,
- * but not from the server's bundle, which doesn't include data files: there, set
- * `CATALOG_PATH`.
+ * but not from the server's bundle, which doesn't include data files: there, the server
+ * passes the path from its `CATALOG_PATH` setting.
  */
 export const DEFAULT_CATALOG_PATH = fileURLToPath(new URL("../artists.yml", import.meta.url));
 
@@ -20,8 +20,9 @@ export class YamlCatalogSource implements CatalogSource {
   readonly path: string;
   #artists: Promise<Artist[]> | undefined;
 
-  constructor(path?: string) {
-    this.path = path ?? (process.env.CATALOG_PATH || DEFAULT_CATALOG_PATH);
+  /** `path` defaults to the committed catalog. The package reads no environment variables. */
+  constructor(path: string = DEFAULT_CATALOG_PATH) {
+    this.path = path;
   }
 
   getArtists(): Promise<Artist[]> {
