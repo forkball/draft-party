@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { RoomStatusSchema } from "@draft/api";
 import { beforeAll, expect, test } from "vitest";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
 
@@ -161,5 +162,15 @@ describeWithDatabase("schema", () => {
 
     await sql("delete from rooms where id = $1", [roomId]);
     expect(await count()).toBe(0);
+  });
+
+  // The service casts `rooms.status` to `RoomStatus`, so the two lists must match.
+  test("rooms.status allows exactly the statuses in @draft/api", async () => {
+    const { rows } = await sql(
+      "select pg_get_constraintdef(oid) as definition from pg_constraint where conname = 'rooms_status_check'",
+    );
+    const definition = String(rows[0]?.definition);
+    const allowed = [...definition.matchAll(/'(\w+)'/g)].map((match) => match[1]);
+    expect(allowed.sort()).toEqual([...RoomStatusSchema.options].sort());
   });
 });

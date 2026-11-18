@@ -70,6 +70,15 @@ export function buildApp(services: Services, options: BuildAppOptions = {}): Fas
   // Before Fastify closes the HTTP server, which waits for open connections.
   app.addHook("preClose", () => roomServer.close());
 
+  // The pool's own listener only stops a dropped idle connection from crashing
+  // the process. Log it here, where the logger is, so dropped connections show up.
+  const onPoolError = (error: Error) =>
+    app.log.warn({ err: error }, "an idle database connection was lost");
+  services.db.on("error", onPoolError);
+  app.addHook("onClose", async () => {
+    services.db.off("error", onPoolError);
+  });
+
   const deps: RouteDeps = {
     services,
     isRecovered: () => roomServer.recovered,
