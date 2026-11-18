@@ -1,0 +1,57 @@
+<script lang="ts">
+  import type { ResultsResponse } from "@draft/api";
+  import { resolve } from "$app/paths";
+  import { errorMessage } from "#lib/errors.ts";
+  import ErrorAlert from "./ErrorAlert.svelte";
+  import Lineups from "./Lineups.svelte";
+
+  let {
+    code,
+    access,
+    results: loaded,
+    load,
+  }: {
+    code: string;
+    /** See `ResultsAccess` in the page's server load. */
+    access: "public" | "players_only" | "not_finished";
+    /** What the server loaded, or `null` if it couldn't. */
+    results: ResultsResponse | null;
+    /** Loads the lineups with this browser's guest token, for players-only rooms. */
+    load: () => Promise<ResultsResponse>;
+  } = $props();
+
+  let fetched = $state<ResultsResponse | null>(null);
+  let failure = $state<unknown>(null);
+  const results = $derived(loaded ?? fetched);
+
+  $effect(() => {
+    if (access !== "players_only") return;
+    let current = true;
+    fetched = null;
+    failure = null;
+    load().then(
+      (value) => current && (fetched = value),
+      (error: unknown) => current && (failure = error),
+    );
+    return () => (current = false);
+  });
+</script>
+
+<h1 class="text-2xl font-bold tracking-tight">Lineups for room {code}</h1>
+
+{#if access === "not_finished"}
+  <p>The lineups are ready once the draft ends.</p>
+  <p><a href={resolve("/r/[code]", { code })}>Back to the room</a></p>
+{:else if failure}
+  <ErrorAlert message={errorMessage(failure)} />
+  <p><a href={resolve("/r/[code]", { code })}>Back to the room</a></p>
+{:else if !results}
+  <p role="status" class="text-muted-foreground">Loading the lineups…</p>
+{:else}
+  {#if results.status === "voting"}
+    <p>
+      Voting is open. <a href={resolve("/vote/[code]", { code })}>Vote on the lineups</a>
+    </p>
+  {/if}
+  <Lineups players={results.players} />
+{/if}

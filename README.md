@@ -425,6 +425,16 @@ Everything before the draft starts is plain HTTP. The request schemas, response 
 
 Codes are case-insensitive in URLs. Joins and leaves lock the room's row, so two people can't both take the last seat. In `apps/server`, routes (`src/http/routes/`) validate requests and call the room service (`src/rooms/service.ts`), which applies the lobby rules and runs the queries. Its errors and their messages are in `src/rooms/errors.ts`. After each join, leave or settings change, the service emits `roomChanged` on `services.roomEvents`, and the room server pushes the new room to its sockets.
 
+### Results API
+
+Once a draft finishes, `GET /api/rooms/:code/results` returns every lineup (a `ResultsResponse` from `@draft/api`, `src/results.ts`): each player's name, what they spent and have left, and their artists billed as on the poster, by tier and then by price paid, using `@draft/game`'s `compareBilling` (the same order as `lineupFor`). Players come in draft order. The token is optional: the lineups are visible to whoever can vote on them, so anyone in `link` and `public` rooms, and only the players in `players` rooms. The service is `apps/server/src/results/service.ts`.
+
+| Error                | Status | When                                                       |
+| -------------------- | ------ | ---------------------------------------------------------- |
+| `not_a_player`       | 403    | Anyone but a player, in a room where only the players vote |
+| `room_not_found`     | 404    | No room has that code                                      |
+| `draft_not_finished` | 409    | The room is still in the lobby or drafting                 |
+
 ### Voting API
 
 Once a draft finishes, the room moves to `voting`, and voting is plain HTTP too. The schemas and types are in `@draft/api` (`src/voting.ts`). The ballot checks and the tally are in `@draft/game` (see [Game rules](#game-rules)). The voting service (`apps/server/src/voting/service.ts`) decides who may vote and who sees what, and stores the ballots.
@@ -558,16 +568,18 @@ The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the dra
 
 `apps/web` is a SvelteKit app with Svelte 5 runes.
 
-| Route        | Rendering                      | What's there                                                                                                     |
-| ------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `/`          | Prerendered, served by the CDN | Create a room, join one by code, and the lists of your rooms and open lobbies                                    |
-| `/r/[code]`  | In the browser only            | The join form, the lobby (code and share link, players, settings, the owner's Start button), or the draft screen |
-| `/dev/draft` | In the browser only            | The draft screen's fixtures. Only in development and Vercel preview builds: a 404 in production                  |
+| Route               | Rendering                      | What's there                                                                                                     |
+| ------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `/`                 | Prerendered, served by the CDN | Create a room, join one by code, and the lists of your rooms and open lobbies                                    |
+| `/r/[code]`         | In the browser only            | The join form, the lobby (code and share link, players, settings, the owner's Start button), or the draft screen |
+| `/r/[code]/results` | On the server                  | Every finished lineup, for sharing. In players-only rooms, a shell that loads the lineups in the browser         |
+| `/dev/draft`        | In the browser only            | The draft screen's fixtures. Only in development and Vercel preview builds: a 404 in production                  |
 
 - **Calling the API:** `#lib/api.ts` has a typed function for each endpoint, like `rooms().get(code)`, which returns a `RoomView`. It's built on `#lib/api-client.ts`, which sends requests, adds the guest token, and throws an `ApiError` whose `code` is an `ErrorCode` from `@draft/api`. Per-user data, such as your rooms, loads in the browser, because the server side has no guest token.
 - **Error messages:** `#lib/errors.ts` turns any API error into a sentence for players. It maps every `ErrorCode`, so a new code fails the typecheck until it has a message. The room server's codes (`SocketErrorCode`, and `unauthorized` on connect) get theirs from `socketErrorMessage` in `#lib/draft/messages.ts`, and `errorMessage` uses it for a `RoomSocketError`. A test checks that every code of both kinds has its own sentence.
 - **The display name** the player last used is remembered in `localStorage`.
 - **Live connection:** a player's room page connects to the room server with Socket.IO (`#lib/draft/connect.ts`) and keeps the room, the draft, presence and the clock offset in a `LiveRoom` (`#lib/draft/live-room.svelte.ts`). It calls `room:join` on every connect, so a reconnect picks up the current snapshot, and it skips stale versions: a snapshot older than the draft it has, or an update that isn't newer, so a late message can't roll the draft back. `#lib/draft/live-draft-events.ts` sends the draft actions and waits up to 10 seconds for each acknowledgement. Until the connection is up, the page asks for the room over HTTP every 3 seconds while the tab is visible.
+- **Results page:** `/r/[code]/results` is rendered on the server, so a shared link previews in chat apps: `og:title`, and an `og:description` built from each player's headliner (`#lib/results.ts`). The server has no guest token, so for a players-only room the API answers `not_a_player`, and the page renders a shell whose `ResultsView` loads the lineups in the browser with the player's token. Every room but a `public` one gets `noindex`.
 - **Mobile first:** pages work from 320px wide, in light and dark mode (dark follows the system setting).
 
 #### Draft screen

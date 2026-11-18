@@ -1,6 +1,7 @@
 import type {
   BallotResponse,
   ErrorCode,
+  ResultsResponse,
   RoomSettingsPatch,
   VotesResponse,
   VotingView,
@@ -14,6 +15,7 @@ import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
 import { call, createRoom, join, newGuest, type TestGuest } from "../../test/http.ts";
 import { createTestServices } from "../../test/services.ts";
 import { finishDraft } from "../../test/voting.ts";
+import { RESULTS_ERROR_MESSAGES } from "../../results/errors.ts";
 import { VOTING_ERROR_MESSAGES, type VotingError } from "../../voting/errors.ts";
 import { buildApp } from "../app.ts";
 
@@ -273,6 +275,46 @@ describeWithDatabase("voting routes", () => {
       await call(app, ana, "POST", `/api/rooms/${code}/voting/close`);
       const caller = error === "not_owner" ? ben : ana;
       expectError(await call(app, caller, "POST", `/api/rooms/${code}/voting/close`), error);
+    });
+  });
+
+  describe("GET /api/rooms/:code/results", () => {
+    test("in a link room, anyone gets every lineup", async () => {
+      const { code, ana, ben } = await voting({ votingAudience: "link" });
+      const response = await call(app, null, "GET", `/api/rooms/${code.toLowerCase()}/results`);
+      expect(response.statusCode).toBe(200);
+      const results = response.json<ResultsResponse>();
+      expect(results).toMatchObject({ code, status: "voting", votingAudience: "link" });
+      expect(results.players).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ playerId: ana.playerId, spent: 25, remaining: 5 }),
+          expect.objectContaining({ playerId: ben.playerId, spent: 20, remaining: 10 }),
+        ]),
+      );
+    });
+
+    test("in a players-only room, a player gets them and anyone else gets 403", async () => {
+      const { code, ben } = await voting();
+      expect((await call(app, ben, "GET", `/api/rooms/${code}/results`)).statusCode).toBe(200);
+      for (const viewer of [await newGuest(app), null]) {
+        const response = await call(app, viewer, "GET", `/api/rooms/${code}/results`);
+        expect(response.statusCode).toBe(403);
+        expect(response.json()).toEqual({
+          error: { code: "not_a_player", message: RESULTS_ERROR_MESSAGES.not_a_player },
+        });
+      }
+    });
+
+    test("returns 409 draft_not_finished before the draft has finished", async () => {
+      const { code } = await createRoom(app, await newGuest(app));
+      const response = await call(app, null, "GET", `/api/rooms/${code}/results`);
+      expect(response.statusCode).toBe(409);
+      expect(response.json().error.code).toBe("draft_not_finished");
+    });
+
+    test("returns 404 for an unknown room", async () => {
+      const response = await call(app, null, "GET", "/api/rooms/ZZZZZZ/results");
+      expect(response.statusCode).toBe(404);
     });
   });
 

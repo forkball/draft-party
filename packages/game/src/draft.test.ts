@@ -5,6 +5,7 @@ import {
   canPass,
   isComplete,
   LINEUP_SIZE,
+  compareBilling,
   lineupFor,
   LOT_BREAK_MS,
   nextDeadline,
@@ -490,6 +491,9 @@ describe("tiers and openers over a draft", () => {
     expect(lineupFor(custom, "ana").map((e) => e.artistId)).toEqual(["y", "x", "z", "w"]);
     expect(custom.players.ana?.lineup[0]?.artistId).toBe("w");
     expect(lineupFor(custom, "zed")).toEqual([]);
+    // compareBilling is the same order, for lineups saved outside a DraftState.
+    const saved = [...custom.players.ana!.lineup].sort(compareBilling);
+    expect(saved).toEqual(lineupFor(custom, "ana"));
   });
 });
 

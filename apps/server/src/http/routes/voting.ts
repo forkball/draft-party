@@ -4,10 +4,12 @@ import {
   UpdateVotingRequestSchema,
   type Ballot,
   type BallotResponse,
+  type ResultsResponse,
   type VotesResponse,
   type VotingView,
 } from "@draft/api";
 import type { FastifyInstance, FastifyReply } from "fastify";
+import { RESULTS_ERROR_MESSAGES, type ResultsError } from "../../results/errors.ts";
 import { VOTING_ERROR_MESSAGES, type VotingError } from "../../voting/errors.ts";
 import { requirePlayer } from "../auth.ts";
 import { sendError } from "../errors.ts";
@@ -18,22 +20,37 @@ function sendVotingError(reply: FastifyReply, error: VotingError) {
   return sendError(reply, error, VOTING_ERROR_MESSAGES[error]);
 }
 
+function sendResultsError(reply: FastifyReply, error: ResultsError) {
+  return sendError(reply, error, RESULTS_ERROR_MESSAGES[error]);
+}
+
 interface CodeParams {
   code: string;
 }
 
-/** Everything after the draft: ballots, the tallies, and the owner's voting controls. */
+/** Everything after the draft: the lineups, ballots, the tallies, and the owner's voting controls. */
 export async function votingRoutes(
   app: FastifyInstance,
   { services, auth, optionalAuth, rateLimit }: RouteDeps,
 ) {
-  const { voting } = services;
+  const { voting, results } = services;
 
   /** The room code from the URL, normalized. Unknown formats are just rooms that don't exist. */
   function codeFrom(params: CodeParams): string | null {
     const result = RoomCodeSchema.safeParse(params.code);
     return result.success ? result.data : null;
   }
+
+  app.get<{ Params: CodeParams; Reply: ResultsResponse }>(
+    "/api/rooms/:code/results",
+    { preHandler: optionalAuth },
+    async (request, reply) => {
+      const code = codeFrom(request.params);
+      if (!code) return sendResultsError(reply, "room_not_found");
+      const result = await results.getResults(code, request.playerId);
+      return result.ok ? result.value : sendResultsError(reply, result.error);
+    },
+  );
 
   app.get<{ Params: CodeParams; Reply: BallotResponse }>(
     "/api/rooms/:code/ballot",
