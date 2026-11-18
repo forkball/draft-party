@@ -1,19 +1,6 @@
-import { error } from "@sveltejs/kit";
-import { ApiError, apiClient } from "#lib/api.ts";
+import { loadResults } from "#lib/load-results.ts";
 import type { PageServerLoad } from "./$types";
 
-// Rendered on the server, so shared links get a real title and preview.
-// Until the voting API exists, it fetches /health to prove the round trip.
-export const load: PageServerLoad = async ({ params, fetch }) => {
-  try {
-    const health = await apiClient(fetch).get<{ status: string }>("/health");
-    return { code: params.code, apiStatus: health.status };
-  } catch (cause) {
-    if (cause instanceof ApiError) {
-      // SvelteKit doesn't log errors thrown with error(), so without this the cause is lost.
-      console.error(cause);
-      error(502, "The API is unreachable");
-    }
-    throw cause;
-  }
-};
+// The lineups render on the server, for link previews. The ballot and the
+// standings load in the browser, with the guest token.
+export const load: PageServerLoad = ({ params, fetch }) => loadResults(fetch, params.code);

@@ -1,0 +1,98 @@
+<script lang="ts">
+  import type { BallotLineup } from "@draft/api";
+  import ArrowDownIcon from "@lucide/svelte/icons/arrow-down";
+  import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
+  import GripVerticalIcon from "@lucide/svelte/icons/grip-vertical";
+  import { flip } from "svelte/animate";
+  import { cn } from "#lib/utils.ts";
+  import { move, pointsFor } from "#lib/voting.ts";
+  import { Button } from "../ui/button/index.ts";
+
+  /** The lineups in ranked order, best first. Reordering updates it. */
+  let { ranking = $bindable() }: { ranking: BallotLineup[] } = $props();
+
+  let list: HTMLOListElement | undefined = $state();
+  /** The lineup being dragged, and a message for screen readers after each move. */
+  let dragging = $state<string | null>(null);
+  let announcement = $state("");
+
+  function moveTo(from: number, to: number) {
+    if (to < 0 || to >= ranking.length || to === from) return;
+    ranking = move(ranking, from, to);
+    const moved = ranking[to]!;
+    announcement = `${moved.displayName} is now number ${to + 1} of ${ranking.length}`;
+  }
+
+  // Dragging uses pointer events, so it works the same with a finger, a mouse or
+  // a pen. Each move swaps the lineup into whichever row the pointer is over.
+  function startDrag(event: PointerEvent, playerId: string) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    dragging = playerId;
+  }
+
+  function drag(event: PointerEvent) {
+    if (!dragging || !list) return;
+    const rows = [...list.querySelectorAll<HTMLElement>(":scope > li")];
+    const over = rows.findIndex((row) => {
+      const { top, bottom } = row.getBoundingClientRect();
+      return event.clientY >= top && event.clientY < bottom;
+    });
+    const from = ranking.findIndex((lineup) => lineup.playerId === dragging);
+    if (over !== -1 && over !== from) moveTo(from, over);
+  }
+
+  function endDrag() {
+    dragging = null;
+  }
+</script>
+
+<ol bind:this={list} class="flex flex-col gap-2" aria-label="Your ranking, best first">
+  {#each ranking as lineup, index (lineup.playerId)}
+    {@const points = pointsFor(index, ranking.length)}
+    <li
+      animate:flip={{ duration: 200 }}
+      class={cn(
+        "flex items-center gap-2 rounded-lg border bg-card p-2 transition-shadow",
+        dragging === lineup.playerId && "shadow-lg ring-2 ring-primary",
+      )}
+    >
+      <!-- touch-none stops the page from scrolling while a finger drags the handle. -->
+      <span
+        class="flex size-9 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground active:cursor-grabbing"
+        aria-hidden="true"
+        onpointerdown={(event) => startDrag(event, lineup.playerId)}
+        onpointermove={drag}
+        onpointerup={endDrag}
+        onpointercancel={endDrag}
+      >
+        <GripVerticalIcon class="size-5" />
+      </span>
+      <span class="w-6 shrink-0 text-center font-mono font-semibold tabular-nums">{index + 1}</span>
+      <span class="flex-1 font-medium [overflow-wrap:anywhere]">{lineup.displayName}</span>
+      <span class="shrink-0 text-xs text-muted-foreground tabular-nums">
+        {points} pt{points === 1 ? "" : "s"}
+      </span>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Move {lineup.displayName} up"
+        disabled={index === 0}
+        onclick={() => moveTo(index, index - 1)}
+      >
+        <ArrowUpIcon />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Move {lineup.displayName} down"
+        disabled={index === ranking.length - 1}
+        onclick={() => moveTo(index, index + 1)}
+      >
+        <ArrowDownIcon />
+      </Button>
+    </li>
+  {/each}
+</ol>
+<p class="sr-only" role="status" aria-live="polite">{announcement}</p>
