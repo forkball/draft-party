@@ -1,14 +1,16 @@
+import { YamlCatalogSource, type CatalogSource } from "@draft/catalog";
 import { createGuestTokens, type GuestTokens } from "./auth/guest-token.ts";
 import type { Config } from "./config.ts";
 import { createPool, type Pool } from "./db/pool.ts";
+import type { LiveRooms } from "./live/registry.ts";
 import { createOriginCheck } from "./origins.ts";
 import { RoomEvents } from "./rooms/events.ts";
 import { createRoomService, type RoomService } from "./rooms/service.ts";
 
 /**
  * Everything the API is made of, independent of how it's reached. The HTTP app
- * (`http/`) and, later, the room server both take these, so neither creates its
- * own copy of the pool or the room service. Nothing here imports Fastify.
+ * (`http/`) and the room server (`socket/`) both take these, so neither creates
+ * its own copy of the pool or the room service. Nothing here imports Fastify.
  */
 export interface Services {
   config: Config;
@@ -16,22 +18,28 @@ export interface Services {
   clock: () => number;
   db: Pool;
   tokens: GuestTokens;
-  /** Whether a browser on this origin may call the API (CORS now, the socket handshake later). */
+  /** Whether a browser on this origin may call the API: CORS, and the socket handshake. */
   isAllowedOrigin: (origin: string | undefined) => boolean;
+  /** The artists drafts start from. */
+  catalog: CatalogSource;
   rooms: RoomService;
   /** `roomChanged` after joins, leaves and settings changes. */
   roomEvents: RoomEvents;
+  /** The drafts running on this machine, by room code. */
+  liveRooms: LiveRooms;
   /** Releases what the services hold. Call once whatever uses them has stopped. */
   close(): Promise<void>;
 }
 
 export interface ServiceOptions {
   clock?: () => number;
+  /** Tests pass a small catalog. */
+  catalog?: CatalogSource;
 }
 
 export function createServices(
   config: Config,
-  { clock = Date.now }: ServiceOptions = {},
+  { clock = Date.now, catalog = new YamlCatalogSource(config.catalogPath) }: ServiceOptions = {},
 ): Services {
   // The pool connects lazily, so the API starts even while the database is down.
   const db = createPool(config.databaseUrl);
@@ -42,8 +50,10 @@ export function createServices(
     db,
     tokens: createGuestTokens(config.guestTokenSecret, clock),
     isAllowedOrigin: createOriginCheck(config),
-    rooms: createRoomService({ db, events: roomEvents }),
+    catalog,
+    rooms: createRoomService({ db, events: roomEvents, catalog, clock }),
     roomEvents,
+    liveRooms: new Map(),
     async close() {
       await db.end();
     },

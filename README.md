@@ -150,7 +150,7 @@ Each artist has a stable `id` (a lowercase slug), a `name` and a `popularity`:
 - **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A 4-player room needs 40.
 - **Editing:** add or reorder entries freely, but never change an `id`: lineups and votes refer to it. `pnpm --filter @draft/catalog test` checks the file.
 
-Code reads the catalog through the `CatalogSource` interface in `@draft/catalog`, so another source can replace the YAML file without touching game code. `YamlCatalogSource` reads the file from `CATALOG_PATH`, or the package's own `artists.yml` by default, validates it once and keeps it in memory.
+Code reads the catalog through the `CatalogSource` interface in `@draft/catalog`, so another source can replace the YAML file without touching game code. `YamlCatalogSource` reads the file from `CATALOG_PATH`, or the package's own `artists.yml` by default, validates it once and keeps it in memory. The API loads it on boot and refuses to start if it's invalid, rather than failing when the first draft starts.
 
 ### Assigning tiers
 
@@ -307,15 +307,17 @@ Apps may import packages, and packages may import each other. Packages never imp
 
 **Inside `apps/server/src`**, the API is split by whether code knows about HTTP:
 
-| Path                                   | What it holds                                                                                                        |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `services.ts`                          | `createServices(config)`: the pool, guest tokens, origin check, room service and room events, created once           |
-| `auth/`, `rooms/`, `db/`, `origins.ts` | The rules and the data, as plain functions. They never import Fastify, so the room server can use them too           |
-| `http/`                                | The Fastify app (`buildApp(services)`), auth preHandlers, rate limits, error replies and the routes (`http/routes/`) |
-| `index.ts`                             | Creates the services, builds the app, listens, and on shutdown closes the app before the services                    |
-| `test/`                                | Test helpers: `database.ts` (a database per test file), `services.ts` and `http.ts` (`buildTestApp`)                 |
+| Path                                   | What it holds                                                                                                                   |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `services.ts`                          | `createServices(config)`: the pool, guest tokens, origin check, catalog, room service, room events and live rooms, created once |
+| `auth/`, `rooms/`, `db/`, `origins.ts` | The rules and the data, as plain functions. They never import Fastify, so the room server can use them too                      |
+| `live/`                                | Running drafts: the `LiveRoom` registry, and `toDraftView`, which decides what players see of a draft                           |
+| `socket/`                              | The room server (Socket.IO): auth, `room:join`, `room:start`, lobby updates and presence                                        |
+| `http/`                                | The Fastify app (`buildApp(services)`), auth preHandlers, rate limits, error replies and the routes (`http/routes/`)            |
+| `index.ts`                             | Creates the services, checks the catalog, builds the app, listens, and on shutdown closes the app before the services           |
+| `test/`                                | Test helpers: `database.ts` (a database per test file), `services.ts`, `http.ts` (`buildTestApp`), `socket.ts` and `catalog.ts` |
 
-A lint rule keeps `fastify` imports inside `http/` (and test helpers). Route plugins get the services and the HTTP pieces as their options (`RouteDeps`).
+A lint rule keeps `fastify` imports inside `http/` (and test helpers). Route plugins get the services and the HTTP pieces as their options (`RouteDeps`). `buildApp` also attaches the room server to Fastify's HTTP server, so both share one port.
 
 ### Commands
 
@@ -404,7 +406,49 @@ Everything before the draft starts is plain HTTP. The request schemas, response 
 | `owner_cannot_leave` | 409    | The owner tried to leave                                        |
 | `rate_limited`       | 429    | Too many requests: creating rooms, guest tokens, or lobby lists |
 
-Codes are case-insensitive in URLs. Joins and leaves lock the room's row, so two people can't both take the last seat. In `apps/server`, routes (`src/http/routes/`) validate requests and call the room service (`src/rooms/service.ts`), which applies the lobby rules and runs the queries. Its errors and their messages are in `src/rooms/errors.ts`. After each join, leave or settings change, the service emits `roomChanged` on `services.roomEvents`, for live lobby updates later.
+Codes are case-insensitive in URLs. Joins and leaves lock the room's row, so two people can't both take the last seat. In `apps/server`, routes (`src/http/routes/`) validate requests and call the room service (`src/rooms/service.ts`), which applies the lobby rules and runs the queries. Its errors and their messages are in `src/rooms/errors.ts`. After each join, leave or settings change, the service emits `roomChanged` on `services.roomEvents`, and the room server pushes the new room to its sockets.
+
+### Room server
+
+Everything live goes over [Socket.IO](https://socket.io), on the API's own port: lobby updates, who's online, and the draft. The event maps, payload schemas and the draft view are in `@draft/api` (`src/socket.ts` and `src/draft.ts`), so the server and the web app share them. The server is `apps/server/src/socket/server.ts`.
+
+**Connecting:** clients pass their guest token as `auth: { token }`. A missing or bad token fails with `connect_error` and the message `unauthorized`. The origin must pass the same check as CORS (`ALLOWED_ORIGINS` and `ALLOWED_ORIGIN_PATTERN`), on WebSockets too, so a request with no `Origin` header is rejected.
+
+**Client → server:** every event takes a payload and an acknowledgement. The server validates the payload and always answers, with `{ ok: true, … }` or `{ ok: false, code }`.
+
+| Event                 | Who        | Acknowledgement                                                                                 |
+| --------------------- | ---------- | ----------------------------------------------------------------------------------------------- |
+| `room:join { code }`  | Players    | `{ room, draft, connectedPlayerIds }`. `draft` is a `DraftSnapshot` while drafting, else `null` |
+| `room:start { code }` | Room owner | `{}`. Everyone in the room then gets `draft:started`                                            |
+
+`room:join` subscribes the socket to the room's events. Clients call it again after reconnecting.
+
+**Server → client,** to every socket that joined the room:
+
+| Event                                   | When                                                                  |
+| --------------------------------------- | --------------------------------------------------------------------- |
+| `room:updated { room }`                 | A join, leave or settings change (the service's `roomChanged`)        |
+| `presence { code, connectedPlayerIds }` | A player's first socket joins the room, or their last one disconnects |
+| `draft:started { room, draft }`         | The draft started. `draft` is each player's own `DraftSnapshot`       |
+
+A player who leaves the lobby gets the `room:updated` that shows them gone, then nothing more from that room. Presence counts sockets per player, so a second tab doesn't announce them again. A disconnect only changes presence: the draft carries on.
+
+| Error                | When                                                          |
+| -------------------- | ------------------------------------------------------------- |
+| `validation_failed`  | The payload doesn't match its schema                          |
+| `room_not_found`     | No room has that code                                         |
+| `not_a_player`       | `room:join` from someone who hasn't joined the room over HTTP |
+| `not_owner`          | `room:start` from anyone but the owner                        |
+| `room_locked`        | `room:start` once the draft has started                       |
+| `not_enough_players` | `room:start` with fewer than 2 players                        |
+| `pool_too_small`     | A tier of the catalog has too few artists for the players     |
+| `internal_error`     | Something unexpected failed, like the database                |
+
+**Starting the draft** (`startDraft` in the room service) runs in one transaction, with the room's row locked, so two starts at once start it once: check the owner, the status and the player count, load the catalog, call `startDraft` from `@draft/game` with a random 32-bit seed, then save the pool with its tiers (`room_artists`), each player's `draft_position` (1 is first in the draft order), `status = drafting` and `started_at`, the state as `room_state` version 1, and a `draftStarted` event holding the seed and options, so the draft can be replayed. After the commit, the room server adds a `LiveRoom` to `services.liveRooms` and sends `draft:started`.
+
+**What players see:** never the `DraftState` itself. `toDraftView(code, state, viewerId)` (`src/live/view.ts`) builds a `DraftView`: the same field names, minus `rngState` and `pool`, which would let a client work out which artists come next, and minus `artists`, which never changes during a draft and is most of its size. It adds `artistsLeftByTier`, the number of artists left in each tier. The opener's in-progress offer (`lot.offerField`) is only in the opener's own view. A `DraftSnapshot` wraps a view with the state's `version`, the server's clock (`serverNow`, to correct countdowns) and `artists`, every artist's name and tier, which is only sent on join and at the start.
+
+Live rooms are in memory, which is why the API runs on one machine. They're lost on restart for now: `room:join` then returns `draft: null` for a room that's drafting.
 
 ### Game rules
 
@@ -498,18 +542,18 @@ It runs `shadcn-svelte add`, which downloads the component and adds its dependen
 
 ### Configuration
 
-| Variable                 | Used by | Default                     | Values                                                                                                            |
-| ------------------------ | ------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_API_URL`         | Web app | Required                    | The API's base URL, like `http://localhost:8080`                                                                  |
-| `NODE_ENV`               | API     | `development`               | `development` (pretty logs), `production`, `test`                                                                 |
-| `HOST`                   | API     | `0.0.0.0`                   | Interface to listen on                                                                                            |
-| `PORT`                   | API     | `8080`                      | `0`–`65535` (`0` picks a free port)                                                                               |
-| `LOG_LEVEL`              | API     | `info`                      | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`                                                      |
-| `DATABASE_URL`           | API     | Required                    | A `postgres://` URL. In production, a secret on Fly                                                               |
-| `GUEST_TOKEN_SECRET`     | API     | Required                    | Signs guest tokens. At least 32 characters: `openssl rand -base64 32`. In production, a secret on Fly             |
-| `ALLOWED_ORIGINS`        | API     | None                        | Comma-separated web origins that may call the API, like `http://localhost:5173`                                   |
-| `CATALOG_PATH`           | API     | The package's `artists.yml` | Path to the artist catalog. The server's bundle doesn't include it, so production must copy the file and set this |
-| `ALLOWED_ORIGIN_PATTERN` | API     | None                        | A regex for more allowed origins (the web app's preview deployments). Must be anchored with `^` and `$`           |
+| Variable                 | Used by | Default                     | Values                                                                                                                |
+| ------------------------ | ------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_API_URL`         | Web app | Required                    | The API's base URL, like `http://localhost:8080`                                                                      |
+| `NODE_ENV`               | API     | `development`               | `development` (pretty logs), `production`, `test`                                                                     |
+| `HOST`                   | API     | `0.0.0.0`                   | Interface to listen on                                                                                                |
+| `PORT`                   | API     | `8080`                      | `0`–`65535` (`0` picks a free port)                                                                                   |
+| `LOG_LEVEL`              | API     | `info`                      | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`                                                          |
+| `DATABASE_URL`           | API     | Required                    | A `postgres://` URL. In production, a secret on Fly                                                                   |
+| `GUEST_TOKEN_SECRET`     | API     | Required                    | Signs guest tokens. At least 32 characters: `openssl rand -base64 32`. In production, a secret on Fly                 |
+| `ALLOWED_ORIGINS`        | API     | None                        | Comma-separated web origins that may call the API, like `http://localhost:5173`                                       |
+| `CATALOG_PATH`           | API     | The package's `artists.yml` | Path to the artist catalog. The server's bundle doesn't include it, so the Docker image copies the file and sets this |
+| `ALLOWED_ORIGIN_PATTERN` | API     | None                        | A regex for more allowed origins (the web app's preview deployments). Must be anchored with `^` and `$`               |
 
 Both apps refuse to start with an invalid value, naming the variable.
 

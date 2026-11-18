@@ -49,6 +49,7 @@ const EnvSchema = z.object({
         return z.NEVER;
       }
     }),
+  CATALOG_PATH: z.string().optional(),
 });
 
 /** Variables whose values never appear in error messages, because they hold secrets. */
@@ -66,6 +67,8 @@ export interface Config {
   allowedOrigins: string[];
   /** Also allowed: origins matching this, like the web app's preview deployments. */
   allowedOriginPattern: RegExp | null;
+  /** The artist catalog's YAML file. Unset means the one in `@draft/catalog`. */
+  catalogPath: string | undefined;
 }
 
 export class ConfigError extends Error {
@@ -100,5 +103,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     guestTokenSecret: data.GUEST_TOKEN_SECRET,
     allowedOrigins: data.ALLOWED_ORIGINS,
     allowedOriginPattern: data.ALLOWED_ORIGIN_PATTERN,
+    catalogPath: data.CATALOG_PATH,
   };
 }

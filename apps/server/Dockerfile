@@ -19,6 +19,10 @@ FROM node:26-slim
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /out ./
+# The bundle doesn't include data files, and the room server reads the catalog
+# when a draft starts.
+COPY --from=build /repo/packages/catalog/artists.yml ./artists.yml
+ENV CATALOG_PATH=/app/artists.yml
 USER node
 EXPOSE 8080
 CMD ["node", "--enable-source-maps", "dist/index.mjs"]
