@@ -239,7 +239,7 @@ test("once voting closes, everyone sees both picks, with the tiebreak explained"
   expect(
     screen.getByText("Tied at the top, so the lineup that spent less wins: Ben."),
   ).toBeTruthy();
-  expect(screen.queryByRole("heading", { name: "Voting controls" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Owner controls" })).toBeNull();
 });
 
 test("shows the time left and who can vote while voting is open", async () => {
@@ -251,7 +251,7 @@ test("shows the time left and who can vote while voting is open", async () => {
 test("the owner's controls appear only for the owner", async () => {
   show(fakeApi());
   await screen.findByText("3 hours left");
-  expect(screen.queryByRole("heading", { name: "Voting controls" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Owner controls" })).toBeNull();
 });
 
 test("the owner closes voting early, after confirming, and then sees the results", async () => {
@@ -267,14 +267,15 @@ test("the owner closes voting early, after confirming, and then sees the results
   const api = fakeApi({ room: async () => owner, votes });
   show(api);
 
-  expect(await screen.findByRole("heading", { name: "Voting controls" })).toBeTruthy();
+  expect(await screen.findByRole("region", { name: "Owner controls" })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Close voting early" }));
+  const dialog = await screen.findByRole("dialog", { name: "Close voting now?" });
   expect(api.close).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Close voting" }));
+  await user.click(within(dialog).getByRole("button", { name: "Close voting" }));
 
   expect(api.close).toHaveBeenCalledOnce();
   expect(await screen.findByRole("heading", { name: "Results" })).toBeTruthy();
-  expect(screen.queryByRole("heading", { name: "Voting controls" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Owner controls" })).toBeNull();
 });
 
 test("the owner changes the voting window, and an API error is shown clearly", async () => {
@@ -286,9 +287,11 @@ test("the owner changes the voting window, and an API error is shown clearly", a
   const api = fakeApi({ room: async () => owner, update });
   show(api);
 
-  const save = await screen.findByRole("button", { name: "Save voting settings" });
+  await user.click(await screen.findByRole("button", { name: "Voting settings" }));
+  const dialog = await screen.findByRole("dialog", { name: "Voting settings" });
+  const save = within(dialog).getByRole("button", { name: "Save voting settings" });
   expect(save.hasAttribute("disabled")).toBe(true);
-  const window = screen.getByLabelText("Voting window");
+  const window = within(dialog).getByLabelText("Voting window");
   await user.clear(window);
   await user.type(window, "48");
   await user.click(save);
@@ -297,7 +300,8 @@ test("the owner changes the voting window, and an API error is shown clearly", a
 
   await user.click(save);
   expect(update).toHaveBeenCalledTimes(2);
-  await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  // Saved: the dialog closes.
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
 test("before the draft ends, says voting hasn't opened", () => {
