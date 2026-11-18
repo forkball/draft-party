@@ -221,3 +221,30 @@ const listOpenLobbiesIR: any = {"usedParamSet":{"default_max_players":true,"limi
 export const listOpenLobbies = new PreparedQuery<IListOpenLobbiesParams,IListOpenLobbiesResult>(listOpenLobbiesIR);
 
 
+/** 'DeleteRoom' parameters type */
+export interface IDeleteRoomParams {
+  id: string;
+}
+
+/** 'DeleteRoom' return type */
+export type IDeleteRoomResult = void;
+
+/** 'DeleteRoom' query type */
+export interface IDeleteRoomQuery {
+  params: IDeleteRoomParams;
+  result: IDeleteRoomResult;
+}
+
+const deleteRoomIR: any = {"usedParamSet":{"id":true},"params":[{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":113,"b":116}]}],"statement":"-- Its players, and everything else about the room, go with it (on delete cascade).\nDELETE FROM rooms\nWHERE id = :id!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- Its players, and everything else about the room, go with it (on delete cascade).
+ * DELETE FROM rooms
+ * WHERE id = :id!
+ * ```
+ */
+export const deleteRoom = new PreparedQuery<IDeleteRoomParams,IDeleteRoomResult>(deleteRoomIR);
+
+

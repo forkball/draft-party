@@ -25,6 +25,7 @@ import {
 import { deletePlayer, insertPlayer, listPlayers } from "../db/queries/players.queries.ts";
 import {
   findRoomByCode,
+  deleteRoom,
   insertRoom,
   listOpenLobbies,
   listRoomsForPlayer,
@@ -244,6 +245,22 @@ export function createRoomService({
       if (!result.ok) return result;
       if (result.value) events.emit("roomChanged", code);
       return ok(undefined);
+    },
+
+    /**
+     * Deletes a room and everything in it. Owner only, and only in the lobby: a
+     * running draft lives on the room server, and finished ones have lineups and votes.
+     * Players still in the lobby are told through `roomChanged`, as the room is then gone.
+     */
+    async deleteRoom(code: string, playerId: string): Promise<Result<void>> {
+      const result = await withLockedRoom(code, async (client, room) => {
+        if (room.owner_player_id !== playerId) return fail("not_owner");
+        if (room.status !== "lobby") return fail("room_locked");
+        await deleteRoom.run({ id: room.id }, client);
+        return ok(undefined);
+      });
+      if (result.ok) events.emit("roomChanged", code);
+      return result;
     },
 
     /**

@@ -30,6 +30,8 @@ export class LiveRoom {
   /** Why connecting or joining failed, when `status` is `failed`. */
   failure = $state<SocketErrorCode | "unauthorized">();
   room = $state.raw<RoomView>();
+  /** The owner deleted the room. Nothing more will come. */
+  deleted = $state(false);
   draft = $state.raw<LiveDraft>();
   /** How far the server's clock is ahead of this device's. */
   serverOffset = $state(0);
@@ -58,6 +60,7 @@ export class LiveRoom {
     socket.on("disconnect", this.onDisconnect);
     socket.on("connect_error", this.onConnectError);
     socket.on("room:updated", this.onRoomUpdated);
+    socket.on("room:deleted", this.onRoomDeleted);
     socket.on("presence", this.onPresence);
     socket.on("draft:started", this.onDraftStarted);
     socket.on("draft:update", this.onDraftUpdate);
@@ -67,6 +70,7 @@ export class LiveRoom {
       socket.off("disconnect", this.onDisconnect);
       socket.off("connect_error", this.onConnectError);
       socket.off("room:updated", this.onRoomUpdated);
+      socket.off("room:deleted", this.onRoomDeleted);
       socket.off("presence", this.onPresence);
       socket.off("draft:started", this.onDraftStarted);
       socket.off("draft:update", this.onDraftUpdate);
@@ -121,6 +125,10 @@ export class LiveRoom {
   private onRoomUpdated = ({ room }: { room: RoomView }) => {
     // Broadcasts are the same for everyone, so they leave out `you`.
     this.room = { ...room, you: this.room?.you };
+  };
+
+  private onRoomDeleted = () => {
+    this.deleted = true;
   };
 
   private onPresence = ({ connectedPlayerIds }: { connectedPlayerIds: string[] }) => {

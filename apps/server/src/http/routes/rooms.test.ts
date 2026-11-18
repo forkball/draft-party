@@ -202,6 +202,17 @@ describeWithDatabase("room routes", () => {
     });
   });
 
+  describe("deleting", () => {
+    test("the owner deletes the room, and its code stops working", async () => {
+      const owner = await newGuest(app);
+      const room = await createRoom(app, owner, { displayName: "Ana" });
+
+      const response = await call(app, owner, "DELETE", `/api/rooms/${room.code}`);
+      expect(response.statusCode).toBe(204);
+      expect((await call(app, owner, "GET", `/api/rooms/${room.code}`)).statusCode).toBe(404);
+    });
+  });
+
   describe("settings", () => {
     let owner: TestGuest;
     let room: RoomView;
@@ -332,6 +343,16 @@ describeWithDatabase("room routes", () => {
         ],
       },
       {
+        name: "a player deleting the room",
+        error: "not_owner",
+        request: (s) => [s.player, "DELETE", `/api/rooms/${s.code}`],
+      },
+      {
+        name: "deleting an unknown room",
+        error: "room_not_found",
+        request: (s) => [s.owner, "DELETE", "/api/rooms/ZZZZZZ"],
+      },
+      {
         name: "a player changing settings",
         error: "not_owner",
         request: (s) => [s.player, "PATCH", `/api/rooms/${s.code}/settings`, { budget: 40 }],
@@ -366,6 +387,7 @@ describeWithDatabase("room routes", () => {
     test.each([
       ["POST", "/api/rooms/ZZZZZZ/players"],
       ["DELETE", "/api/rooms/ZZZZZZ/players/me"],
+      ["DELETE", "/api/rooms/ZZZZZZ"],
       ["PATCH", "/api/rooms/ZZZZZZ/settings"],
     ] as const)("%s %s needs a token", async (method, url) => {
       expect((await call(app, null, method, url, {})).statusCode).toBe(401);

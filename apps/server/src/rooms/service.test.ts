@@ -293,6 +293,45 @@ describeWithDatabase("room service", () => {
     });
   });
 
+  describe("deleteRoom", () => {
+    test("deletes the room and its players, and tells the room server", async () => {
+      const { owner, player, code } = await lobby();
+
+      expect(await rooms.deleteRoom(code, owner)).toEqual({ ok: true, value: undefined });
+      expect(await rooms.getRoom(code)).toEqual(failure("room_not_found"));
+      expect(await rooms.listRoomsForPlayer(player)).toEqual([]);
+      expect(changed).toEqual([code]);
+    });
+
+    test.each<{
+      name: string;
+      error: RoomError;
+      who: "player" | "stranger" | "owner";
+      status?: RoomStatus;
+    }>([
+      { name: "another player", error: "not_owner", who: "player" },
+      { name: "someone not in the room", error: "not_owner", who: "stranger" },
+      {
+        name: "the owner once the draft has started",
+        error: "room_locked",
+        who: "owner",
+        status: "drafting",
+      },
+      { name: "the owner while voting", error: "room_locked", who: "owner", status: "voting" },
+    ])("fails with $error for $name, and keeps the room", async ({ error, who, status }) => {
+      const room = await lobby();
+      if (status) await setStatus(room.code, status);
+
+      expect(await rooms.deleteRoom(room.code, room[who])).toEqual(failure(error));
+      expect((await rooms.getRoom(room.code)).ok).toBe(true);
+      expect(changed).toEqual([]);
+    });
+
+    test("fails with room_not_found for an unknown room", async () => {
+      expect(await rooms.deleteRoom("ZZZZZZ", randomUUID())).toEqual(failure("room_not_found"));
+    });
+  });
+
   describe("updateSettings", () => {
     test("a partial update keeps the other values, and is saved", async () => {
       const { owner, code } = await lobby();

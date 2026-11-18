@@ -111,6 +111,11 @@ export interface RoomUpdatedPayload {
   room: RoomView;
 }
 
+/** The owner deleted the room. Nothing more comes for it. */
+export interface RoomDeletedPayload {
+  code: string;
+}
+
 /** Sent when a player's first socket joins a room, or their last one leaves it. */
 export interface PresencePayload {
   code: string;
@@ -139,6 +144,7 @@ export interface DraftUpdatePayload {
 
 export interface ServerToClientEvents {
   "room:updated": (payload: RoomUpdatedPayload) => void;
+  "room:deleted": (payload: RoomDeletedPayload) => void;
   presence: (payload: PresencePayload) => void;
   "draft:started": (payload: DraftStartedPayload) => void;
   /** The draft changed. The last one has `view.phase` `complete`, and the room then moves to voting. */

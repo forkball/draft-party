@@ -1,5 +1,5 @@
 import type { RoomView } from "@draft/api";
-import { render, screen } from "@testing-library/svelte";
+import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { apiError, roomView } from "./fixtures.ts";
@@ -11,8 +11,10 @@ function renderLobby(room: RoomView, overrides: Record<string, unknown> = {}) {
     shareUrl: "https://draft.example/r/K7MPQ2",
     updateSettings: vi.fn(async (patch) => ({ ...room, settings: { ...room.settings, ...patch } })),
     leave: vi.fn(async () => {}),
+    deleteRoom: vi.fn(async () => {}),
     onchange: vi.fn(),
     onleft: vi.fn(),
+    ondeleted: vi.fn(),
     ...overrides,
   };
   render(Lobby, props);
@@ -96,6 +98,40 @@ test("Start stays off until starting is wired up", () => {
   );
 });
 
+test("the owner can delete the room after confirming", async () => {
+  const props = renderLobby(roomView());
+
+  await userEvent.click(screen.getByRole("button", { name: "Delete room" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog.textContent).toMatch(/Delete room K7MPQ2\?/);
+  expect(props.deleteRoom).not.toHaveBeenCalled();
+
+  await userEvent.click(within(dialog).getByRole("button", { name: "Delete room" }));
+  expect(props.deleteRoom).toHaveBeenCalledOnce();
+  expect(props.ondeleted).toHaveBeenCalledOnce();
+});
+
+test("keeping the room deletes nothing", async () => {
+  const props = renderLobby(roomView());
+
+  await userEvent.click(screen.getByRole("button", { name: "Delete room" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Keep room" }));
+  expect(props.deleteRoom).not.toHaveBeenCalled();
+});
+
+test("the owner sees why deleting failed, and stays in the room", async () => {
+  const props = renderLobby(roomView(), {
+    deleteRoom: vi.fn(() => Promise.reject(apiError(409, "room_locked"))),
+  });
+
+  await userEvent.click(screen.getByRole("button", { name: "Delete room" }));
+  await userEvent.click(
+    within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete room" }),
+  );
+  expect((await screen.findByRole("alert")).textContent).toMatch(/draft has already started/);
+  expect(props.ondeleted).not.toHaveBeenCalled();
+});
+
 test("other players see read-only settings, no Start button, and can leave", async () => {
   const props = renderLobby(roomView({ you: { joined: true, isOwner: false } }), {
     start: vi.fn(),
@@ -105,6 +141,7 @@ test("other players see read-only settings, no Start button, and can leave", asy
   expect(screen.queryByRole("spinbutton")).toBeNull();
   expect(screen.queryByRole("button", { name: "Save settings" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Start the draft" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Delete room" })).toBeNull();
   expect(screen.getByText("$30")).toBeTruthy();
   expect(screen.getByText("Max players").nextElementSibling?.textContent).toBe("4");
 

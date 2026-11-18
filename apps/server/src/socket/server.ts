@@ -137,11 +137,11 @@ export function createRoomServer(
     io.to(channel(code)).emit("presence", { code, connectedPlayerIds: presence.connected(code) });
   }
 
-  /** Stops sending a room's updates to this socket. */
-  function leave(socket: RoomSocket, code: string) {
+  /** Stops sending a room's updates to this socket. `quietly` skips telling the others. */
+  function leave(socket: RoomSocket, code: string, { quietly = false } = {}) {
     if (!socket.data.rooms.delete(code)) return;
     void socket.leave(channel(code));
-    if (presence.remove(code, socket.data.playerId)) announcePresence(code);
+    if (presence.remove(code, socket.data.playerId) && !quietly) announcePresence(code);
   }
 
   /**
@@ -240,7 +240,12 @@ export function createRoomServer(
 
   async function pushRoomUpdate(code: string) {
     const result = await rooms.getRoom(code);
-    if (!result.ok) return;
+    if (!result.ok) {
+      // getRoom only fails with room_not_found: the owner deleted the room.
+      io.to(channel(code)).emit("room:deleted", { code });
+      for (const socket of socketsIn(code)) leave(socket, code, { quietly: true });
+      return;
+    }
     const room = result.value;
     io.to(channel(code)).emit("room:updated", { room });
 

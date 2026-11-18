@@ -44,3 +44,8 @@ WHERE r.status = 'lobby'
   AND counts.player_count < coalesce((r.settings ->> 'maxPlayers')::int, :default_max_players!)
 ORDER BY r.created_at DESC, r.id
 LIMIT :limit!;
+
+/* @name DeleteRoom */
+-- Its players, and everything else about the room, go with it (on delete cascade).
+DELETE FROM rooms
+WHERE id = :id!;
