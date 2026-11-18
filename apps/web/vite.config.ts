@@ -3,9 +3,6 @@ import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
-/** Where `pnpm --filter server dev` listens. */
-const LOCAL_API = "http://localhost:8080";
-
 /**
  * Whether to build the draft fixtures page (`/dev/draft`). Vercel sets `VERCEL_ENV`
  * when it builds, and previews can't reach a live draft. Production never has it.
@@ -31,11 +28,5 @@ export default defineConfig({
   ],
   define: {
     __DRAFT_FIXTURES__: JSON.stringify(DRAFT_FIXTURES),
-  },
-  server: {
-    proxy: {
-      "/api": LOCAL_API,
-      "/socket.io": { target: LOCAL_API, ws: true },
-    },
   },
 });

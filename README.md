@@ -886,4 +886,4 @@ This is already done, and only needed to recreate the services.
 
 ## Status
 
-🚧 Early development. The workspace is set up; apps and packages are being added.
+🚧 In development. A whole game works end to end: creating and joining rooms, the live auction draft, results and voting. The [open issues](https://github.com/forkball/draft-party/issues) track what's left.
