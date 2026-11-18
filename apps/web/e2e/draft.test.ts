@@ -5,16 +5,8 @@ async function player(browser: Browser): Promise<Page> {
   return context.newPage();
 }
 
-// TODO(#13): the room server can start a draft (#12) but not run one yet: there
-// are no `draft:open` or `draft:bid` events and no timers. Unskip this when the
-// live draft loop lands. It uses the shortest countdowns, so a lot takes about 10s.
-test.skip("two players play a lot, and both screens show the same winner, price and budgets", async ({
-  browser,
-}) => {
-  test.setTimeout(60_000);
-  const ana = await player(browser);
-  const ben = await player(browser);
-
+/** Ana creates a room, Ben joins it, and Ana starts the draft. */
+async function startDraft(ana: Page, ben: Page, bidCountdownSec?: number) {
   await ana.goto("/");
   await ana.getByRole("button", { name: "Create a room" }).click();
   await ana.getByLabel("Your name").fill("Ana");
@@ -27,13 +19,55 @@ test.skip("two players play a lot, and both screens show the same winner, price 
   await ben.getByRole("button", { name: "Join" }).click();
   await expect(ana.getByRole("listitem").filter({ hasText: "Ben" })).toBeVisible();
 
-  await ana.getByLabel(/Bid countdown/).fill("5");
-  await ana.getByRole("button", { name: "Save settings" }).click();
-  await expect(ana.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  if (bidCountdownSec !== undefined) {
+    await ana.getByLabel(/Bid countdown/).fill(String(bidCountdownSec));
+    await ana.getByRole("button", { name: "Save settings" }).click();
+    await expect(ana.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  }
   await ana.getByRole("button", { name: "Start the draft" }).click();
+}
+
+const lot = (page: Page) => page.getByRole("region", { name: "Up for auction" });
+
+test("the owner starts the draft, and both players see the same first lot", async ({ browser }) => {
+  const ana = await player(browser);
+  const ben = await player(browser);
+  await startDraft(ana, ben);
+
+  // Both screens switch to the draft as the start is broadcast, without a reload.
+  for (const page of [ana, ben]) {
+    await expect(lot(page)).toBeVisible();
+    await expect(lot(page)).toContainText("Headliner");
+    await expect(page.getByRole("timer")).toBeVisible();
+  }
+  const artist = await lot(ana).getByRole("heading").textContent();
+  await expect(lot(ben).getByRole("heading")).toHaveText(artist!);
+
+  // The draft order is random, so either player opens. Only the opener gets the offer field.
+  const offerFields = await Promise.all(
+    [ana, ben].map((page) => page.getByLabel("Your opening offer").count()),
+  );
+  expect(offerFields.sort()).toEqual([0, 1]);
+
+  // Both players are online, in both strips.
+  for (const page of [ana, ben]) {
+    const strip = page.getByRole("list", { name: "Players, in draft order" });
+    await expect(strip.getByText("Online,")).toHaveCount(2);
+  }
+});
+
+// TODO(#13): the room server can start a draft (#12) but not run one yet: there
+// are no `draft:open` or `draft:bid` events and no timers. Unskip this when the
+// live draft loop lands. It uses the shortest countdowns, so a lot takes about 10s.
+test.skip("two players play a lot, and both screens show the same winner, price and budgets", async ({
+  browser,
+}) => {
+  test.setTimeout(60_000);
+  const ana = await player(browser);
+  const ben = await player(browser);
+  await startDraft(ana, ben, 5);
 
   // The draft order is random, so either player can be the first opener.
-  const lot = (page: Page) => page.getByRole("region", { name: "Up for auction" });
   await expect(lot(ana)).toBeVisible();
   await expect(lot(ben)).toBeVisible();
   const anaOpens = await ana.getByLabel("Your opening offer").isVisible();
