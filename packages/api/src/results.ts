@@ -1,0 +1,34 @@
+import type { RoomSettings, RoomStatus } from "./rooms.ts";
+
+/** An artist on a finished lineup. */
+export interface ResultsEntry {
+  artistId: string;
+  name: string;
+  /** 1 is the headliners. */
+  tier: number;
+  /** What the player paid, in dollars. */
+  price: number;
+}
+
+/** One player's finished lineup. */
+export interface PlayerResults {
+  playerId: string;
+  displayName: string;
+  /** What the lineup cost. */
+  spent: number;
+  /** What's left of the budget. */
+  remaining: number;
+  /** As it's billed on the poster: by tier, then by price paid, highest first. */
+  lineup: ResultsEntry[];
+}
+
+/** `GET /api/rooms/:code/results`: every lineup, once the draft has finished. */
+export interface ResultsResponse {
+  code: string;
+  /** `voting`, or `closed` once voting has ended. */
+  status: RoomStatus;
+  /** Who can vote, and so who can see the lineups: only players in `players` rooms. */
+  votingAudience: RoomSettings["votingAudience"];
+  /** In draft order. */
+  players: PlayerResults[];
+}

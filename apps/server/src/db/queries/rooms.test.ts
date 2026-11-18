@@ -21,7 +21,13 @@ describeWithDatabase("rooms queries", () => {
     expect(inserted!.created_at).toBeInstanceOf(Date);
 
     expect(await findRoomByCode.run({ code: "H9WCZD" }, db.pool)).toEqual([
-      { ...inserted, started_at: null, draft_completed_at: null },
+      {
+        ...inserted,
+        started_at: null,
+        draft_completed_at: null,
+        voting_closes_at: null,
+        voting_closed_at: null,
+      },
     ]);
   });
 

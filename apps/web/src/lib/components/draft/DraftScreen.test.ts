@@ -14,7 +14,13 @@ function renderScenario(name: ScenarioName) {
   const { state, now, before, events } = build();
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval", "setTimeout"] });
   vi.setSystemTime(now);
-  const actions = { setOffer: vi.fn(), open: vi.fn(), bid: vi.fn() };
+  const actions = {
+    setOffer: vi.fn(),
+    open: vi.fn(),
+    bid: vi.fn(),
+    pass: vi.fn(),
+    fold: vi.fn(),
+  };
   const rendered = render(DraftScreen, {
     view: viewOf(state, viewer),
     artists: ARTISTS,
@@ -22,7 +28,7 @@ function renderScenario(name: ScenarioName) {
     serverOffset: 0,
     actions,
     feedback: { id: 1, ...describeUpdate(viewOf(before, viewer), events, viewer, ARTISTS) },
-    resultsHref: "/vote/K7MPQ2",
+    resultsHref: "/r/K7MPQ2/results",
   });
   return { state, actions, rerender: rendered.rerender };
 }
@@ -124,7 +130,7 @@ test("draft complete: a link to the results and the billed lineup", () => {
 
   expect(screen.getByRole("heading", { name: "The draft is over" })).toBeTruthy();
   expect(screen.getByRole("link", { name: "See the lineups" }).getAttribute("href")).toBe(
-    "/vote/K7MPQ2",
+    "/r/K7MPQ2/results",
   );
   // Each player won one artist per tier, billed headliner first.
   const items = within(screen.getByRole("list", { name: "Your lineup" })).getAllByRole("listitem");

@@ -83,7 +83,23 @@ export function apply(state: DraftState, action: Action, now: number): ApplyResu
   const events: GameEvent[] = [];
   state = advance(state, now, events);
   if (action.type === "tick") return { ok: true, state, events };
-  return auction.act(state, action, now, events);
+  const hadLot = state.lot !== null;
+  const result = auction.act(state, action, now, events);
+  // A pass or fold can end the lot early: then the break starts now.
+  if (result.ok && hadLot && !result.state.lot) {
+    return { ok: true, state: afterLot(result.state, now, events), events };
+  }
+  return result;
+}
+
+/** What `apply` would say to a pass or fold at `now`, for the UI's buttons. */
+export function canPass(
+  state: DraftState,
+  playerId: PlayerId,
+  type: "pass" | "fold",
+  now: number,
+): "ok" | RejectionReason {
+  return auction.passRejection(advance(state, now, []), playerId, type) ?? "ok";
 }
 
 /** What `apply` would say to this bid at `now`, for the UI's bid button. */
@@ -111,7 +127,19 @@ export function isComplete(state: DraftState): boolean {
 /** A player's lineup as it's billed: by tier, then by price paid, highest first. */
 export function lineupFor(state: DraftState, playerId: PlayerId): LineupEntry[] {
   const lineup = auction.getPlayer(state, playerId)?.lineup ?? [];
-  return [...lineup].sort((a, b) => a.tier - b.tier || b.price - a.price);
+  return [...lineup].sort(compareBilling);
+}
+
+/**
+ * The festival poster's billing order, for `Array.prototype.sort`: by tier
+ * (headliners first), then by price paid, highest first. For lineups that
+ * don't come from a `DraftState`, like the saved picks of a finished draft.
+ */
+export function compareBilling(
+  a: Pick<LineupEntry, "tier" | "price">,
+  b: Pick<LineupEntry, "tier" | "price">,
+): number {
+  return a.tier - b.tier || b.price - a.price;
 }
 
 /**

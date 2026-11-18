@@ -5,8 +5,10 @@
 export * from "./artists.ts";
 export * from "./draft.ts";
 export * from "./errors.ts";
+export * from "./results.ts";
 export * from "./rooms.ts";
 export * from "./socket.ts";
+export * from "./voting.ts";
 
 export interface GuestResponse {
   token: string;

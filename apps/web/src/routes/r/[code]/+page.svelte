@@ -110,7 +110,7 @@
     online={live.online}
     actions={live.actions}
     feedback={live.feedback}
-    resultsHref={resolve("/vote/[code]", { code: room.code })}
+    resultsHref={resolve("/r/[code]/results", { code: room.code })}
   />
 {:else if joined && room.status === "lobby"}
   <h1 class="sr-only">Room {room.code}</h1>
@@ -141,7 +141,7 @@
 {:else if joined}
   <h1 class={heading}>Room {room.code}</h1>
   <p>The draft is over.</p>
-  <p><a href={resolve("/vote/[code]", { code: room.code })}>See the lineups</a></p>
+  <p><a href={resolve("/r/[code]/results", { code: room.code })}>See the lineups</a></p>
 {:else if room.status === "lobby"}
   <h1 class={heading}>Room {room.code}</h1>
   <JoinRoomForm

@@ -25,6 +25,14 @@ const MESSAGES: Record<ErrorCode, string> = {
   artist_exists:
     "That artist is already in the catalog. Find them in the list to suggest a different tier.",
   already_in_tier: "That artist is already in that tier. Pick a different one.",
+  own_lineup: "You can't vote for your own lineup.",
+  incomplete_ranking: "Rank every lineup on the ballot, each once.",
+  not_eligible: "Only the players in this room can vote.",
+  voting_not_open: "Voting opens when the draft ends.",
+  already_voted: "You've already voted, and ballots are final.",
+  voting_closed: "Voting has closed.",
+  not_a_player: "Only the players in this room can see that.",
+  draft_not_finished: "The lineups are ready once the draft ends.",
   rate_limited: "Too many tries. Wait a minute and try again.",
   internal_error: "Something went wrong on our side. Try again in a moment.",
 };

@@ -16,6 +16,7 @@ import { artistRoutes } from "./routes/artists.ts";
 import { guestRoutes } from "./routes/guests.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { roomRoutes } from "./routes/rooms.ts";
+import { votingRoutes } from "./routes/voting.ts";
 
 export interface BuildAppOptions {
   /** Where logs go instead of stdout (tests). */
@@ -99,6 +100,7 @@ export function buildApp(services: Services, options: BuildAppOptions = {}): Fas
   app.register(guestRoutes, deps);
   app.register(roomRoutes, deps);
   app.register(artistRoutes, deps);
+  app.register(votingRoutes, deps);
 
   const roomServer = createRoomServer(app.server, services, app.log);
   // Before Fastify closes the HTTP server, which waits for open connections.

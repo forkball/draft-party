@@ -1,0 +1,425 @@
+import { randomUUID } from "node:crypto";
+import type { RoomSettingsPatch } from "@draft/api";
+import { beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { RoomEvents } from "../rooms/events.ts";
+import { createRoomService, type Result, type RoomService } from "../rooms/service.ts";
+import { testCatalog } from "../test/catalog.ts";
+import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
+import { finishDraft } from "../test/voting.ts";
+import type { VotingError } from "./errors.ts";
+import { createVotingService, type VotingService } from "./service.ts";
+
+/** The value of a Result that must have succeeded. */
+function value<T, E extends string>(result: Result<T, E>): T {
+  if (!result.ok) throw new Error(`expected ok, got ${result.error}`);
+  return result.value;
+}
+
+const failure = (error: VotingError) => ({ ok: false, error });
+
+const HOUR = 3_600_000;
+/** When the drafts in these tests finish. */
+const DONE = Date.parse("2026-11-18T12:00:00Z");
+
+describeWithDatabase("voting service", () => {
+  const db = useTestDatabase();
+  let now: number;
+  let rooms: RoomService;
+  let voting: VotingService;
+  let changed: string[] = [];
+
+  beforeAll(() => {
+    const events = new RoomEvents();
+    events.on("roomChanged", (code) => changed.push(code));
+    const clock = () => now;
+    rooms = createRoomService({ db: db.pool, events, catalog: testCatalog(), clock });
+    voting = createVotingService({ db: db.pool, events, clock });
+  });
+  beforeEach(() => {
+    now = DONE + HOUR;
+  });
+
+  /**
+   * A room of 2–4 players whose draft has finished: Ana (the owner), Ben, Cal
+   * and Dee, in that draft order's IDs. Each spent the amount given, by name.
+   */
+  async function voted(
+    count: 2 | 3 | 4,
+    settings: RoomSettingsPatch = {},
+    spent: Partial<Record<"ana" | "ben" | "cal" | "dee", number>> = {},
+  ) {
+    const names = (["ana", "ben", "cal", "dee"] as const).slice(0, count);
+    const ids = Object.fromEntries(names.map((name) => [name, randomUUID()])) as Record<
+      (typeof names)[number],
+      string
+    >;
+    const { code } = value(await rooms.createRoom(ids.ana, "Ana", settings));
+    for (const name of names.slice(1)) {
+      value(await rooms.joinRoom(code, ids[name], name[0]!.toUpperCase() + name.slice(1)));
+    }
+    await finishDraft(db.pool, rooms, {
+      code,
+      ownerId: ids.ana,
+      spent: Object.fromEntries(names.map((name) => [ids[name], spent[name] ?? 20])),
+      completedAt: DONE,
+    });
+    changed = [];
+    return { code, ...ids, outsider: randomUUID() };
+  }
+
+  const ballotCount = async (code: string) => {
+    const { rows } = await db.pool.query<{ count: number }>(
+      "select count(*)::int as count from ballots b join rooms r on r.id = b.room_id where r.code = $1",
+      [code],
+    );
+    return rows[0]!.count;
+  };
+
+  describe("getBallot", () => {
+    test("a player in a 2-player room gets a head-to-head ballot with only their opponent", async () => {
+      const { code, ana, ben } = await voted(2);
+      expect(value(await voting.getBallot(code, ana))).toEqual({
+        voting: {
+          format: "head_to_head",
+          audience: "players",
+          windowHours: 24,
+          closesAt: new Date(DONE + 24 * HOUR).toISOString(),
+          closed: false,
+        },
+        lineups: [
+          { playerId: expect.any(String), displayName: expect.any(String) },
+          { playerId: expect.any(String), displayName: expect.any(String) },
+        ],
+        you: { voterKind: "player", candidates: [ben], ballot: null },
+      });
+    });
+
+    test("lists the lineups in draft order", async () => {
+      const { code, ana } = await voted(4);
+      const ballot = value(await voting.getBallot(code, ana));
+      const { rows } = await db.pool.query<{ player_id: string }>(
+        `select player_id from room_players p join rooms r on r.id = p.room_id
+         where r.code = $1 order by draft_position`,
+        [code],
+      );
+      expect(ballot.lineups.map((lineup) => lineup.playerId)).toEqual(rows.map((r) => r.player_id));
+    });
+
+    test("a player in a bigger room ranks everyone else", async () => {
+      const { code, ana, ben, cal, dee } = await voted(4);
+      const ballot = value(await voting.getBallot(code, cal));
+      expect(ballot.voting.format).toBe("ranked");
+      expect([...ballot.you.candidates].sort()).toEqual([ana, ben, dee].sort());
+    });
+
+    test("outsiders can't vote when only the players do", async () => {
+      const { code, outsider } = await voted(3);
+      expect(value(await voting.getBallot(code, outsider)).you).toEqual({
+        voterKind: null,
+        candidates: [],
+        ballot: null,
+      });
+      expect(value(await voting.getBallot(code, null)).you.voterKind).toBeNull();
+    });
+
+    test.each(["link", "public"] as const)(
+      "outsiders, with or without a token, rank every lineup when the audience is %s",
+      async (audience) => {
+        const { code, ana, ben, cal, outsider } = await voted(3, { votingAudience: audience });
+        for (const viewer of [outsider, null]) {
+          const { you } = value(await voting.getBallot(code, viewer));
+          expect(you.voterKind).toBe("crowd");
+          expect([...you.candidates].sort()).toEqual([ana, ben, cal].sort());
+        }
+      },
+    );
+
+    test("includes your ballot once you've voted", async () => {
+      const { code, ana, ben } = await voted(2);
+      value(await voting.submitBallot(code, ana, [ben]));
+      expect(value(await voting.getBallot(code, ana)).you.ballot).toEqual({
+        ranking: [ben],
+        createdAt: new Date(now).toISOString(),
+      });
+      expect(value(await voting.getBallot(code, ben)).you.ballot).toBeNull();
+    });
+
+    test("says when voting has closed", async () => {
+      const { code, ana } = await voted(2);
+      now = DONE + 24 * HOUR;
+      expect(value(await voting.getBallot(code, ana)).voting.closed).toBe(true);
+    });
+
+    test("fails for a room that's still in the lobby, or doesn't exist", async () => {
+      const { code } = value(await rooms.createRoom(randomUUID(), "Ana"));
+      expect(await voting.getBallot(code, null)).toEqual(failure("voting_not_open"));
+      expect(await voting.getBallot("ZZZZZZ", null)).toEqual(failure("room_not_found"));
+    });
+  });
+
+  describe("submitBallot", () => {
+    test("a player votes for their opponent", async () => {
+      const { code, ana, ben } = await voted(2);
+      expect(value(await voting.submitBallot(code, ana, [ben]))).toEqual({
+        ranking: [ben],
+        createdAt: new Date(now).toISOString(),
+      });
+      expect(await ballotCount(code)).toBe(1);
+    });
+
+    test("a player ranks everyone else", async () => {
+      const { code, ana, ben, cal } = await voted(3);
+      expect((await voting.submitBallot(code, ana, [cal, ben])).ok).toBe(true);
+    });
+
+    test.each([
+      { name: "their own lineup alone", ranking: (ids: Ids) => [ids.ana], error: "own_lineup" },
+      {
+        name: "their own lineup among others",
+        ranking: (ids: Ids) => [ids.ben, ids.ana, ids.cal],
+        error: "own_lineup",
+      },
+      { name: "too few lineups", ranking: (ids: Ids) => [ids.ben], error: "incomplete_ranking" },
+      {
+        name: "a lineup twice",
+        ranking: (ids: Ids) => [ids.ben, ids.ben],
+        error: "incomplete_ranking",
+      },
+      {
+        name: "someone who isn't in the room",
+        ranking: (ids: Ids) => [ids.ben, ids.outsider],
+        error: "incomplete_ranking",
+      },
+    ] as const)("rejects a player's ballot with $name", async ({ ranking, error }) => {
+      const ids = await voted(3);
+      expect(await voting.submitBallot(ids.code, ids.ana, ranking(ids))).toEqual(failure(error));
+      expect(await ballotCount(ids.code)).toBe(0);
+    });
+
+    test("an outsider can't vote when only the players do", async () => {
+      const { code, ana, outsider } = await voted(2);
+      expect(await voting.submitBallot(code, outsider, [ana])).toEqual(failure("not_eligible"));
+    });
+
+    test.each(["link", "public"] as const)(
+      "an outsider ranks every lineup when the audience is %s",
+      async (audience) => {
+        const { code, ana, ben, cal, outsider } = await voted(3, { votingAudience: audience });
+        expect(await voting.submitBallot(code, outsider, [cal, ben])).toEqual(
+          failure("incomplete_ranking"),
+        );
+        expect((await voting.submitBallot(code, outsider, [cal, ana, ben])).ok).toBe(true);
+      },
+    );
+
+    test("ballots are final: a second one fails and leaves the first", async () => {
+      const { code, ana, ben, cal } = await voted(3);
+      value(await voting.submitBallot(code, ana, [cal, ben]));
+      expect(await voting.submitBallot(code, ana, [ben, cal])).toEqual(failure("already_voted"));
+      expect(value(await voting.getBallot(code, ana)).you.ballot?.ranking).toEqual([cal, ben]);
+    });
+
+    test("two ballots from the same voter at once store exactly one", async () => {
+      const { code, ana, ben, cal } = await voted(3);
+      const results = await Promise.all([
+        voting.submitBallot(code, ana, [cal, ben]),
+        voting.submitBallot(code, ana, [ben, cal]),
+      ]);
+      expect(results.filter((result) => result.ok)).toHaveLength(1);
+      expect(results.filter((result) => !result.ok)).toEqual([failure("already_voted")]);
+      expect(await ballotCount(code)).toBe(1);
+    });
+
+    test("fails once the window has run out", async () => {
+      const { code, ana, ben } = await voted(2, { votingWindowHours: 2 });
+      now = DONE + 2 * HOUR - 1;
+      expect((await voting.submitBallot(code, ana, [ben])).ok).toBe(true);
+      now = DONE + 2 * HOUR;
+      expect(await voting.submitBallot(code, ben, [ana])).toEqual(failure("voting_closed"));
+    });
+
+    test("fails once the owner has closed voting", async () => {
+      const { code, ana, ben } = await voted(2);
+      value(await voting.closeVoting(code, ana));
+      expect(await voting.submitBallot(code, ben, [ana])).toEqual(failure("voting_closed"));
+    });
+
+    test("fails before the draft has finished", async () => {
+      const ana = randomUUID();
+      const { code } = value(await rooms.createRoom(ana, "Ana"));
+      expect(await voting.submitBallot(code, ana, [randomUUID()])).toEqual(
+        failure("voting_not_open"),
+      );
+    });
+  });
+
+  describe("getVotes", () => {
+    test("while voting is open, a player who hasn't voted only gets the ballot count", async () => {
+      const { code, ana, ben } = await voted(2);
+      value(await voting.submitBallot(code, ana, [ben]));
+      expect(value(await voting.getVotes(code, ben))).toEqual({
+        final: false,
+        ballots: { players: 1, crowd: 0 },
+        tallies: null,
+      });
+    });
+
+    test("while voting is open, a player who has voted gets the live tallies", async () => {
+      const { code, ana, ben } = await voted(2, {}, { ana: 25, ben: 20 });
+      value(await voting.submitBallot(code, ana, [ben]));
+      expect(value(await voting.getVotes(code, ana))).toEqual({
+        final: false,
+        ballots: { players: 1, crowd: 0 },
+        tallies: {
+          players: {
+            ballots: 1,
+            standings: [
+              { playerId: ben, spent: 20, score: 1 },
+              { playerId: ana, spent: 25, score: 0 },
+            ],
+            winners: [ben],
+            tiebreak: "none",
+          },
+          crowd: null,
+        },
+      });
+    });
+
+    test("while voting is open, outsiders, crowd voters included, only get the ballot count", async () => {
+      const { code, ana, ben, outsider } = await voted(2, { votingAudience: "link" });
+      value(await voting.submitBallot(code, outsider, [ana]));
+      value(await voting.submitBallot(code, ben, [ana]));
+      for (const viewer of [outsider, randomUUID(), null]) {
+        expect(value(await voting.getVotes(code, viewer))).toEqual({
+          final: false,
+          ballots: { players: 1, crowd: 1 },
+          tallies: null,
+        });
+      }
+    });
+
+    test("once voting closes, everyone gets the final tallies, with both picks", async () => {
+      const { code, ana, ben, cal, outsider } = await voted(
+        3,
+        { votingAudience: "public" },
+        { ana: 20, ben: 18, cal: 22 },
+      );
+      value(await voting.submitBallot(code, ana, [cal, ben]));
+      value(await voting.submitBallot(code, ben, [ana, cal]));
+      value(await voting.submitBallot(code, outsider, [ben, cal, ana]));
+      value(await voting.closeVoting(code, ana));
+
+      for (const viewer of [cal, outsider, null]) {
+        const votes = value(await voting.getVotes(code, viewer));
+        expect(votes.final).toBe(true);
+        expect(votes.ballots).toEqual({ players: 2, crowd: 1 });
+        // Players: Cal 2 + 1, Ana 2, Ben 1.
+        expect(votes.tallies?.players).toMatchObject({ winners: [cal], tiebreak: "none" });
+        // Crowd: Ben 3, Cal 2, Ana 1.
+        expect(votes.tallies?.crowd).toMatchObject({ winners: [ben], ballots: 1 });
+      }
+    });
+
+    test("when nobody votes, the lineup that spent less wins the players' pick", async () => {
+      const { code, ana, ben } = await voted(2, {}, { ana: 30, ben: 27 });
+      now = DONE + 24 * HOUR;
+      expect(value(await voting.getVotes(code, ana)).tallies).toEqual({
+        players: {
+          ballots: 0,
+          standings: [
+            { playerId: ben, spent: 27, score: 0 },
+            { playerId: ana, spent: 30, score: 0 },
+          ],
+          winners: [ben],
+          tiebreak: "spend",
+        },
+        crowd: null,
+      });
+    });
+
+    test("keeps the crowd pick once the crowd has voted, even if the owner then limits voting to players", async () => {
+      const { code, ana, outsider } = await voted(2, { votingAudience: "link" });
+      value(await voting.submitBallot(code, outsider, [ana]));
+      value(await voting.updateVoting(code, ana, { audience: "players" }));
+      value(await voting.closeVoting(code, ana));
+      expect(value(await voting.getVotes(code, null)).tallies?.crowd?.winners).toEqual([ana]);
+    });
+
+    test("fails before the draft has finished", async () => {
+      const { code } = value(await rooms.createRoom(randomUUID(), "Ana"));
+      expect(await voting.getVotes(code, null)).toEqual(failure("voting_not_open"));
+    });
+  });
+
+  describe("updateVoting", () => {
+    test("the owner opens voting to outsiders", async () => {
+      const { code, ana, outsider } = await voted(2);
+      const view = value(await voting.updateVoting(code, ana, { audience: "link" }));
+      expect(view).toMatchObject({ audience: "link", windowHours: 24, closed: false });
+      expect((await voting.submitBallot(code, outsider, [ana])).ok).toBe(true);
+      expect(value(await rooms.getRoom(code)).settings.votingAudience).toBe("link");
+      expect(changed).toEqual([code]);
+    });
+
+    test("the window counts from the end of the draft", async () => {
+      const { code, ana } = await voted(2);
+      const view = value(await voting.updateVoting(code, ana, { windowHours: 72 }));
+      expect(view.closesAt).toBe(new Date(DONE + 72 * HOUR).toISOString());
+      expect(value(await rooms.getRoom(code)).settings.votingWindowHours).toBe(72);
+    });
+
+    test("a window that has already run out ends voting", async () => {
+      const { code, ana, ben } = await voted(2);
+      now = DONE + 3 * HOUR;
+      expect(value(await voting.updateVoting(code, ana, { windowHours: 2 })).closed).toBe(true);
+      expect(await voting.submitBallot(code, ben, [ana])).toEqual(failure("voting_closed"));
+    });
+
+    test("only the owner can change it", async () => {
+      const { code, ben } = await voted(2);
+      expect(await voting.updateVoting(code, ben, { audience: "public" })).toEqual(
+        failure("not_owner"),
+      );
+      expect(changed).toEqual([]);
+    });
+
+    test("can't reopen voting once it has closed", async () => {
+      const { code, ana } = await voted(2);
+      now = DONE + 24 * HOUR;
+      expect(await voting.updateVoting(code, ana, { windowHours: 48 })).toEqual(
+        failure("voting_closed"),
+      );
+    });
+  });
+
+  describe("closeVoting", () => {
+    test("the owner ends voting early, and the room is closed", async () => {
+      const { code, ana } = await voted(2);
+      expect(value(await voting.closeVoting(code, ana)).closed).toBe(true);
+      expect(value(await rooms.getRoom(code)).status).toBe("closed");
+      expect(changed).toEqual([code]);
+    });
+
+    test("only the owner can close it", async () => {
+      const { code, ben } = await voted(2);
+      expect(await voting.closeVoting(code, ben)).toEqual(failure("not_owner"));
+    });
+
+    test("closing twice fails", async () => {
+      const { code, ana } = await voted(2);
+      value(await voting.closeVoting(code, ana));
+      expect(await voting.closeVoting(code, ana)).toEqual(failure("voting_closed"));
+    });
+  });
+
+  test("once the window runs out, the room reads as closed", async () => {
+    const { code, ana } = await voted(2);
+    expect(value(await rooms.getRoom(code)).status).toBe("voting");
+    now = DONE + 24 * HOUR;
+    expect(value(await rooms.getRoom(code)).status).toBe("closed");
+    const [listed] = await rooms.listRoomsForPlayer(ana);
+    expect(listed).toMatchObject({ code, status: "closed" });
+  });
+});
+
+type Ids = Record<"ana" | "ben" | "cal" | "outsider", string>;

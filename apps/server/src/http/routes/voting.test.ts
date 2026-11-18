@@ -1,0 +1,326 @@
+import type {
+  BallotResponse,
+  ErrorCode,
+  ResultsResponse,
+  RoomSettingsPatch,
+  VotesResponse,
+  VotingView,
+} from "@draft/api";
+import { ERROR_STATUS } from "@draft/api";
+import type { FastifyInstance } from "fastify";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import type { Services } from "../../services.ts";
+import { testCatalog } from "../../test/catalog.ts";
+import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
+import { call, createRoom, join, newGuest, type TestGuest } from "../../test/http.ts";
+import { createTestServices } from "../../test/services.ts";
+import { finishDraft } from "../../test/voting.ts";
+import { RESULTS_ERROR_MESSAGES } from "../../results/errors.ts";
+import { VOTING_ERROR_MESSAGES, type VotingError } from "../../voting/errors.ts";
+import { buildApp } from "../app.ts";
+
+const HOUR = 3_600_000;
+/** When the drafts in these tests finish. */
+const DONE = Date.parse("2026-11-18T12:00:00Z");
+
+describeWithDatabase("voting routes", () => {
+  const db = useTestDatabase();
+  let now: number;
+  let services: Services;
+  let app: FastifyInstance;
+
+  beforeAll(() => {
+    services = createTestServices(db.url, {}, { clock: () => now, catalog: testCatalog() });
+    app = buildApp(services);
+  });
+  afterAll(async () => {
+    await app.close();
+    await services.close();
+  });
+  beforeEach(() => {
+    now = DONE + HOUR;
+  });
+
+  /** A finished 2-player draft: Ana owns it, Ben spent less. */
+  async function voting(settings: RoomSettingsPatch = {}) {
+    const ana = await newGuest(app);
+    const ben = await newGuest(app);
+    const { code } = await createRoom(app, ana, { displayName: "Ana", settings });
+    await join(app, ben, code, "Ben");
+    await finishDraft(db.pool, services.rooms, {
+      code,
+      ownerId: ana.playerId,
+      spent: { [ana.playerId]: 25, [ben.playerId]: 20 },
+      completedAt: DONE,
+    });
+    return { code, ana, ben };
+  }
+
+  /** The response must be this error, with its status and message. */
+  function expectError(response: { statusCode: number; json(): unknown }, code: VotingError) {
+    expect(response.statusCode).toBe(ERROR_STATUS[code]);
+    expect(response.json()).toEqual({ error: { code, message: VOTING_ERROR_MESSAGES[code] } });
+  }
+
+  const ballot = (guest: TestGuest | null, code: string, ranking: string[]) =>
+    call(app, guest, "POST", `/api/rooms/${code}/ballot`, { ranking });
+
+  describe("GET /api/rooms/:code/ballot", () => {
+    test("returns the ballot for a player", async () => {
+      const { code, ana, ben } = await voting();
+      const response = await call(app, ana, "GET", `/api/rooms/${code.toLowerCase()}/ballot`);
+      expect(response.statusCode).toBe(200);
+      expect(response.json<BallotResponse>()).toEqual({
+        voting: {
+          format: "head_to_head",
+          audience: "players",
+          windowHours: 24,
+          closesAt: new Date(DONE + 24 * HOUR).toISOString(),
+          closed: false,
+        },
+        lineups: expect.arrayContaining([
+          { playerId: ana.playerId, displayName: "Ana" },
+          { playerId: ben.playerId, displayName: "Ben" },
+        ]),
+        you: { voterKind: "player", candidates: [ben.playerId], ballot: null },
+      });
+    });
+
+    test("works without a token", async () => {
+      const { code } = await voting({ votingAudience: "link" });
+      const response = await call(app, null, "GET", `/api/rooms/${code}/ballot`);
+      expect(response.statusCode).toBe(200);
+      expect(response.json<BallotResponse>().you.voterKind).toBe("crowd");
+    });
+
+    test("returns 409 voting_not_open before the draft has finished", async () => {
+      const { code } = await createRoom(app, await newGuest(app));
+      expectError(await call(app, null, "GET", `/api/rooms/${code}/ballot`), "voting_not_open");
+    });
+
+    test.each(["ZZZZZZ", "nope"])("returns 404 for the code %s", async (code) => {
+      expectError(await call(app, null, "GET", `/api/rooms/${code}/ballot`), "room_not_found");
+    });
+  });
+
+  describe("POST /api/rooms/:code/ballot", () => {
+    test("casts a ballot, returning 201 and the ballot", async () => {
+      const { code, ana, ben } = await voting();
+      const response = await ballot(ana, code, [ben.playerId]);
+      expect(response.statusCode).toBe(201);
+      expect(response.json()).toEqual({
+        ranking: [ben.playerId],
+        createdAt: new Date(now).toISOString(),
+      });
+    });
+
+    test.each([
+      { name: "an outsider in a players-only room", error: "not_eligible" },
+      { name: "a vote for your own lineup", error: "own_lineup" },
+      { name: "a ranking with someone not in the room", error: "incomplete_ranking" },
+      { name: "a second ballot", error: "already_voted" },
+      { name: "a ballot after the owner closed voting", error: "voting_closed" },
+    ] as const)("returns the right error for $name", async ({ error }) => {
+      const { code, ana, ben } = await voting();
+      const stranger = await newGuest(app);
+      const response = {
+        not_eligible: () => ballot(stranger, code, [ana.playerId]),
+        own_lineup: () => ballot(ana, code, [ana.playerId]),
+        incomplete_ranking: () => ballot(ana, code, [stranger.playerId]),
+        already_voted: async () => {
+          await ballot(ana, code, [ben.playerId]);
+          return ballot(ana, code, [ben.playerId]);
+        },
+        voting_closed: async () => {
+          await call(app, ana, "POST", `/api/rooms/${code}/voting/close`);
+          return ballot(ben, code, [ana.playerId]);
+        },
+      }[error];
+      expectError(await response(), error);
+    });
+
+    test("needs a guest token", async () => {
+      const { code, ben } = await voting({ votingAudience: "link" });
+      const response = await ballot(null, code, [ben.playerId]);
+      expect(response.statusCode).toBe(401);
+    });
+
+    test.each([
+      { body: {}, field: "ranking" },
+      { body: { ranking: [] }, field: "ranking" },
+      { body: { ranking: ["ana"] }, field: "ranking.0" },
+      { body: { ranking: [], extra: 1 }, field: "extra" },
+    ])("rejects $body, naming $field", async ({ body, field }) => {
+      const { code, ana } = await voting();
+      const response = await call(app, ana, "POST", `/api/rooms/${code}/ballot`, body);
+      expect(response.statusCode).toBe(400);
+      expect(response.json().error.code).toBe("validation_failed");
+      expect(response.json().error.message).toContain(field);
+    });
+
+    test("returns 429 when one guest submits too quickly", async () => {
+      const { code, ana } = await voting();
+      const statuses: number[] = [];
+      for (let i = 0; i < 6; i++)
+        statuses.push((await ballot(ana, code, [ana.playerId])).statusCode);
+      expect(statuses).toEqual([400, 400, 400, 400, 400, 429]);
+    });
+
+    test("returns 429 when one IP submits too quickly, across guests", async () => {
+      const { code, ana } = await voting({ votingAudience: "link" });
+      const statuses: number[] = [];
+      for (let i = 0; i < 21; i++) {
+        const guest = { ...(await newGuest(app)), ip: "203.0.113.50" };
+        statuses.push((await ballot(guest, code, [ana.playerId])).statusCode);
+      }
+      expect(statuses.slice(0, 20)).toEqual(Array(20).fill(201));
+      expect(statuses[20]).toBe(429);
+    });
+  });
+
+  describe("GET /api/rooms/:code/votes", () => {
+    test("while open, a player who has voted sees the tallies", async () => {
+      const { code, ana, ben } = await voting();
+      await ballot(ana, code, [ben.playerId]);
+      const response = await call(app, ana, "GET", `/api/rooms/${code}/votes`);
+      expect(response.statusCode).toBe(200);
+      const votes = response.json<VotesResponse>();
+      expect(votes).toMatchObject({ final: false, ballots: { players: 1, crowd: 0 } });
+      expect(votes.tallies?.players.winners).toEqual([ben.playerId]);
+    });
+
+    test.each(["a player who hasn't voted", "a request with no token"])(
+      "while open, %s only sees the ballot count",
+      async (who) => {
+        const { code, ana, ben } = await voting();
+        await ballot(ana, code, [ben.playerId]);
+        const viewer = who === "a request with no token" ? null : ben;
+        const response = await call(app, viewer, "GET", `/api/rooms/${code}/votes`);
+        expect(response.json()).toEqual({
+          final: false,
+          ballots: { players: 1, crowd: 0 },
+          tallies: null,
+        });
+      },
+    );
+
+    test("once the window has run out, anyone sees the final tallies", async () => {
+      const { code, ana, ben } = await voting();
+      await ballot(ana, code, [ben.playerId]);
+      now = DONE + 24 * HOUR;
+      const votes = (
+        await call(app, null, "GET", `/api/rooms/${code}/votes`)
+      ).json<VotesResponse>();
+      expect(votes.final).toBe(true);
+      expect(votes.tallies?.players.winners).toEqual([ben.playerId]);
+    });
+  });
+
+  describe("PATCH /api/rooms/:code/voting", () => {
+    test("the owner changes the audience and window", async () => {
+      const { code, ana } = await voting();
+      const response = await call(app, ana, "PATCH", `/api/rooms/${code}/voting`, {
+        audience: "public",
+        windowHours: 48,
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json<VotingView>()).toEqual({
+        format: "head_to_head",
+        audience: "public",
+        windowHours: 48,
+        closesAt: new Date(DONE + 48 * HOUR).toISOString(),
+        closed: false,
+      });
+    });
+
+    test("returns 403 for anyone else", async () => {
+      const { code, ben } = await voting();
+      const response = await call(app, ben, "PATCH", `/api/rooms/${code}/voting`, {
+        audience: "public",
+      });
+      expectError(response, "not_owner");
+    });
+
+    test("rejects a bad window", async () => {
+      const { code, ana } = await voting();
+      const response = await call(app, ana, "PATCH", `/api/rooms/${code}/voting`, {
+        windowHours: 0,
+      });
+      expect(response.statusCode).toBe(400);
+      expect(response.json().error.message).toContain("windowHours");
+    });
+
+    test("needs a guest token", async () => {
+      const { code } = await voting();
+      const response = await call(app, null, "PATCH", `/api/rooms/${code}/voting`, {});
+      expect(response.statusCode).toBe(401);
+    });
+  });
+
+  describe("POST /api/rooms/:code/voting/close", () => {
+    test("the owner closes voting early", async () => {
+      const { code, ana } = await voting();
+      const response = await call(app, ana, "POST", `/api/rooms/${code}/voting/close`);
+      expect(response.statusCode).toBe(200);
+      expect(response.json<VotingView>().closed).toBe(true);
+      const room = await call(app, null, "GET", `/api/rooms/${code}`);
+      expect(room.json().status).toBe("closed");
+    });
+
+    test.each([
+      { who: "anyone else", error: "not_owner" },
+      { who: "the owner, a second time", error: "voting_closed" },
+    ] as const)("returns $error for $who", async ({ error }) => {
+      const { code, ana, ben } = await voting();
+      await call(app, ana, "POST", `/api/rooms/${code}/voting/close`);
+      const caller = error === "not_owner" ? ben : ana;
+      expectError(await call(app, caller, "POST", `/api/rooms/${code}/voting/close`), error);
+    });
+  });
+
+  describe("GET /api/rooms/:code/results", () => {
+    test("in a link room, anyone gets every lineup", async () => {
+      const { code, ana, ben } = await voting({ votingAudience: "link" });
+      const response = await call(app, null, "GET", `/api/rooms/${code.toLowerCase()}/results`);
+      expect(response.statusCode).toBe(200);
+      const results = response.json<ResultsResponse>();
+      expect(results).toMatchObject({ code, status: "voting", votingAudience: "link" });
+      expect(results.players).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ playerId: ana.playerId, spent: 25, remaining: 5 }),
+          expect.objectContaining({ playerId: ben.playerId, spent: 20, remaining: 10 }),
+        ]),
+      );
+    });
+
+    test("in a players-only room, a player gets them and anyone else gets 403", async () => {
+      const { code, ben } = await voting();
+      expect((await call(app, ben, "GET", `/api/rooms/${code}/results`)).statusCode).toBe(200);
+      for (const viewer of [await newGuest(app), null]) {
+        const response = await call(app, viewer, "GET", `/api/rooms/${code}/results`);
+        expect(response.statusCode).toBe(403);
+        expect(response.json()).toEqual({
+          error: { code: "not_a_player", message: RESULTS_ERROR_MESSAGES.not_a_player },
+        });
+      }
+    });
+
+    test("returns 409 draft_not_finished before the draft has finished", async () => {
+      const { code } = await createRoom(app, await newGuest(app));
+      const response = await call(app, null, "GET", `/api/rooms/${code}/results`);
+      expect(response.statusCode).toBe(409);
+      expect(response.json().error.code).toBe("draft_not_finished");
+    });
+
+    test("returns 404 for an unknown room", async () => {
+      const response = await call(app, null, "GET", "/api/rooms/ZZZZZZ/results");
+      expect(response.statusCode).toBe(404);
+    });
+  });
+
+  test("every voting error has a status", () => {
+    for (const code of Object.keys(VOTING_ERROR_MESSAGES)) {
+      expect(ERROR_STATUS[code as ErrorCode]).toEqual(expect.any(Number));
+    }
+  });
+});

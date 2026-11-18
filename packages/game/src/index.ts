@@ -4,6 +4,8 @@
 export {
   apply,
   canBid,
+  compareBilling,
+  canPass,
   isComplete,
   lineupFor,
   nextDeadline,
@@ -13,3 +15,4 @@ export {
 export * from "./reasons.ts";
 export * from "./rules.ts";
 export * from "./types.ts";
+export * from "./voting.ts";
