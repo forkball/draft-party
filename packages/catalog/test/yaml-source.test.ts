@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MAX_PLAYERS } from "@draft/api";
+import { MAX_PLAYERS, POOL_DEPTH_PER_PLAYER, TIER_COUNT } from "@draft/game";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CatalogError,
@@ -13,11 +13,7 @@ import {
 
 const fixture = (name: string) => fileURLToPath(new URL(`fixtures/${name}`, import.meta.url));
 
-// TODO(#7): import the tier count from @draft/game once it exists, so the rule lives in one place.
-const TIER_COUNT = 5;
-/** Each tier needs 2× the players in artists, so the auction never runs a tier dry. */
-const ARTISTS_PER_TIER_PER_PLAYER = 2;
-const MIN_CATALOG_SIZE = TIER_COUNT * ARTISTS_PER_TIER_PER_PLAYER * MAX_PLAYERS;
+const MIN_CATALOG_SIZE = TIER_COUNT * POOL_DEPTH_PER_PLAYER * MAX_PLAYERS;
 
 afterEach(() => {
   vi.unstubAllEnvs();
