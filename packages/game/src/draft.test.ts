@@ -16,10 +16,7 @@ import {
   type PoolArtist,
   type StartRejectionReason,
 } from "./index.ts";
-
-const T0 = 1_000_000;
-const OPEN_MS = 15_000;
-const BID_MS = 10_000;
+import { BID_MS, bid, deepFreeze, jsonCopy, OPEN_MS, open, T0, tick } from "./testing.ts";
 
 const ana = { id: "ana", name: "Ana" };
 const ben = { id: "ben", name: "Ben" };
@@ -35,14 +32,10 @@ function makePool(n: number): PoolArtist[] {
   }));
 }
 
+const defaults: DraftOptions = { players: [ana, ben, cal], pool: makePool(30), seed: 1, now: T0 };
+
 function start(options: Partial<DraftOptions> = {}) {
-  const result = startDraft({
-    players: [ana, ben, cal],
-    pool: makePool(30),
-    seed: 1,
-    now: T0,
-    ...options,
-  });
+  const result = startDraft({ ...defaults, ...options });
   if (!result.ok) throw new Error(`startDraft rejected: ${result.reason}`);
   return result;
 }
@@ -52,10 +45,6 @@ function must(state: DraftState, action: Action, now: number) {
   if (!result.ok) throw new Error(`${action.type} at ${now} rejected: ${result.reason}`);
   return result;
 }
-
-const tick: Action = { type: "tick" };
-const open = (playerId: string, amount: number): Action => ({ type: "open", playerId, amount });
-const bid = (playerId: string, amount: number): Action => ({ type: "bid", playerId, amount });
 
 /** Ticks at each deadline until the draft ends: every opener times out at $0. */
 function tickToEnd(state: DraftState) {
@@ -90,16 +79,6 @@ function playLot(state: DraftState, script: (openerId: string) => Action[]) {
 const started = (events: GameEvent[]) =>
   events.flatMap((e) => (e.type === "lotStarted" ? [e] : []));
 const won = (events: GameEvent[]) => events.flatMap((e) => (e.type === "lotWon" ? [e] : []));
-
-function deepFreeze<T>(value: T): T {
-  if (value && typeof value === "object") {
-    Object.values(value).forEach(deepFreeze);
-    Object.freeze(value);
-  }
-  return value;
-}
-
-const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 describe("startDraft", () => {
   test("puts the first lot up in opening, from tier 1, for the first player in the order", () => {
@@ -142,7 +121,7 @@ describe("startDraft", () => {
 
   test("the state is plain JSON", () => {
     const { state } = start();
-    expect(copy(state)).toEqual(state);
+    expect(jsonCopy(state)).toEqual(state);
   });
 
   const rejections: [string, Partial<DraftOptions>, StartRejectionReason][] = [
@@ -180,9 +159,7 @@ describe("startDraft", () => {
   ];
 
   test.each(rejections)("rejects %s", (_, options, reason) => {
-    expect(
-      startDraft({ players: [ana, ben, cal], pool: makePool(30), seed: 1, now: T0, ...options }),
-    ).toEqual({
+    expect(startDraft({ ...defaults, ...options })).toEqual({
       ok: false,
       reason,
     });
@@ -510,9 +487,8 @@ describe("purity", () => {
   ];
 
   test.each(cases)("%s: same input, same result, input untouched", (_, state, action, now) => {
-    const frozen = deepFreeze(copy(state));
-    const before = copy(frozen);
+    // Frozen, so any mutation throws.
+    const frozen = deepFreeze(jsonCopy(state));
     expect(apply(frozen, action, now)).toEqual(apply(frozen, action, now));
-    expect(frozen).toEqual(before);
   });
 });

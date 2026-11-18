@@ -1,5 +1,4 @@
 import * as auction from "./auction.ts";
-import { getPlayer } from "./auction.ts";
 import { randomInt, seedState, shuffle } from "./random.ts";
 import type { RejectionReason } from "./reasons.ts";
 import {
@@ -55,12 +54,11 @@ export function startDraft(options: DraftOptions): StartResult {
   let order = options.order;
   if (!order) [order, rngState] = shuffle(rngState, ids);
 
+  const { budget, ...timeouts } = settings;
   const state: DraftState = {
-    settings: { openTimeoutMs: settings.openTimeoutMs, bidTimeoutMs: settings.bidTimeoutMs },
+    settings: timeouts,
     // `Object.fromEntries` makes an ID like "__proto__" an ordinary key.
-    players: Object.fromEntries(
-      players.map(({ id, name }) => [id, { name, budget: settings.budget, lineup: [] }]),
-    ),
+    players: Object.fromEntries(players.map(({ id, name }) => [id, { name, budget, lineup: [] }])),
     lot: null,
     phase: "drafting",
     order: [...order],
@@ -112,7 +110,7 @@ export function isComplete(state: DraftState): boolean {
 
 /** A player's lineup as it's billed: by tier, then by price paid, highest first. */
 export function lineupFor(state: DraftState, playerId: PlayerId): LineupEntry[] {
-  const lineup = getPlayer(state, playerId)?.lineup ?? [];
+  const lineup = auction.getPlayer(state, playerId)?.lineup ?? [];
   return [...lineup].sort((a, b) => a.tier - b.tier || b.price - a.price);
 }
 
@@ -196,18 +194,18 @@ function startNextLot(
 /**
  * The first tier, at or below `(fewest artists any player has) + 1`, that still
  * has artists. So the draft stays in a tier until everyone has caught up, and
- * moves down when a tier runs out.
+ * moves down when a tier runs out. If every tier below has run out too, the
+ * nearest tier above.
  */
 function nextTierIndex(state: DraftState): number {
   const fewest = Math.min(...Object.values(state.players).map((p) => p.lineup.length));
-  const required = Math.min(fewest + 1, TIER_COUNT) - 1;
-  const below = state.pool.findIndex((ids, i) => i >= required && ids.length > 0);
-  if (below !== -1) return below;
-  // The pool depth check leaves more artists than lots, so this only happens if
-  // the lower tiers ran out first. Then the nearest tier above has some.
-  let above = required - 1;
-  while (above > 0 && state.pool[above]!.length === 0) above--;
-  return above;
+  const required = Math.min(fewest, TIER_COUNT - 1);
+  const tiers = state.pool.map((_, i) => i);
+  const nearest = [...tiers.slice(required), ...tiers.slice(0, required).reverse()];
+  const index = nearest.find((i) => state.pool[i]!.length > 0);
+  // The pool depth check leaves more artists than lots.
+  if (index === undefined) throw new Error("The pool ran out of artists before the draft ended");
+  return index;
 }
 
 /** The next player in the draft order, after the last opener, whose lineup isn't full. */
@@ -217,24 +215,31 @@ function nextOpener(state: DraftState): number {
     const index = (openerIndex + step) % order.length;
     if (state.players[order[index]!]!.lineup.length < LINEUP_SIZE) return index;
   }
-  // The draft completes once every lineup is full, so this isn't reached.
-  return openerIndex;
+  // The draft completes once every lineup is full.
+  throw new Error("Every lineup is full, but the draft isn't complete");
 }
 
 function readSettings(input: NonNullable<DraftOptions["settings"]>) {
-  const { budget: budgetRange, openTimeoutSec, bidTimeoutSec } = AUCTION_SETTINGS;
-  const budget = input.budget ?? budgetRange.default;
-  const openTimeoutMs = input.openTimeoutMs ?? openTimeoutSec.default * 1000;
-  const bidTimeoutMs = input.bidTimeoutMs ?? bidTimeoutSec.default * 1000;
-  const valid =
-    inRange(budget, budgetRange.min, budgetRange.max) &&
-    inRange(openTimeoutMs, openTimeoutSec.min * 1000, openTimeoutSec.max * 1000) &&
-    inRange(bidTimeoutMs, bidTimeoutSec.min * 1000, bidTimeoutSec.max * 1000);
-  return valid ? { budget, openTimeoutMs, bidTimeoutMs } : undefined;
+  const budget = read(input.budget, AUCTION_SETTINGS.budget);
+  const openTimeoutMs = read(input.openTimeoutMs, ms(AUCTION_SETTINGS.openTimeoutSec));
+  const bidTimeoutMs = read(input.bidTimeoutMs, ms(AUCTION_SETTINGS.bidTimeoutSec));
+  if (budget === undefined || openTimeoutMs === undefined || bidTimeoutMs === undefined) return;
+  return { budget, openTimeoutMs, bidTimeoutMs };
 }
 
-function inRange(value: number, min: number, max: number) {
-  return Number.isSafeInteger(value) && value >= min && value <= max;
+type Range = { min: number; max: number; default: number };
+
+/** The value, or the default if it's missing, or `undefined` if it's out of range. */
+function read(value: number | undefined, range: Range) {
+  value ??= range.default;
+  return Number.isSafeInteger(value) && value >= range.min && value <= range.max
+    ? value
+    : undefined;
+}
+
+/** A range in seconds, in milliseconds. */
+function ms(range: Range): Range {
+  return { min: range.min * 1000, max: range.max * 1000, default: range.default * 1000 };
 }
 
 function hasDuplicates(values: readonly string[]) {
@@ -242,7 +247,6 @@ function hasDuplicates(values: readonly string[]) {
 }
 
 function isPermutation(order: readonly string[], ids: readonly string[]) {
-  return (
-    order.length === ids.length && !hasDuplicates(order) && order.every((id) => ids.includes(id))
-  );
+  // `ids` has no duplicates, so this also rules out duplicates in `order`.
+  return order.length === ids.length && ids.every((id) => order.includes(id));
 }

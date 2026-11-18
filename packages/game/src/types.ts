@@ -35,11 +35,11 @@ export interface Lot {
   deadline: number;
 }
 
-/** One lot's auction. Plain JSON, so the server can broadcast it as-is. */
+/** What the auction rules need: the players and the lot. `DraftState` extends it. */
 export interface GameState {
   settings: GameSettings;
   players: Record<PlayerId, Player>;
-  /** `null` once the lot has been awarded. */
+  /** `null` between lots, and once the draft is complete. */
   lot: Lot | null;
 }
 
@@ -57,7 +57,10 @@ export interface DraftPlayer extends Player {
 
 export type DraftPhase = "drafting" | "complete";
 
-/** A whole draft: the auction of the current lot, plus everything that picks the next one. */
+/**
+ * A whole draft: the auction of the current lot, plus everything that picks the
+ * next one. Plain JSON, so the server can broadcast it as-is.
+ */
 export interface DraftState extends GameState {
   phase: DraftPhase;
   players: Record<PlayerId, DraftPlayer>;
@@ -102,9 +105,8 @@ export type GameEvent =
   | { type: "lotStarted"; artistId: string; tier: number; openerId: PlayerId; deadline: number }
   | { type: "draftCompleted" };
 
-export type ApplyResult<S extends GameState = DraftState> =
-  { ok: true; state: S; events: GameEvent[] } | { ok: false; reason: RejectionReason };
+export type Result<S, R> = { ok: true; state: S; events: GameEvent[] } | { ok: false; reason: R };
 
-export type StartResult =
-  | { ok: true; state: DraftState; events: GameEvent[] }
-  | { ok: false; reason: StartRejectionReason };
+export type ApplyResult<S extends GameState = DraftState> = Result<S, RejectionReason>;
+
+export type StartResult = Result<DraftState, StartRejectionReason>;
