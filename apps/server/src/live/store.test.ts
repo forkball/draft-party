@@ -20,7 +20,9 @@ describeWithDatabase("createDraftStore", () => {
       clock: () => NOW,
     });
     const [ana, ben] = [randomUUID(), randomUUID()];
-    const { code } = await rooms.createRoom(ana, "Ana");
+    const created = await rooms.createRoom(ana, "Ana");
+    if (!created.ok) throw new Error(created.error);
+    const { code } = created.value;
     await rooms.joinRoom(code, ben, "Ben");
     const result = await rooms.startDraft(code, ana);
     if (!result.ok) throw new Error(result.error);

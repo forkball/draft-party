@@ -26,9 +26,11 @@ import { deletePlayer, insertPlayer, listPlayers } from "../db/queries/players.q
 import {
   findRoomByCode,
   deleteRoom,
+  findOpenRoomOwnedBy,
   insertRoom,
   listOpenLobbies,
   listRoomsForPlayer,
+  lockOwner,
   lockRoomByCode,
   updateRoomSettings,
 } from "../db/queries/rooms.queries.ts";
@@ -134,16 +136,23 @@ export function createRoomService({
   }
 
   return {
-    /** Creates a room. The creator becomes its owner and first player. */
+    /**
+     * Creates a room. The creator becomes its owner and first player. A player
+     * owns one open room at a time: in the lobby or drafting.
+     */
     async createRoom(
       playerId: string,
       displayName: string,
       settings: RoomSettingsPatch = {},
-    ): Promise<RoomView> {
+    ): Promise<Result<RoomView, "already_own_room">> {
       const fullSettings = RoomSettingsSchema.parse({ ...DEFAULT_ROOM_SETTINGS, ...settings });
       for (let attempt = 1; ; attempt++) {
         try {
           return await withTransaction(db, async (client) => {
+            // Without the lock, two creates at once would both find no open room.
+            await lockOwner.run({ player_id: playerId }, client);
+            const [open] = await findOpenRoomOwnedBy.run({ player_id: playerId }, client);
+            if (open) return fail("already_own_room");
             const [room] = await insertRoom.run(
               { code: generateCode(), owner_player_id: playerId, settings: fullSettings },
               client,
@@ -152,7 +161,7 @@ export function createRoomService({
               { room_id: room!.id, player_id: playerId, display_name: displayName },
               client,
             );
-            return view(client, room!, playerId);
+            return ok(await view(client, room!, playerId));
           });
         } catch (error) {
           // Another room already has this code: pick another.

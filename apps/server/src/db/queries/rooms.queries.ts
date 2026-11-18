@@ -75,6 +75,65 @@ const lockRoomByCodeIR: any = {"usedParamSet":{"code":true},"params":[{"name":"c
 export const lockRoomByCode = new PreparedQuery<ILockRoomByCodeParams,ILockRoomByCodeResult>(lockRoomByCodeIR);
 
 
+/** 'LockOwner' parameters type */
+export interface ILockOwnerParams {
+  player_id: string;
+}
+
+/** 'LockOwner' return type */
+export interface ILockOwnerResult {
+  pg_advisory_xact_lock: undefined | null;
+}
+
+/** 'LockOwner' query type */
+export interface ILockOwnerQuery {
+  params: ILockOwnerParams;
+  result: ILockOwnerResult;
+}
+
+const lockOwnerIR: any = {"usedParamSet":{"player_id":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":144,"b":154}]}],"statement":"-- Until the transaction ends, so one player's room creations run one at a time.\nSELECT pg_advisory_xact_lock(hashtextextended('room-owner:' || :player_id!, 0))"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- Until the transaction ends, so one player's room creations run one at a time.
+ * SELECT pg_advisory_xact_lock(hashtextextended('room-owner:' || :player_id!, 0))
+ * ```
+ */
+export const lockOwner = new PreparedQuery<ILockOwnerParams,ILockOwnerResult>(lockOwnerIR);
+
+
+/** 'FindOpenRoomOwnedBy' parameters type */
+export interface IFindOpenRoomOwnedByParams {
+  player_id: string;
+}
+
+/** 'FindOpenRoomOwnedBy' return type */
+export interface IFindOpenRoomOwnedByResult {
+  code: string;
+}
+
+/** 'FindOpenRoomOwnedBy' query type */
+export interface IFindOpenRoomOwnedByQuery {
+  params: IFindOpenRoomOwnedByParams;
+  result: IFindOpenRoomOwnedByResult;
+}
+
+const findOpenRoomOwnedByIR: any = {"usedParamSet":{"player_id":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":112,"b":122}]}],"statement":"-- A room the player owns that's still in the lobby or drafting.\nSELECT code\nFROM rooms\nWHERE owner_player_id = :player_id! AND status IN ('lobby', 'drafting')\nLIMIT 1"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- A room the player owns that's still in the lobby or drafting.
+ * SELECT code
+ * FROM rooms
+ * WHERE owner_player_id = :player_id! AND status IN ('lobby', 'drafting')
+ * LIMIT 1
+ * ```
+ */
+export const findOpenRoomOwnedBy = new PreparedQuery<IFindOpenRoomOwnedByParams,IFindOpenRoomOwnedByResult>(findOpenRoomOwnedByIR);
+
+
 /** 'InsertRoom' parameters type */
 export interface IInsertRoomParams {
   code: string;

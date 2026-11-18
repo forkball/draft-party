@@ -42,7 +42,7 @@ describeWithDatabase("room service", () => {
   async function lobby(extra = 0) {
     const owner = randomUUID();
     const player = randomUUID();
-    const { code } = await rooms.createRoom(owner, "Ana");
+    const { code } = value(await rooms.createRoom(owner, "Ana"));
     value(await rooms.joinRoom(code, player, "Ben"));
     for (let i = 0; i < extra; i++) value(await rooms.joinRoom(code, randomUUID(), `Extra ${i}`));
     changed = [];
@@ -55,7 +55,7 @@ describeWithDatabase("room service", () => {
   describe("createRoom", () => {
     test("makes the creator the owner and only player, with default settings", async () => {
       const owner = randomUUID();
-      const room = await rooms.createRoom(owner, "Ana");
+      const room = value(await rooms.createRoom(owner, "Ana"));
       expect(room).toEqual<RoomView>({
         code: expect.stringMatching(/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/),
         status: "lobby",
@@ -68,10 +68,12 @@ describeWithDatabase("room service", () => {
     });
 
     test("uses the settings given, and defaults for the rest", async () => {
-      const room = await rooms.createRoom(randomUUID(), "Ana", {
-        budget: 100,
-        visibility: "public",
-      });
+      const room = value(
+        await rooms.createRoom(randomUUID(), "Ana", {
+          budget: 100,
+          visibility: "public",
+        }),
+      );
       expect(room.settings).toEqual({
         ...DEFAULT_ROOM_SETTINGS,
         budget: 100,
@@ -99,13 +101,63 @@ describeWithDatabase("room service", () => {
     });
   });
 
+  describe("one open room per owner", () => {
+    test("an owner can't create a second room while the first is in the lobby or drafting", async () => {
+      const owner = randomUUID();
+      const { code } = value(await rooms.createRoom(owner, "Ana"));
+
+      expect(await rooms.createRoom(owner, "Ana")).toEqual(failure("already_own_room"));
+      await setStatus(code, "drafting");
+      expect(await rooms.createRoom(owner, "Ana")).toEqual(failure("already_own_room"));
+      expect(await rooms.listRoomsForPlayer(owner)).toHaveLength(1);
+    });
+
+    test.each<RoomStatus>(["voting", "closed"])(
+      "an owner whose room is %s can create another",
+      async (status) => {
+        const owner = randomUUID();
+        const { code } = value(await rooms.createRoom(owner, "Ana"));
+        await setStatus(code, status);
+
+        expect((await rooms.createRoom(owner, "Ana")).ok).toBe(true);
+      },
+    );
+
+    test("deleting the room lets the owner create another", async () => {
+      const owner = randomUUID();
+      const { code } = value(await rooms.createRoom(owner, "Ana"));
+      value(await rooms.deleteRoom(code, owner));
+
+      expect((await rooms.createRoom(owner, "Ana")).ok).toBe(true);
+    });
+
+    test("joining someone else's room doesn't count", async () => {
+      const { stranger, code } = await lobby();
+      value(await rooms.joinRoom(code, stranger, "Cal"));
+
+      expect((await rooms.createRoom(stranger, "Cal")).ok).toBe(true);
+    });
+
+    test("two creates at once: exactly one gets a room", async () => {
+      for (let round = 0; round < 5; round++) {
+        const owner = randomUUID();
+        const results = await Promise.all([
+          rooms.createRoom(owner, "Ana"),
+          rooms.createRoom(owner, "Ana"),
+        ]);
+        expect(results.filter((result) => result.ok)).toHaveLength(1);
+        expect(results.filter((result) => !result.ok)).toEqual([failure("already_own_room")]);
+      }
+    });
+  });
+
   describe("listRoomsForPlayer", () => {
     test("lists the rooms the player created or joined, most recently joined first", async () => {
       const me = randomUUID();
       const other = randomUUID();
-      const mine = await rooms.createRoom(me, "Me", { maxPlayers: 3 });
-      const theirs = await rooms.createRoom(other, "Other");
-      await rooms.createRoom(other, "Other"); // not mine
+      const mine = value(await rooms.createRoom(me, "Me", { maxPlayers: 3 }));
+      const theirs = value(await rooms.createRoom(other, "Other"));
+      value(await rooms.createRoom(randomUUID(), "Other")); // not mine
       value(await rooms.joinRoom(theirs.code, me, "Me"));
 
       expect(await rooms.listRoomsForPlayer(me)).toEqual([
@@ -133,7 +185,7 @@ describeWithDatabase("room service", () => {
     });
 
     async function make(settings: object, players = 1, status: RoomStatus = "lobby") {
-      const { code } = await lobbies.createRoom(randomUUID(), "Owner", settings);
+      const { code } = value(await lobbies.createRoom(randomUUID(), "Owner", settings));
       for (let i = 1; i < players; i++) {
         value(await lobbies.joinRoom(code, randomUUID(), `Player ${i}`));
       }
@@ -217,7 +269,7 @@ describeWithDatabase("room service", () => {
     test("adds the player after the others, and returns the room as they see it", async () => {
       const owner = randomUUID();
       const ben = randomUUID();
-      const { code } = await rooms.createRoom(owner, "Ana");
+      const { code } = value(await rooms.createRoom(owner, "Ana"));
 
       const room = value(await rooms.joinRoom(code, ben, "Ben"));
       expect(room.players).toEqual([
@@ -511,7 +563,7 @@ describeWithDatabase("room service", () => {
             })
           : rooms;
         const owner = randomUUID();
-        const { code } = await service.createRoom(owner, "Ana");
+        const { code } = value(await service.createRoom(owner, "Ana"));
         const ids: Record<string, string> = { stranger: randomUUID() };
         for (let i = 1; i < players; i++) {
           ids.player = randomUUID();
@@ -553,7 +605,7 @@ describeWithDatabase("room service", () => {
   });
 
   test("two concurrent joins for the last seat: exactly one gets it", async () => {
-    const room = await rooms.createRoom(randomUUID(), "Ana");
+    const room = value(await rooms.createRoom(randomUUID(), "Ana"));
     await rooms.joinRoom(room.code, randomUUID(), "Ben");
     await rooms.joinRoom(room.code, randomUUID(), "Cal");
 
@@ -572,7 +624,7 @@ describeWithDatabase("room service", () => {
   });
 
   test("concurrent joins with the same name: exactly one gets it", async () => {
-    const room = await rooms.createRoom(randomUUID(), "Ana");
+    const room = value(await rooms.createRoom(randomUUID(), "Ana"));
     const results = await Promise.all([
       rooms.joinRoom(room.code, randomUUID(), "Ben"),
       rooms.joinRoom(room.code, randomUUID(), "BEN"),
@@ -581,7 +633,7 @@ describeWithDatabase("room service", () => {
   });
 
   test("a code collision is retried with a new code", async () => {
-    const taken = await rooms.createRoom(randomUUID(), "Ana");
+    const taken = value(await rooms.createRoom(randomUUID(), "Ana"));
     const codes = [taken.code, taken.code, "Q3VNJ8"];
     const colliding = createRoomService({
       db: db.pool,
@@ -591,13 +643,13 @@ describeWithDatabase("room service", () => {
       generateCode: () => codes.shift()!,
     });
 
-    const room = await colliding.createRoom(randomUUID(), "Ben");
+    const room = value(await colliding.createRoom(randomUUID(), "Ben"));
     expect(room.code).toBe("Q3VNJ8");
     expect(codes).toEqual([]);
   });
 
   test("gives up after 5 collisions in a row", async () => {
-    const taken = await rooms.createRoom(randomUUID(), "Ana");
+    const taken = value(await rooms.createRoom(randomUUID(), "Ana"));
     const colliding = createRoomService({
       db: db.pool,
       events,
@@ -612,7 +664,7 @@ describeWithDatabase("room service", () => {
     test("fires on join, leave and settings changes", async () => {
       const owner = randomUUID();
       const ben = randomUUID();
-      const { code } = await rooms.createRoom(owner, "Ana");
+      const { code } = value(await rooms.createRoom(owner, "Ana"));
       expect(changed).toEqual([]);
 
       await rooms.joinRoom(code, ben, "Ben");
@@ -626,7 +678,7 @@ describeWithDatabase("room service", () => {
     test("doesn't fire when nothing changed", async () => {
       const owner = randomUUID();
       const ben = randomUUID();
-      const { code } = await rooms.createRoom(owner, "Ana");
+      const { code } = value(await rooms.createRoom(owner, "Ana"));
       await rooms.joinRoom(code, ben, "Ben");
       changed = [];
 
@@ -641,7 +693,7 @@ describeWithDatabase("room service", () => {
   });
 
   test("a failed join leaves the room as it was", async () => {
-    const { code } = await rooms.createRoom(randomUUID(), "Ana");
+    const { code } = value(await rooms.createRoom(randomUUID(), "Ana"));
     const result = await rooms.joinRoom(code, randomUUID(), "ANA");
     expect(result).toEqual({ ok: false, error: "name_taken" });
     const room = await rooms.getRoom(code);
@@ -650,7 +702,7 @@ describeWithDatabase("room service", () => {
 
   test("settings stored without a newer key read back with its default", async () => {
     const owner = randomUUID();
-    const { code } = await rooms.createRoom(owner, "Ana");
+    const { code } = value(await rooms.createRoom(owner, "Ana"));
     await db.pool.query(`update rooms set settings = settings - 'visibility' where code = $1`, [
       code,
     ]);

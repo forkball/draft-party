@@ -50,3 +50,13 @@ test("shows a readable error and lets the player try again", async () => {
     false,
   );
 });
+
+test("says why a player who already has an open room can't create another", async () => {
+  const create = vi.fn(() => Promise.reject(apiError(409, "already_own_room")));
+  render(CreateRoomForm, { create, oncreated: vi.fn() });
+
+  await userEvent.type(screen.getByLabelText("Your name"), "Ana");
+  await userEvent.click(screen.getByRole("button", { name: "Create room" }));
+
+  expect((await screen.findByRole("alert")).textContent).toMatch(/already have an open room/);
+});

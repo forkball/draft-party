@@ -49,8 +49,8 @@ export async function roomRoutes(
       const body = parse(CreateRoomRequestSchema, request.body);
       if (!body.ok) return sendError(reply, "validation_failed", body.message);
       const { displayName, settings } = body.data;
-      const room = await rooms.createRoom(requirePlayer(request), displayName, settings);
-      return reply.code(201).send(room);
+      const result = await rooms.createRoom(requirePlayer(request), displayName, settings);
+      return result.ok ? reply.code(201).send(result.value) : sendRoomError(reply, result.error);
     },
   );
 

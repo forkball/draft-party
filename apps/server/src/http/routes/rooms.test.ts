@@ -72,13 +72,27 @@ describeWithDatabase("room routes", () => {
       expect(response.statusCode).toBe(401);
     });
 
+    test("returns 409 when the guest already owns an open room", async () => {
+      const guest = await newGuest(app);
+      await createRoom(app, guest, { displayName: "Ana" });
+
+      const response = await call(app, guest, "POST", "/api/rooms", { displayName: "Ana" });
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toEqual({
+        error: { code: "already_own_room", message: ROOM_ERROR_MESSAGES.already_own_room },
+      });
+    });
+
     test("returns 429 when one guest creates rooms too quickly", async () => {
       const guest = await newGuest(app);
       const statuses = [];
+      // Deleting each room in between, as only one can be open at a time.
       for (let i = 0; i < 6; i++) {
-        statuses.push(
-          (await call(app, guest, "POST", "/api/rooms", { displayName: "Ana" })).statusCode,
-        );
+        const response = await call(app, guest, "POST", "/api/rooms", { displayName: "Ana" });
+        statuses.push(response.statusCode);
+        if (response.statusCode === 201) {
+          await call(app, guest, "DELETE", `/api/rooms/${response.json<RoomView>().code}`);
+        }
       }
       expect(statuses).toEqual([201, 201, 201, 201, 201, 429]);
       // Another guest isn't affected.

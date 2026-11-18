@@ -10,6 +10,17 @@ FROM rooms
 WHERE code = :code!
 FOR UPDATE;
 
+/* @name LockOwner */
+-- Until the transaction ends, so one player's room creations run one at a time.
+SELECT pg_advisory_xact_lock(hashtextextended('room-owner:' || :player_id!, 0));
+
+/* @name FindOpenRoomOwnedBy */
+-- A room the player owns that's still in the lobby or drafting.
+SELECT code
+FROM rooms
+WHERE owner_player_id = :player_id! AND status IN ('lobby', 'drafting')
+LIMIT 1;
+
 /* @name InsertRoom */
 INSERT INTO rooms (code, owner_player_id, settings)
 VALUES (:code!, :owner_player_id!, :settings!)
