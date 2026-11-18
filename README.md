@@ -425,7 +425,7 @@ Apps may import packages, and packages may import each other. Packages never imp
 
 **Shared packages have no build step.** Their `exports` point at `src/index.ts`, and each app's tooling compiles them. A new package needs:
 
-- a `package.json` named `@draft/<name>`, with `"exports": { ".": "./src/index.ts" }`
+- a `package.json` named `@draft/<name>`, with `"exports": { ".": "./src/index.ts" }`. Dependencies that other packages also use (`typescript`, `vitest`, `zod`, `@types/node`) take their version from the workspace catalog: write `"catalog:"` instead of a version, and change the version once, in `pnpm-workspace.yaml`
 - a `tsconfig.json` that extends `../../tsconfig.base.json`
 - a `vitest.config.ts` using `defineProject`, if it has tests
 - to be added to apps as a **dev dependency** (`"@draft/<name>": "workspace:*"`). The app's build bundles it, so it shouldn't be installed in the production image.
