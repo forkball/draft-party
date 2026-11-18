@@ -4,6 +4,7 @@ import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
 import { migrate, MIGRATIONS_DIR } from "../test/databases.ts";
 
 const TABLES = [
+  "artist_suggestions",
   "ballots",
   "lineup_picks",
   "pgmigrations",

@@ -1,6 +1,9 @@
 import type {
+  ArtistSuggestionRequest,
+  ArtistSuggestionResponse,
   Ballot,
   BallotResponse,
+  CatalogArtist,
   CreateRoomRequest,
   GuestResponse,
   JoinRoomRequest,
@@ -95,4 +98,11 @@ export const voting = (api: ApiClient = apiClient()) => ({
     api.patch<VotingView>(`${path(code)}/voting`, body),
   /** Ends voting now. Owner only. */
   close: (code: string) => api.post<VotingView>(`${path(code)}/voting/close`),
+});
+
+export const artists = (api: ApiClient = apiClient()) => ({
+  /** The catalog, headliners first. */
+  list: () => api.get<CatalogArtist[]>("/api/artists"),
+  suggest: (body: ArtistSuggestionRequest) =>
+    api.post<ArtistSuggestionResponse>("/api/artist-suggestions", body),
 });

@@ -18,6 +18,7 @@ describe("loadConfig", () => {
       allowedOrigins: [],
       allowedOriginPattern: null,
       catalogPath: undefined,
+      guestRateLimit: 10,
     });
   });
 
@@ -33,6 +34,7 @@ describe("loadConfig", () => {
         ALLOWED_ORIGINS: "https://draft.example.com, http://localhost:5173",
         ALLOWED_ORIGIN_PATTERN: "^https://draft-[a-z0-9]+\\.example\\.com$",
         CATALOG_PATH: "/app/artists.yml",
+        GUEST_RATE_LIMIT: "100",
       }),
     ).toEqual({
       nodeEnv: "production",
@@ -44,6 +46,7 @@ describe("loadConfig", () => {
       allowedOrigins: ["https://draft.example.com", "http://localhost:5173"],
       allowedOriginPattern: /^https:\/\/draft-[a-z0-9]+\.example\.com$/,
       catalogPath: "/app/artists.yml",
+      guestRateLimit: 100,
     });
   });
 
@@ -56,6 +59,7 @@ describe("loadConfig", () => {
 
   test.each([
     { env: { PORT: "abc" }, variable: "PORT" },
+    { env: { GUEST_RATE_LIMIT: "0" }, variable: "GUEST_RATE_LIMIT" },
     { env: { PORT: "80.5" }, variable: "PORT" },
     { env: { PORT: "-1" }, variable: "PORT" },
     { env: { PORT: "65536" }, variable: "PORT" },

@@ -50,6 +50,9 @@ const EnvSchema = z.object({
       }
     }),
   CATALOG_PATH: z.string().optional(),
+  // How many guest tokens one IP can get a minute. The end-to-end tests raise it,
+  // because every browser they open is a new guest.
+  GUEST_RATE_LIMIT: z.coerce.number().int().min(1).default(10),
 });
 
 /** Variables whose values never appear in error messages, because they hold secrets. */
@@ -69,6 +72,8 @@ export interface Config {
   allowedOriginPattern: RegExp | null;
   /** The artist catalog's YAML file. Unset means the one in `@draft/catalog`. */
   catalogPath: string | undefined;
+  /** New guest tokens one IP can get a minute. */
+  guestRateLimit: number;
 }
 
 export class ConfigError extends Error {
@@ -104,5 +109,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     allowedOrigins: data.ALLOWED_ORIGINS,
     allowedOriginPattern: data.ALLOWED_ORIGIN_PATTERN,
     catalogPath: data.CATALOG_PATH,
+    guestRateLimit: data.GUEST_RATE_LIMIT,
   };
 }

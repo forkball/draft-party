@@ -31,6 +31,8 @@ export default defineConfig({
         // Tokens only need to last the run, so CI needs no secret for this.
         GUEST_TOKEN_SECRET: process.env.GUEST_TOKEN_SECRET ?? randomBytes(32).toString("base64"),
         LOG_LEVEL: "warn",
+        // Every browser the tests open is a new guest, more than the default 10 a minute.
+        GUEST_RATE_LIMIT: "100",
       },
     },
     {
