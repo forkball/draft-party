@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/svelte";
 import { expect, test } from "vitest";
-import type { RoomSummary } from "#lib/rooms.ts";
+import type { RoomSummary } from "@draft/api";
 import RoomList from "./RoomList.svelte";
 
 const rooms: RoomSummary[] = [

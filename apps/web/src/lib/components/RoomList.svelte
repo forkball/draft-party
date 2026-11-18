@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
-  import { STATUS_LABELS, type RoomSummary } from "#lib/rooms.ts";
+  import type { RoomSummary } from "@draft/api";
+  import { STATUS_LABELS } from "#lib/rooms.ts";
 
   let { rooms, empty }: { rooms: RoomSummary[]; empty: string } = $props();
 </script>
