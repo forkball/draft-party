@@ -49,6 +49,8 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
 }
 
 try {
+  // A broken catalog would only show when a draft starts, so check it on boot.
+  await services.catalog.getArtists();
   // Fastify logs the address it's listening on.
   await app.listen({ host: config.host, port: config.port });
 } catch (error) {

@@ -1,6 +1,7 @@
 import {
   DEFAULT_ROOM_SETTINGS,
   MAX_PLAYERS,
+  MIN_PLAYERS,
   RoomSettingsSchema,
   type RoomPlayer,
   type RoomSettings,
@@ -9,8 +10,19 @@ import {
   type RoomSummary,
   type RoomView,
 } from "@draft/api";
+import type { CatalogSource } from "@draft/catalog";
+import { splitTiers, startDraft, type DraftOptions, type DraftState } from "@draft/game";
+import { randomInt } from "node:crypto";
 import type { PoolClient } from "pg";
 import type { Pool } from "../db/pool.ts";
+import {
+  type Json,
+  insertRoomArtists,
+  insertRoomEvent,
+  insertRoomState,
+  markRoomDrafting,
+  setDraftPosition,
+} from "../db/queries/drafts.queries.ts";
 import { deletePlayer, insertPlayer, listPlayers } from "../db/queries/players.queries.ts";
 import {
   findRoomByCode,
@@ -22,7 +34,7 @@ import {
 } from "../db/queries/rooms.queries.ts";
 import { isUniqueViolation, withTransaction } from "../db/transaction.ts";
 import { generateRoomCode } from "./codes.ts";
-import type { RoomError } from "./errors.ts";
+import type { RoomError, StartDraftError } from "./errors.ts";
 import type { RoomEvents } from "./events.ts";
 
 /** How many rooms the home page lists in each section. */
@@ -31,10 +43,14 @@ export const ROOM_LIST_LIMIT = 20;
 /** How many times creating a room picks a new code after a collision. */
 const CODE_ATTEMPTS = 5;
 
-export type Result<T> = { ok: true; value: T } | { ok: false; error: RoomError };
+export type Result<T, E extends string = RoomError> =
+  { ok: true; value: T } | { ok: false; error: E };
 
-const ok = <T>(value: T): Result<T> => ({ ok: true, value });
-const fail = (error: RoomError): Result<never> => ({ ok: false, error });
+const ok = <T>(value: T): Result<T, never> => ({ ok: true, value });
+const fail = <E extends string>(error: E): Result<never, E> => ({ ok: false, error });
+
+/** The version of a draft's first saved state and first event. */
+export const FIRST_DRAFT_VERSION = 1;
 
 interface RoomRow {
   id: string;
@@ -57,6 +73,10 @@ function readSettings(stored: unknown): RoomSettings {
 export interface RoomServiceOptions {
   db: Pool;
   events: RoomEvents;
+  /** Where a draft's artist pool comes from. */
+  catalog: CatalogSource;
+  /** Epoch milliseconds. */
+  clock: () => number;
   /** Picks room codes. Tests replace it to force a collision. */
   generateCode?: () => string;
 }
@@ -69,6 +89,8 @@ export interface RoomServiceOptions {
 export function createRoomService({
   db,
   events,
+  catalog,
+  clock,
   generateCode = generateRoomCode,
 }: RoomServiceOptions) {
   async function view(
@@ -99,10 +121,10 @@ export function createRoomService({
   }
 
   /** Runs `fn` with the room's row locked, or fails with room_not_found. */
-  async function withLockedRoom<T>(
+  async function withLockedRoom<T, E extends string = RoomError>(
     code: string,
-    fn: (client: PoolClient, room: RoomRow) => Promise<Result<T>>,
-  ): Promise<Result<T>> {
+    fn: (client: PoolClient, room: RoomRow) => Promise<Result<T, E>>,
+  ): Promise<Result<T, E | "room_not_found">> {
     return withTransaction(db, async (client) => {
       const [room] = await lockRoomByCode.run({ code }, client);
       if (!room) return fail("room_not_found");
@@ -240,7 +262,96 @@ export function createRoomService({
       if (result.ok) events.emit("roomChanged", code);
       return result;
     },
+
+    /**
+     * Starts the draft: fixes the artist pool and the draft order, and saves the
+     * first state and event. Owner only, from the lobby, with at least
+     * MIN_PLAYERS. The room's row stays locked until it's saved, so a draft
+     * starts once however many times this is called. Doesn't emit `roomChanged`:
+     * the room server announces the start itself.
+     */
+    async startDraft(
+      code: string,
+      playerId: string,
+    ): Promise<Result<{ room: RoomView; state: DraftState }, StartDraftError>> {
+      return withLockedRoom<{ room: RoomView; state: DraftState }, StartDraftError>(
+        code,
+        async (client, room) => {
+          if (room.owner_player_id !== playerId) return fail("not_owner");
+          if (room.status !== "lobby") return fail("room_locked");
+          const players = await listPlayers.run({ room_id: room.id }, client);
+          if (players.length < MIN_PLAYERS) return fail("not_enough_players");
+
+          const settings = readSettings(room.settings);
+          const pool = await catalog.getArtists();
+          const now = clock();
+          const options: DraftOptions = {
+            players: players.map((p) => ({ id: p.player_id, name: p.display_name })),
+            pool,
+            settings: {
+              budget: settings.budget,
+              openTimeoutMs: settings.openTimeoutSec * 1000,
+              bidTimeoutMs: settings.bidTimeoutSec * 1000,
+            },
+            // A 32-bit seed: the draft order and every pick follow from it.
+            seed: randomInt(2 ** 32),
+            now,
+          };
+          const started = startDraft(options);
+          if (!started.ok) {
+            if (started.reason === "pool_too_small") return fail("pool_too_small");
+            // Everything else startDraft checks, the lobby rules already guarantee.
+            throw new Error(`startDraft refused room ${code}: ${started.reason}`);
+          }
+          const { state } = started;
+
+          const tiers = splitTiers(pool);
+          const tierOf = new Map(tiers.flatMap((ids, i) => ids.map((id) => [id, i + 1] as const)));
+          await insertRoomArtists.run(
+            {
+              artists: pool.map((artist) => ({
+                room_id: room.id,
+                artist_id: artist.id,
+                name: artist.name,
+                popularity: artist.popularity,
+                tier: tierOf.get(artist.id)!,
+              })),
+            },
+            client,
+          );
+          for (const [index, id] of state.order.entries()) {
+            await setDraftPosition.run(
+              { room_id: room.id, player_id: id, draft_position: index + 1 },
+              client,
+            );
+          }
+          await markRoomDrafting.run({ id: room.id, started_at: new Date(now) }, client);
+          await insertRoomState.run(
+            { room_id: room.id, version: FIRST_DRAFT_VERSION, state: toJson(state) },
+            client,
+          );
+          // With room_artists, enough to replay the draft: startDraft with these
+          // options, then every later event's action.
+          const { pool: _pool, ...replay } = options;
+          await insertRoomEvent.run(
+            {
+              room_id: room.id,
+              version: FIRST_DRAFT_VERSION,
+              type: "draftStarted",
+              payload: toJson({ options: replay, events: started.events }),
+            },
+            client,
+          );
+          return ok({ room: await view(client, { ...room, status: "drafting" }), state });
+        },
+      );
+    },
   };
+}
+
+/** Game values are plain JSON, but interfaces don't say so to PgTyped's `Json` type. */
+function toJson(value: object): Json {
+  return value as Json;
 }
 
 export type RoomService = ReturnType<typeof createRoomService>;

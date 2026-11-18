@@ -3,7 +3,7 @@ import type { Config } from "./config.ts";
 /**
  * Whether a browser on `origin` may call the API: an exact match with
  * ALLOWED_ORIGINS, or a match with ALLOWED_ORIGIN_PATTERN. Used for CORS on
- * HTTP, and later for the socket handshake.
+ * HTTP, and for the room server's socket handshake.
  */
 export function createOriginCheck({
   allowedOrigins,

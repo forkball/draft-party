@@ -7,6 +7,7 @@ import Fastify, {
 } from "fastify";
 import type { Config } from "../config.ts";
 import type { Services } from "../services.ts";
+import { createRoomServer } from "../socket/server.ts";
 import { authenticate, authenticateOptional } from "./auth.ts";
 import { errorBody, sendError } from "./errors.ts";
 import { createRateLimits } from "./rate-limit.ts";
@@ -43,8 +44,10 @@ function loggerOptions(
 
 /**
  * Creates the HTTP API on top of `services`, without listening, so tests can
- * use `app.inject()`. Routes are plugins in `routes/`. The app doesn't own the services: closing it stops HTTP
- * only, and whoever created the services closes them afterwards.
+ * use `app.inject()`. Routes are plugins in `routes/`. The room server
+ * (Socket.IO) shares the HTTP server, and closing the app disconnects its
+ * sockets. The app doesn't own the services: closing it stops HTTP and the
+ * sockets only, and whoever created the services closes them afterwards.
  */
 export function buildApp(services: Services, options: BuildAppOptions = {}): FastifyInstance {
   const { config } = services;
@@ -94,6 +97,10 @@ export function buildApp(services: Services, options: BuildAppOptions = {}): Fas
   app.register(healthRoutes, deps);
   app.register(guestRoutes, deps);
   app.register(roomRoutes, deps);
+
+  const roomServer = createRoomServer(app.server, services, app.log);
+  // Before Fastify closes the HTTP server, which waits for open connections.
+  app.addHook("preClose", () => roomServer.close());
 
   return app;
 }

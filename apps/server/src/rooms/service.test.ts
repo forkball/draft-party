@@ -1,18 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { DEFAULT_ROOM_SETTINGS, type RoomStatus, type RoomView } from "@draft/api";
+import { MAX_PLAYERS, type DraftState } from "@draft/game";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { testCatalog } from "../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
-import type { RoomError } from "./errors.ts";
+import type { RoomError, StartDraftError } from "./errors.ts";
 import { RoomEvents } from "./events.ts";
 import { createRoomService, ROOM_LIST_LIMIT, type Result, type RoomService } from "./service.ts";
 
 /** The value of a Result that must have succeeded. */
-function value<T>(result: Result<T>): T {
+function value<T, E extends string>(result: Result<T, E>): T {
   if (!result.ok) throw new Error(`expected ok, got ${result.error}`);
   return result.value;
 }
 
-const failure = (error: RoomError) => ({ ok: false, error });
+const failure = (error: RoomError | StartDraftError) => ({ ok: false, error });
+
+/** The service's clock in these tests. */
+const NOW = Date.parse("2026-11-18T12:00:00Z");
 
 describeWithDatabase("room service", () => {
   const db = useTestDatabase();
@@ -23,7 +28,7 @@ describeWithDatabase("room service", () => {
   beforeAll(() => {
     events = new RoomEvents();
     events.on("roomChanged", (code) => changed.push(code));
-    rooms = createRoomService({ db: db.pool, events });
+    rooms = createRoomService({ db: db.pool, events, catalog: testCatalog(), clock: () => NOW });
   });
   beforeEach(() => {
     changed = [];
@@ -119,7 +124,12 @@ describeWithDatabase("room service", () => {
     const lobbyDb = useTestDatabase();
     let lobbies: RoomService;
     beforeAll(() => {
-      lobbies = createRoomService({ db: lobbyDb.pool, events: new RoomEvents() });
+      lobbies = createRoomService({
+        db: lobbyDb.pool,
+        events: new RoomEvents(),
+        catalog: testCatalog(),
+        clock: () => NOW,
+      });
     });
 
     async function make(settings: object, players = 1, status: RoomStatus = "lobby") {
@@ -304,6 +314,153 @@ describeWithDatabase("room service", () => {
     });
   });
 
+  describe("startDraft", () => {
+    /** Everything starting a draft saves, read straight from the tables. */
+    async function saved(code: string) {
+      const one = async (sql: string) => (await db.pool.query(sql, [code])).rows;
+      const [room] = await one("select id, status, started_at from rooms where code = $1");
+      const where = "where room_id = (select id from rooms where code = $1)";
+      return {
+        room,
+        positions: await one(
+          `select player_id, draft_position from room_players ${where} order by draft_position`,
+        ),
+        artists: await one(`select artist_id, name, popularity, tier from room_artists ${where}`),
+        states: await one(`select version, state from room_state ${where}`),
+        events: await one(`select version, type, payload from room_events ${where}`),
+      };
+    }
+
+    test("fixes the pool and the draft order, and saves the first state and event", async () => {
+      const { owner, player, code } = await lobby(1);
+      value(await rooms.updateSettings(code, owner, { budget: 50, openTimeoutSec: 20 }));
+      changed = [];
+
+      const { room, state } = value(await rooms.startDraft(code, owner));
+      expect(room.status).toBe("drafting");
+      expect(room).not.toHaveProperty("you");
+      expect(state.order).toHaveLength(3);
+      expect(state.order).toEqual(expect.arrayContaining([owner, player]));
+      expect(state.settings).toEqual({ openTimeoutMs: 20_000, bidTimeoutMs: 10_000 });
+      expect(Object.values(state.players).map((p) => p.budget)).toEqual([50, 50, 50]);
+      expect(state.lot).toMatchObject({ openerId: state.order[0], phase: "opening", tier: 1 });
+      expect(state.lot!.deadline).toBe(NOW + 20_000);
+
+      const rows = await saved(code);
+      expect(rows.room).toMatchObject({ status: "drafting", started_at: new Date(NOW) });
+      expect(rows.positions).toEqual(
+        state.order.map((id, i) => ({ player_id: id, draft_position: i + 1 })),
+      );
+      // The 40 test artists, 8 per tier, the most popular first.
+      expect(rows.artists).toHaveLength(40);
+      expect(rows.artists).toContainEqual({
+        artist_id: "artist-1",
+        name: "Artist 1",
+        popularity: 40,
+        tier: 1,
+      });
+      expect(rows.artists).toContainEqual(
+        expect.objectContaining({ artist_id: "artist-9", tier: 2 }),
+      );
+      expect(rows.artists).toContainEqual(
+        expect.objectContaining({ artist_id: "artist-40", tier: 5 }),
+      );
+      expect(rows.states).toEqual([{ version: 1, state }]);
+      expect(rows.events).toEqual([
+        {
+          version: 1,
+          type: "draftStarted",
+          payload: {
+            options: {
+              players: expect.any(Array),
+              settings: { budget: 50, openTimeoutMs: 20_000, bidTimeoutMs: 10_000 },
+              seed: expect.any(Number),
+              now: NOW,
+            },
+            events: [expect.objectContaining({ type: "lotStarted", openerId: state.order[0] })],
+          },
+        },
+      ]);
+      // The room server announces the start itself.
+      expect(changed).toEqual([]);
+    });
+
+    test("players can't join or leave once it has started", async () => {
+      const { owner, player, stranger, code } = await lobby();
+      value(await rooms.startDraft(code, owner));
+      expect(await rooms.joinRoom(code, stranger, "Cal")).toEqual(failure("room_locked"));
+      expect(await rooms.leaveRoom(code, player)).toEqual(failure("room_locked"));
+    });
+
+    test.each<{
+      name: string;
+      error: StartDraftError;
+      who?: "player" | "stranger";
+      players?: number;
+      status?: RoomStatus;
+      catalogSize?: number;
+    }>([
+      { name: "an unknown room", error: "room_not_found" },
+      { name: "another player", error: "not_owner", who: "player" },
+      { name: "someone not in the room", error: "not_owner", who: "stranger" },
+      { name: "a room that's drafting", error: "room_locked", status: "drafting" },
+      { name: "a room that's voting", error: "room_locked", status: "voting" },
+      { name: "an owner alone in the room", error: "not_enough_players", players: 1 },
+      // 3 players need 6 artists per tier: 29 artists leave the last tier with 5.
+      { name: "a catalog too small", error: "pool_too_small", players: 3, catalogSize: 29 },
+    ])(
+      "fails with $error for $name, and saves nothing",
+      async ({ error, who, players = 2, status, catalogSize }) => {
+        const service = catalogSize
+          ? createRoomService({
+              db: db.pool,
+              events,
+              catalog: testCatalog(catalogSize),
+              clock: () => NOW,
+            })
+          : rooms;
+        const owner = randomUUID();
+        const { code } = await service.createRoom(owner, "Ana");
+        const ids: Record<string, string> = { stranger: randomUUID() };
+        for (let i = 1; i < players; i++) {
+          ids.player = randomUUID();
+          value(await service.joinRoom(code, ids.player, `Player ${i}`));
+        }
+        if (status) await setStatus(code, status);
+        const target = error === "room_not_found" ? "ZZZZZZ" : code;
+
+        expect(await service.startDraft(target, who ? ids[who]! : owner)).toEqual(failure(error));
+        const rows = await saved(code);
+        expect(rows.room.started_at).toBeNull();
+        expect(rows.positions.every((p) => p.draft_position === null)).toBe(true);
+        expect([rows.artists, rows.states, rows.events]).toEqual([[], [], []]);
+      },
+    );
+
+    test(`a full room of ${MAX_PLAYERS} starts with the 40-artist catalog`, async () => {
+      const { owner, code } = await lobby(MAX_PLAYERS - 2);
+      const { state } = value(await rooms.startDraft(code, owner));
+      expect(state.order).toHaveLength(MAX_PLAYERS);
+    });
+
+    test("two concurrent starts: exactly one starts the draft", async () => {
+      // Repeat, so a race that only loses sometimes still shows up.
+      for (let round = 0; round < 5; round++) {
+        const { owner, code } = await lobby();
+        const results = await Promise.all([
+          rooms.startDraft(code, owner),
+          rooms.startDraft(code, owner),
+        ]);
+        expect(results.map((r) => (r.ok ? "ok" : r.error)).sort()).toEqual(["ok", "room_locked"]);
+        const rows = await saved(code);
+        expect(rows.states).toHaveLength(1);
+        expect(rows.events).toHaveLength(1);
+        const winner = results.find((r) => r.ok)!;
+        expect((rows.states[0]!.state as DraftState).order).toEqual(value(winner).state.order);
+      }
+    });
+  });
+
   test("two concurrent joins for the last seat: exactly one gets it", async () => {
     const room = await rooms.createRoom(randomUUID(), "Ana");
     await rooms.joinRoom(room.code, randomUUID(), "Ben");
@@ -338,6 +495,8 @@ describeWithDatabase("room service", () => {
     const colliding = createRoomService({
       db: db.pool,
       events,
+      catalog: testCatalog(),
+      clock: () => NOW,
       generateCode: () => codes.shift()!,
     });
 
@@ -348,7 +507,13 @@ describeWithDatabase("room service", () => {
 
   test("gives up after 5 collisions in a row", async () => {
     const taken = await rooms.createRoom(randomUUID(), "Ana");
-    const colliding = createRoomService({ db: db.pool, events, generateCode: () => taken.code });
+    const colliding = createRoomService({
+      db: db.pool,
+      events,
+      catalog: testCatalog(),
+      clock: () => NOW,
+      generateCode: () => taken.code,
+    });
     await expect(colliding.createRoom(randomUUID(), "Ben")).rejects.toThrow(/rooms_code_key/);
   });
 
