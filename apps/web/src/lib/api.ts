@@ -1,6 +1,8 @@
 import type {
   ArtistSuggestionRequest,
   ArtistSuggestionResponse,
+  Ballot,
+  BallotResponse,
   CatalogArtist,
   CreateRoomRequest,
   GuestResponse,
@@ -10,6 +12,9 @@ import type {
   RoomSummary,
   RoomView,
   UpdateRoomSettingsRequest,
+  UpdateVotingRequest,
+  VotesResponse,
+  VotingView,
 } from "@draft/api";
 import { browser } from "$app/env";
 import { PUBLIC_API_URL } from "$app/env/public";
@@ -78,6 +83,21 @@ export const rooms = (api: ApiClient = apiClient()) => ({
     api.patch<RoomView>(`${path(code)}/settings`, body),
   /** Every finished lineup. Players-only rooms need a player's token. */
   results: (code: string) => api.get<ResultsResponse>(`${path(code)}/results`),
+});
+
+export const voting = (api: ApiClient = apiClient()) => ({
+  /** The format, the window, the lineups, and how this guest votes or voted. */
+  ballot: (code: string) => api.get<BallotResponse>(`${path(code)}/ballot`),
+  /** Casts this guest's ballot: player IDs, best first. Final. */
+  submit: (code: string, ranking: string[]) =>
+    api.post<Ballot>(`${path(code)}/ballot`, { ranking }),
+  /** The ballot counts, and the tallies when this guest may see them. */
+  votes: (code: string) => api.get<VotesResponse>(`${path(code)}/votes`),
+  /** Owner only, while voting is open. */
+  update: (code: string, body: UpdateVotingRequest) =>
+    api.patch<VotingView>(`${path(code)}/voting`, body),
+  /** Ends voting now. Owner only. */
+  close: (code: string) => api.post<VotingView>(`${path(code)}/voting/close`),
 });
 
 export const artists = (api: ApiClient = apiClient()) => ({

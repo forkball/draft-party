@@ -1,16 +1,39 @@
 <script lang="ts">
-  import { resolve } from "$app/paths";
+  import { page } from "$app/state";
+  import { apiClient, rooms, voting } from "#lib/api.ts";
+  import ResultsMeta from "#lib/components/ResultsMeta.svelte";
+  import VoteView from "#lib/components/voting/VoteView.svelte";
+  import type { VoteApi } from "#lib/voting.ts";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
-  let title = $derived(`Vote on room ${data.code} · Draft Party`);
+
+  function apiFor(code: string): VoteApi {
+    const client = apiClient();
+    return {
+      ballot: () => voting(client).ballot(code),
+      votes: () => voting(client).votes(code),
+      room: () => rooms(client).get(code),
+      results: () => rooms(client).results(code),
+      submit: (ranking) => voting(client).submit(code, ranking),
+      update: (patch) => voting(client).update(code, patch),
+      close: () => voting(client).close(code),
+    };
+  }
 </script>
 
-<svelte:head>
-  <title>{title}</title>
-  <meta property="og:title" content={title} />
-</svelte:head>
+<ResultsMeta
+  code={data.code}
+  results={data.results}
+  title="Vote on room {data.code} · Draft Party"
+/>
 
-<h1 class="text-2xl font-bold tracking-tight">Vote on room {data.code}</h1>
-<p>API status, fetched on the server: <strong>{data.apiStatus}</strong></p>
-<p><a href={resolve("/r/[code]/results", { code: data.code })}>See the lineups</a></p>
+{#key data.code}
+  <VoteView
+    code={data.code}
+    access={data.access}
+    results={data.results}
+    shareUrl={page.url.href}
+    api={apiFor(data.code)}
+  />
+{/key}

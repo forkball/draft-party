@@ -1,0 +1,355 @@
+import type { Ballot, BallotResponse, Pick, RoomView, VotesResponse, VotingView } from "@draft/api";
+import { render, screen, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { expect, test, vi } from "vitest";
+import type { VoteApi } from "#lib/voting.ts";
+import { apiError } from "../fixtures.ts";
+import VoteView from "./VoteView.svelte";
+
+const NOW = Date.parse("2026-11-18T20:00:00Z");
+const lineups = [
+  { playerId: "ana", displayName: "Ana" },
+  { playerId: "ben", displayName: "Ben" },
+  { playerId: "cal", displayName: "Cal" },
+];
+
+function votingView(overrides: Partial<VotingView> = {}): VotingView {
+  return {
+    format: "ranked",
+    audience: "link",
+    windowHours: 24,
+    closesAt: new Date(NOW + 3 * 3_600_000).toISOString(),
+    closed: false,
+    ...overrides,
+  };
+}
+
+function ballotResponse(
+  you: Partial<BallotResponse["you"]>,
+  voting: Partial<VotingView> = {},
+  players = lineups,
+): BallotResponse {
+  return {
+    voting: votingView(voting),
+    lineups: players,
+    you: { voterKind: "player", candidates: [], ballot: null, ...you },
+  };
+}
+
+const pick = (scores: Record<string, number>, overrides: Partial<Pick> = {}): Pick => {
+  const standings = Object.entries(scores).map(([playerId, score]) => ({
+    playerId,
+    score,
+    spent: 20,
+  }));
+  return {
+    ballots: 2,
+    standings,
+    winners: [standings[0]!.playerId],
+    tiebreak: "none",
+    ...overrides,
+  };
+};
+
+const counts = (players: number, crowd = 0): VotesResponse => ({
+  final: false,
+  ballots: { players, crowd },
+  tallies: null,
+});
+
+const owner = { you: { joined: true, isOwner: true } } as RoomView;
+const notOwner = { you: { joined: true, isOwner: false } } as RoomView;
+
+function fakeApi(overrides: Partial<VoteApi> = {}): VoteApi {
+  return {
+    ballot: vi.fn(async () => ballotResponse({})),
+    votes: vi.fn(async () => counts(0)),
+    room: vi.fn(async () => notOwner),
+    results: vi.fn(async () => {
+      throw apiError(403, "not_a_player");
+    }),
+    submit: vi.fn(async (ranking: string[]): Promise<Ballot> => ({ ranking, createdAt: "x" })),
+    update: vi.fn(async () => votingView()),
+    close: vi.fn(async () => votingView({ closed: true })),
+    ...overrides,
+  };
+}
+
+function show(api: VoteApi) {
+  return render(VoteView, {
+    code: "K7MPQ2",
+    access: "public",
+    results: null,
+    shareUrl: "https://draft.party/vote/K7MPQ2",
+    api,
+    clock: () => NOW,
+  });
+}
+
+test("head-to-head: a player concedes, confirms, and then sees the live standings", async () => {
+  const user = userEvent.setup();
+  const votes = vi
+    .fn<VoteApi["votes"]>()
+    .mockResolvedValueOnce(counts(0))
+    .mockResolvedValueOnce({
+      final: false,
+      ballots: { players: 1, crowd: 0 },
+      tallies: { players: pick({ ben: 1, ana: 0 }, { ballots: 1 }), crowd: null },
+    });
+  const api = fakeApi({
+    ballot: async () =>
+      ballotResponse(
+        { voterKind: "player", candidates: ["ben"] },
+        { format: "head_to_head", audience: "players" },
+        lineups.slice(0, 2),
+      ),
+    votes,
+  });
+  show(api);
+
+  expect(await screen.findByText("Vote to unlock the live standings.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Concede to Ben?" }));
+
+  // Votes are final, so there's a confirmation step, and a way back.
+  const confirm = screen.getByRole("group", { name: "Confirm your vote" });
+  expect(confirm.textContent).toMatch(/Votes are final/);
+  expect(confirm.textContent).toMatch(/You're conceding to Ben/);
+  expect(api.submit).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Confirm vote" }));
+
+  expect(api.submit).toHaveBeenCalledWith(["ben"]);
+  expect(await screen.findByRole("heading", { name: "Live: voting still open" })).toBeTruthy();
+  expect(within(screen.getByRole("list", { name: "Your ballot" })).getByText("Ben")).toBeTruthy();
+  // Read-only: nothing to vote with any more.
+  expect(screen.queryByRole("button", { name: /Concede|Confirm vote|^Vote$/ })).toBeNull();
+  const standings = screen.getByRole("list", { name: "Players' pick standings" });
+  expect(standings.textContent).toMatch(/Ben.*1 vote/);
+});
+
+test("head-to-head: a crowd voter picks a lineup, and can go back before confirming", async () => {
+  const user = userEvent.setup();
+  const api = fakeApi({
+    ballot: async () =>
+      ballotResponse(
+        { voterKind: "crowd", candidates: ["ana", "ben"] },
+        { format: "head_to_head" },
+        lineups.slice(0, 2),
+      ),
+  });
+  show(api);
+
+  const vote = await screen.findByRole("button", { name: "Vote" });
+  expect(vote.hasAttribute("disabled")).toBe(true);
+  await user.click(screen.getByRole("radio", { name: "Ana" }));
+  await user.click(vote);
+  await user.click(screen.getByRole("button", { name: "Go back" }));
+  await user.click(screen.getByRole("radio", { name: "Ben" }));
+  await user.click(screen.getByRole("button", { name: "Vote" }));
+  expect(screen.getByRole("group", { name: "Confirm your vote" }).textContent).toMatch(
+    /You're voting for Ben/,
+  );
+  await user.click(screen.getByRole("button", { name: "Confirm vote" }));
+
+  expect(api.submit).toHaveBeenCalledWith(["ben"]);
+  // A crowd voter doesn't see the standings until voting closes.
+  expect(
+    await screen.findByText(/ballots? in\. The results show here when voting closes/),
+  ).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Live: voting still open" })).toBeNull();
+});
+
+test("ranked: reorders with the arrow keys on a handle, shows the points, and never offers your own lineup", async () => {
+  const user = userEvent.setup();
+  const api = fakeApi({
+    ballot: async () => ballotResponse({ voterKind: "player", candidates: ["ben", "cal"] }),
+  });
+  show(api);
+
+  const ranking = await screen.findByRole("list", { name: "Your ranking, best first" });
+  const rows = () =>
+    within(ranking)
+      .getAllByRole("listitem")
+      .map((row) => row.textContent);
+  expect(rows()).toEqual([
+    expect.stringMatching(/1\s*Ben\s*2 pts/),
+    expect.stringMatching(/2\s*Cal\s*1 pt/),
+  ]);
+  expect(within(ranking).queryByText("Ana")).toBeNull();
+  // No arrow buttons: the drag handle moves its lineup with the arrow keys.
+  expect(screen.queryByRole("button", { name: /Move/ })).toBeNull();
+
+  // The top lineup can't go higher.
+  screen.getByRole("button", { name: "Ben, number 1" }).focus();
+  await user.keyboard("{ArrowUp}");
+  expect(rows()).toEqual([expect.stringMatching(/Ben/), expect.stringMatching(/Cal/)]);
+
+  screen.getByRole("button", { name: "Cal, number 2" }).focus();
+  await user.keyboard("{ArrowUp}");
+  expect(rows()).toEqual([expect.stringMatching(/Cal/), expect.stringMatching(/Ben/)]);
+  expect(screen.getByRole("status", { name: "" }).textContent).toMatch(/Cal is now number 1 of 2/);
+  // The focus stays on the handle that moved, so the keys keep working.
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Cal, number 1");
+  await user.keyboard("{ArrowDown}");
+  await user.keyboard("{ArrowUp}");
+  expect(rows()).toEqual([expect.stringMatching(/Cal/), expect.stringMatching(/Ben/)]);
+
+  await user.click(screen.getByRole("button", { name: "Vote" }));
+  expect(screen.getByRole("group", { name: "Confirm your vote" }).textContent).toMatch(
+    /1\. Cal, 2\. Ben/,
+  );
+  await user.click(screen.getByRole("button", { name: "Confirm vote" }));
+  expect(api.submit).toHaveBeenCalledWith(["cal", "ben"]);
+});
+
+test("shows why a ballot was refused, and lets the voter try again", async () => {
+  const user = userEvent.setup();
+  const api = fakeApi({
+    ballot: async () => ballotResponse({ voterKind: "crowd", candidates: ["ana", "ben", "cal"] }),
+    submit: vi.fn(async () => {
+      throw apiError(409, "voting_closed");
+    }),
+  });
+  show(api);
+
+  await user.click(await screen.findByRole("button", { name: "Vote" }));
+  await user.click(screen.getByRole("button", { name: "Confirm vote" }));
+  expect((await screen.findByRole("alert")).textContent).toMatch(/Voting has closed/);
+  expect(screen.getByRole("button", { name: "Confirm vote" }).hasAttribute("disabled")).toBe(false);
+});
+
+test("someone who can't vote sees why, and no ballot", async () => {
+  const api = fakeApi({
+    ballot: async () => ballotResponse({ voterKind: null }, { audience: "players" }),
+  });
+  show(api);
+
+  expect(await screen.findByText("Only the players in this room can vote.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Vote" })).toBeNull();
+});
+
+test("once voting closes, everyone sees both picks, with the tiebreak explained", async () => {
+  const api = fakeApi({
+    ballot: async () =>
+      ballotResponse({ voterKind: null }, { closed: true, closesAt: new Date(NOW).toISOString() }),
+    votes: async () => ({
+      final: true,
+      ballots: { players: 3, crowd: 1 },
+      tallies: {
+        players: pick({ cal: 4, ana: 3, ben: 2 }, { ballots: 3 }),
+        crowd: pick({ ben: 3, ana: 3, cal: 0 }, { ballots: 1, tiebreak: "spend" }),
+      },
+    }),
+  });
+  show(api);
+
+  expect(await screen.findByRole("heading", { name: "Results" })).toBeTruthy();
+  expect(screen.getByText("Voting has closed.")).toBeTruthy();
+  expect(screen.getByRole("list", { name: "Players' pick standings" }).textContent).toMatch(
+    /Cal.*4 points.*Ana.*3 points.*Ben.*2 points/,
+  );
+  expect(screen.getByRole("list", { name: "Crowd pick standings" })).toBeTruthy();
+  expect(
+    screen.getByText("Tied at the top, so the lineup that spent less wins: Ben."),
+  ).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Owner controls" })).toBeNull();
+});
+
+test("shows the time left and who can vote while voting is open", async () => {
+  show(fakeApi());
+  expect(await screen.findByText("3 hours left")).toBeTruthy();
+  expect(screen.getByText(/Friends: anyone with the link/)).toBeTruthy();
+});
+
+test("the owner's controls appear only for the owner", async () => {
+  show(fakeApi());
+  await screen.findByText("3 hours left");
+  expect(screen.queryByRole("region", { name: "Owner controls" })).toBeNull();
+});
+
+test("the owner closes voting early, after confirming, and then sees the results", async () => {
+  const user = userEvent.setup();
+  const votes = vi
+    .fn<VoteApi["votes"]>()
+    .mockResolvedValueOnce(counts(1))
+    .mockResolvedValue({
+      final: true,
+      ballots: { players: 1, crowd: 0 },
+      tallies: { players: pick({ ben: 2, cal: 1, ana: 0 }, { ballots: 1 }), crowd: null },
+    });
+  const api = fakeApi({ room: async () => owner, votes });
+  show(api);
+
+  expect(await screen.findByRole("region", { name: "Owner controls" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "End voting" }));
+  const dialog = await screen.findByRole("dialog", { name: "End voting now?" });
+  expect(api.close).not.toHaveBeenCalled();
+  await user.click(within(dialog).getByRole("button", { name: "End voting now" }));
+
+  expect(api.close).toHaveBeenCalledOnce();
+  expect(await screen.findByRole("heading", { name: "Results" })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Owner controls" })).toBeNull();
+});
+
+test("the owner changes the voting window, and an API error is shown clearly", async () => {
+  const user = userEvent.setup();
+  const update = vi
+    .fn<VoteApi["update"]>()
+    .mockRejectedValueOnce(apiError(403, "not_owner"))
+    .mockResolvedValueOnce(votingView({ windowHours: 48 }));
+  const api = fakeApi({ room: async () => owner, update });
+  show(api);
+
+  await user.click(await screen.findByRole("button", { name: "Settings" }));
+  const dialog = await screen.findByRole("dialog", { name: "Voting settings" });
+  const save = within(dialog).getByRole("button", { name: "Save voting settings" });
+  expect(save.hasAttribute("disabled")).toBe(true);
+  const window = within(dialog).getByLabelText("Voting window");
+  await user.clear(window);
+  await user.type(window, "48");
+  await user.click(save);
+  expect(update).toHaveBeenCalledWith({ windowHours: 48 });
+  expect((await screen.findByRole("alert")).textContent).toMatch(/Only the room owner can do that/);
+
+  await user.click(save);
+  expect(update).toHaveBeenCalledTimes(2);
+  // Saved: the dialog closes.
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("before the draft ends, says voting hasn't opened", () => {
+  const api = fakeApi();
+  render(VoteView, {
+    code: "K7MPQ2",
+    access: "not_finished",
+    results: null,
+    shareUrl: "x",
+    api,
+    clock: () => NOW,
+  });
+  expect(screen.getByText("Voting opens when the draft ends.")).toBeTruthy();
+  expect(api.ballot).not.toHaveBeenCalled();
+});
+
+test("a pick with no ballots says so, instead of crowning a winner on spend", async () => {
+  const api = fakeApi({
+    ballot: async () =>
+      ballotResponse({
+        voterKind: "player",
+        candidates: ["ben", "cal"],
+        ballot: { ranking: ["ben", "cal"], createdAt: "x" },
+      }),
+    votes: async () => ({
+      final: false,
+      ballots: { players: 1, crowd: 0 },
+      tallies: {
+        players: pick({ ben: 2, cal: 1, ana: 0 }, { ballots: 1 }),
+        crowd: pick({ ben: 0, ana: 0, cal: 0 }, { ballots: 0, tiebreak: "spend" }),
+      },
+    }),
+  });
+  show(api);
+
+  expect(await screen.findByText("No votes from outside the group yet.")).toBeTruthy();
+  expect(screen.queryByRole("list", { name: "Crowd pick standings" })).toBeNull();
+  expect(screen.getByRole("list", { name: "Players' pick standings" })).toBeTruthy();
+});

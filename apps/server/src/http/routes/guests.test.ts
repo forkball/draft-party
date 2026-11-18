@@ -43,6 +43,15 @@ describe("POST /api/guests", () => {
     expect((await post("10.0.0.2")).statusCode).toBe(201);
   });
 
+  test("GUEST_RATE_LIMIT sets the limit", async () => {
+    await app.close();
+    app = buildTestApp(UNREACHABLE_DATABASE_URL, { GUEST_RATE_LIMIT: "3" });
+    const post = () =>
+      app.inject({ method: "POST", url: "/api/guests", remoteAddress: "10.0.0.3" });
+    for (let i = 0; i < 3; i++) expect((await post()).statusCode).toBe(201);
+    expect((await post()).statusCode).toBe(429);
+  });
+
   test("on Fly, limits by Fly-Client-IP", async () => {
     await app.close();
     app = buildTestApp(UNREACHABLE_DATABASE_URL, { NODE_ENV: "production" });

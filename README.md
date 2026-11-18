@@ -368,7 +368,7 @@ A lint rule keeps `fastify` imports inside `http/` (and test helpers). Route plu
 
 For one app or package, filter by name: `pnpm --filter server test`.
 
-`pnpm --filter web test:e2e` runs the end-to-end tests (`apps/web/e2e/`) in Chromium with Playwright. It starts the API and the web app against the database in `DATABASE_URL` (or `.env`), or reuses ones already running. The API allows 10 new guests per IP per minute and each run creates a few, so running it several times in a row against the same API gets rate limited. Restarting the API resets the limits. To add a dependency: `pnpm --filter server add <pkg>` (with `-D` if it's only needed in development).
+`pnpm --filter web test:e2e` runs the end-to-end tests (`apps/web/e2e/`) in Chromium with Playwright. It starts the API and the web app against the database in `DATABASE_URL` (or `.env`), or reuses ones already running. Every browser a test opens is a new guest, so the API it starts allows 100 new guests per IP per minute (`GUEST_RATE_LIMIT`) instead of the usual 10. An API that's already running keeps its own limit, so running the tests several times in a row against `pnpm dev`'s API gets rate limited. Restarting the API resets the limits. To add a dependency: `pnpm --filter server add <pkg>` (with `-D` if it's only needed in development).
 
 ### Database
 
@@ -595,18 +595,20 @@ The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the dra
 
 `apps/web` is a SvelteKit app with Svelte 5 runes.
 
-| Route               | Rendering                      | What's there                                                                                                     |
-| ------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `/`                 | Prerendered, served by the CDN | Create a room, join one by code, and the lists of your rooms and open lobbies                                    |
-| `/r/[code]`         | In the browser only            | The join form, the lobby (code and share link, players, settings, the owner's Start button), or the draft screen |
-| `/r/[code]/results` | On the server                  | Every finished lineup, for sharing. In players-only rooms, a shell that loads the lineups in the browser         |
-| `/dev/draft`        | In the browser only            | The draft screen's fixtures. Only in development and Vercel preview builds: a 404 in production                  |
+| Route               | Rendering                                      | What's there                                                                                                     |
+| ------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `/`                 | Prerendered, served by the CDN                 | Create a room, join one by code, and the lists of your rooms and open lobbies                                    |
+| `/r/[code]`         | In the browser only                            | The join form, the lobby (code and share link, players, settings, the owner's Start button), or the draft screen |
+| `/r/[code]/results` | On the server                                  | Every finished lineup, for sharing. In players-only rooms, a shell that loads the lineups in the browser         |
+| `/vote/[code]`      | Lineups on the server, the vote in the browser | The ballot, then your vote and the standings you may see, then the results. The owner's voting controls          |
+| `/dev/draft`        | In the browser only                            | The draft screen's fixtures. Only in development and Vercel preview builds: a 404 in production                  |
 
 - **Calling the API:** `#lib/api.ts` has a typed function for each endpoint, like `rooms().get(code)`, which returns a `RoomView`. It's built on `#lib/api-client.ts`, which sends requests, adds the guest token, and throws an `ApiError` whose `code` is an `ErrorCode` from `@draft/api`. Per-user data, such as your rooms, loads in the browser, because the server side has no guest token.
 - **Error messages:** `#lib/errors.ts` turns any API error into a sentence for players. It maps every `ErrorCode`, so a new code fails the typecheck until it has a message. The room server's codes (`SocketErrorCode`, and `unauthorized` on connect) get theirs from `socketErrorMessage` in `#lib/draft/messages.ts`, and `errorMessage` uses it for a `RoomSocketError`. A test checks that every code of both kinds has its own sentence.
 - **The display name** the player last used is remembered in `localStorage`.
 - **Live connection:** a player's room page connects to the room server with Socket.IO (`#lib/draft/connect.ts`) and keeps the room, the draft, presence and the clock offset in a `LiveRoom` (`#lib/draft/live-room.svelte.ts`). It calls `room:join` on every connect, so a reconnect picks up the current snapshot, and it skips stale versions: a snapshot older than the draft it has, or an update that isn't newer, so a late message can't roll the draft back. `#lib/draft/live-draft-events.ts` sends the draft actions and waits up to 10 seconds for each acknowledgement. Until the connection is up, the page asks for the room over HTTP every 3 seconds while the tab is visible.
 - **Results page:** `/r/[code]/results` is rendered on the server, so a shared link previews in chat apps: `og:title`, and an `og:description` built from each player's headliner (`#lib/results.ts`). The server has no guest token, so for a players-only room the API answers `not_a_player`, and the page renders a shell whose `ResultsView` loads the lineups in the browser with the player's token. Every room but a `public` one gets `noindex`.
+- **Vote page:** `/vote/[code]` renders the lineups and meta tags on the server, the same way as the results page (both use `loadResults` in `#lib/load-results.ts`). `VoteView` (`#lib/components/voting/`) then loads the ballot, the votes and the room in the browser with the guest token. It shows the ballot, with a "Votes are final" confirmation before submitting. After you vote, your ballot is read-only: players see the live standings, and everyone else sees the ballot count. Once voting closes, everyone sees the players' pick and the crowd pick, and how any tie was broken. The owner also gets `OwnerVotingPanel`: who can vote, the window, sharing, and closing voting early. A ranked ballot (`RankedBallot`) reorders by dragging a row's handle, using pointer events, so touch works, or with each row's up and down buttons, and announces each move to screen readers. Its API calls come in as a `VoteApi` (`#lib/voting.ts`), so tests pass fakes.
 - **Mobile first:** pages work from 320px wide, in light and dark mode (dark follows the system setting).
 
 #### Draft screen
@@ -667,6 +669,7 @@ It runs `shadcn-svelte add`, which downloads the component and adds its dependen
 | `GUEST_TOKEN_SECRET`     | API     | Required                    | Signs guest tokens. At least 32 characters: `openssl rand -base64 32`. In production, a secret on Fly                 |
 | `ALLOWED_ORIGINS`        | API     | None                        | Comma-separated web origins that may call the API, like `http://localhost:5173`                                       |
 | `CATALOG_PATH`           | API     | The package's `artists.yml` | Path to the artist catalog. The server's bundle doesn't include it, so the Docker image copies the file and sets this |
+| `GUEST_RATE_LIMIT`       | API     | `10`                        | New guest tokens one IP can get a minute. The end-to-end tests raise it                                               |
 | `ALLOWED_ORIGIN_PATTERN` | API     | None                        | A regex for more allowed origins (the web app's preview deployments). Must be anchored with `^` and `$`               |
 
 Both apps refuse to start with an invalid value, naming the variable.

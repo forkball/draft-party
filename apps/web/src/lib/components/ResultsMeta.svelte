@@ -2,9 +2,18 @@
   import type { ResultsResponse } from "@draft/api";
   import { isIndexable, resultsDescription, resultsTitle } from "#lib/results.ts";
 
-  /** `results` is what the server loaded: `null` in players-only rooms. */
-  let { code, results }: { code: string; results: ResultsResponse | null } = $props();
-  const title = $derived(resultsTitle(code));
+  let {
+    code,
+    results,
+    title: customTitle,
+  }: {
+    code: string;
+    /** What the server loaded: `null` in players-only rooms. */
+    results: ResultsResponse | null;
+    /** Defaults to the results page's title. */
+    title?: string;
+  } = $props();
+  const title = $derived(customTitle ?? resultsTitle(code));
 </script>
 
 <svelte:head>
