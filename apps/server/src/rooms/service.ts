@@ -1,6 +1,5 @@
 import {
   DEFAULT_ROOM_SETTINGS,
-  MAX_PLAYERS,
   MIN_PLAYERS,
   RoomSettingsSchema,
   type RoomPlayer,
@@ -104,12 +103,13 @@ export function createRoomService({
       displayName: row.display_name,
       isOwner: row.player_id === room.owner_player_id,
     }));
+    const settings = readSettings(room.settings);
     return {
       code: room.code,
       status: room.status as RoomStatus,
-      settings: readSettings(room.settings),
+      settings,
       players,
-      maxPlayers: MAX_PLAYERS,
+      maxPlayers: settings.maxPlayers,
       createdAt: room.created_at.toISOString(),
       ...(viewerPlayerId !== undefined && {
         you: {
@@ -178,7 +178,7 @@ export function createRoomService({
         code: row.code,
         status: row.status as RoomStatus,
         players: row.player_count,
-        maxPlayers: MAX_PLAYERS,
+        maxPlayers: readSettings(row.settings).maxPlayers,
         isOwner: row.owner_player_id === playerId,
       }));
     },
@@ -186,14 +186,14 @@ export function createRoomService({
     /** Public rooms in the lobby with a free seat, newest first. */
     async listOpenLobbies(): Promise<RoomSummary[]> {
       const rows = await listOpenLobbies.run(
-        { max_players: MAX_PLAYERS, limit: ROOM_LIST_LIMIT },
+        { default_max_players: DEFAULT_ROOM_SETTINGS.maxPlayers, limit: ROOM_LIST_LIMIT },
         db,
       );
       return rows.map((row) => ({
         code: row.code,
         status: row.status as RoomStatus,
         players: row.player_count,
-        maxPlayers: MAX_PLAYERS,
+        maxPlayers: readSettings(row.settings).maxPlayers,
       }));
     },
 
@@ -209,7 +209,7 @@ export function createRoomService({
         }
         if (room.status !== "lobby") return fail("room_locked");
         // The room's row is locked, so nobody else can take a seat between this count and the insert.
-        if (players.length >= MAX_PLAYERS) return fail("room_full");
+        if (players.length >= readSettings(room.settings).maxPlayers) return fail("room_full");
 
         // A failed insert aborts the transaction; the savepoint lets it end cleanly.
         await client.query("savepoint before_insert");
@@ -246,7 +246,10 @@ export function createRoomService({
       return ok(undefined);
     },
 
-    /** Changes some of a room's settings. Owner only, and only in the lobby. */
+    /**
+     * Changes some of a room's settings. Owner only, and only in the lobby. The
+     * player limit can't go below how many players are already in.
+     */
     async updateSettings(
       code: string,
       playerId: string,
@@ -256,6 +259,9 @@ export function createRoomService({
         if (room.owner_player_id !== playerId) return fail("not_owner");
         if (room.status !== "lobby") return fail("room_locked");
         const settings = RoomSettingsSchema.parse({ ...readSettings(room.settings), ...patch });
+        // The room's row is locked, so nobody can join between this count and the update.
+        const players = await listPlayers.run({ room_id: room.id }, client);
+        if (players.length > settings.maxPlayers) return fail("too_many_players");
         await updateRoomSettings.run({ id: room.id, settings }, client);
         return ok(await view(client, { ...room, settings }, playerId));
       });

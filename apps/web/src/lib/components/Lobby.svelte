@@ -106,7 +106,7 @@
   <Card.Content>
     {#if isOwner}
       <form class="flex flex-col gap-4" onsubmit={save}>
-        <SettingsFields bind:settings={draft} disabled={busy} />
+        <SettingsFields bind:settings={draft} disabled={busy} joined={room.players.length} />
         <Button type="submit" variant="outline" disabled={busy || !dirty}>Save settings</Button>
       </form>
     {:else}

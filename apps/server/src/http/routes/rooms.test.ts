@@ -30,6 +30,7 @@ describeWithDatabase("room routes", () => {
         code: room.code,
         status: "lobby",
         settings: {
+          maxPlayers: 4,
           budget: 30,
           openTimeoutSec: 15,
           bidTimeoutSec: 10,
@@ -302,6 +303,12 @@ describeWithDatabase("room routes", () => {
           `/api/rooms/${s.code}/players`,
           { displayName: "Cal" },
         ],
+      },
+      {
+        name: "setting the player limit below how many are in",
+        error: "too_many_players",
+        extra: 1,
+        request: (s) => [s.owner, "PATCH", `/api/rooms/${s.code}/settings`, { maxPlayers: 2 }],
       },
       {
         name: "joining with a name that's taken",

@@ -16,6 +16,13 @@
     <p>{VISIBILITY_LABELS[settings.visibility]}</p>
   </section>
   <section>
+    <h3 class={groupTitle}>Players</h3>
+    <dl class={list}>
+      <dt>Max players</dt>
+      <dd>{settings.maxPlayers}</dd>
+    </dl>
+  </section>
+  <section>
     <h3 class={groupTitle}>Auction</h3>
     <dl class={list}>
       <dt>Budget per player</dt>

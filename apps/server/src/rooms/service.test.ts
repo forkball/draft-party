@@ -103,14 +103,14 @@ describeWithDatabase("room service", () => {
     test("lists the rooms the player created or joined, most recently joined first", async () => {
       const me = randomUUID();
       const other = randomUUID();
-      const mine = await rooms.createRoom(me, "Me");
+      const mine = await rooms.createRoom(me, "Me", { maxPlayers: 3 });
       const theirs = await rooms.createRoom(other, "Other");
       await rooms.createRoom(other, "Other"); // not mine
       value(await rooms.joinRoom(theirs.code, me, "Me"));
 
       expect(await rooms.listRoomsForPlayer(me)).toEqual([
         { code: theirs.code, status: "lobby", players: 2, maxPlayers: 4, isOwner: false },
-        { code: mine.code, status: "lobby", players: 1, maxPlayers: 4, isOwner: true },
+        { code: mine.code, status: "lobby", players: 1, maxPlayers: 3, isOwner: true },
       ]);
     });
 
@@ -151,6 +151,16 @@ describeWithDatabase("room service", () => {
         { name: "public, 3 players", code: await make({ visibility: "public" }, 3), listed: true },
         { name: "public, full", code: await make({ visibility: "public" }, 4), listed: false },
         {
+          name: "public, full at its own limit",
+          code: await make({ visibility: "public", maxPlayers: 2 }, 2),
+          listed: false,
+        },
+        {
+          name: "public, a seat left under its own limit",
+          code: await make({ visibility: "public", maxPlayers: 3 }, 2),
+          listed: true,
+        },
+        {
           name: "public, drafting",
           code: await make({ visibility: "public" }, 2, "drafting"),
           listed: false,
@@ -174,12 +184,27 @@ describeWithDatabase("room service", () => {
           .map((c) => c.code)
           .reverse(),
       );
-      expect(listed[0]).toEqual({
+      expect(listed.find((room) => room.code === cases[3]!.code)).toEqual({
         code: cases[3]!.code,
         status: "lobby",
         players: 3,
         maxPlayers: 4,
       });
+      expect(listed[0]).toEqual({
+        code: cases[6]!.code,
+        status: "lobby",
+        players: 2,
+        maxPlayers: 3,
+      });
+    });
+
+    test("lists a room saved before maxPlayers was a setting, with the default limit", async () => {
+      const code = await make({ visibility: "public" }, 3);
+      await lobbyDb.pool.query("update rooms set settings = settings - 'maxPlayers'");
+
+      expect(await lobbies.listOpenLobbies()).toContainEqual(
+        expect.objectContaining({ code, maxPlayers: MAX_PLAYERS }),
+      );
     });
 
     test(`lists at most ${ROOM_LIST_LIMIT}`, async () => {
@@ -228,6 +253,13 @@ describeWithDatabase("room service", () => {
       const target = error === "room_not_found" ? "ZZZZZZ" : code;
 
       expect(await rooms.joinRoom(target, stranger, as)).toEqual(failure(error));
+    });
+
+    test("fails with room_full once the room's own limit is reached", async () => {
+      const { owner, stranger, code } = await lobby();
+      value(await rooms.updateSettings(code, owner, { maxPlayers: 2 }));
+
+      expect(await rooms.joinRoom(code, stranger, "Cal")).toEqual(failure("room_full"));
     });
   });
 
@@ -305,6 +337,26 @@ describeWithDatabase("room service", () => {
       expect(value(await rooms.getRoom(room.code)).settings.budget).toBe(
         DEFAULT_ROOM_SETTINGS.budget,
       );
+    });
+
+    test("changes the player limit, down to how many are already in", async () => {
+      const { owner, stranger, code } = await lobby(1);
+
+      const room = value(await rooms.updateSettings(code, owner, { maxPlayers: 3 }));
+      expect(room.settings.maxPlayers).toBe(3);
+      expect(room.maxPlayers).toBe(3);
+      expect(await rooms.joinRoom(code, stranger, "Dee")).toEqual(failure("room_full"));
+    });
+
+    test("fails with too_many_players below how many are already in", async () => {
+      const { owner, code } = await lobby(1);
+      changed = [];
+
+      expect(await rooms.updateSettings(code, owner, { maxPlayers: 2 })).toEqual(
+        failure("too_many_players"),
+      );
+      expect(value(await rooms.getRoom(code)).maxPlayers).toBe(MAX_PLAYERS);
+      expect(changed).toEqual([]);
     });
 
     test("fails with room_not_found for an unknown room", async () => {

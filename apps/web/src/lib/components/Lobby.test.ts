@@ -42,6 +42,23 @@ test("the owner can edit settings and saves only what changed", async () => {
   expect(props.onchange).toHaveBeenCalled();
 });
 
+test("the owner can change the player limit, but not below who's in", async () => {
+  const room = roomView();
+  const props = renderLobby({
+    ...room,
+    players: [...room.players, { playerId: "p3", displayName: "Cal", isOwner: false }],
+  });
+
+  const field = screen.getByLabelText<HTMLInputElement>("Max players");
+  expect(field.min).toBe("3");
+  expect(field.max).toBe("4");
+  await userEvent.clear(field);
+  await userEvent.type(field, "3");
+  await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
+
+  expect(props.updateSettings).toHaveBeenCalledWith({ maxPlayers: 3 });
+});
+
 test("the owner sees why a save failed", async () => {
   renderLobby(roomView(), {
     updateSettings: vi.fn(() => Promise.reject(apiError(409, "room_locked"))),
@@ -89,6 +106,7 @@ test("other players see read-only settings, no Start button, and can leave", asy
   expect(screen.queryByRole("button", { name: "Save settings" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Start the draft" })).toBeNull();
   expect(screen.getByText("$30")).toBeTruthy();
+  expect(screen.getByText("Max players").nextElementSibling?.textContent).toBe("4");
 
   await userEvent.click(screen.getByRole("button", { name: "Leave room" }));
   expect(props.leave).toHaveBeenCalledOnce();

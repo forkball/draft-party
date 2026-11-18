@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { RoomSettings } from "@draft/api";
+  import { MAX_PLAYERS, MIN_PLAYERS, type RoomSettings } from "@draft/api";
   import { AUCTION_SETTINGS } from "@draft/game";
   import { AUDIENCE_OPTIONS, VISIBILITY_LABELS } from "#lib/settings.ts";
   import NumberField from "./NumberField.svelte";
@@ -7,8 +7,16 @@
   import * as RadioGroup from "./ui/radio-group/index.ts";
   import * as Select from "./ui/select/index.ts";
 
-  let { settings = $bindable(), disabled = false }: { settings: RoomSettings; disabled?: boolean } =
-    $props();
+  let {
+    settings = $bindable(),
+    disabled = false,
+    joined = 1,
+  }: {
+    settings: RoomSettings;
+    disabled?: boolean;
+    /** How many players are already in, so the limit can't go below it. */
+    joined?: number;
+  } = $props();
 
   const { budget, openTimeoutSec, bidTimeoutSec } = AUCTION_SETTINGS;
   const uid = $props.id();
@@ -39,6 +47,17 @@
         </div>
       {/each}
     </RadioGroup.Root>
+  </fieldset>
+
+  <fieldset class="min-w-0">
+    <legend class={groupTitle}>Players</legend>
+    <NumberField
+      label="Max players"
+      unit="players"
+      min={Math.max(MIN_PLAYERS, joined)}
+      max={MAX_PLAYERS}
+      bind:value={settings.maxPlayers}
+    />
   </fieldset>
 
   <fieldset class="flex min-w-0 flex-col gap-4">

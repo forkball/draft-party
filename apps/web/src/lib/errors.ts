@@ -16,6 +16,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   room_not_found: "There's no room with that code. Check it and try again.",
   room_locked: "The draft has already started, so nobody new can join.",
   room_full: "This room is full.",
+  too_many_players: "More players have already joined than that. Pick a bigger number.",
   name_taken: "Someone in this room already has that name. Pick another one.",
   owner_cannot_leave: "As the room owner, you can't leave the room.",
   rate_limited: "Too many tries. Wait a minute and try again.",
