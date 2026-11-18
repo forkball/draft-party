@@ -68,6 +68,8 @@ export const rooms = (api: ApiClient = apiClient()) => ({
   lobbies: () => api.get<RoomSummary[]>("/api/lobbies"),
   join: (code: string, body: JoinRoomRequest) => api.post<RoomView>(`${path(code)}/players`, body),
   leave: (code: string) => api.delete<void>(`${path(code)}/players/me`),
+  /** Deletes the room. Owner only, in the lobby. */
+  delete: (code: string) => api.delete<void>(path(code)),
   updateSettings: (code: string, body: UpdateRoomSettingsRequest) =>
     api.patch<RoomView>(`${path(code)}/settings`, body),
 });

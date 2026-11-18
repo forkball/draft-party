@@ -22,7 +22,7 @@ WHERE id = :id!;
 
 /* @name ListRoomsForPlayer */
 -- The rooms a player is in, most recently joined first.
-SELECT r.code, r.status, r.owner_player_id,
+SELECT r.code, r.status, r.owner_player_id, r.settings,
   (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS "player_count!"
 FROM room_players me
 JOIN rooms r ON r.id = me.room_id
@@ -31,8 +31,9 @@ ORDER BY me.joined_at DESC, r.id
 LIMIT :limit!;
 
 /* @name ListOpenLobbies */
--- Public rooms in the lobby with a free seat, newest first.
-SELECT r.code, r.status, counts.player_count AS "player_count!"
+-- Public rooms in the lobby with a free seat, newest first. Rooms saved before
+-- maxPlayers was a setting don't store it, so they get the default.
+SELECT r.code, r.status, r.settings, counts.player_count AS "player_count!"
 FROM rooms r
 CROSS JOIN LATERAL (
   SELECT count(*) AS player_count FROM room_players p WHERE p.room_id = r.id
@@ -40,6 +41,11 @@ CROSS JOIN LATERAL (
 -- These two conditions match the rooms_open_lobbies_idx partial index.
 WHERE r.status = 'lobby'
   AND r.settings ->> 'visibility' = 'public'
-  AND counts.player_count < :max_players!
+  AND counts.player_count < coalesce((r.settings ->> 'maxPlayers')::int, :default_max_players!)
 ORDER BY r.created_at DESC, r.id
 LIMIT :limit!;
+
+/* @name DeleteRoom */
+-- Its players, and everything else about the room, go with it (on delete cascade).
+DELETE FROM rooms
+WHERE id = :id!;

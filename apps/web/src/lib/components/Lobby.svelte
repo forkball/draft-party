@@ -8,8 +8,9 @@
   import SettingsFields from "./SettingsFields.svelte";
   import SettingsSummary from "./SettingsSummary.svelte";
   import ShareButton from "./ShareButton.svelte";
-  import { Button } from "./ui/button/index.ts";
+  import { Button, buttonVariants } from "./ui/button/index.ts";
   import * as Card from "./ui/card/index.ts";
+  import * as Dialog from "./ui/dialog/index.ts";
 
   let {
     room,
@@ -17,9 +18,11 @@
     updateSettings,
     online,
     leave,
+    deleteRoom,
     start,
     onchange,
     onleft,
+    ondeleted,
   }: {
     room: RoomView;
     shareUrl: string;
@@ -27,11 +30,16 @@
     /** Who's connected, once the live connection knows. */
     online?: ReadonlySet<string>;
     leave: () => Promise<void>;
+    /** Deletes the room. Owner only. */
+    deleteRoom: () => Promise<void>;
     /** Starts the draft. Missing until the live connection is up, so the button stays off. */
     start?: () => Promise<void>;
     onchange: (room: RoomView) => void;
     onleft: () => void;
+    ondeleted: () => void;
   } = $props();
+
+  let confirmingDelete = $state(false);
 
   const isOwner = $derived(room.you?.isOwner ?? false);
   const enoughPlayers = $derived(room.players.length >= MIN_PLAYERS);
@@ -106,7 +114,7 @@
   <Card.Content>
     {#if isOwner}
       <form class="flex flex-col gap-4" onsubmit={save}>
-        <SettingsFields bind:settings={draft} disabled={busy} />
+        <SettingsFields bind:settings={draft} disabled={busy} joined={room.players.length} />
         <Button type="submit" variant="outline" disabled={busy || !dirty}>Save settings</Button>
       </form>
     {:else}
@@ -133,6 +141,45 @@
       Connecting to the room…
     {/if}
   </p>
+  <Dialog.Root bind:open={confirmingDelete}>
+    <Dialog.Trigger
+      class={buttonVariants({
+        variant: "link",
+        class: "self-center text-muted-foreground hover:text-destructive",
+      })}
+      disabled={busy}
+    >
+      Delete room
+    </Dialog.Trigger>
+    <Dialog.Content>
+      <Dialog.Header>
+        <Dialog.Title>Delete room {room.code}?</Dialog.Title>
+        <Dialog.Description>
+          Everyone in the lobby is sent out, and the code stops working. This can't be undone.
+        </Dialog.Description>
+      </Dialog.Header>
+      <Dialog.Footer>
+        <Dialog.Close class={buttonVariants({ variant: "outline" })} disabled={busy}>
+          Keep room
+        </Dialog.Close>
+        <Button
+          variant="destructive"
+          disabled={busy}
+          onclick={() =>
+            run(async () => {
+              try {
+                await deleteRoom();
+              } finally {
+                confirmingDelete = false;
+              }
+              ondeleted();
+            })}
+        >
+          Delete room
+        </Button>
+      </Dialog.Footer>
+    </Dialog.Content>
+  </Dialog.Root>
 {:else}
   <p class="text-center text-sm text-muted-foreground">Waiting for the owner to start the draft.</p>
   <Button

@@ -146,6 +146,15 @@ test("presence, room updates and the draft start", async () => {
   expect(live.draft?.view).toEqual(draft.view);
 });
 
+test("knows when the owner deletes the room", async () => {
+  const { socket, live } = setup({ room: roomView({ status: "lobby" }) });
+  await socket.receive("connect");
+  expect(live.deleted).toBe(false);
+
+  await socket.receive("room:deleted", { code: "K7MPQ2" });
+  expect(live.deleted).toBe(true);
+});
+
 test("draft updates replace the view, skip stale versions and describe what happened", async () => {
   const { socket, live } = setup({ draft: snapshot(holding, ANA, NOW, 2) });
   await socket.receive("connect");

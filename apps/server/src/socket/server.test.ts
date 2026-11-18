@@ -261,6 +261,27 @@ describeWithDatabase("room server", () => {
     });
   });
 
+  describe("room:deleted", () => {
+    test("deleting the room tells everyone in it once, then nothing more", async () => {
+      const { ana, code, anaSocket, benSocket } = await lobby();
+      const anaEvents = record(anaSocket);
+      const benEvents = record(benSocket);
+
+      const deleted = [next(anaSocket, "room:deleted"), next(benSocket, "room:deleted")];
+      expect((await call(app, ana, "DELETE", `/api/rooms/${code}`)).statusCode).toBe(204);
+      expect(await Promise.all(deleted)).toEqual([{ code }, { code }]);
+
+      await settle();
+      for (const events of [anaEvents, benEvents]) {
+        expect(events.received.map((r) => r.event)).toEqual(["room:deleted"]);
+      }
+      expect(await send(benSocket, "room:join", { code })).toEqual({
+        ok: false,
+        code: "room_not_found",
+      });
+    });
+  });
+
   describe("presence", () => {
     test("counts tabs per player: only the first and the last change it", async () => {
       const ana = await newGuest(app);

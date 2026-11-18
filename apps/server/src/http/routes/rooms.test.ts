@@ -30,6 +30,7 @@ describeWithDatabase("room routes", () => {
         code: room.code,
         status: "lobby",
         settings: {
+          maxPlayers: 4,
           budget: 30,
           openTimeoutSec: 15,
           bidTimeoutSec: 10,
@@ -201,6 +202,17 @@ describeWithDatabase("room routes", () => {
     });
   });
 
+  describe("deleting", () => {
+    test("the owner deletes the room, and its code stops working", async () => {
+      const owner = await newGuest(app);
+      const room = await createRoom(app, owner, { displayName: "Ana" });
+
+      const response = await call(app, owner, "DELETE", `/api/rooms/${room.code}`);
+      expect(response.statusCode).toBe(204);
+      expect((await call(app, owner, "GET", `/api/rooms/${room.code}`)).statusCode).toBe(404);
+    });
+  });
+
   describe("settings", () => {
     let owner: TestGuest;
     let room: RoomView;
@@ -304,6 +316,12 @@ describeWithDatabase("room routes", () => {
         ],
       },
       {
+        name: "setting the player limit below how many are in",
+        error: "too_many_players",
+        extra: 1,
+        request: (s) => [s.owner, "PATCH", `/api/rooms/${s.code}/settings`, { maxPlayers: 2 }],
+      },
+      {
         name: "joining with a name that's taken",
         error: "name_taken",
         request: (s) => [
@@ -323,6 +341,16 @@ describeWithDatabase("room routes", () => {
           `/api/rooms/${s.code}/players`,
           { displayName: " Ana " },
         ],
+      },
+      {
+        name: "a player deleting the room",
+        error: "not_owner",
+        request: (s) => [s.player, "DELETE", `/api/rooms/${s.code}`],
+      },
+      {
+        name: "deleting an unknown room",
+        error: "room_not_found",
+        request: (s) => [s.owner, "DELETE", "/api/rooms/ZZZZZZ"],
       },
       {
         name: "a player changing settings",
@@ -359,6 +387,7 @@ describeWithDatabase("room routes", () => {
     test.each([
       ["POST", "/api/rooms/ZZZZZZ/players"],
       ["DELETE", "/api/rooms/ZZZZZZ/players/me"],
+      ["DELETE", "/api/rooms/ZZZZZZ"],
       ["PATCH", "/api/rooms/ZZZZZZ/settings"],
     ] as const)("%s %s needs a token", async (method, url) => {
       expect((await call(app, null, method, url, {})).statusCode).toBe(401);

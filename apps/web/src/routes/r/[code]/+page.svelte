@@ -90,7 +90,11 @@
   <p role="status" class="rounded-lg bg-muted px-3 py-2 text-center text-sm">Reconnecting…</p>
 {/if}
 
-{#if error}
+{#if live?.deleted}
+  <h1 class={heading}>Room {code}</h1>
+  <p>This room has been deleted.</p>
+  <p><a href={resolve("/")}>Back to the start</a></p>
+{:else if error}
   <h1 class={heading}>Room {code}</h1>
   <ErrorAlert message={errorMessage(error)} />
   <p><a href={resolve("/")}>Back to the start</a></p>
@@ -116,9 +120,11 @@
     online={live?.online}
     updateSettings={(patch) => api.updateSettings(code, patch)}
     leave={() => api.leave(code)}
+    deleteRoom={() => api.delete(code)}
     start={live?.status === "live" ? () => live!.start() : undefined}
     onchange={(updated) => (fetched = updated)}
     onleft={() => goto(resolve("/"))}
+    ondeleted={() => goto(resolve("/"))}
   />
 {:else if joined && room.status === "drafting"}
   <h1 class={heading}>Room {room.code}</h1>

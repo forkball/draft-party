@@ -12,12 +12,13 @@ Every player starts with the same budget. Each round, the game puts a new artist
 
 ### 1. Create a room
 
-One player creates a room and becomes the **room owner**. They share a link or code, and friends join the lobby. A room holds **2–4 players**. The lobby **locks when the draft starts**, so nobody can join partway through.
+One player creates a room and becomes the **room owner**. They share a link or code, and friends join the lobby. A room holds **2–4 players**, and the room owner picks the limit. The lobby **locks when the draft starts**, so nobody can join partway through. Until then, the room owner can **delete the room**: everyone in the lobby is sent out and the code stops working.
 
 The home page lists **your rooms** (ones you created or joined on this device) and **open lobbies** (public rooms still waiting for players).
 
 Before the draft starts, the room owner configures:
 
+- **Max players:** how many players can join, from **2 to 4** (default **4**). It can't go below how many have already joined.
 - **Visibility:** **private** (default), reachable only by link or code, or **public**, listed on the home page as an open lobby until the draft starts
 - **Budget:** how much each player can spend (default: **$30**)
 - **Timers:** the opening time limit (default **15s**) and the bidding countdown (default **10s**)
@@ -395,18 +396,20 @@ Everything before the draft starts is plain HTTP. The request schemas, response 
 | `POST /api/rooms/:code/players`      | Required | Joins the lobby (`{ displayName }`). Joining a room you're already in changes nothing |
 | `DELETE /api/rooms/:code/players/me` | Required | Leaves the lobby. The owner can't leave                                               |
 | `PATCH /api/rooms/:code/settings`    | Required | Changes some settings. Owner only, lobby only                                         |
+| `DELETE /api/rooms/:code`            | Required | Deletes the room and its players. Owner only, lobby only                              |
 
-| Error                | Status | When                                                            |
-| -------------------- | ------ | --------------------------------------------------------------- |
-| `validation_failed`  | 400    | A bad request body. The message names each bad field            |
-| `unauthorized`       | 401    | A missing or invalid guest token                                |
-| `not_owner`          | 403    | Someone other than the owner changed settings                   |
-| `room_not_found`     | 404    | No room has that code                                           |
-| `room_locked`        | 409    | The draft has started, so the lobby is closed                   |
-| `room_full`          | 409    | The room already has 4 players                                  |
-| `name_taken`         | 409    | Someone in the room has that name, ignoring case                |
-| `owner_cannot_leave` | 409    | The owner tried to leave                                        |
-| `rate_limited`       | 429    | Too many requests: creating rooms, guest tokens, or lobby lists |
+| Error                | Status | When                                                              |
+| -------------------- | ------ | ----------------------------------------------------------------- |
+| `validation_failed`  | 400    | A bad request body. The message names each bad field              |
+| `unauthorized`       | 401    | A missing or invalid guest token                                  |
+| `not_owner`          | 403    | Someone other than the owner changed settings or deleted the room |
+| `room_not_found`     | 404    | No room has that code                                             |
+| `room_locked`        | 409    | The draft has started, so the lobby is closed                     |
+| `room_full`          | 409    | The room already has as many players as its limit allows          |
+| `too_many_players`   | 409    | The owner set the player limit below how many have joined         |
+| `name_taken`         | 409    | Someone in the room has that name, ignoring case                  |
+| `owner_cannot_leave` | 409    | The owner tried to leave                                          |
+| `rate_limited`       | 429    | Too many requests: creating rooms, guest tokens, or lobby lists   |
 
 Codes are case-insensitive in URLs. Joins and leaves lock the room's row, so two people can't both take the last seat. In `apps/server`, routes (`src/http/routes/`) validate requests and call the room service (`src/rooms/service.ts`), which applies the lobby rules and runs the queries. Its errors and their messages are in `src/rooms/errors.ts`. After each join, leave or settings change, the service emits `roomChanged` on `services.roomEvents`, and the room server pushes the new room to its sockets.
 
@@ -433,6 +436,7 @@ Everything live goes over [Socket.IO](https://socket.io), on the API's own port:
 | Event                                               | When                                                                         |
 | --------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `room:updated { room }`                             | A join, leave or settings change (the service's `roomChanged`)               |
+| `room:deleted { code }`                             | The owner deleted the room. Nothing more comes from it                       |
 | `presence { code, connectedPlayerIds }`             | A player's first socket joins the room, or their last one disconnects        |
 | `draft:started { room, draft }`                     | The draft started. `draft` is each player's own `DraftSnapshot`              |
 | `draft:update { version, view, events, serverNow }` | After every saved change to the draft: an action, or a countdown running out |

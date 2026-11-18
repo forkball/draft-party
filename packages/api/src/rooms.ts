@@ -1,4 +1,4 @@
-import { AUCTION_SETTINGS } from "@draft/game";
+import { AUCTION_SETTINGS, MAX_PLAYERS, MIN_PLAYERS } from "@draft/game";
 import { z } from "zod";
 
 export { MAX_PLAYERS, MIN_PLAYERS } from "@draft/game";
@@ -29,6 +29,8 @@ export const DisplayNameSchema = z
 
 /** A room's settings, all set. The owner can change them while the room is in the lobby. */
 export const RoomSettingsSchema = z.object({
+  /** How many players can join. The owner can't set it below how many are already in. */
+  maxPlayers: z.int().min(MIN_PLAYERS).max(MAX_PLAYERS),
   /** Each player's starting budget, in dollars. */
   budget: z.int().min(budget.min).max(budget.max),
   /** How long the auction opener has to make the opening offer. */
@@ -45,6 +47,7 @@ export const RoomSettingsSchema = z.object({
 export type RoomSettings = z.infer<typeof RoomSettingsSchema>;
 
 export const DEFAULT_ROOM_SETTINGS: Readonly<RoomSettings> = Object.freeze({
+  maxPlayers: MAX_PLAYERS,
   budget: budget.default,
   openTimeoutSec: openTimeoutSec.default,
   bidTimeoutSec: bidTimeoutSec.default,
@@ -88,6 +91,7 @@ export interface RoomView {
   settings: RoomSettings;
   /** In the order they joined. The owner is first. */
   players: RoomPlayer[];
+  /** The same as `settings.maxPlayers`. */
   maxPlayers: number;
   /** ISO 8601. */
   createdAt: string;

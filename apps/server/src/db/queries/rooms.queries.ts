@@ -150,6 +150,7 @@ export interface IListRoomsForPlayerResult {
   code: string;
   owner_player_id: string;
   player_count: number;
+  settings: Json;
   status: string;
 }
 
@@ -159,13 +160,13 @@ export interface IListRoomsForPlayerQuery {
   result: IListRoomsForPlayerResult;
 }
 
-const listRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true,"limit":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":259,"b":269}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":310,"b":316}]}],"statement":"-- The rooms a player is in, most recently joined first.\nSELECT r.code, r.status, r.owner_player_id,\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS \"player_count!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nWHERE me.player_id = :player_id!\nORDER BY me.joined_at DESC, r.id\nLIMIT :limit!"};
+const listRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true,"limit":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":271,"b":281}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":322,"b":328}]}],"statement":"-- The rooms a player is in, most recently joined first.\nSELECT r.code, r.status, r.owner_player_id, r.settings,\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS \"player_count!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nWHERE me.player_id = :player_id!\nORDER BY me.joined_at DESC, r.id\nLIMIT :limit!"};
 
 /**
  * Query generated from SQL:
  * ```
  * -- The rooms a player is in, most recently joined first.
- * SELECT r.code, r.status, r.owner_player_id,
+ * SELECT r.code, r.status, r.owner_player_id, r.settings,
  *   (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS "player_count!"
  * FROM room_players me
  * JOIN rooms r ON r.id = me.room_id
@@ -179,14 +180,15 @@ export const listRoomsForPlayer = new PreparedQuery<IListRoomsForPlayerParams,IL
 
 /** 'ListOpenLobbies' parameters type */
 export interface IListOpenLobbiesParams {
+  default_max_players: number;
   limit: number;
-  max_players: number;
 }
 
 /** 'ListOpenLobbies' return type */
 export interface IListOpenLobbiesResult {
   code: string;
   player_count: number;
+  settings: Json;
   status: string;
 }
 
@@ -196,13 +198,14 @@ export interface IListOpenLobbiesQuery {
   result: IListOpenLobbiesResult;
 }
 
-const listOpenLobbiesIR: any = {"usedParamSet":{"max_players":true,"limit":true},"params":[{"name":"max_players","required":true,"transform":{"type":"scalar"},"locs":[{"a":415,"b":427}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":468,"b":474}]}],"statement":"-- Public rooms in the lobby with a free seat, newest first.\nSELECT r.code, r.status, counts.player_count AS \"player_count!\"\nFROM rooms r\nCROSS JOIN LATERAL (\n  SELECT count(*) AS player_count FROM room_players p WHERE p.room_id = r.id\n) counts\n-- These two conditions match the rooms_open_lobbies_idx partial index.\nWHERE r.status = 'lobby'\n  AND r.settings ->> 'visibility' = 'public'\n  AND counts.player_count < :max_players!\nORDER BY r.created_at DESC, r.id\nLIMIT :limit!"};
+const listOpenLobbiesIR: any = {"usedParamSet":{"default_max_players":true,"limit":true},"params":[{"name":"default_max_players","required":true,"transform":{"type":"scalar"},"locs":[{"a":560,"b":580}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":622,"b":628}]}],"statement":"-- Public rooms in the lobby with a free seat, newest first. Rooms saved before\n-- maxPlayers was a setting don't store it, so they get the default.\nSELECT r.code, r.status, r.settings, counts.player_count AS \"player_count!\"\nFROM rooms r\nCROSS JOIN LATERAL (\n  SELECT count(*) AS player_count FROM room_players p WHERE p.room_id = r.id\n) counts\n-- These two conditions match the rooms_open_lobbies_idx partial index.\nWHERE r.status = 'lobby'\n  AND r.settings ->> 'visibility' = 'public'\n  AND counts.player_count < coalesce((r.settings ->> 'maxPlayers')::int, :default_max_players!)\nORDER BY r.created_at DESC, r.id\nLIMIT :limit!"};
 
 /**
  * Query generated from SQL:
  * ```
- * -- Public rooms in the lobby with a free seat, newest first.
- * SELECT r.code, r.status, counts.player_count AS "player_count!"
+ * -- Public rooms in the lobby with a free seat, newest first. Rooms saved before
+ * -- maxPlayers was a setting don't store it, so they get the default.
+ * SELECT r.code, r.status, r.settings, counts.player_count AS "player_count!"
  * FROM rooms r
  * CROSS JOIN LATERAL (
  *   SELECT count(*) AS player_count FROM room_players p WHERE p.room_id = r.id
@@ -210,11 +213,38 @@ const listOpenLobbiesIR: any = {"usedParamSet":{"max_players":true,"limit":true}
  * -- These two conditions match the rooms_open_lobbies_idx partial index.
  * WHERE r.status = 'lobby'
  *   AND r.settings ->> 'visibility' = 'public'
- *   AND counts.player_count < :max_players!
+ *   AND counts.player_count < coalesce((r.settings ->> 'maxPlayers')::int, :default_max_players!)
  * ORDER BY r.created_at DESC, r.id
  * LIMIT :limit!
  * ```
  */
 export const listOpenLobbies = new PreparedQuery<IListOpenLobbiesParams,IListOpenLobbiesResult>(listOpenLobbiesIR);
+
+
+/** 'DeleteRoom' parameters type */
+export interface IDeleteRoomParams {
+  id: string;
+}
+
+/** 'DeleteRoom' return type */
+export type IDeleteRoomResult = void;
+
+/** 'DeleteRoom' query type */
+export interface IDeleteRoomQuery {
+  params: IDeleteRoomParams;
+  result: IDeleteRoomResult;
+}
+
+const deleteRoomIR: any = {"usedParamSet":{"id":true},"params":[{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":113,"b":116}]}],"statement":"-- Its players, and everything else about the room, go with it (on delete cascade).\nDELETE FROM rooms\nWHERE id = :id!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- Its players, and everything else about the room, go with it (on delete cascade).
+ * DELETE FROM rooms
+ * WHERE id = :id!
+ * ```
+ */
+export const deleteRoom = new PreparedQuery<IDeleteRoomParams,IDeleteRoomResult>(deleteRoomIR);
 
 

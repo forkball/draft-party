@@ -42,6 +42,7 @@ describe("DisplayNameSchema", () => {
 describe("room settings", () => {
   test("the defaults are valid", () => {
     expect(RoomSettingsSchema.parse(DEFAULT_ROOM_SETTINGS)).toEqual({
+      maxPlayers: 4,
       budget: 30,
       openTimeoutSec: 15,
       bidTimeoutSec: 10,
@@ -52,6 +53,8 @@ describe("room settings", () => {
   });
 
   test.each([
+    { maxPlayers: 2 },
+    { maxPlayers: 4 },
     { budget: 5 },
     { budget: 500 },
     { openTimeoutSec: 5 },
@@ -69,6 +72,8 @@ describe("room settings", () => {
   });
 
   test.each([
+    { patch: { maxPlayers: 1 }, field: "maxPlayers" },
+    { patch: { maxPlayers: 5 }, field: "maxPlayers" },
     { patch: { budget: 4 }, field: "budget" },
     { patch: { budget: 501 }, field: "budget" },
     { patch: { budget: 30.5 }, field: "budget" },

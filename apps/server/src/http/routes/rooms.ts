@@ -99,6 +99,17 @@ export async function roomRoutes(
     },
   );
 
+  app.delete<{ Params: CodeParams }>(
+    "/api/rooms/:code",
+    { preHandler: auth },
+    async (request, reply) => {
+      const code = codeFrom(request.params);
+      if (!code) return sendRoomError(reply, "room_not_found");
+      const result = await rooms.deleteRoom(code, requirePlayer(request));
+      return result.ok ? reply.code(204).send() : sendRoomError(reply, result.error);
+    },
+  );
+
   app.patch<{ Params: CodeParams }>(
     "/api/rooms/:code/settings",
     { preHandler: auth },
