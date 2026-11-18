@@ -2,6 +2,7 @@ import type {
   CreateRoomRequest,
   GuestResponse,
   JoinRoomRequest,
+  MeResponse,
   RoomSummary,
   RoomView,
   UpdateRoomSettingsRequest,
@@ -24,6 +25,12 @@ function guest(): GuestSession {
   });
   return guestSession;
 }
+
+/** The guest token, for the room server's socket. Browser only. */
+export const guestToken = () => guest().getToken();
+
+/** Replaces a guest token that the room server rejected. Browser only. */
+export const renewGuestToken = () => guest().renewToken();
 
 /**
  * An API client for this environment. In `load` functions, pass SvelteKit's `fetch`.
@@ -48,6 +55,9 @@ const path = (code: string) => `/api/rooms/${encodeURIComponent(code)}`;
 export const guests = (api: ApiClient) => ({
   create: () => api.post<GuestResponse>("/api/guests"),
 });
+
+/** Who this guest is. */
+export const me = (api: ApiClient = apiClient()) => api.get<MeResponse>("/api/me");
 
 export const rooms = (api: ApiClient = apiClient()) => ({
   create: (body: CreateRoomRequest) => api.post<RoomView>("/api/rooms", body),

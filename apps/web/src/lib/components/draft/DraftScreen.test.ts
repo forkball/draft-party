@@ -1,0 +1,139 @@
+import { render, screen, within } from "@testing-library/svelte";
+import { flushSync } from "svelte";
+import { afterEach, expect, test, vi } from "vitest";
+import { describeUpdate } from "#lib/draft/feedback.ts";
+import { ARTISTS, SCENARIOS, viewOf, type ScenarioName } from "#lib/draft/fixtures.ts";
+import { BID_REASONS } from "#lib/draft/messages.ts";
+import DraftScreen from "./DraftScreen.svelte";
+
+afterEach(() => vi.useRealTimers());
+
+/** Renders a scenario on its viewer's screen, at the moment it was built. */
+function renderScenario(name: ScenarioName) {
+  const { build, viewer } = SCENARIOS[name];
+  const { state, now, before, events } = build();
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval", "setTimeout"] });
+  vi.setSystemTime(now);
+  const actions = { setOffer: vi.fn(), open: vi.fn(), bid: vi.fn() };
+  const rendered = render(DraftScreen, {
+    view: viewOf(state, viewer),
+    artists: ARTISTS,
+    you: viewer,
+    serverOffset: 0,
+    actions,
+    feedback: { id: 1, ...describeUpdate(viewOf(before, viewer), events, viewer, ARTISTS) },
+    resultsHref: "/vote/K7MPQ2",
+  });
+  return { state, actions, rerender: rendered.rerender };
+}
+
+const bidButtons = () => screen.queryAllByRole<HTMLButtonElement>("button", { name: /^Bid \$/ });
+const lot = () => screen.getByRole("region", { name: "Up for auction" });
+
+test("opener during opening: the offer field and Open, no bidding", () => {
+  const { state } = renderScenario("Opener during opening");
+
+  expect(within(lot()).getByText(ARTISTS[state.lot!.artistId]!.name)).toBeTruthy();
+  expect(within(lot()).getByText("Headliner")).toBeTruthy();
+  expect(within(lot()).getByText("You open")).toBeTruthy();
+  expect(screen.getByLabelText("Your opening offer")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Open at $0" })).toBeTruthy();
+  expect(screen.getByRole("timer").textContent).toBe("12s");
+  expect(bidButtons()).toHaveLength(0);
+});
+
+test("another player waits for the opener", () => {
+  renderScenario("Waiting for the opener");
+
+  expect(within(lot()).getByText("Waiting for Ana's opening offer.")).toBeTruthy();
+  expect(screen.queryByLabelText("Your opening offer")).toBeNull();
+  expect(bidButtons()).toHaveLength(0);
+});
+
+test("bidding: the high bid, and bid buttons over it", () => {
+  renderScenario("Bidding");
+
+  expect(within(lot()).getByText("$3")).toBeTruthy();
+  expect(within(lot()).getByText("Ana")).toBeTruthy();
+  expect(bidButtons().map((button) => [button.textContent?.trim(), button.disabled])).toEqual([
+    [expect.stringMatching(/^Bid \$4/), false],
+    [expect.stringMatching(/^Bid \$8/), false],
+  ]);
+  expect(screen.getByTestId("announcer").textContent?.trim()).toBe("Ana opened at $3.");
+});
+
+test("holding the high bid: no bidding against yourself", () => {
+  renderScenario("Holding the high bid");
+
+  expect(bidButtons().every((button) => button.disabled)).toBe(true);
+  expect(screen.getByText(BID_REASONS.already_high_bidder)).toBeTruthy();
+  const strip = screen.getByRole("list", { name: "Players, in draft order" });
+  expect(within(strip).getAllByRole("listitem")[0]!.textContent).toMatch(/Ana\s*\(you\).*High bid/);
+});
+
+test("outbid: it flashes, it's announced, and you can bid again", () => {
+  renderScenario("Outbid");
+
+  expect(screen.getByText("Outbid!")).toBeTruthy();
+  expect(screen.getByTestId("announcer").textContent?.trim()).toBe("Ben bid $6.");
+  expect(bidButtons()[0]!.disabled).toBe(false);
+
+  vi.advanceTimersByTime(3000);
+  flushSync();
+  expect(screen.queryByText("Outbid!")).toBeNull();
+});
+
+test("an update after an outbid doesn't keep the flash up", async () => {
+  const { rerender } = renderScenario("Outbid");
+  await rerender({ feedback: { id: 2, announcements: ["Cal bid $7."], outbid: false } });
+  expect(screen.getByText("Outbid!")).toBeTruthy();
+
+  vi.advanceTimersByTime(3000);
+  flushSync();
+  expect(screen.queryByText("Outbid!")).toBeNull();
+});
+
+test("the break between lots counts down to the next artist", () => {
+  renderScenario("Break between lots");
+
+  const region = screen.getByRole("region", { name: "Between artists" });
+  expect(within(region).getByText(/^Ben won .* for \$6\.$/)).toBeTruthy();
+  expect(screen.getByRole("timer").textContent).toBe("4s");
+  expect(bidButtons()).toHaveLength(0);
+});
+
+test("broke: every bid is over budget, and it says how you can still win", () => {
+  renderScenario("Broke");
+
+  expect(screen.getByText(/You're out of money/)).toBeTruthy();
+  expect(bidButtons().every((button) => button.disabled)).toBe(true);
+  expect(screen.getByText(BID_REASONS.over_budget)).toBeTruthy();
+});
+
+test("full lineup: watching, with no bid controls", () => {
+  renderScenario("Full lineup");
+
+  expect(screen.getByText(/Your lineup is full/)).toBeTruthy();
+  expect(bidButtons()).toHaveLength(0);
+  expect(screen.getByRole("heading", { name: "Your lineup (5/5)" })).toBeTruthy();
+  expect(screen.queryByText("Open slot")).toBeNull();
+});
+
+test("draft complete: a link to the results and the billed lineup", () => {
+  const { state } = renderScenario("Draft complete");
+
+  expect(screen.getByRole("heading", { name: "The draft is over" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "See the lineups" }).getAttribute("href")).toBe(
+    "/vote/K7MPQ2",
+  );
+  // Each player won one artist per tier, billed headliner first.
+  const items = within(screen.getByRole("list", { name: "Your lineup" })).getAllByRole("listitem");
+  expect(items.map((item) => item.querySelector("span")?.textContent)).toEqual([
+    "Headliner",
+    "Sub-headliner",
+    "Mid-card",
+    "Undercard",
+    "Opener",
+  ]);
+  expect(state.phase).toBe("complete");
+});

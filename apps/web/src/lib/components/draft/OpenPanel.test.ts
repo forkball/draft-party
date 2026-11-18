@@ -1,0 +1,73 @@
+import { render, screen } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import OpenPanel, { OFFER_DEBOUNCE_MS } from "./OpenPanel.svelte";
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+function renderPanel(overrides: Record<string, unknown> = {}) {
+  const props = {
+    offerField: 0,
+    budget: 30,
+    setOffer: vi.fn(async () => ({ ok: true as const })),
+    open: vi.fn(async () => ({ ok: true as const })),
+    ...overrides,
+  };
+  render(OpenPanel, props);
+  return props;
+}
+
+const user = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+const field = () => screen.getByLabelText("Your opening offer");
+
+test("a burst of typing sends the offer field once, after a pause", async () => {
+  const props = renderPanel();
+  const typist = user();
+
+  await typist.clear(field());
+  await typist.type(field(), "12");
+  expect(props.setOffer).not.toHaveBeenCalled();
+
+  await vi.advanceTimersByTimeAsync(OFFER_DEBOUNCE_MS);
+  expect(props.setOffer).toHaveBeenCalledOnce();
+  expect(props.setOffer).toHaveBeenCalledWith(12);
+});
+
+test("an amount over the budget isn't sent, and says why", async () => {
+  const props = renderPanel({ budget: 10 });
+  const typist = user();
+
+  await typist.clear(field());
+  await typist.type(field(), "11");
+  await vi.advanceTimersByTimeAsync(OFFER_DEBOUNCE_MS);
+
+  expect(props.setOffer).not.toHaveBeenCalled();
+  expect(screen.getByText("You have $10 left.")).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: /Open at/ }).disabled).toBe(true);
+});
+
+test("Open sends the amount and waits for the server", async () => {
+  let answer!: (value: { ok: true }) => void;
+  const open = vi.fn(() => new Promise<{ ok: true }>((resolve) => (answer = resolve)));
+  const props = renderPanel({ offerField: 4, open });
+
+  await user().click(screen.getByRole("button", { name: "Open at $4" }));
+  expect(open).toHaveBeenCalledWith(4);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Opening…" }).disabled).toBe(true);
+
+  answer({ ok: true });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(screen.getByRole("button", { name: "Open at $4" })).toBeTruthy();
+  // Opening sends the amount itself, so no offer update follows.
+  await vi.advanceTimersByTimeAsync(OFFER_DEBOUNCE_MS);
+  expect(props.setOffer).not.toHaveBeenCalled();
+});
+
+test("a refused opening shows the reason", async () => {
+  renderPanel({ open: vi.fn(async () => ({ ok: false, code: "lot_closed" })) });
+
+  await user().click(screen.getByRole("button", { name: "Open at $0" }));
+
+  expect((await screen.findByRole("alert")).textContent).toMatch(/countdown already ran out/);
+});

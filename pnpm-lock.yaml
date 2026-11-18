@@ -330,6 +330,9 @@ importers:
       shadcn-svelte:
         specifier: ^1.8.1
         version: 1.8.1(svelte@5.57.3(@typescript-eslint/types@8.72.1))
+      socket.io-client:
+        specifier: ^4.8.4
+        version: 4.8.4(supports-color@7.2.0)
       svelte:
         specifier: ^5.57.3
         version: 5.57.3(@typescript-eslint/types@8.72.1)

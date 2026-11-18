@@ -6,6 +6,12 @@ import { defineConfig } from "vite";
 /** Where `pnpm --filter server dev` listens. */
 const LOCAL_API = "http://localhost:8080";
 
+/**
+ * Whether to build the draft fixtures page (`/dev/draft`). Vercel sets `VERCEL_ENV`
+ * when it builds, and previews can't reach a live draft. Production never has it.
+ */
+const DRAFT_FIXTURES = process.env.VERCEL_ENV === "preview";
+
 export default defineConfig({
   // SvelteKit finds src/ and tsconfig.json from here, even when Vitest runs from the repo root.
   root: import.meta.dirname,
@@ -23,6 +29,9 @@ export default defineConfig({
       env: { dir: "../.." },
     }),
   ],
+  define: {
+    __DRAFT_FIXTURES__: JSON.stringify(DRAFT_FIXTURES),
+  },
   server: {
     proxy: {
       "/api": LOCAL_API,

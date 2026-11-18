@@ -1,0 +1,57 @@
+import type { DraftArtists, DraftView } from "@draft/api";
+import type { GameEvent, PlayerId } from "@draft/game";
+import { tierLabel } from "./tiers.ts";
+
+/** What a draft update means for one player: sentences to announce, and whether they were outbid. */
+export interface UpdateFeedback {
+  /** For the `aria-live` region, in the order they happened. */
+  announcements: string[];
+  /** Someone else took the high bid that this player held. */
+  outbid: boolean;
+}
+
+/** Describes `events`, which turned `before` into the next view, for player `you`. */
+export function describeUpdate(
+  before: DraftView,
+  events: readonly GameEvent[],
+  you: PlayerId,
+  artists: DraftArtists,
+): UpdateFeedback {
+  const name = (id: PlayerId) => (id === you ? "You" : (before.players[id]?.name ?? "Someone"));
+  const artist = (id: string) => artists[id]?.name ?? "an artist";
+  let highBidder = before.lot?.highBid?.playerId;
+  let outbid = false;
+  const announcements: string[] = [];
+
+  for (const event of events) {
+    switch (event.type) {
+      case "lotStarted":
+        announcements.push(
+          `Up next: ${artist(event.artistId)}, ${tierLabel(event.tier).toLowerCase()}. ` +
+            (event.openerId === you ? "You open." : `${name(event.openerId)} opens.`),
+        );
+        break;
+      case "opened":
+        highBidder = event.playerId;
+        announcements.push(`${name(event.playerId)} opened at $${event.amount}.`);
+        break;
+      case "bidAccepted":
+        if (highBidder === you && event.playerId !== you) outbid = true;
+        highBidder = event.playerId;
+        announcements.push(`${name(event.playerId)} bid $${event.amount}.`);
+        break;
+      case "lotWon":
+        announcements.push(
+          `${name(event.playerId)} won ${artist(event.artistId)} for $${event.price}.`,
+        );
+        break;
+      case "draftCompleted":
+        announcements.push("The draft is over.");
+        break;
+      case "offerChanged":
+        // Only the opener sees their offer field, and they're the one typing it.
+        break;
+    }
+  }
+  return { announcements, outbid };
+}

@@ -1,5 +1,7 @@
 import type { ErrorCode } from "@draft/api";
 import { ApiError } from "./api-client.ts";
+import { RoomSocketError } from "./draft/errors.ts";
+import { socketErrorMessage } from "./draft/messages.ts";
 
 /**
  * What a player sees for each API error. A `Record` over every code, so adding a
@@ -22,8 +24,9 @@ const MESSAGES: Record<ErrorCode, string> = {
 
 const FALLBACK = "Something went wrong. Try again in a moment.";
 
-/** A readable message for anything an API call can throw. */
+/** A readable message for anything an API call or a room event can throw. */
 export function errorMessage(error: unknown): string {
+  if (error instanceof RoomSocketError) return socketErrorMessage(error.code);
   if (!(error instanceof ApiError)) return FALLBACK;
   if (error.code === "network_error") return "Can't reach the server. Check your connection.";
   return MESSAGES[error.code as ErrorCode] ?? FALLBACK;

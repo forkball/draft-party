@@ -58,10 +58,8 @@ test("create a room, a friend joins, both see each other, and the owner controls
   await expect(owner.getByRole("button", { name: "Save settings" })).toBeDisabled();
   await expect(friend.getByText("$75")).toBeVisible();
 
-  // The draft starts over the live connection, which comes with #12. Until then
-  // Start stays off, even with enough players.
-  await expect(owner.getByRole("button", { name: "Start the draft" })).toBeDisabled();
-  await expect(owner.getByText("Starting the draft isn't available yet.")).toBeVisible();
+  // With enough players and the live connection up, the owner can start.
+  await expect(owner.getByRole("button", { name: "Start the draft" })).toBeEnabled();
 
   // The room shows up in the friend's rooms on the home page.
   await friend.goto("/");

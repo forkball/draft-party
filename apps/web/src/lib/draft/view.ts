@@ -1,0 +1,49 @@
+import type { DraftView } from "@draft/api";
+import {
+  canBid,
+  lineupFor,
+  type DraftState,
+  type LineupEntry,
+  type PlayerId,
+  type RejectionReason,
+} from "@draft/game";
+
+/**
+ * A `DraftState` with the view's players and lot, for the rules that read only
+ * those. The pool and the generator's state are empty, so it must never reach
+ * code that picks the next lot: `bidCheck` makes sure of that.
+ */
+function asState(view: DraftView): DraftState {
+  const { code: _code, artistsLeftByTier: _left, lot, ...rest } = view;
+  return {
+    ...rest,
+    lot: lot && { ...lot, offerField: lot.offerField ?? 0 },
+    pool: [],
+    artists: {},
+    rngState: 0,
+  };
+}
+
+/**
+ * What the server would say to this bid at server time `now`: `@draft/game`'s
+ * `canBid` on the view.
+ *
+ * A lot past its deadline is the server's to settle, so it counts as closed
+ * until the server's update arrives. `canBid` would settle it itself, but it
+ * can't from a view: opening at the deadline needs the opener's offer field,
+ * which only the opener sees, and starting the next lot needs the pool.
+ */
+export function bidCheck(
+  view: DraftView,
+  playerId: PlayerId,
+  amount: number,
+  now: number,
+): "ok" | RejectionReason {
+  if (!view.lot || now >= view.lot.deadline) return "lot_closed";
+  return canBid(asState(view), playerId, amount, now);
+}
+
+/** A player's lineup as it's billed: by tier, then by price paid. */
+export function lineupOf(view: DraftView, playerId: PlayerId): LineupEntry[] {
+  return lineupFor(asState(view), playerId);
+}

@@ -483,16 +483,35 @@ The package can't use Node or DOM APIs. Its `tsconfig.json` has no Node types an
 
 `apps/web` is a SvelteKit app with Svelte 5 runes.
 
-| Route       | Rendering                      | What's there                                                                                      |
-| ----------- | ------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `/`         | Prerendered, served by the CDN | Create a room, join one by code, and the lists of your rooms and open lobbies                     |
-| `/r/[code]` | In the browser only            | The join form, or the lobby: code and share link, players, settings, and the owner's Start button |
+| Route        | Rendering                      | What's there                                                                                                     |
+| ------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `/`          | Prerendered, served by the CDN | Create a room, join one by code, and the lists of your rooms and open lobbies                                    |
+| `/r/[code]`  | In the browser only            | The join form, the lobby (code and share link, players, settings, the owner's Start button), or the draft screen |
+| `/dev/draft` | In the browser only            | The draft screen's fixtures. Only in development and Vercel preview builds: a 404 in production                  |
 
 - **Calling the API:** `#lib/api.ts` has a typed function for each endpoint, like `rooms().get(code)`, which returns a `RoomView`. It's built on `#lib/api-client.ts`, which sends requests, adds the guest token, and throws an `ApiError` whose `code` is an `ErrorCode` from `@draft/api`. Per-user data, such as your rooms, loads in the browser, because the server side has no guest token.
 - **Error messages:** `#lib/errors.ts` turns any API error into a sentence for players. It maps every `ErrorCode`, so a new code fails the typecheck until it has a message.
 - **The display name** the player last used is remembered in `localStorage`.
-- **Lobby updates:** until the socket server exists, the lobby asks for the room every 3 seconds while the tab is visible, so joins and settings changes show up without reloading.
+- **Live connection:** a player's room page connects to the room server with Socket.IO (`#lib/draft/connect.ts`) and keeps the room, the draft, presence and the clock offset in a `LiveRoom` (`#lib/draft/live-room.svelte.ts`). It calls `room:join` on every connect, so a reconnect picks up the current snapshot. The draft's own events (`draft:setOffer`, `draft:open`, `draft:bid` and `draft:update`) are typed in `#lib/draft/live-draft-events.ts` until the live draft loop (#13) adds them to `@draft/api`. Until the connection is up, the page asks for the room over HTTP every 3 seconds while the tab is visible.
 - **Mobile first:** pages work from 320px wide, in light and dark mode (dark follows the system setting).
+
+#### Draft screen
+
+The draft screen (`src/lib/components/draft/`) shows a `DraftView` from the room server, and never offers a bid the server would reject: the bid controls ask `@draft/game`'s `canBid`, through `bidCheck` in `#lib/draft/view.ts`, which adapts the view. Actions wait for the server's acknowledgement, with no optimistic updates.
+
+| Component     | What it shows                                                                              |
+| ------------- | ------------------------------------------------------------------------------------------ |
+| `LotCard`     | The artist, their tier, the opener and the high bid                                        |
+| `Countdown`   | The time left until a server-time deadline, corrected by the clock offset. Urgent under 3s |
+| `OpenPanel`   | The opener's offer field, sent as they type (debounced 300 ms), and the Open button        |
+| `BidPanel`    | +$1, +$5 and a custom amount, each on or off by `canBid`, with the reason                  |
+| `PlayerStrip` | Budgets, lineup counts, presence, the opener and the high bidder, in draft order           |
+| `MyLineup`    | Your lineup, billed by tier, then price                                                    |
+| `DraftScreen` | All of the above, plus "Outbid!", the `aria-live` announcements, and the break and the end |
+
+- **Clock:** deadlines are in server time. Every snapshot and update carries `serverNow`, and the offset from the device's clock (`#lib/draft/clock.ts`) corrects every countdown.
+- **Feedback:** `describeUpdate` (`#lib/draft/feedback.ts`) turns an update's `GameEvent`s into sentences for the `aria-live` region, and says whether you were outbid.
+- **Fixtures:** `#lib/draft/fixtures.ts` plays a 3-player draft with the real rules to each state the screen has to show. Component tests use them, and so does `/dev/draft`, which runs them in the browser against a pretend server with bots (`#lib/draft/sandbox.svelte.ts`). Vercel previews can't reach a live draft, so that's how to try the screen there. `vite.config.ts` builds it only when `VERCEL_ENV` is `preview`, and in development.
 
 #### UI components
 
