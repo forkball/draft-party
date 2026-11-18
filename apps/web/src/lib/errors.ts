@@ -21,6 +21,10 @@ const MESSAGES: Record<ErrorCode, string> = {
   too_many_players: "More players have already joined than that. Pick a bigger number.",
   name_taken: "Someone in this room already has that name. Pick another one.",
   owner_cannot_leave: "As the room owner, you can't leave the room.",
+  artist_not_found: "That artist isn't in the catalog anymore. Reload the page and try again.",
+  artist_exists:
+    "That artist is already in the catalog. Find them in the list to suggest a different tier.",
+  already_in_tier: "That artist is already in that tier. Pick a different one.",
   own_lineup: "You can't vote for your own lineup.",
   incomplete_ranking: "Rank every lineup on the ballot, each once.",
   not_eligible: "Only the players in this room can vote.",

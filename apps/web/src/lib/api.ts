@@ -1,4 +1,7 @@
 import type {
+  ArtistSuggestionRequest,
+  ArtistSuggestionResponse,
+  CatalogArtist,
   CreateRoomRequest,
   GuestResponse,
   JoinRoomRequest,
@@ -75,4 +78,11 @@ export const rooms = (api: ApiClient = apiClient()) => ({
     api.patch<RoomView>(`${path(code)}/settings`, body),
   /** Every finished lineup. Players-only rooms need a player's token. */
   results: (code: string) => api.get<ResultsResponse>(`${path(code)}/results`),
+});
+
+export const artists = (api: ApiClient = apiClient()) => ({
+  /** The catalog, headliners first. */
+  list: () => api.get<CatalogArtist[]>("/api/artists"),
+  suggest: (body: ArtistSuggestionRequest) =>
+    api.post<ArtistSuggestionResponse>("/api/artist-suggestions", body),
 });

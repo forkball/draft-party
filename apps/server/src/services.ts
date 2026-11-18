@@ -1,3 +1,4 @@
+import { createArtistService, type ArtistService } from "./artists/service.ts";
 import { YamlCatalogSource, type CatalogSource } from "@draft/catalog";
 import { createGuestTokens, type GuestTokens } from "./auth/guest-token.ts";
 import type { Config } from "./config.ts";
@@ -28,6 +29,8 @@ export interface Services {
   isAllowedOrigin: (origin: string | undefined) => boolean;
   /** The artists drafts start from. */
   catalog: CatalogSource;
+  /** The catalog as players browse it, and their suggestions for it. */
+  artists: ArtistService;
   rooms: RoomService;
   /** The finished lineups. */
   results: ResultsService;
@@ -69,6 +72,7 @@ export function createServices(
     tokens: createGuestTokens(config.guestTokenSecret, clock),
     isAllowedOrigin: createOriginCheck(config),
     catalog,
+    artists: createArtistService({ db, catalog }),
     rooms: createRoomService({ db, events: roomEvents, catalog, clock }),
     voting: createVotingService({ db, events: roomEvents, clock }),
     results: createResultsService({ db, clock }),

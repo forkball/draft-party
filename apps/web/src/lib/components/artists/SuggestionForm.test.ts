@@ -1,0 +1,88 @@
+import type { CatalogArtist } from "@draft/api";
+import { render, screen } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { expect, test, vi } from "vitest";
+import { apiError } from "../fixtures.ts";
+import SuggestionForm from "./SuggestionForm.svelte";
+
+const artists: CatalogArtist[] = [
+  { id: "radiohead", name: "Radiohead", tier: 1 },
+  { id: "big-thief", name: "Big Thief", tier: 3 },
+];
+
+const send = () => screen.getByRole<HTMLButtonElement>("button", { name: "Send suggestion" });
+
+function setup(props: Partial<{ kind: "tier" | "add" | "other"; artistId: string }> = {}) {
+  const submit = vi.fn(async () => ({ id: "s1" }));
+  const onsubmitted = vi.fn();
+  render(SuggestionForm, { artists, submit, onsubmitted, ...props });
+  return { submit, onsubmitted };
+}
+
+test("moves the artist the player came from to another tier, with a reason", async () => {
+  const { submit, onsubmitted } = setup({ kind: "tier", artistId: "big-thief" });
+
+  expect(screen.getByLabelText("Artist").textContent).toContain("Big Thief");
+  // Their own tier isn't on offer.
+  expect(screen.getByLabelText<HTMLButtonElement>(/Mid-card \(now\)/).disabled).toBe(true);
+  expect(send().disabled).toBe(true);
+
+  await userEvent.click(screen.getByLabelText("2. Sub-headliner"));
+  await userEvent.type(screen.getByLabelText("Why? (optional)"), "  Sold out two arenas.  ");
+  await userEvent.click(send());
+
+  expect(submit).toHaveBeenCalledWith({
+    kind: "tier",
+    artistId: "big-thief",
+    tier: 2,
+    note: "Sold out two arenas.",
+  });
+  expect(onsubmitted).toHaveBeenCalled();
+});
+
+test("adds an artist, leaving out the tier and note when they're blank", async () => {
+  const { submit } = setup({ kind: "add" });
+
+  expect(send().disabled).toBe(true);
+  await userEvent.type(screen.getByLabelText("Artist name"), " Phoebe Bridgers ");
+  await userEvent.click(send());
+
+  expect(submit).toHaveBeenCalledWith({ kind: "add", name: "Phoebe Bridgers" });
+});
+
+test("adds an artist with the tier they'd fit in", async () => {
+  const { submit } = setup({ kind: "add" });
+
+  await userEvent.type(screen.getByLabelText("Artist name"), "Phoebe Bridgers");
+  await userEvent.click(screen.getByLabelText("2. Sub-headliner"));
+  await userEvent.click(send());
+
+  expect(submit).toHaveBeenCalledWith({ kind: "add", name: "Phoebe Bridgers", tier: 2 });
+});
+
+test("sends anything else as a note, about the artist the player came from", async () => {
+  const { submit } = setup({ kind: "tier", artistId: "radiohead" });
+
+  await userEvent.click(screen.getByLabelText("Something else"));
+  expect(send().disabled).toBe(true);
+  await userEvent.type(screen.getByLabelText("What should change?"), "Misspelled");
+  await userEvent.click(send());
+
+  expect(submit).toHaveBeenCalledWith({ kind: "other", artistId: "radiohead", note: "Misspelled" });
+});
+
+test("ignores an artist that isn't in the catalog", () => {
+  setup({ kind: "tier", artistId: "nobody" });
+  expect(screen.getByLabelText("Artist").textContent).toContain("Pick an artist");
+});
+
+test("shows a readable error and lets the player try again", async () => {
+  const submit = vi.fn(() => Promise.reject(apiError(409, "artist_exists")));
+  render(SuggestionForm, { artists, kind: "add", submit, onsubmitted: vi.fn() });
+
+  await userEvent.type(screen.getByLabelText("Artist name"), "radiohead");
+  await userEvent.click(send());
+
+  expect((await screen.findByRole("alert")).textContent).toMatch(/already in the catalog/);
+  expect(send().disabled).toBe(false);
+});
