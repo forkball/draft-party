@@ -67,7 +67,7 @@
       {:else if format === "head_to_head"}
         Pick the better lineup.
       {:else}
-        Rank the lineups from best to worst. Drag them, or use the arrows.
+        Rank the lineups from best to worst by dragging them.
       {/if}
     </Card.Description>
   </Card.Header>

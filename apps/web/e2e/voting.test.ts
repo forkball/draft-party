@@ -97,20 +97,22 @@ const rowNames = async (page: Page) =>
     (text) => text.match(/^\s*\d+\s*([A-Za-z]+)/)![1]!,
   );
 
-/** Orders the ballot with the arrow buttons, once it has loaded. */
+/** Orders the ballot from the keyboard: each lineup's handle moves up with the ↑ key. */
 async function arrange(page: Page, order: string[]) {
   await expect(ranking(page).getByRole("listitem")).toHaveCount(order.length);
   for (const [target, name] of order.entries()) {
-    while ((await rowNames(page)).indexOf(name) > target) {
-      await page.getByRole("button", { name: `Move ${name} up` }).click();
-    }
+    const index = (await rowNames(page)).indexOf(name);
+    if (index <= target) continue;
+    await page.getByRole("button", { name: new RegExp(`^${name}, number`) }).focus();
+    for (let i = index; i > target; i--) await page.keyboard.press("ArrowUp");
+    expect((await rowNames(page))[target]).toBe(name);
   }
 }
 
 /** Drags `name`'s row by its handle onto the first row, as a finger would. */
 async function dragToTop(page: Page, name: string) {
   const rows = ranking(page).getByRole("listitem");
-  const handle = rows.filter({ hasText: name }).locator("span").first();
+  const handle = ranking(page).getByRole("button", { name: new RegExp(`^${name}, number`) });
   const from = (await handle.boundingBox())!;
   const to = (await rows.first().boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -149,7 +151,7 @@ test("three players and an outsider vote, the owner closes voting, and both pick
   }
   await playDraft(code, [ana!, ben!, cal!]);
 
-  // Ana ranks Cal over Ben. Cal: 2 points, Ben: 1.
+  // Ana ranks Cal over Ben, from the keyboard. Cal: 2 points, Ben: 1.
   const anaPage = await browserFor(browser, ana);
   await anaPage.goto(`/vote/${code}`);
   await expect(anaPage.getByText("Vote to unlock the live standings.")).toBeVisible();

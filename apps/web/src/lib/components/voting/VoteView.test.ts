@@ -158,7 +158,7 @@ test("head-to-head: a crowd voter picks a lineup, and can go back before confirm
   expect(screen.queryByRole("heading", { name: "Live: voting still open" })).toBeNull();
 });
 
-test("ranked: reorders with the arrow buttons, shows the points, and never offers your own lineup", async () => {
+test("ranked: reorders with the arrow keys on a handle, shows the points, and never offers your own lineup", async () => {
   const user = userEvent.setup();
   const api = fakeApi({
     ballot: async () => ballotResponse({ voterKind: "player", candidates: ["ben", "cal"] }),
@@ -175,11 +175,23 @@ test("ranked: reorders with the arrow buttons, shows the points, and never offer
     expect.stringMatching(/2\s*Cal\s*1 pt/),
   ]);
   expect(within(ranking).queryByText("Ana")).toBeNull();
-  expect(screen.getByRole("button", { name: "Move Ben up" }).hasAttribute("disabled")).toBe(true);
+  // No arrow buttons: the drag handle moves its lineup with the arrow keys.
+  expect(screen.queryByRole("button", { name: /Move/ })).toBeNull();
 
-  await user.click(screen.getByRole("button", { name: "Move Cal up" }));
+  // The top lineup can't go higher.
+  screen.getByRole("button", { name: "Ben, number 1" }).focus();
+  await user.keyboard("{ArrowUp}");
+  expect(rows()).toEqual([expect.stringMatching(/Ben/), expect.stringMatching(/Cal/)]);
+
+  screen.getByRole("button", { name: "Cal, number 2" }).focus();
+  await user.keyboard("{ArrowUp}");
   expect(rows()).toEqual([expect.stringMatching(/Cal/), expect.stringMatching(/Ben/)]);
   expect(screen.getByRole("status", { name: "" }).textContent).toMatch(/Cal is now number 1 of 2/);
+  // The focus stays on the handle that moved, so the keys keep working.
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Cal, number 1");
+  await user.keyboard("{ArrowDown}");
+  await user.keyboard("{ArrowUp}");
+  expect(rows()).toEqual([expect.stringMatching(/Cal/), expect.stringMatching(/Ben/)]);
 
   await user.click(screen.getByRole("button", { name: "Vote" }));
   expect(screen.getByRole("group", { name: "Confirm your vote" }).textContent).toMatch(

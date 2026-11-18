@@ -1,16 +1,15 @@
 <script lang="ts">
   import type { BallotLineup } from "@draft/api";
-  import ArrowDownIcon from "@lucide/svelte/icons/arrow-down";
-  import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
   import GripVerticalIcon from "@lucide/svelte/icons/grip-vertical";
+  import { tick } from "svelte";
   import { flip } from "svelte/animate";
   import { cn } from "#lib/utils.ts";
   import { move, pointsFor } from "#lib/voting.ts";
-  import { Button } from "../ui/button/index.ts";
 
   /** The lineups in ranked order, best first. Reordering updates it. */
   let { ranking = $bindable() }: { ranking: BallotLineup[] } = $props();
 
+  const uid = $props.id();
   let list: HTMLOListElement | undefined = $state();
   /** The lineup being dragged, and a message for screen readers after each move. */
   let dragging = $state<string | null>(null);
@@ -58,41 +57,38 @@
         dragging === lineup.playerId && "shadow-lg ring-2 ring-primary",
       )}
     >
-      <!-- touch-none stops the page from scrolling while a finger drags the handle. -->
-      <span
-        class="flex size-9 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground active:cursor-grabbing"
-        aria-hidden="true"
+      <!-- The handle drags with a finger or a mouse, and moves with the arrow keys once focused.
+           touch-none stops the page from scrolling while a finger drags it. -->
+      <button
+        type="button"
+        class="flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing"
+        aria-label="{lineup.displayName}, number {index + 1}"
+        aria-describedby="{uid}-hint"
+        data-handle={lineup.playerId}
         onpointerdown={(event) => startDrag(event, lineup.playerId)}
         onpointermove={drag}
         onpointerup={endDrag}
         onpointercancel={endDrag}
+        onkeydown={(event) => {
+          const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+          if (step === undefined) return;
+          event.preventDefault();
+          moveTo(index, index + step);
+          // The row moved in the DOM, so keep the focus on its handle for the next key.
+          void tick().then(() =>
+            list?.querySelector<HTMLElement>(`[data-handle="${lineup.playerId}"]`)?.focus(),
+          );
+        }}
       >
         <GripVerticalIcon class="size-5" />
-      </span>
+      </button>
       <span class="w-6 shrink-0 text-center font-mono font-semibold tabular-nums">{index + 1}</span>
       <span class="flex-1 font-medium [overflow-wrap:anywhere]">{lineup.displayName}</span>
       <span class="shrink-0 text-xs text-muted-foreground tabular-nums">
         {points} pt{points === 1 ? "" : "s"}
       </span>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label="Move {lineup.displayName} up"
-        disabled={index === 0}
-        onclick={() => moveTo(index, index - 1)}
-      >
-        <ArrowUpIcon />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label="Move {lineup.displayName} down"
-        disabled={index === ranking.length - 1}
-        onclick={() => moveTo(index, index + 1)}
-      >
-        <ArrowDownIcon />
-      </Button>
     </li>
   {/each}
 </ol>
+<p id="{uid}-hint" class="sr-only">Drag to reorder, or press the up and down arrow keys.</p>
 <p class="sr-only" role="status" aria-live="polite">{announcement}</p>
