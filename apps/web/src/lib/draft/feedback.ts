@@ -40,6 +40,12 @@ export function describeUpdate(
         highBidder = event.playerId;
         announcements.push(`${name(event.playerId)} bid $${event.amount}.`);
         break;
+      case "passed":
+        announcements.push(`${name(event.playerId)} passed.`);
+        break;
+      case "folded":
+        announcements.push(`${name(event.playerId)} folded.`);
+        break;
       case "lotWon":
         announcements.push(
           `${name(event.playerId)} won ${artist(event.artistId)} for $${event.price}.`,

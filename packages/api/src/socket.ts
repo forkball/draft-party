@@ -75,6 +75,14 @@ export const DraftActionPayloadSchema = z.strictObject({
 export type DraftActionPayload = z.input<typeof DraftActionPayloadSchema>;
 
 /**
+ * `draft:pass` and `draft:fold`: sit out the current high bid until someone else
+ * bids, or sit out the rest of the lot. When nobody else could still outbid the
+ * high bidder, they win the lot at once.
+ */
+export const DraftPassPayloadSchema = z.strictObject({ code: RoomCodeSchema });
+export type DraftPassPayload = z.input<typeof DraftPassPayloadSchema>;
+
+/**
  * Every code a draft action can fail with: the rules' reasons (`@draft/game`'s
  * `RejectionReason`), the socket's own codes, and `server_error` when saving the
  * action failed, so nothing changed and nobody was told it happened.
@@ -94,12 +102,16 @@ type DraftActionEvent = (
   ack: (response: DraftActionAck) => void,
 ) => void;
 
+type DraftPassEvent = (payload: DraftPassPayload, ack: (response: DraftActionAck) => void) => void;
+
 export interface ClientToServerEvents {
   "room:join": (payload: RoomJoinPayload, ack: (response: RoomJoinAck) => void) => void;
   "room:start": (payload: RoomStartPayload, ack: (response: RoomStartAck) => void) => void;
   "draft:setOffer": DraftActionEvent;
   "draft:open": DraftActionEvent;
   "draft:bid": DraftActionEvent;
+  "draft:pass": DraftPassEvent;
+  "draft:fold": DraftPassEvent;
 }
 
 // --- Server → client ---

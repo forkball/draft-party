@@ -1,6 +1,8 @@
 import type { DraftView } from "@draft/api";
 import {
   canBid,
+  canPass,
+  LINEUP_SIZE,
   lineupFor,
   type DraftState,
   type LineupEntry,
@@ -41,6 +43,28 @@ export function bidCheck(
 ): "ok" | RejectionReason {
   if (!view.lot || now >= view.lot.deadline) return "lot_closed";
   return canBid(asState(view), playerId, amount, now);
+}
+
+/** What the server would say to a pass or fold at server time `now`, like `bidCheck`. */
+export function passCheck(
+  view: DraftView,
+  playerId: PlayerId,
+  type: "pass" | "fold",
+  now: number,
+): "ok" | RejectionReason {
+  if (!view.lot || now >= view.lot.deadline) return "lot_closed";
+  return canPass(asState(view), playerId, type, now);
+}
+
+/**
+ * How many players are still in the current lot: room in their lineup, and they
+ * haven't folded. With two, a pass already ends it for you, so folding adds nothing.
+ */
+export function playersInLot(view: DraftView): number {
+  const folded = view.lot?.folded ?? [];
+  return Object.entries(view.players).filter(
+    ([id, player]) => player.lineup.length < LINEUP_SIZE && !folded.includes(id),
+  ).length;
 }
 
 /** A player's lineup as it's billed: by tier, then by price paid. */

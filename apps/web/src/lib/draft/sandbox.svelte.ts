@@ -47,7 +47,20 @@ export class SandboxDraft {
             done(result.ok ? { ok: true } : { ok: false, code: result.reason });
           }, LATENCY_MS),
         );
-    this.actions = { setOffer: act("setOffer"), open: act("open"), bid: act("bid") };
+    const sit = (type: "pass" | "fold") => (): Promise<DraftActionResult> =>
+      new Promise((done) =>
+        setTimeout(() => {
+          const result = this.apply({ type, playerId: you });
+          done(result.ok ? { ok: true } : { ok: false, code: result.reason });
+        }, LATENCY_MS),
+      );
+    this.actions = {
+      setOffer: act("setOffer"),
+      open: act("open"),
+      bid: act("bid"),
+      pass: sit("pass"),
+      fold: sit("fold"),
+    };
   }
 
   get view(): DraftView {
