@@ -4,6 +4,7 @@
 export {
   apply,
   canBid,
+  canPass,
   isComplete,
   lineupFor,
   nextDeadline,

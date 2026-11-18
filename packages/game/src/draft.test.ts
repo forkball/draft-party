@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   apply,
   canBid,
+  canPass,
   isComplete,
   LINEUP_SIZE,
   lineupFor,
@@ -16,7 +17,18 @@ import {
   type PoolArtist,
   type StartRejectionReason,
 } from "./index.ts";
-import { BID_MS, bid, deepFreeze, jsonCopy, OPEN_MS, open, T0, tick } from "./testing.ts";
+import {
+  BID_MS,
+  bid,
+  deepFreeze,
+  fold,
+  jsonCopy,
+  OPEN_MS,
+  open,
+  pass,
+  T0,
+  tick,
+} from "./testing.ts";
 
 const ana = { id: "ana", name: "Ana" };
 const ben = { id: "ben", name: "Ben" };
@@ -364,6 +376,51 @@ describe("the break between lots", () => {
   test("the time comes from the deadline, not the tick", () => {
     const { state } = must(opening, tick, T0 + OPEN_MS + BID_MS + 3_000);
     expect(state.nextLotAt).toBe(T0 + OPEN_MS + BID_MS + LOT_BREAK_MS);
+  });
+});
+
+describe("ending a lot early", () => {
+  const { state: opening } = start({ order: ["ana", "ben", "cal"] });
+  const opened = must(opening, open("ana", 3), T0 + 1_000).state;
+  const passAt = T0 + 2_000;
+
+  test("when the last possible bidder passes, the lot is won and the break starts then", () => {
+    const afterBen = must(opened, pass("ben"), passAt - 500).state;
+    const { state, events } = must(afterBen, fold("cal"), passAt);
+    expect(events).toEqual([
+      { type: "folded", playerId: "cal" },
+      { type: "lotWon", playerId: "ana", artistId: opened.lot!.artistId, price: 3 },
+    ]);
+    expect(state.lot).toBeNull();
+    expect(state.nextLotAt).toBe(passAt + LOT_BREAK_MS);
+  });
+
+  test("canPass agrees with apply", () => {
+    expect(canPass(opened, "ben", "pass", passAt)).toBe("ok");
+    expect(canPass(opened, "ana", "fold", passAt)).toBe("already_high_bidder");
+    expect(canPass(opening, "ben", "pass", T0)).toBe("wrong_phase");
+  });
+
+  test("a two-player draft where every opening offer is passed on completes", () => {
+    let { state } = start({ players: [ana, ben], pool: makePool(20) });
+    let at = T0;
+    while (!isComplete(state)) {
+      if (!state.lot) {
+        state = must(state, tick, state.nextLotAt!).state;
+        at = state.nextLotAt ?? state.lot!.deadline - OPEN_MS;
+        continue;
+      }
+      const opener = state.lot.openerId;
+      state = must(state, open(opener, 1), (at += 1_000)).state;
+      const other = opener === "ana" ? "ben" : "ana";
+      // Once the other lineup is full, nobody can pass: the countdown ends it.
+      state =
+        state.players[other]!.lineup.length < LINEUP_SIZE
+          ? must(state, pass(other), (at += 1_000)).state
+          : must(state, tick, state.lot!.deadline).state;
+      at = state.nextLotAt ?? at;
+    }
+    expect(Object.values(state.players).map((p) => p.lineup.length)).toEqual([5, 5]);
   });
 });
 

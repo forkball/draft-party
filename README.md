@@ -39,7 +39,7 @@ Each round:
 3. **The countdown doesn't start until the opening offer is made.** The auction opener has a time limit to open (default 15 seconds). If it runs out, **whatever amount is in their offer field is submitted as the opening offer**. If the field was never changed, that's $0.
 4. Then bidding is **live and open**: any player can bid at any time, as long as their bid is higher than the current high bid.
 5. Every new bid **resets the countdown** (default 10 seconds).
-6. When the countdown reaches zero, the highest bidder wins the artist, and the price comes out of their budget. If nobody beats the opening offer, the auction opener wins the artist at that price.
+6. When the countdown reaches zero, the highest bidder wins the artist, and the price comes out of their budget. If nobody beats the opening offer, the auction opener wins the artist at that price. The lot can also end sooner, when everyone else passes or folds (see below).
 7. After a **5-second break**, the next artist comes up.
 
 Bidding rules:
@@ -49,6 +49,13 @@ Bidding rules:
 - **You can bid as much as you want**, up to all of your remaining budget. There's no money held back for empty lineup slots.
 - Going all-in is a real gamble. With **$0 left**, the only way to win an artist is to open at $0 when you're the auction opener, and then **no one else can bid**.
 - A player whose lineup is full stops bidding.
+
+Passing and folding:
+
+- **Pass** sits out the current high bid. You can't bid again until **someone else bids**: then you can bid or pass again.
+- **Fold** sits out the rest of this artist, whatever anyone bids next. It's only offered when more than 2 players are still in the lot: with 2, a pass already ends it.
+- The high bidder can't pass or fold, and neither can anyone during the opening offer.
+- As soon as **nobody but the high bidder can still bid** (everyone else has passed, folded, can't afford more than the high bid, or has a full lineup), the high bidder wins at once, without waiting for the countdown. With 2 players, that means a pass ends the lot.
 
 ### Draft order
 
@@ -429,6 +436,8 @@ Everything live goes over [Socket.IO](https://socket.io), on the API's own port:
 | `draft:setOffer { code, amount }` | The opener | `{}`. The offer field, sent as they type                                                        |
 | `draft:open { code, amount }`     | The opener | `{}`. Opens the lot at `amount`                                                                 |
 | `draft:bid { code, amount }`      | Players    | `{}`. A bid on the current lot                                                                  |
+| `draft:pass { code }`             | Players    | `{}`. Sits out the current high bid until someone else bids                                     |
+| `draft:fold { code }`             | Players    | `{}`. Sits out the rest of the current lot                                                      |
 
 `room:join` subscribes the socket to the room's events. Clients call it again after reconnecting.
 
@@ -497,13 +506,17 @@ After that, the draft goes through `apply(state, action, now)`, which returns `{
 | `setOffer { playerId, amount }` | The opener edits their offer field                                 |
 | `open { playerId, amount }`     | The opener makes the opening offer, which starts the bid countdown |
 | `bid { playerId, amount }`      | A bid. It must beat the high bid by $1 and fit the bidder's budget |
+| `pass { playerId }`             | Sits out the high bid. The next bid clears it                      |
+| `fold { playerId }`             | Sits out the rest of the lot                                       |
 | `tick`                          | Tells the rules what time it is, so a countdown that ran out ends  |
 
 Players send offers and bids. Only the server sends `tick`: it sets a timer for `nextDeadline(state)` and calls `apply` with a `tick` when it fires. When the open countdown runs out, the offer field is submitted. When the bid countdown runs out, the high bidder wins. The next lot starts 5 seconds after that, so `nextDeadline` is the end of the break until then, and `undefined` once the draft is complete. Actions during the break are rejected with `lot_closed`.
 
 Every call checks the time first, so a bid after the deadline is rejected with `lot_closed` even if the timer hasn't fired yet. A rejection returns no state, so the lot is still awarded by the server's `tick`. A countdown ends at its deadline, not at `now`, and the break is counted from the moment the lot was won, so a late timer gives the same result.
 
-The events (`lotStarted`, `offerChanged`, `opened`, `bidAccepted`, `lotWon`, `draftCompleted`) are what the server broadcasts. `canBid(state, playerId, amount, now)` returns `"ok"` or the reason `apply` would reject the bid, for the web app's bid button. `lineupFor(state, playerId)` returns a lineup as it's billed, by tier and then by price paid, and `isComplete(state)` says whether the draft is over. The reasons for both `apply` and `startDraft` are in `src/reasons.ts`.
+A pass or fold that leaves nobody able to outbid the high bidder awards the lot at `now`, and the break starts then. The lot keeps who passed (`passed`, emptied by every bid) and who folded (`folded`).
+
+The events (`lotStarted`, `offerChanged`, `opened`, `bidAccepted`, `passed`, `folded`, `lotWon`, `draftCompleted`) are what the server broadcasts. `canBid(state, playerId, amount, now)` returns `"ok"` or the reason `apply` would reject the bid, for the web app's bid button, and `canPass(state, playerId, "pass" | "fold", now)` does the same for passing and folding. `lineupFor(state, playerId)` returns a lineup as it's billed, by tier and then by price paid, and `isComplete(state)` says whether the draft is over. The reasons for both `apply` and `startDraft` are in `src/reasons.ts`.
 
 The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the draft on it: picking each lot's tier and artist, rotating the opener, the break between lots, and completion.
 
@@ -527,15 +540,15 @@ The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the dra
 
 The draft screen (`src/lib/components/draft/`) shows a `DraftView` from the room server, and never offers a bid the server would reject: the bid controls ask `@draft/game`'s `canBid`, through `bidCheck` in `#lib/draft/view.ts`, which adapts the view. Actions wait for the server's acknowledgement, with no optimistic updates.
 
-| Component     | What it shows                                                                              |
-| ------------- | ------------------------------------------------------------------------------------------ |
-| `LotCard`     | The artist, their tier, the opener and the high bid                                        |
-| `Countdown`   | The time left until a server-time deadline, corrected by the clock offset. Urgent under 3s |
-| `OpenPanel`   | The opener's offer field, sent as they type (debounced 300 ms), and the Open button        |
-| `BidPanel`    | +$1, +$5 and a custom amount, each on or off by `canBid`, with the reason                  |
-| `PlayerStrip` | Budgets, lineup counts, presence, the opener and the high bidder, in draft order           |
-| `MyLineup`    | Your lineup, billed by tier, then price                                                    |
-| `DraftScreen` | All of the above, plus "Outbid!", the `aria-live` announcements, and the break and the end |
+| Component     | What it shows                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| `LotCard`     | The artist, their tier, the opener and the high bid                                                    |
+| `Countdown`   | The time left until a server-time deadline, corrected by the clock offset. Urgent under 3s             |
+| `OpenPanel`   | The opener's offer field, sent as they type (debounced 300 ms), and the Open button                    |
+| `BidPanel`    | +$1, +$5 and a custom amount, each on or off by `canBid`, with the reason. Pass and Fold, by `canPass` |
+| `PlayerStrip` | Budgets, lineup counts, presence, the opener and the high bidder, in draft order                       |
+| `MyLineup`    | Your lineup, billed by tier, then price                                                                |
+| `DraftScreen` | All of the above, plus "Outbid!", the `aria-live` announcements, and the break and the end             |
 
 - **Clock:** deadlines are in server time. Every snapshot and update carries `serverNow`, and the offset from the device's clock (`#lib/draft/clock.ts`) corrects every countdown.
 - **Feedback:** `describeUpdate` (`#lib/draft/feedback.ts`) turns an update's `GameEvent`s into sentences for the `aria-live` region, and says whether you were outbid.

@@ -2,7 +2,17 @@
 // give. `view.test.ts` checks that a view gives the same answer as the full
 // state, and `BidPanel.test.ts` that the controls follow it.
 import type { PlayerId, RejectionReason } from "@draft/game";
-import { ANA, BEN, fullLineup, holding, lotBreak, opening, type Moment } from "./fixtures.ts";
+import {
+  ANA,
+  BEN,
+  foldedOn,
+  fullLineup,
+  holding,
+  lotBreak,
+  opening,
+  passedOn,
+  type Moment,
+} from "./fixtures.ts";
 
 export interface BidCase {
   expected: "ok" | RejectionReason;
@@ -22,4 +32,6 @@ export const BID_CASES: BidCase[] = [
   { expected: "lot_closed", build: lotBreak, viewer: ANA, amount: 1 },
   { expected: "unknown_player", build: holding, viewer: "p9", amount: 4 },
   { expected: "invalid_amount", build: holding, viewer: BEN, amount: 4.5 },
+  { expected: "passed", build: passedOn, viewer: BEN, amount: 4 },
+  { expected: "folded", build: foldedOn, viewer: BEN, amount: 4 },
 ];

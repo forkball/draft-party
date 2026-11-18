@@ -2,7 +2,7 @@
   import type { DraftView } from "@draft/api";
   import type { DraftActionResult } from "#lib/draft/live-draft-events.ts";
   import { actionFailureMessage, BID_REASONS } from "#lib/draft/messages.ts";
-  import { bidCheck } from "#lib/draft/view.ts";
+  import { bidCheck, passCheck, playersInLot } from "#lib/draft/view.ts";
   import { Button } from "../ui/button/index.ts";
   import { Input } from "../ui/input/index.ts";
   import { Label } from "../ui/label/index.ts";
@@ -12,12 +12,16 @@
     you,
     now,
     bid,
+    pass,
+    fold,
   }: {
     view: DraftView;
     you: string;
     /** The server's time, to tell whether the countdown has run out. */
     now: number;
     bid: (amount: number) => Promise<DraftActionResult>;
+    pass: () => Promise<DraftActionResult>;
+    fold: () => Promise<DraftActionResult>;
   } = $props();
 
   const id = $props.id();
@@ -36,14 +40,22 @@
   const plusFive = $derived(check(high + 5));
   const customCheck = $derived(custom === null ? undefined : check(custom));
 
-  async function place(amount: number) {
-    if (pending || check(amount) !== "ok") return;
+  const canPass = $derived(passCheck(view, you, "pass", now) === "ok");
+  // Folding only differs from passing when someone besides the high bidder could bid after you.
+  const canFold = $derived(passCheck(view, you, "fold", now) === "ok" && playersInLot(view) > 2);
+
+  async function send(action: () => Promise<DraftActionResult>) {
     pending = true;
     error = "";
-    const result = await bid(amount);
+    const result = await action();
     pending = false;
-    if (result.ok) custom = null;
-    else error = actionFailureMessage(result.code);
+    if (!result.ok) error = actionFailureMessage(result.code);
+    return result.ok;
+  }
+
+  async function place(amount: number) {
+    if (pending || check(amount) !== "ok") return;
+    if (await send(() => bid(amount))) custom = null;
   }
 
   function submitCustom(event: SubmitEvent) {
@@ -68,6 +80,30 @@
       </Button>
     {/each}
   </div>
+
+  {#if canPass || canFold}
+    <div class="grid gap-2" class:grid-cols-2={canPass && canFold}>
+      {#if canPass}
+        <Button variant="outline" class="h-11" disabled={pending} onclick={() => send(pass)}>
+          Pass
+        </Button>
+      {/if}
+      {#if canFold}
+        <Button
+          variant="outline"
+          class="h-11 text-muted-foreground"
+          disabled={pending}
+          onclick={() => send(fold)}
+        >
+          Fold
+        </Button>
+      {/if}
+    </div>
+    <p class="-mt-1 text-xs text-muted-foreground">
+      {#if canPass}Pass sits out this bid: you can bid again once someone else does.{/if}
+      {#if canFold}Fold sits out the rest of this artist.{/if}
+    </p>
+  {/if}
 
   <form class="flex items-end gap-2" onsubmit={submitCustom}>
     <div class="flex flex-1 flex-col gap-1.5">

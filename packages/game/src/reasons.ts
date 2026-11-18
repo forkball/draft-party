@@ -7,6 +7,10 @@ export const REJECTION_REASONS = [
   "already_high_bidder",
   "lineup_full",
   "lot_closed",
+  // A player who passed can't act again until someone else bids.
+  "passed",
+  // A player who folded is out of this lot for good.
+  "folded",
   // Input the rules can't trust, even if the caller validated it.
   "unknown_player",
   "invalid_amount",

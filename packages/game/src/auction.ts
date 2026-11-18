@@ -22,7 +22,14 @@ export function startLot<S extends GameState>(
 ): S {
   return {
     ...state,
-    lot: { ...lot, phase: "opening", offerField: 0, deadline: at + state.settings.openTimeoutMs },
+    lot: {
+      ...lot,
+      phase: "opening",
+      offerField: 0,
+      passed: [],
+      folded: [],
+      deadline: at + state.settings.openTimeoutMs,
+    },
   };
 }
 
@@ -40,40 +47,75 @@ export function apply<S extends GameState>(state: S, action: Action, now: number
   return act(state, action, now, events);
 }
 
-/** Applies a player's action to a state whose deadlines are already resolved up to `now`. */
+/**
+ * Applies a player's action to a state whose deadlines are already resolved up
+ * to `now`. A pass or fold that leaves nobody to outbid the high bidder awards
+ * the lot at `now`, so the state comes back with no lot.
+ */
 export function act<S extends GameState>(
   state: S,
   action: PlayerAction,
   now: number,
   events: GameEvent[],
 ): ApplyResult<S> {
-  const { playerId, amount } = action;
+  const { playerId } = action;
   const reason =
     action.type === "bid"
-      ? bidRejection(state, playerId, amount)
-      : offerRejection(state, playerId, amount);
+      ? bidRejection(state, playerId, action.amount)
+      : action.type === "pass" || action.type === "fold"
+        ? passRejection(state, playerId, action.type)
+        : offerRejection(state, playerId, action.amount);
   if (reason) return { ok: false, reason };
   const lot = state.lot!; // the checks reject when there's no lot
 
   switch (action.type) {
     case "setOffer":
-      events.push({ type: "offerChanged", playerId, amount });
-      state = { ...state, lot: { ...lot, offerField: amount } };
+      events.push({ type: "offerChanged", playerId, amount: action.amount });
+      state = { ...state, lot: { ...lot, offerField: action.amount } };
       break;
     case "open":
-      state = open(state, lot, amount, now, events);
+      state = open(state, lot, action.amount, now, events);
       break;
     case "bid": {
       // Bids apply one at a time, in the order they arrive, so an equal bid
       // after the first is `too_low`. The README's draft-order tie-break, for
       // equal bids at exactly the same time, can't arise.
+      const { amount } = action;
       const deadline = now + state.settings.bidTimeoutMs;
       events.push({ type: "bidAccepted", playerId, amount, deadline });
-      state = { ...state, lot: { ...lot, highBid: { playerId, amount }, deadline } };
+      // A new high bid is something new to pass on, so earlier passes no longer hold.
+      state = { ...state, lot: { ...lot, highBid: { playerId, amount }, passed: [], deadline } };
+      break;
+    }
+    case "pass":
+    case "fold": {
+      const next =
+        action.type === "pass"
+          ? { ...lot, passed: [...lot.passed, playerId] }
+          : { ...lot, folded: [...lot.folded, playerId] };
+      events.push({ type: action.type === "pass" ? "passed" : "folded", playerId });
+      state = { ...state, lot: next };
+      if (!anyoneCanOutbid(state, next)) state = award(state, next, events);
       break;
     }
   }
   return { ok: true, state, events };
+}
+
+/**
+ * Whether anyone besides the high bidder could still raise: they haven't passed
+ * or folded, their lineup has room, and they can afford more than the high bid.
+ */
+function anyoneCanOutbid(state: GameState, lot: Lot): boolean {
+  const high = lot.highBid!; // passing needs a high bid
+  return Object.entries(state.players).some(
+    ([id, player]) =>
+      id !== high.playerId &&
+      !lot.passed.includes(id) &&
+      !lot.folded.includes(id) &&
+      player.lineup.length < LINEUP_SIZE &&
+      player.budget > high.amount,
+  );
 }
 
 /** What `apply` would say to this bid at `now`, for the UI's bid button. */
@@ -157,8 +199,24 @@ export function bidRejection(state: GameState, playerId: PlayerId, amount: numbe
   if (lot.phase !== "bidding" || !lot.highBid) return "wrong_phase";
   if (player.lineup.length >= LINEUP_SIZE) return "lineup_full";
   if (playerId === lot.highBid.playerId) return "already_high_bidder";
+  if (lot.folded.includes(playerId)) return "folded";
+  if (lot.passed.includes(playerId)) return "passed";
   if (amount <= lot.highBid.amount) return "too_low";
   if (amount > player.budget) return "over_budget";
+  return undefined;
+}
+
+/** Why this player can't pass or fold now. Passing again is refused; folding after a pass isn't. */
+export function passRejection(state: GameState, playerId: PlayerId, type: "pass" | "fold") {
+  const { lot } = state;
+  const player = getPlayer(state, playerId);
+  if (!lot) return "lot_closed";
+  if (!player) return "unknown_player";
+  if (lot.phase !== "bidding" || !lot.highBid) return "wrong_phase";
+  if (player.lineup.length >= LINEUP_SIZE) return "lineup_full";
+  if (playerId === lot.highBid.playerId) return "already_high_bidder";
+  if (lot.folded.includes(playerId)) return "folded";
+  if (type === "pass" && lot.passed.includes(playerId)) return "passed";
   return undefined;
 }
 

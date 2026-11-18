@@ -83,7 +83,23 @@ export function apply(state: DraftState, action: Action, now: number): ApplyResu
   const events: GameEvent[] = [];
   state = advance(state, now, events);
   if (action.type === "tick") return { ok: true, state, events };
-  return auction.act(state, action, now, events);
+  const hadLot = state.lot !== null;
+  const result = auction.act(state, action, now, events);
+  // A pass or fold can end the lot early: then the break starts now.
+  if (result.ok && hadLot && !result.state.lot) {
+    return { ok: true, state: afterLot(result.state, now, events), events };
+  }
+  return result;
+}
+
+/** What `apply` would say to a pass or fold at `now`, for the UI's buttons. */
+export function canPass(
+  state: DraftState,
+  playerId: PlayerId,
+  type: "pass" | "fold",
+  now: number,
+): "ok" | RejectionReason {
+  return auction.passRejection(advance(state, now, []), playerId, type) ?? "ok";
 }
 
 /** What `apply` would say to this bid at `now`, for the UI's bid button. */

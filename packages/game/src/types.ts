@@ -31,6 +31,10 @@ export interface Lot {
   offerField: number;
   /** Set when the lot opens: the opening offer is the first high bid. */
   highBid?: { playerId: PlayerId; amount: number };
+  /** Who passed on the current high bid. The next bid clears it. */
+  passed: PlayerId[];
+  /** Who folded: out of this lot whatever happens next. */
+  folded: PlayerId[];
   /** The open deadline, then the bid deadline. */
   deadline: number;
 }
@@ -95,12 +99,16 @@ export type Action = PlayerAction | { type: "tick" };
 export type PlayerAction =
   | { type: "setOffer"; playerId: PlayerId; amount: number }
   | { type: "open"; playerId: PlayerId; amount: number }
-  | { type: "bid"; playerId: PlayerId; amount: number };
+  | { type: "bid"; playerId: PlayerId; amount: number }
+  | { type: "pass"; playerId: PlayerId }
+  | { type: "fold"; playerId: PlayerId };
 
 export type GameEvent =
   | { type: "offerChanged"; playerId: PlayerId; amount: number }
   | { type: "opened"; playerId: PlayerId; amount: number; deadline: number }
   | { type: "bidAccepted"; playerId: PlayerId; amount: number; deadline: number }
+  | { type: "passed"; playerId: PlayerId }
+  | { type: "folded"; playerId: PlayerId }
   | { type: "lotWon"; playerId: PlayerId; artistId: string; price: number }
   | { type: "lotStarted"; artistId: string; tier: number; openerId: PlayerId; deadline: number }
   | { type: "draftCompleted" };

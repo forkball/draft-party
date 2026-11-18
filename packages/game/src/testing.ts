@@ -22,6 +22,9 @@ export const bid = (playerId: string, amount: number): Action => ({
   amount,
 });
 
+export const pass = (playerId: string): Action => ({ type: "pass", playerId });
+export const fold = (playerId: string): Action => ({ type: "fold", playerId });
+
 /** A deep copy through JSON, which also checks that the value is plain JSON. */
 export const jsonCopy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
