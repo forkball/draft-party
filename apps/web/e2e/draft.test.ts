@@ -56,10 +56,8 @@ test("the owner starts the draft, and both players see the same first lot", asyn
   }
 });
 
-// TODO(#13): the room server can start a draft (#12) but not run one yet: there
-// are no `draft:open` or `draft:bid` events and no timers. Unskip this when the
-// live draft loop lands. It uses the shortest countdowns, so a lot takes about 10s.
-test.skip("two players play a lot, and both screens show the same winner, price and budgets", async ({
+// The shortest countdowns, so a lot takes about 10s.
+test("two players play a lot, and both screens show the same winner, price and budgets", async ({
   browser,
 }) => {
   test.setTimeout(60_000);

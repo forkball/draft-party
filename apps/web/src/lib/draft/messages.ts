@@ -33,6 +33,7 @@ const FAILURES: Record<FailureCode, string> = {
   room_locked: "The draft has already started.",
   not_enough_players: "You need at least 2 players to start.",
   pool_too_small: "There aren't enough artists for this many players.",
+  draft_not_running: "This draft isn't running anymore.",
   internal_error: "Something went wrong on our side. Try again.",
   server_error: "Something went wrong on our side. Try again.",
   no_response: "The server didn't answer. Check your connection and try again.",

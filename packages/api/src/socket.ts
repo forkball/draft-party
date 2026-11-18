@@ -1,5 +1,6 @@
+import { REJECTION_REASONS, type GameEvent } from "@draft/game";
 import { z } from "zod";
-import type { DraftSnapshot } from "./draft.ts";
+import type { DraftSnapshot, DraftView } from "./draft.ts";
 import { RoomCodeSchema, type RoomView } from "./rooms.ts";
 
 // The Socket.IO contract between the room server and the web app. Clients connect
@@ -25,6 +26,8 @@ export const SOCKET_ERROR_CODES = [
   "not_enough_players",
   // `room:start`: a tier of the catalog has too few artists for this many players.
   "pool_too_small",
+  // A draft action for a room with no draft running: still in the lobby, or already voting.
+  "draft_not_running",
   // Something unexpected failed on the server, like the database.
   "internal_error",
 ] as const;
@@ -59,9 +62,44 @@ export type RoomStartPayload = z.input<typeof RoomStartPayloadSchema>;
 
 export type RoomStartAck = Ack;
 
+/**
+ * `draft:setOffer`, `draft:open` and `draft:bid`: the three things a player does
+ * in a draft. The player is whoever the socket's guest token says, never a field.
+ * `setOffer` is the opener's offer field, sent as they type.
+ */
+export const DraftActionPayloadSchema = z.strictObject({
+  code: RoomCodeSchema,
+  /** Whole dollars. The rules check it against the lot and the player's budget. */
+  amount: z.int().min(0),
+});
+export type DraftActionPayload = z.input<typeof DraftActionPayloadSchema>;
+
+/**
+ * Every code a draft action can fail with: the rules' reasons (`@draft/game`'s
+ * `RejectionReason`), the socket's own codes, and `server_error` when saving the
+ * action failed, so nothing changed and nobody was told it happened.
+ */
+export const DRAFT_ACTION_ERROR_CODES = [
+  ...REJECTION_REASONS,
+  ...SOCKET_ERROR_CODES,
+  "server_error",
+] as const;
+
+export type DraftActionErrorCode = (typeof DRAFT_ACTION_ERROR_CODES)[number];
+
+export type DraftActionAck = { ok: true } | { ok: false; code: DraftActionErrorCode };
+
+type DraftActionEvent = (
+  payload: DraftActionPayload,
+  ack: (response: DraftActionAck) => void,
+) => void;
+
 export interface ClientToServerEvents {
   "room:join": (payload: RoomJoinPayload, ack: (response: RoomJoinAck) => void) => void;
   "room:start": (payload: RoomStartPayload, ack: (response: RoomStartAck) => void) => void;
+  "draft:setOffer": DraftActionEvent;
+  "draft:open": DraftActionEvent;
+  "draft:bid": DraftActionEvent;
 }
 
 // --- Server → client ---
@@ -85,8 +123,24 @@ export interface DraftStartedPayload {
   draft: DraftSnapshot;
 }
 
+/**
+ * Sent after every saved change to a draft: an action, or a countdown running out.
+ * Each player gets their own view, because only the opener's has the offer field.
+ */
+export interface DraftUpdatePayload {
+  /** One more than the last update's. A client skips any update older than what it shows. */
+  version: number;
+  view: DraftView;
+  /** What happened, to drive feedback like "Ben outbid you". */
+  events: GameEvent[];
+  /** The server's clock when this was sent, in epoch ms. */
+  serverNow: number;
+}
+
 export interface ServerToClientEvents {
   "room:updated": (payload: RoomUpdatedPayload) => void;
   presence: (payload: PresencePayload) => void;
   "draft:started": (payload: DraftStartedPayload) => void;
+  /** The draft changed. The last one has `view.phase` `complete`, and the room then moves to voting. */
+  "draft:update": (payload: DraftUpdatePayload) => void;
 }

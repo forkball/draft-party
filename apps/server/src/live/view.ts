@@ -1,5 +1,5 @@
 import type { DraftArtists, DraftView, LotView } from "@draft/api";
-import { splitTiers, type DraftState, type Lot, type PlayerId } from "@draft/game";
+import { splitTiers, type DraftState, type GameEvent, type Lot, type PlayerId } from "@draft/game";
 
 /**
  * What `viewerId` may see of a draft. Every field is picked by hand rather than
@@ -54,4 +54,12 @@ export function toDraftArtists(state: DraftState): DraftArtists {
     for (const id of ids) artists[id] = { name: state.artists[id]!.name, tier: index + 1 };
   });
   return artists;
+}
+
+/**
+ * The events `viewerId` may see. `offerChanged` carries the opener's draft offer,
+ * so like the offer field it's only theirs. Every other event is public.
+ */
+export function eventsFor(events: readonly GameEvent[], viewerId: PlayerId): GameEvent[] {
+  return events.filter((event) => event.type !== "offerChanged" || event.playerId === viewerId);
 }

@@ -187,3 +187,28 @@ test("closing stops listening and disconnects", async () => {
   expect(socket.disconnect).toHaveBeenCalled();
   expect([...socket.handlers.values()].every((set) => set.size === 0)).toBe(true);
 });
+
+test("draft actions name the room, and resolve with the server's answer", async () => {
+  const { socket, live } = setup();
+  socket.emitWithAck.mockResolvedValueOnce({ ok: true });
+  expect(await live.actions.bid(5)).toEqual({ ok: true });
+  expect(socket.emitWithAck).toHaveBeenLastCalledWith("draft:bid", { code: "K7MPQ2", amount: 5 });
+
+  socket.emitWithAck.mockResolvedValueOnce({ ok: false, code: "too_low" });
+  expect(await live.actions.open(2)).toEqual({ ok: false, code: "too_low" });
+  expect(socket.emitWithAck).toHaveBeenLastCalledWith("draft:open", { code: "K7MPQ2", amount: 2 });
+
+  socket.emitWithAck.mockResolvedValueOnce({ ok: true });
+  await live.actions.setOffer(3);
+  expect(socket.emitWithAck).toHaveBeenLastCalledWith("draft:setOffer", {
+    code: "K7MPQ2",
+    amount: 3,
+  });
+});
+
+test("a draft action with no acknowledgement in time resolves with no_response", async () => {
+  const { socket, live } = setup();
+  // What Socket.IO does when `timeout()` runs out.
+  socket.emitWithAck.mockRejectedValueOnce(new Error("operation has timed out"));
+  expect(await live.actions.bid(5)).toEqual({ ok: false, code: "no_response" });
+});

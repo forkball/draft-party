@@ -23,3 +23,23 @@ VALUES (:room_id!, :version!, :state!);
 /* @name InsertRoomEvent */
 INSERT INTO room_events (room_id, version, type, payload)
 VALUES (:room_id!, :version!, :type!, :payload!);
+
+/* @name UpdateRoomState */
+-- Only matches while the saved version is the one the change was made from, so a
+-- stale writer updates nothing instead of overwriting a newer state.
+UPDATE room_state
+SET version = :version!, state = :state!, updated_at = now()
+WHERE room_id = :room_id! AND version = :expected_version!
+RETURNING version;
+
+/*
+  @name InsertLineupPicks
+  @param picks -> ((room_id!, player_id!, artist_id!, tier!, price!, lot_number!)...)
+*/
+INSERT INTO lineup_picks (room_id, player_id, artist_id, tier, price, lot_number)
+VALUES :picks;
+
+/* @name MarkRoomVoting */
+UPDATE rooms
+SET status = 'voting', draft_completed_at = :draft_completed_at!
+WHERE id = :id!;

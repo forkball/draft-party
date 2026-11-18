@@ -3,6 +3,8 @@ import { createGuestTokens, type GuestTokens } from "./auth/guest-token.ts";
 import type { Config } from "./config.ts";
 import { createPool, type Pool } from "./db/pool.ts";
 import type { LiveRooms } from "./live/registry.ts";
+import { realScheduler, type Scheduler } from "./live/room.ts";
+import { createDraftStore, type DraftStore } from "./live/store.ts";
 import { createOriginCheck } from "./origins.ts";
 import { RoomEvents } from "./rooms/events.ts";
 import { createRoomService, type RoomService } from "./rooms/service.ts";
@@ -16,6 +18,8 @@ export interface Services {
   config: Config;
   /** Epoch milliseconds. Tests pass a fake one. */
   clock: () => number;
+  /** Runs the draft countdowns. Tests pass a fake one, with the clock. */
+  scheduler: Scheduler;
   db: Pool;
   tokens: GuestTokens;
   /** Whether a browser on this origin may call the API: CORS, and the socket handshake. */
@@ -27,19 +31,26 @@ export interface Services {
   roomEvents: RoomEvents;
   /** The drafts running on this machine, by room code. */
   liveRooms: LiveRooms;
+  /** Where live drafts save each change. */
+  draftStore: DraftStore;
   /** Releases what the services hold. Call once whatever uses them has stopped. */
   close(): Promise<void>;
 }
 
 export interface ServiceOptions {
   clock?: () => number;
+  scheduler?: Scheduler;
   /** Tests pass a small catalog. */
   catalog?: CatalogSource;
 }
 
 export function createServices(
   config: Config,
-  { clock = Date.now, catalog = new YamlCatalogSource(config.catalogPath) }: ServiceOptions = {},
+  {
+    clock = Date.now,
+    scheduler = realScheduler,
+    catalog = new YamlCatalogSource(config.catalogPath),
+  }: ServiceOptions = {},
 ): Services {
   // The pool connects lazily, so the API starts even while the database is down.
   const db = createPool(config.databaseUrl);
@@ -47,6 +58,7 @@ export function createServices(
   return {
     config,
     clock,
+    scheduler,
     db,
     tokens: createGuestTokens(config.guestTokenSecret, clock),
     isAllowedOrigin: createOriginCheck(config),
@@ -54,6 +66,7 @@ export function createServices(
     rooms: createRoomService({ db, events: roomEvents, catalog, clock }),
     roomEvents,
     liveRooms: new Map(),
+    draftStore: createDraftStore(db),
     async close() {
       await db.end();
     },

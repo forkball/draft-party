@@ -309,15 +309,15 @@ Apps may import packages, and packages may import each other. Packages never imp
 
 **Inside `apps/server/src`**, the API is split by whether code knows about HTTP:
 
-| Path                                   | What it holds                                                                                                                   |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `services.ts`                          | `createServices(config)`: the pool, guest tokens, origin check, catalog, room service, room events and live rooms, created once |
-| `auth/`, `rooms/`, `db/`, `origins.ts` | The rules and the data, as plain functions. They never import Fastify, so the room server can use them too                      |
-| `live/`                                | Running drafts: the `LiveRoom` registry, and `toDraftView`, which decides what players see of a draft                           |
-| `socket/`                              | The room server (Socket.IO): auth, `room:join`, `room:start`, lobby updates and presence                                        |
-| `http/`                                | The Fastify app (`buildApp(services)`), auth preHandlers, rate limits, error replies and the routes (`http/routes/`)            |
-| `index.ts`                             | Creates the services, checks the catalog, builds the app, listens, and on shutdown closes the app before the services           |
-| `test/`                                | Test helpers: `database.ts` (a database per test file), `services.ts`, `http.ts` (`buildTestApp`), `socket.ts` and `catalog.ts` |
+| Path                                   | What it holds                                                                                                                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `services.ts`                          | `createServices(config)`: the pool, guest tokens, origin check, catalog, room service, room events, live rooms, the draft store and the clock and scheduler, created once |
+| `auth/`, `rooms/`, `db/`, `origins.ts` | The rules and the data, as plain functions. They never import Fastify, so the room server can use them too                                                                |
+| `live/`                                | Running drafts: `LiveRoom` (`room.ts`), the registry, the draft store (`store.ts`), and `toDraftView`, which decides what players see of a draft                          |
+| `socket/`                              | The room server (Socket.IO): auth, `room:join`, `room:start`, the draft actions, lobby updates, presence and draft updates                                                |
+| `http/`                                | The Fastify app (`buildApp(services)`), auth preHandlers, rate limits, error replies and the routes (`http/routes/`)                                                      |
+| `index.ts`                             | Creates the services, checks the catalog, builds the app, listens, and on shutdown closes the app before the services                                                     |
+| `test/`                                | Test helpers: `database.ts` (a database per test file), `services.ts`, `http.ts` (`buildTestApp`), `socket.ts`, `catalog.ts` and `time.ts` (a fake clock and scheduler)   |
 
 A lint rule keeps `fastify` imports inside `http/` (and test helpers). Route plugins get the services and the HTTP pieces as their options (`RouteDeps`). `buildApp` also attaches the room server to Fastify's HTTP server, so both share one port.
 
@@ -418,20 +418,24 @@ Everything live goes over [Socket.IO](https://socket.io), on the API's own port:
 
 **Client → server:** every event takes a payload and an acknowledgement. The server validates the payload and always answers, with `{ ok: true, … }` or `{ ok: false, code }`.
 
-| Event                 | Who        | Acknowledgement                                                                                 |
-| --------------------- | ---------- | ----------------------------------------------------------------------------------------------- |
-| `room:join { code }`  | Players    | `{ room, draft, connectedPlayerIds }`. `draft` is a `DraftSnapshot` while drafting, else `null` |
-| `room:start { code }` | Room owner | `{}`. Everyone in the room then gets `draft:started`                                            |
+| Event                             | Who        | Acknowledgement                                                                                 |
+| --------------------------------- | ---------- | ----------------------------------------------------------------------------------------------- |
+| `room:join { code }`              | Players    | `{ room, draft, connectedPlayerIds }`. `draft` is a `DraftSnapshot` while drafting, else `null` |
+| `room:start { code }`             | Room owner | `{}`. Everyone in the room then gets `draft:started`                                            |
+| `draft:setOffer { code, amount }` | The opener | `{}`. The offer field, sent as they type                                                        |
+| `draft:open { code, amount }`     | The opener | `{}`. Opens the lot at `amount`                                                                 |
+| `draft:bid { code, amount }`      | Players    | `{}`. A bid on the current lot                                                                  |
 
 `room:join` subscribes the socket to the room's events. Clients call it again after reconnecting.
 
 **Server → client,** to every socket that joined the room:
 
-| Event                                   | When                                                                  |
-| --------------------------------------- | --------------------------------------------------------------------- |
-| `room:updated { room }`                 | A join, leave or settings change (the service's `roomChanged`)        |
-| `presence { code, connectedPlayerIds }` | A player's first socket joins the room, or their last one disconnects |
-| `draft:started { room, draft }`         | The draft started. `draft` is each player's own `DraftSnapshot`       |
+| Event                                               | When                                                                         |
+| --------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `room:updated { room }`                             | A join, leave or settings change (the service's `roomChanged`)               |
+| `presence { code, connectedPlayerIds }`             | A player's first socket joins the room, or their last one disconnects        |
+| `draft:started { room, draft }`                     | The draft started. `draft` is each player's own `DraftSnapshot`              |
+| `draft:update { version, view, events, serverNow }` | After every saved change to the draft: an action, or a countdown running out |
 
 A player who leaves the lobby gets the `room:updated` that shows them gone, then nothing more from that room. Presence counts sockets per player, so a second tab doesn't announce them again. A disconnect only changes presence: the draft carries on.
 
@@ -444,11 +448,30 @@ A player who leaves the lobby gets the `room:updated` that shows them gone, then
 | `room_locked`        | `room:start` once the draft has started                       |
 | `not_enough_players` | `room:start` with fewer than 2 players                        |
 | `pool_too_small`     | A tier of the catalog has too few artists for the players     |
+| `draft_not_running`  | A draft action for a room that's in the lobby, or voting      |
 | `internal_error`     | Something unexpected failed, like the database                |
+
+A draft action can also fail with any of the rules' reasons (`too_low`, `lot_closed`, … from `@draft/game`), or with `server_error` when saving it failed: nothing changed, and nobody was told it happened. The player is always the socket's guest: clients never send a player ID.
 
 **Starting the draft** (`startDraft` in the room service) runs in one transaction, with the room's row locked, so two starts at once start it once: check the owner, the status and the player count, load the catalog, call `startDraft` from `@draft/game` with a random 32-bit seed, then save the pool with its tiers (`room_artists`), each player's `draft_position` (1 is first in the draft order), `status = drafting` and `started_at`, the state as `room_state` version 1, and a `draftStarted` event holding the seed and options, so the draft can be replayed. After the commit, the room server adds a `LiveRoom` to `services.liveRooms` and sends `draft:started`.
 
 **What players see:** never the `DraftState` itself. `toDraftView(code, state, viewerId)` (`src/live/view.ts`) builds a `DraftView`: the same field names, minus `rngState` and `pool`, which would let a client work out which artists come next, and minus `artists`, which never changes during a draft and is most of its size. It adds `artistsLeftByTier`, the number of artists left in each tier. The opener's in-progress offer (`lot.offerField`) is only in the opener's own view. A `DraftSnapshot` wraps a view with the state's `version`, the server's clock (`serverNow`, to correct countdowns) and `artists`, every artist's name and tier, which is only sent on join and at the start.
+
+**Running the draft** (`LiveRoom`, `src/live/room.ts`): each room takes players' actions and its own countdown ticks **one at a time**, through one promise chain, so the first bid at an amount is the one that counts and an equal bid after it is `too_low`. Each step:
+
+1. reads the clock (`now`) and calls `apply(state, action, now)`. A rejection is acknowledged with its reason, and nothing is saved.
+2. **saves** in one transaction (`src/live/store.ts`): `room_state` moves to the next version, but only from the version it was made from; a `room_events` row holds the action, `now` and the events, so the draft can be replayed from the log; a `lineup_picks` row for each lot won; and when the draft completes, `status = voting` and `draft_completed_at`.
+3. swaps in the new state, sends `draft:update` to each socket in the room, re-arms the timer, and acknowledges.
+
+If the save fails, the room keeps its old state, sends nothing, acknowledges `server_error` and logs the room code and version. A failed tick is retried a second later.
+
+Each room has **one timer**, aimed at `nextDeadline(state)`: the end of the opening or bidding countdown, or of the break between lots. When it fires, it queues a `tick` behind any actions already queued. Every change re-arms it, so nobody has to act for the draft to move on: an opener who never acts opens at their offer field ($0 if they never touched it), and the high bidder wins when the bid countdown runs out. The clock and the scheduler are services, so tests run the countdowns on fake time (`src/test/time.ts`).
+
+**Updates are per player:** every `draft:update` carries the whole view (with at most 4 players it's small, and clients can't drift), the events that drive feedback like "Outbid!", and `serverNow`. The opener's view and events include their offer field, and nobody else's do, so each socket gets its own.
+
+**The end of the draft:** once the change that completes it is saved and sent, the room leaves `services.liveRooms` and the room server sends `room:updated` with `status: voting`. Later actions get `draft_not_running`.
+
+**Shutdown:** on `SIGTERM`, the room server stops the live rooms taking new actions (they get `server_error`), waits up to 10 seconds for what they've queued to be saved and sent, then disconnects the sockets.
 
 Live rooms are in memory, which is why the API runs on one machine. They're lost on restart for now: `room:join` then returns `draft: null` for a room that's drafting.
 
@@ -492,7 +515,7 @@ The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the dra
 - **Calling the API:** `#lib/api.ts` has a typed function for each endpoint, like `rooms().get(code)`, which returns a `RoomView`. It's built on `#lib/api-client.ts`, which sends requests, adds the guest token, and throws an `ApiError` whose `code` is an `ErrorCode` from `@draft/api`. Per-user data, such as your rooms, loads in the browser, because the server side has no guest token.
 - **Error messages:** `#lib/errors.ts` turns any API error into a sentence for players. It maps every `ErrorCode`, so a new code fails the typecheck until it has a message. The room server's codes (`SocketErrorCode`, and `unauthorized` on connect) get theirs from `socketErrorMessage` in `#lib/draft/messages.ts`, and `errorMessage` uses it for a `RoomSocketError`. A test checks that every code of both kinds has its own sentence.
 - **The display name** the player last used is remembered in `localStorage`.
-- **Live connection:** a player's room page connects to the room server with Socket.IO (`#lib/draft/connect.ts`) and keeps the room, the draft, presence and the clock offset in a `LiveRoom` (`#lib/draft/live-room.svelte.ts`). It calls `room:join` on every connect, so a reconnect picks up the current snapshot, and it skips stale versions: a snapshot older than the draft it has, or an update that isn't newer, so a late message can't roll the draft back. The draft's own events (`draft:setOffer`, `draft:open`, `draft:bid` and `draft:update`) are typed in `#lib/draft/live-draft-events.ts` until the live draft loop (#13) adds them to `@draft/api`. Until the connection is up, the page asks for the room over HTTP every 3 seconds while the tab is visible.
+- **Live connection:** a player's room page connects to the room server with Socket.IO (`#lib/draft/connect.ts`) and keeps the room, the draft, presence and the clock offset in a `LiveRoom` (`#lib/draft/live-room.svelte.ts`). It calls `room:join` on every connect, so a reconnect picks up the current snapshot, and it skips stale versions: a snapshot older than the draft it has, or an update that isn't newer, so a late message can't roll the draft back. `#lib/draft/live-draft-events.ts` sends the draft actions and waits up to 10 seconds for each acknowledgement. Until the connection is up, the page asks for the room over HTTP every 3 seconds while the tab is visible.
 - **Mobile first:** pages work from 320px wide, in light and dark mode (dark follows the system setting).
 
 #### Draft screen
