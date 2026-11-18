@@ -18,6 +18,8 @@ export interface IFindRoomByCodeResult {
   settings: Json;
   started_at: Date | null;
   status: string;
+  voting_closed_at: Date | null;
+  voting_closes_at: Date | null;
 }
 
 /** 'FindRoomByCode' query type */
@@ -26,12 +28,13 @@ export interface IFindRoomByCodeQuery {
   result: IFindRoomByCodeResult;
 }
 
-const findRoomByCodeIR: any = {"usedParamSet":{"code":true},"params":[{"name":"code","required":true,"transform":{"type":"scalar"},"locs":[{"a":119,"b":124}]}],"statement":"SELECT id, code, owner_player_id, status, settings, created_at, started_at, draft_completed_at\nFROM rooms\nWHERE code = :code!"};
+const findRoomByCodeIR: any = {"usedParamSet":{"code":true},"params":[{"name":"code","required":true,"transform":{"type":"scalar"},"locs":[{"a":157,"b":162}]}],"statement":"SELECT id, code, owner_player_id, status, settings, created_at, started_at, draft_completed_at,\n  voting_closes_at, voting_closed_at\nFROM rooms\nWHERE code = :code!"};
 
 /**
  * Query generated from SQL:
  * ```
- * SELECT id, code, owner_player_id, status, settings, created_at, started_at, draft_completed_at
+ * SELECT id, code, owner_player_id, status, settings, created_at, started_at, draft_completed_at,
+ *   voting_closes_at, voting_closed_at
  * FROM rooms
  * WHERE code = :code!
  * ```
@@ -48,10 +51,13 @@ export interface ILockRoomByCodeParams {
 export interface ILockRoomByCodeResult {
   code: string;
   created_at: Date;
+  draft_completed_at: Date | null;
   id: string;
   owner_player_id: string;
   settings: Json;
   status: string;
+  voting_closed_at: Date | null;
+  voting_closes_at: Date | null;
 }
 
 /** 'LockRoomByCode' query type */
@@ -60,13 +66,14 @@ export interface ILockRoomByCodeQuery {
   result: ILockRoomByCodeResult;
 }
 
-const lockRoomByCodeIR: any = {"usedParamSet":{"code":true},"params":[{"name":"code","required":true,"transform":{"type":"scalar"},"locs":[{"a":196,"b":201}]}],"statement":"-- Locks the room's row until the transaction ends, so joins and leaves for the same room run one at a time.\nSELECT id, code, owner_player_id, status, settings, created_at\nFROM rooms\nWHERE code = :code!\nFOR UPDATE"};
+const lockRoomByCodeIR: any = {"usedParamSet":{"code":true},"params":[{"name":"code","required":true,"transform":{"type":"scalar"},"locs":[{"a":254,"b":259}]}],"statement":"-- Locks the room's row until the transaction ends, so joins and leaves for the same room run one at a time.\nSELECT id, code, owner_player_id, status, settings, created_at, draft_completed_at,\n  voting_closes_at, voting_closed_at\nFROM rooms\nWHERE code = :code!\nFOR UPDATE"};
 
 /**
  * Query generated from SQL:
  * ```
  * -- Locks the room's row until the transaction ends, so joins and leaves for the same room run one at a time.
- * SELECT id, code, owner_player_id, status, settings, created_at
+ * SELECT id, code, owner_player_id, status, settings, created_at, draft_completed_at,
+ *   voting_closes_at, voting_closed_at
  * FROM rooms
  * WHERE code = :code!
  * FOR UPDATE
@@ -211,6 +218,7 @@ export interface IListRoomsForPlayerResult {
   player_count: number;
   settings: Json;
   status: string;
+  voting_closes_at: Date | null;
 }
 
 /** 'ListRoomsForPlayer' query type */
@@ -219,13 +227,13 @@ export interface IListRoomsForPlayerQuery {
   result: IListRoomsForPlayerResult;
 }
 
-const listRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true,"limit":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":271,"b":281}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":322,"b":328}]}],"statement":"-- The rooms a player is in, most recently joined first.\nSELECT r.code, r.status, r.owner_player_id, r.settings,\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS \"player_count!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nWHERE me.player_id = :player_id!\nORDER BY me.joined_at DESC, r.id\nLIMIT :limit!"};
+const listRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true,"limit":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":291,"b":301}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":342,"b":348}]}],"statement":"-- The rooms a player is in, most recently joined first.\nSELECT r.code, r.status, r.owner_player_id, r.settings, r.voting_closes_at,\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS \"player_count!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nWHERE me.player_id = :player_id!\nORDER BY me.joined_at DESC, r.id\nLIMIT :limit!"};
 
 /**
  * Query generated from SQL:
  * ```
  * -- The rooms a player is in, most recently joined first.
- * SELECT r.code, r.status, r.owner_player_id, r.settings,
+ * SELECT r.code, r.status, r.owner_player_id, r.settings, r.voting_closes_at,
  *   (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS "player_count!"
  * FROM room_players me
  * JOIN rooms r ON r.id = me.room_id

@@ -1,11 +1,13 @@
 /* @name FindRoomByCode */
-SELECT id, code, owner_player_id, status, settings, created_at, started_at, draft_completed_at
+SELECT id, code, owner_player_id, status, settings, created_at, started_at, draft_completed_at,
+  voting_closes_at, voting_closed_at
 FROM rooms
 WHERE code = :code!;
 
 /* @name LockRoomByCode */
 -- Locks the room's row until the transaction ends, so joins and leaves for the same room run one at a time.
-SELECT id, code, owner_player_id, status, settings, created_at
+SELECT id, code, owner_player_id, status, settings, created_at, draft_completed_at,
+  voting_closes_at, voting_closed_at
 FROM rooms
 WHERE code = :code!
 FOR UPDATE;
@@ -33,7 +35,7 @@ WHERE id = :id!;
 
 /* @name ListRoomsForPlayer */
 -- The rooms a player is in, most recently joined first.
-SELECT r.code, r.status, r.owner_player_id, r.settings,
+SELECT r.code, r.status, r.owner_player_id, r.settings, r.voting_closes_at,
   (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS "player_count!"
 FROM room_players me
 JOIN rooms r ON r.id = me.room_id

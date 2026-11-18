@@ -1,0 +1,80 @@
+import { MAX_PLAYERS, type BallotFormat, type Pick, type VoterKind } from "@draft/game";
+import { z } from "zod";
+import { RoomSettingsSchema } from "./rooms.ts";
+
+export type { BallotFormat, Pick, Standing, Tiebreak, VoterKind } from "@draft/game";
+
+// --- Requests ---
+
+/** `POST /api/rooms/:code/ballot`: player IDs, best lineup first. Head-to-head has one. */
+export const SubmitBallotRequestSchema = z.strictObject({
+  ranking: z.array(z.uuid()).min(1).max(MAX_PLAYERS),
+});
+export type SubmitBallotRequest = z.input<typeof SubmitBallotRequestSchema>;
+
+/** `PATCH /api/rooms/:code/voting`: the owner changes who votes, or for how long. */
+export const UpdateVotingRequestSchema = z.strictObject({
+  audience: RoomSettingsSchema.shape.votingAudience.optional(),
+  /** Counted from when the draft finished, not from now. */
+  windowHours: RoomSettingsSchema.shape.votingWindowHours.optional(),
+});
+export type UpdateVotingRequest = z.input<typeof UpdateVotingRequestSchema>;
+
+// --- Responses ---
+
+/** A room's vote: its format, who can vote, and when it ends. */
+export interface VotingView {
+  format: BallotFormat;
+  audience: z.infer<typeof RoomSettingsSchema.shape.votingAudience>;
+  windowHours: number;
+  /** ISO 8601. When the window runs out, or ran out. */
+  closesAt: string;
+  /** The window ran out, or the owner closed voting early. Ballots are no longer taken. */
+  closed: boolean;
+}
+
+/** A lineup on the ballot. */
+export interface BallotLineup {
+  playerId: string;
+  displayName: string;
+}
+
+/** A ballot as submitted. Ballots are final. */
+export interface Ballot {
+  /** Player IDs, best lineup first. */
+  ranking: string[];
+  /** ISO 8601. */
+  createdAt: string;
+}
+
+/** `GET /api/rooms/:code/ballot`. */
+export interface BallotResponse {
+  voting: VotingView;
+  /** Every lineup, in draft order. */
+  lineups: BallotLineup[];
+  you: {
+    /**
+     * How you'd vote: as a player, or with the crowd. `null` when you can't, because
+     * only the players vote. Without a token, it's what a new guest would get.
+     */
+    voterKind: VoterKind | null;
+    /** The player IDs your ballot ranks: every lineup but your own. Empty when you can't vote. */
+    candidates: string[];
+    /** Your ballot, once you've voted. */
+    ballot: Ballot | null;
+  };
+}
+
+/** `GET /api/rooms/:code/votes`. */
+export interface VotesResponse {
+  /** Voting has closed, so the tallies won't change. */
+  final: boolean;
+  /** How many ballots are in. */
+  ballots: { players: number; crowd: number };
+  /**
+   * While voting is open, only for players who've voted. Once it closes, for
+   * everyone. `crowd` is `null` when only the players vote and none from the
+   * crowd ever did.
+   */
+  tallies: { players: Pick; crowd: Pick | null } | null;
+}

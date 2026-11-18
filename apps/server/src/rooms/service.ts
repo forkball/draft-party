@@ -35,6 +35,7 @@ import {
   updateRoomSettings,
 } from "../db/queries/rooms.queries.ts";
 import { isUniqueViolation, withTransaction } from "../db/transaction.ts";
+import { roomStatus } from "../voting/window.ts";
 import { generateRoomCode } from "./codes.ts";
 import type { RoomError, StartDraftError } from "./errors.ts";
 import type { RoomEvents } from "./events.ts";
@@ -61,13 +62,15 @@ interface RoomRow {
   status: string;
   settings: unknown;
   created_at: Date;
+  voting_closes_at?: Date | null;
+  voting_closed_at?: Date | null;
 }
 
 /**
  * Settings as stored, with defaults for any that are missing, so rooms created
  * before a setting existed still read correctly.
  */
-function readSettings(stored: unknown): RoomSettings {
+export function readSettings(stored: unknown): RoomSettings {
   const values = typeof stored === "object" && stored !== null ? stored : {};
   return RoomSettingsSchema.parse({ ...DEFAULT_ROOM_SETTINGS, ...values });
 }
@@ -109,7 +112,7 @@ export function createRoomService({
     const settings = readSettings(room.settings);
     return {
       code: room.code,
-      status: room.status as RoomStatus,
+      status: roomStatus(room, clock()),
       settings,
       players,
       maxPlayers: settings.maxPlayers,
@@ -184,9 +187,10 @@ export function createRoomService({
         { player_id: playerId, limit: ROOM_LIST_LIMIT },
         db,
       );
+      const now = clock();
       return rows.map((row) => ({
         code: row.code,
-        status: row.status as RoomStatus,
+        status: roomStatus(row, now),
         players: row.player_count,
         maxPlayers: readSettings(row.settings).maxPlayers,
         isOwner: row.owner_player_id === playerId,

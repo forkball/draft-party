@@ -193,7 +193,9 @@ On a ranked ballot, players rank **every lineup except their own**.
 
 ### When voting ends
 
-Voting stays open for the **voting window** (default 24 hours). The room owner can also **close it early** at any time. The room owner sets the window before the draft and can change it when the draft ends.
+Voting stays open for the **voting window** (default 24 hours), counted from the end of the draft. The room owner can also **close it early** at any time. The room owner sets the window before the draft and can change it while voting is open.
+
+**Ballots are final.** Once you submit a ballot, you can't change or withdraw it.
 
 ### Results
 
@@ -203,6 +205,8 @@ When voting is open to people outside the group, there are **two separate result
 - **Crowd pick:** counts only the votes of everyone else.
 
 That way, a player who brings in lots of friends can't drown out the group. When only the players vote, there's just the players' pick.
+
+**Live standings:** while voting is open, players who have voted can see the standings so far, in both picks. Everyone else, including players who haven't voted yet, only sees how many ballots are in. Once voting closes, everyone sees the results.
 
 **Ties:** if two lineups finish with the same number of votes or points, the lineup that **spent less** in the draft wins. If they spent exactly the same, they share the win. For example, if a 2-player head-to-head ends 3 votes to 3, the lineup that spent less wins.
 
@@ -310,15 +314,15 @@ Apps may import packages, and packages may import each other. Packages never imp
 
 **Inside `apps/server/src`**, the API is split by whether code knows about HTTP:
 
-| Path                                   | What it holds                                                                                                                                                             |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `services.ts`                          | `createServices(config)`: the pool, guest tokens, origin check, catalog, room service, room events, live rooms, the draft store and the clock and scheduler, created once |
-| `auth/`, `rooms/`, `db/`, `origins.ts` | The rules and the data, as plain functions. They never import Fastify, so the room server can use them too                                                                |
-| `live/`                                | Running drafts: `LiveRoom` (`room.ts`), the registry, the draft store (`store.ts`), and `toDraftView`, which decides what players see of a draft                          |
-| `socket/`                              | The room server (Socket.IO): auth, `room:join`, `room:start`, the draft actions, lobby updates, presence and draft updates                                                |
-| `http/`                                | The Fastify app (`buildApp(services)`), auth preHandlers, rate limits, error replies and the routes (`http/routes/`)                                                      |
-| `index.ts`                             | Creates the services, checks the catalog, builds the app, listens, and on shutdown closes the app before the services                                                     |
-| `test/`                                | Test helpers: `database.ts` (a database per test file), `services.ts`, `http.ts` (`buildTestApp`), `socket.ts`, `catalog.ts` and `time.ts` (a fake clock and scheduler)   |
+| Path                                              | What it holds                                                                                                                                                                                                                                                |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `services.ts`                                     | `createServices(config)`: the pool, guest tokens, origin check, catalog, room and voting services, room events, live rooms, the draft store and the clock and scheduler, created once                                                                        |
+| `auth/`, `rooms/`, `voting/`, `db/`, `origins.ts` | The rules and the data, as plain functions. They never import Fastify, so the room server can use them too                                                                                                                                                   |
+| `live/`                                           | Running drafts: `LiveRoom` (`room.ts`), the registry, the draft store (`store.ts`), and `toDraftView`, which decides what players see of a draft                                                                                                             |
+| `socket/`                                         | The room server (Socket.IO): auth, `room:join`, `room:start`, the draft actions, lobby updates, presence and draft updates                                                                                                                                   |
+| `http/`                                           | The Fastify app (`buildApp(services)`), auth preHandlers, rate limits, error replies and the routes (`http/routes/`)                                                                                                                                         |
+| `index.ts`                                        | Creates the services, checks the catalog, builds the app, listens, and on shutdown closes the app before the services                                                                                                                                        |
+| `test/`                                           | Test helpers: `database.ts` (a database per test file), `services.ts`, `http.ts` (`buildTestApp`), `socket.ts`, `catalog.ts`, `time.ts` (a fake clock and scheduler) and `voting.ts` (`finishDraft`, which moves a room to voting without playing the draft) |
 
 A lint rule keeps `fastify` imports inside `http/` (and test helpers). Route plugins get the services and the HTTP pieces as their options (`RouteDeps`). `buildApp` also attaches the room server to Fastify's HTTP server, so both share one port.
 
@@ -367,7 +371,7 @@ To add a query: write it in a `.sql` file, run `pnpm db:migrate` if the schema c
 
 **Tests** that need the database create their own: a test run migrates one template database, and each test file gets a fresh copy of it (`useTestDatabase()` in `apps/server/src/test/database.ts`), which is dropped afterwards. They use the server `DATABASE_URL` points at, and never touch the database it names. Without `DATABASE_URL`, they're skipped with a message. CI always runs them.
 
-Test each rule where it lives. The lobby rules (who can join, leave or change settings, and when) are tested against the room service (`src/rooms/service.test.ts`), so the room server can rely on them too. Route tests (`src/http/routes/`) cover what HTTP adds: parsing and validation, auth, rate limits, the status and message each error maps to, and the response shapes.
+Test each rule where it lives. The lobby rules (who can join, leave or change settings, and when) are tested against the room service (`src/rooms/service.test.ts`), so the room server can rely on them too. The voting rules are tested against the voting service (`src/voting/service.test.ts`). Route tests (`src/http/routes/`) cover what HTTP adds: parsing and validation, auth, rate limits, the status and message each error maps to, and the response shapes.
 
 #### Supabase's Data API
 
@@ -413,6 +417,34 @@ Everything before the draft starts is plain HTTP. The request schemas, response 
 | `rate_limited`       | 429    | Too many requests: creating rooms, guest tokens, or lobby lists   |
 
 Codes are case-insensitive in URLs. Joins and leaves lock the room's row, so two people can't both take the last seat. In `apps/server`, routes (`src/http/routes/`) validate requests and call the room service (`src/rooms/service.ts`), which applies the lobby rules and runs the queries. Its errors and their messages are in `src/rooms/errors.ts`. After each join, leave or settings change, the service emits `roomChanged` on `services.roomEvents`, and the room server pushes the new room to its sockets.
+
+### Voting API
+
+Once a draft finishes, the room moves to `voting`, and voting is plain HTTP too. The schemas and types are in `@draft/api` (`src/voting.ts`). The ballot checks and the tally are in `@draft/game` (see [Game rules](#game-rules)). The voting service (`apps/server/src/voting/service.ts`) decides who may vote and who sees what, and stores the ballots.
+
+| Endpoint                             | Token    | What it does                                                                                                               |
+| ------------------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/rooms/:code/ballot`        | Optional | The format, the window, the lineups, and for you: how you'd vote (`player`, `crowd` or `null`), what you rank, your ballot |
+| `POST /api/rooms/:code/ballot`       | Required | Casts your ballot (`{ ranking }`: player IDs, best first; one for head-to-head). Final                                     |
+| `GET /api/rooms/:code/votes`         | Optional | The ballot counts, and the tallies for those who may see them, with `final`                                                |
+| `PATCH /api/rooms/:code/voting`      | Required | Changes `{ audience?, windowHours? }`. Owner only, while voting is open                                                    |
+| `POST /api/rooms/:code/voting/close` | Required | Ends voting now. Owner only, while voting is open                                                                          |
+
+`GET /votes` returns `tallies` (the players' pick, and the crowd pick unless only the players vote) to players who have voted while voting is open, and to everyone once it closes. Everyone else gets `tallies: null` and the counts. Each pick has the `standings` (score and spend per lineup, best first), the `winners` and the `tiebreak` (`none`, `spend` or `shared`).
+
+**Closed** means the owner closed voting early, or the window ran out. The API works this out whenever it checks, so nothing runs when the window ends: a room whose window has run out reads as `closed` everywhere, even though its row still says `voting`. The window is stored as `rooms.voting_closes_at`, set when the draft completes and moved when the owner changes the window, which always counts from the end of the draft. A shorter window that has already run out ends voting at once.
+
+Ballots are stored in `ballots`, whose primary key is `(room_id, voter_player_id)`, so each voter has one ballot even if two submissions race. Submitting also locks the room's row, so a ballot and the owner closing voting can't interleave. Ballot submissions are limited to 20 a minute per IP and 5 per guest.
+
+| Error                | Status | When                                                        |
+| -------------------- | ------ | ----------------------------------------------------------- |
+| `own_lineup`         | 400    | A player's ballot includes their own lineup                 |
+| `incomplete_ranking` | 400    | A ranking with lineups missing, repeated or not in the room |
+| `not_eligible`       | 403    | An outsider voting when only the players vote               |
+| `not_owner`          | 403    | Someone other than the owner changed or closed voting       |
+| `voting_not_open`    | 409    | The room is still in the lobby or drafting                  |
+| `already_voted`      | 409    | A second ballot from the same voter                         |
+| `voting_closed`      | 409    | Voting, or changing it, after it closed                     |
 
 ### Room server
 
@@ -504,6 +536,8 @@ Players send offers and bids. Only the server sends `tick`: it sets a timer for 
 Every call checks the time first, so a bid after the deadline is rejected with `lot_closed` even if the timer hasn't fired yet. A rejection returns no state, so the lot is still awarded by the server's `tick`. A countdown ends at its deadline, not at `now`, and the break is counted from the moment the lot was won, so a late timer gives the same result.
 
 The events (`lotStarted`, `offerChanged`, `opened`, `bidAccepted`, `lotWon`, `draftCompleted`) are what the server broadcasts. `canBid(state, playerId, amount, now)` returns `"ok"` or the reason `apply` would reject the bid, for the web app's bid button. `lineupFor(state, playerId)` returns a lineup as it's billed, by tier and then by price paid, and `isComplete(state)` says whether the draft is over. The reasons for both `apply` and `startDraft` are in `src/reasons.ts`.
+
+**Voting** is in `src/voting.ts`. `ballotFormat(lineupCount)` is `head_to_head` for 2 lineups and `ranked` for more. `checkBallot(lineupIds, voterId, ranking)` returns `"ok"`, `own_lineup` or `incomplete_ranking`: players (`voterId`) rank everyone but themselves, and the crowd (`null`) ranks everyone; a head-to-head ballot has one entry. `tallyVotes(lineups, ballots)` counts the ballots into the players' pick and the crowd pick, from each lineup's spend and each ballot's `voterKind` and `ranking`.
 
 The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the draft on it: picking each lot's tier and artist, rotating the opener, the break between lots, and completion.
 

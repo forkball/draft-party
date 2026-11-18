@@ -222,6 +222,7 @@ export const insertLineupPicks = new PreparedQuery<IInsertLineupPicksParams,IIns
 
 /** 'MarkRoomVoting' parameters type */
 export interface IMarkRoomVotingParams {
+  default_window_hours: number;
   draft_completed_at: DateOrString;
   id: string;
 }
@@ -235,13 +236,18 @@ export interface IMarkRoomVotingQuery {
   result: IMarkRoomVotingResult;
 }
 
-const markRoomVotingIR: any = {"usedParamSet":{"draft_completed_at":true,"id":true},"params":[{"name":"draft_completed_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":57,"b":76}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":89,"b":92}]}],"statement":"UPDATE rooms\nSET status = 'voting', draft_completed_at = :draft_completed_at!\nWHERE id = :id!"};
+const markRoomVotingIR: any = {"usedParamSet":{"draft_completed_at":true,"default_window_hours":true,"id":true},"params":[{"name":"draft_completed_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":194,"b":213},{"a":242,"b":261}]},{"name":"default_window_hours","required":true,"transform":{"type":"scalar"},"locs":[{"a":363,"b":384}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":407,"b":410}]}],"statement":"-- Voting opens for the window in the room's settings. Rooms saved before it was a\n-- setting don't store it, so they get the default.\nUPDATE rooms\nSET status = 'voting',\n  draft_completed_at = :draft_completed_at!,\n  voting_closes_at = CAST(:draft_completed_at! AS timestamptz)\n    + make_interval(hours => coalesce((settings ->> 'votingWindowHours')::int, CAST(:default_window_hours! AS int)))\nWHERE id = :id!"};
 
 /**
  * Query generated from SQL:
  * ```
+ * -- Voting opens for the window in the room's settings. Rooms saved before it was a
+ * -- setting don't store it, so they get the default.
  * UPDATE rooms
- * SET status = 'voting', draft_completed_at = :draft_completed_at!
+ * SET status = 'voting',
+ *   draft_completed_at = :draft_completed_at!,
+ *   voting_closes_at = CAST(:draft_completed_at! AS timestamptz)
+ *     + make_interval(hours => coalesce((settings ->> 'votingWindowHours')::int, CAST(:default_window_hours! AS int)))
  * WHERE id = :id!
  * ```
  */
