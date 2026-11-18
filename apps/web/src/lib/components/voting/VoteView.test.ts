@@ -280,10 +280,10 @@ test("the owner closes voting early, after confirming, and then sees the results
   show(api);
 
   expect(await screen.findByRole("region", { name: "Owner controls" })).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "Close voting early" }));
-  const dialog = await screen.findByRole("dialog", { name: "Close voting now?" });
+  await user.click(screen.getByRole("button", { name: "End voting" }));
+  const dialog = await screen.findByRole("dialog", { name: "End voting now?" });
   expect(api.close).not.toHaveBeenCalled();
-  await user.click(within(dialog).getByRole("button", { name: "Close voting" }));
+  await user.click(within(dialog).getByRole("button", { name: "End voting now" }));
 
   expect(api.close).toHaveBeenCalledOnce();
   expect(await screen.findByRole("heading", { name: "Results" })).toBeTruthy();
@@ -299,7 +299,7 @@ test("the owner changes the voting window, and an API error is shown clearly", a
   const api = fakeApi({ room: async () => owner, update });
   show(api);
 
-  await user.click(await screen.findByRole("button", { name: "Voting settings" }));
+  await user.click(await screen.findByRole("button", { name: "Settings" }));
   const dialog = await screen.findByRole("dialog", { name: "Voting settings" });
   const save = within(dialog).getByRole("button", { name: "Save voting settings" });
   expect(save.hasAttribute("disabled")).toBe(true);

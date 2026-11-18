@@ -183,8 +183,8 @@ test("three players and an outsider vote, the owner closes voting, and both pick
 
   // Ana, the owner, closes voting early.
   await anaPage.reload();
-  await anaPage.getByRole("button", { name: "Close voting early" }).click();
-  await anaPage.getByRole("button", { name: "Close voting", exact: true }).click();
+  await anaPage.getByRole("button", { name: "End voting", exact: true }).click();
+  await anaPage.getByRole("button", { name: "End voting now" }).click();
   await expect(anaPage.getByRole("heading", { name: "Results" })).toBeVisible();
 
   // Everyone sees the same result. Players: Cal 4, Ana 3, Ben 2. Crowd: Ben 3, Ana 2, Cal 1.
