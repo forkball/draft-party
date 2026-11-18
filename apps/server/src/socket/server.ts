@@ -1,14 +1,20 @@
 import {
+  DraftActionPayloadSchema,
   RoomJoinPayloadSchema,
   RoomStartPayloadSchema,
   type ClientToServerEvents,
+  type DraftUpdatePayload,
   type ServerToClientEvents,
   type SocketErrorCode,
 } from "@draft/api";
+import type { DraftState, GameEvent, PlayerAction } from "@draft/game";
 import type { Server as HttpServer } from "node:http";
+import { setTimeout as delay } from "node:timers/promises";
 import { Server, type Socket } from "socket.io";
 import type { z } from "zod";
-import { LiveRoom } from "../live/registry.ts";
+import { drainLiveRooms } from "../live/registry.ts";
+import { LiveRoom } from "../live/room.ts";
+import { eventsFor } from "../live/view.ts";
 import { FIRST_DRAFT_VERSION } from "../rooms/service.ts";
 import type { Services } from "../services.ts";
 import { Presence } from "./presence.ts";
@@ -29,9 +35,22 @@ export interface Logger {
 
 export interface RoomServer {
   io: RoomIo;
-  /** Disconnects every socket and stops listening for room changes. The HTTP server stays up. */
+  /**
+   * Stops the live rooms taking actions and waits for what they queued to be
+   * saved, then disconnects every socket and stops listening for room changes.
+   * The HTTP server stays up.
+   */
   close(): Promise<void>;
 }
+
+/**
+ * How long shutdown waits for live rooms to save what they've queued. Stays well
+ * under the process's own shutdown limit, which also covers closing the HTTP server.
+ */
+export const DRAIN_TIMEOUT_MS = 10_000;
+
+/** How long shutdown lets connections send what they've buffered before closing them. */
+const FLUSH_TIMEOUT_MS = 1_000;
 
 /** The Socket.IO room that a room's updates are sent to. */
 export const channel = (code: string) => `room:${code}`;
@@ -42,7 +61,7 @@ type AckOf<E extends Event> = Parameters<Parameters<ClientToServerEvents[E]>[1]>
 const failure = (code: SocketErrorCode) => ({ ok: false, code }) as const;
 
 /**
- * The room server: live lobby updates, presence and the draft start, over
+ * The room server: live lobby updates, presence, and the draft, over
  * Socket.IO on the API's HTTP server. Clients authenticate with their guest token,
  * and must be on an allowed origin.
  */
@@ -51,7 +70,7 @@ export function createRoomServer(
   services: Services,
   log: Logger,
 ): RoomServer {
-  const { rooms, liveRooms, roomEvents, clock } = services;
+  const { rooms, liveRooms, roomEvents, clock, scheduler, draftStore } = services;
   const io: RoomIo = new Server(httpServer, {
     // CORS headers for the long-polling transport. allowRequest is what rejects
     // other origins, for WebSockets too, which CORS doesn't cover.
@@ -69,6 +88,50 @@ export function createRoomServer(
     socket.data.rooms = new Set();
     next();
   });
+
+  /** The sockets that joined a room, right now. */
+  function socketsIn(code: string): RoomSocket[] {
+    const ids = io.of("/").adapter.rooms.get(channel(code)) ?? [];
+    return [...ids].flatMap((id) => io.of("/").sockets.get(id) ?? []);
+  }
+
+  /**
+   * Sends a saved change to every socket in the room, each with its own view and
+   * events: only the opener's include the offer field. Synchronous, so updates
+   * go out in the order they were saved.
+   */
+  function broadcastUpdate(live: LiveRoom, events: GameEvent[], serverNow: number) {
+    const updates = new Map<string, DraftUpdatePayload>();
+    for (const target of socketsIn(live.code)) {
+      const viewer = target.data.playerId;
+      let update = updates.get(viewer);
+      if (!update) {
+        update = {
+          version: live.version,
+          view: live.view(viewer),
+          events: eventsFor(events, viewer),
+          serverNow,
+        };
+        updates.set(viewer, update);
+      }
+      target.emit("draft:update", update);
+    }
+  }
+
+  function createLiveRoom(code: string, roomId: string, state: DraftState) {
+    return new LiveRoom(code, roomId, state, FIRST_DRAFT_VERSION, {
+      clock,
+      scheduler,
+      store: draftStore,
+      broadcast: broadcastUpdate,
+      onComplete: (live) => {
+        // The room is voting now: later joins get its room, with no draft.
+        if (liveRooms.get(live.code) === live) liveRooms.delete(live.code);
+        roomEvents.emit("roomChanged", live.code);
+      },
+      log,
+    });
+  }
 
   function announcePresence(code: string) {
     io.to(channel(code)).emit("presence", { code, connectedPlayerIds: presence.connected(code) });
@@ -137,17 +200,33 @@ export function createRoomServer(
     handle(socket, "room:start", RoomStartPayloadSchema, async ({ code }) => {
       const result = await rooms.startDraft(code, playerId);
       if (!result.ok) return failure(result.error);
-      const { room, state } = result.value;
-      const live = new LiveRoom(code, state, FIRST_DRAFT_VERSION);
+      const { roomId, room, state } = result.value;
+      const live = createLiveRoom(code, roomId, state);
       liveRooms.set(code, live);
 
       // Each player's view is their own: the opener's includes their offer field.
       const now = clock();
-      for (const target of await io.in(channel(code)).fetchSockets()) {
+      for (const target of socketsIn(code)) {
         target.emit("draft:started", { room, draft: live.snapshot(target.data.playerId, now) });
       }
+      live.start();
       return { ok: true };
     });
+
+    /** A draft action, as this socket's player: clients never say who they are. */
+    function handleAction(
+      event: "draft:setOffer" | "draft:open" | "draft:bid",
+      type: PlayerAction["type"],
+    ) {
+      handle(socket, event, DraftActionPayloadSchema, async ({ code, amount }) => {
+        const live = liveRooms.get(code);
+        if (!live) return failure("draft_not_running");
+        return live.act({ type, playerId, amount });
+      });
+    }
+    handleAction("draft:setOffer", "setOffer");
+    handleAction("draft:open", "open");
+    handleAction("draft:bid", "bid");
 
     // The draft carries on without them: a disconnect only changes presence.
     socket.on("disconnect", () => {
@@ -186,8 +265,23 @@ export function createRoomServer(
   return {
     io,
     async close() {
+      // Queued actions are saved and broadcast before the sockets go.
+      if (!(await drainLiveRooms(liveRooms, DRAIN_TIMEOUT_MS))) {
+        log.error({ rooms: [...liveRooms.keys()] }, "live rooms didn't finish saving in time");
+      }
       roomEvents.off("roomChanged", onRoomChanged);
+      // A connection closes once it has sent what's buffered, like the last
+      // acknowledgements. The engine's own close discards that, so it waits.
+      const connections = [...new Set([...io.of("/").sockets.values()].map((s) => s.conn))].map(
+        (connection) => new Promise((resolve) => connection.once("close", resolve)),
+      );
       io.disconnectSockets(true);
+      const timeout = new AbortController();
+      await Promise.race([
+        Promise.all(connections),
+        delay(FLUSH_TIMEOUT_MS, undefined, { signal: timeout.signal }).catch(() => {}),
+      ]);
+      timeout.abort();
       // Ends long-polling clients too. Fastify closes the HTTP server itself.
       io.engine.close();
       await Promise.all(pending.values());

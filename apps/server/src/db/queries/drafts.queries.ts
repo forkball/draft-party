@@ -152,3 +152,99 @@ const insertRoomEventIR: any = {"usedParamSet":{"room_id":true,"version":true,"t
 export const insertRoomEvent = new PreparedQuery<IInsertRoomEventParams,IInsertRoomEventResult>(insertRoomEventIR);
 
 
+/** 'UpdateRoomState' parameters type */
+export interface IUpdateRoomStateParams {
+  expected_version: number;
+  room_id: string;
+  state: Json;
+  version: number;
+}
+
+/** 'UpdateRoomState' return type */
+export interface IUpdateRoomStateResult {
+  version: number;
+}
+
+/** 'UpdateRoomState' query type */
+export interface IUpdateRoomStateQuery {
+  params: IUpdateRoomStateParams;
+  result: IUpdateRoomStateResult;
+}
+
+const updateRoomStateIR: any = {"usedParamSet":{"version":true,"state":true,"room_id":true,"expected_version":true},"params":[{"name":"version","required":true,"transform":{"type":"scalar"},"locs":[{"a":184,"b":192}]},{"name":"state","required":true,"transform":{"type":"scalar"},"locs":[{"a":203,"b":209}]},{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":247,"b":255}]},{"name":"expected_version","required":true,"transform":{"type":"scalar"},"locs":[{"a":271,"b":288}]}],"statement":"-- Only matches while the saved version is the one the change was made from, so a\n-- stale writer updates nothing instead of overwriting a newer state.\nUPDATE room_state\nSET version = :version!, state = :state!, updated_at = now()\nWHERE room_id = :room_id! AND version = :expected_version!\nRETURNING version"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- Only matches while the saved version is the one the change was made from, so a
+ * -- stale writer updates nothing instead of overwriting a newer state.
+ * UPDATE room_state
+ * SET version = :version!, state = :state!, updated_at = now()
+ * WHERE room_id = :room_id! AND version = :expected_version!
+ * RETURNING version
+ * ```
+ */
+export const updateRoomState = new PreparedQuery<IUpdateRoomStateParams,IUpdateRoomStateResult>(updateRoomStateIR);
+
+
+/** 'InsertLineupPicks' parameters type */
+export interface IInsertLineupPicksParams {
+  picks: readonly ({
+    room_id: string,
+    player_id: string,
+    artist_id: string,
+    tier: number,
+    price: number,
+    lot_number: number
+  })[];
+}
+
+/** 'InsertLineupPicks' return type */
+export type IInsertLineupPicksResult = void;
+
+/** 'InsertLineupPicks' query type */
+export interface IInsertLineupPicksQuery {
+  params: IInsertLineupPicksParams;
+  result: IInsertLineupPicksResult;
+}
+
+const insertLineupPicksIR: any = {"usedParamSet":{"picks":true},"params":[{"name":"picks","required":false,"transform":{"type":"pick_array_spread","keys":[{"name":"room_id","required":true},{"name":"player_id","required":true},{"name":"artist_id","required":true},{"name":"tier","required":true},{"name":"price","required":true},{"name":"lot_number","required":true}]},"locs":[{"a":89,"b":94}]}],"statement":"INSERT INTO lineup_picks (room_id, player_id, artist_id, tier, price, lot_number)\nVALUES :picks"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * INSERT INTO lineup_picks (room_id, player_id, artist_id, tier, price, lot_number)
+ * VALUES :picks
+ * ```
+ */
+export const insertLineupPicks = new PreparedQuery<IInsertLineupPicksParams,IInsertLineupPicksResult>(insertLineupPicksIR);
+
+
+/** 'MarkRoomVoting' parameters type */
+export interface IMarkRoomVotingParams {
+  draft_completed_at: DateOrString;
+  id: string;
+}
+
+/** 'MarkRoomVoting' return type */
+export type IMarkRoomVotingResult = void;
+
+/** 'MarkRoomVoting' query type */
+export interface IMarkRoomVotingQuery {
+  params: IMarkRoomVotingParams;
+  result: IMarkRoomVotingResult;
+}
+
+const markRoomVotingIR: any = {"usedParamSet":{"draft_completed_at":true,"id":true},"params":[{"name":"draft_completed_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":57,"b":76}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":89,"b":92}]}],"statement":"UPDATE rooms\nSET status = 'voting', draft_completed_at = :draft_completed_at!\nWHERE id = :id!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * UPDATE rooms
+ * SET status = 'voting', draft_completed_at = :draft_completed_at!
+ * WHERE id = :id!
+ * ```
+ */
+export const markRoomVoting = new PreparedQuery<IMarkRoomVotingParams,IMarkRoomVotingResult>(markRoomVotingIR);
+
+

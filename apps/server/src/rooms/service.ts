@@ -273,8 +273,8 @@ export function createRoomService({
     async startDraft(
       code: string,
       playerId: string,
-    ): Promise<Result<{ room: RoomView; state: DraftState }, StartDraftError>> {
-      return withLockedRoom<{ room: RoomView; state: DraftState }, StartDraftError>(
+    ): Promise<Result<{ roomId: string; room: RoomView; state: DraftState }, StartDraftError>> {
+      return withLockedRoom<{ roomId: string; room: RoomView; state: DraftState }, StartDraftError>(
         code,
         async (client, room) => {
           if (room.owner_player_id !== playerId) return fail("not_owner");
@@ -342,7 +342,11 @@ export function createRoomService({
             },
             client,
           );
-          return ok({ room: await view(client, { ...room, status: "drafting" }), state });
+          return ok({
+            roomId: room.id,
+            room: await view(client, { ...room, status: "drafting" }),
+            state,
+          });
         },
       );
     },

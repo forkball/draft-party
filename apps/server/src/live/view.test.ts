@@ -1,8 +1,7 @@
-import { apply, LOT_BREAK_MS, startDraft, type DraftState } from "@draft/game";
+import { apply, LOT_BREAK_MS, startDraft, type DraftState, type GameEvent } from "@draft/game";
 import { describe, expect, test } from "vitest";
 import { testCatalog } from "../test/catalog.ts";
-import { LiveRoom } from "./registry.ts";
-import { toDraftArtists, toDraftView } from "./view.ts";
+import { eventsFor, toDraftArtists, toDraftView } from "./view.ts";
 
 const NOW = 1_000_000;
 const [ANA, BEN, CAL] = ["ana", "ben", "cal"];
@@ -123,15 +122,17 @@ describe("toDraftArtists", () => {
   });
 });
 
-describe("LiveRoom", () => {
-  test("snapshots the state for a viewer, with its version and the server's clock", () => {
-    const state = started();
-    const room = new LiveRoom("K7MPQ2", state, 1);
-    expect(room.snapshot(BEN, NOW + 5)).toEqual({
-      version: 1,
-      view: toDraftView("K7MPQ2", state, BEN),
-      artists: toDraftArtists(state),
-      serverNow: NOW + 5,
-    });
+describe("eventsFor", () => {
+  const events: GameEvent[] = [
+    { type: "offerChanged", playerId: ANA, amount: 7 },
+    { type: "opened", playerId: ANA, amount: 7, deadline: NOW },
+    { type: "bidAccepted", playerId: BEN, amount: 8, deadline: NOW },
+  ];
+
+  test("keeps the opener's offer changes for the opener alone", () => {
+    expect(eventsFor(events, ANA)).toEqual(events);
+    for (const viewer of [BEN, CAL, "someone-else"]) {
+      expect(eventsFor(events, viewer)).toEqual(events.slice(1));
+    }
   });
 });

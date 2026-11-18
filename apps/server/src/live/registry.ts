@@ -1,33 +1,21 @@
-import type { DraftArtists, DraftSnapshot } from "@draft/api";
-import type { DraftState, PlayerId } from "@draft/game";
-import { toDraftArtists, toDraftView } from "./view.ts";
-
-/**
- * A draft that's running, held in memory by the one API machine. It holds the
- * latest saved state and its version.
- */
-export class LiveRoom {
-  /** Fixed for the whole draft, so it's worked out once. */
-  readonly artists: DraftArtists;
-
-  constructor(
-    readonly code: string,
-    public state: DraftState,
-    public version: number,
-  ) {
-    this.artists = toDraftArtists(state);
-  }
-
-  /** Everything `viewerId` needs to show the draft from scratch. */
-  snapshot(viewerId: PlayerId, serverNow: number): DraftSnapshot {
-    return {
-      version: this.version,
-      view: toDraftView(this.code, this.state, viewerId),
-      artists: this.artists,
-      serverNow,
-    };
-  }
-}
+import type { LiveRoom } from "./room.ts";
 
 /** The running drafts, by room code. */
 export type LiveRooms = Map<string, LiveRoom>;
+
+/**
+ * Stops every room taking new actions, and waits for what they've queued to be
+ * saved, for at most `timeoutMs`. Resolves with whether they all finished.
+ */
+export async function drainLiveRooms(rooms: LiveRooms, timeoutMs: number): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  const timedOut = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), timeoutMs);
+  });
+  const drained = Promise.all([...rooms.values()].map((room) => room.close())).then(() => true);
+  try {
+    return await Promise.race([drained, timedOut]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

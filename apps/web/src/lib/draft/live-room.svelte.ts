@@ -1,14 +1,16 @@
 import { SvelteSet } from "svelte/reactivity";
-import type { DraftArtists, DraftSnapshot, DraftView, RoomView, SocketErrorCode } from "@draft/api";
+import type {
+  DraftArtists,
+  DraftSnapshot,
+  DraftUpdatePayload,
+  DraftView,
+  RoomView,
+  SocketErrorCode,
+} from "@draft/api";
 import { serverOffset } from "./clock.ts";
 import { RoomSocketError } from "./errors.ts";
 import { describeUpdate, type UpdateFeedback } from "./feedback.ts";
-import {
-  socketDraftActions,
-  type DraftActions,
-  type DraftUpdatePayload,
-  type RoomSocket,
-} from "./live-draft-events.ts";
+import { socketDraftActions, type DraftActions, type RoomSocket } from "./live-draft-events.ts";
 
 export type ConnectionStatus = "connecting" | "live" | "reconnecting" | "failed";
 
@@ -46,7 +48,7 @@ export class LiveRoom {
     /** Gets a new guest token after the server rejects the current one. */
     private readonly renewToken: () => Promise<unknown> = async () => {},
   ) {
-    this.actions = socketDraftActions(socket);
+    this.actions = socketDraftActions(socket, code);
   }
 
   /** Connects and starts listening. Returns a function that disconnects. */
