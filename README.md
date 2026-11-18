@@ -160,6 +160,27 @@ When a draft starts:
 1. Sort the catalog by popularity, breaking ties by `id` so tier boundaries are always the same.
 2. Split it by percentile into the 5 tiers. The top slice becomes headliners, the next slice sub-headliners, and so on. When the total doesn't divide by 5, the slices differ by at most one artist, and the top tiers get the extras.
 
+### Suggestions
+
+Players can browse the catalog at `/artists`, which lists every artist in the tier a draft would put them in, and suggest a change at `/artists/suggest`. There are three kinds:
+
+- **Move an artist to another tier:** they think someone's bigger or smaller than they're listed.
+- **Add an artist:** someone missing, optionally with the tier they'd fit in. Names already in the catalog (ignoring case) are turned away.
+- **Something else:** a free-text note, optionally about one artist: a wrong name, a duplicate, an artist to remove.
+
+The header links to the list, and during a draft the lot card has a **Wrong tier?** link that opens the form for that artist in a new tab, so the draft keeps running.
+
+Suggestions don't change anything by themselves. Each is a row in `artist_suggestions`, with the artist's tier when it was made (the catalog moves on), and a `status` of `open`, `accepted` or `declined`. To review them, read the open ones, edit `artists.yml`, and mark them done:
+
+```sql
+select created_at, kind, artist_name, current_tier, suggested_tier, note
+from artist_suggestions where status = 'open' order by created_at;
+
+update artist_suggestions set status = 'accepted' where id = '…';
+```
+
+Tiers come from a ranking, so to move an artist, change their `popularity` until they sort into the right slice.
+
 ### Planned
 
 - **Last.fm import:** a scheduled job that builds a catalog of a few thousand artists from Last.fm's listener counts and genre tags, and refreshes it weekly or monthly.
@@ -248,6 +269,7 @@ In a 2-player room where only the players vote, the only possible vote is for yo
 - Budget enforcement, and continuing the draft until every lineup has 5 artists
 - End-of-draft lineup results
 - Shareable lineup page and voting
+- Browsing the artist catalog, and suggesting tier changes and new artists
 - Opening voting beyond the group, if the room owner chooses (set before the draft, can change after)
 
 **Out (for now)**
@@ -310,15 +332,15 @@ Apps may import packages, and packages may import each other. Packages never imp
 
 **Inside `apps/server/src`**, the API is split by whether code knows about HTTP:
 
-| Path                                   | What it holds                                                                                                                                                             |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `services.ts`                          | `createServices(config)`: the pool, guest tokens, origin check, catalog, room service, room events, live rooms, the draft store and the clock and scheduler, created once |
-| `auth/`, `rooms/`, `db/`, `origins.ts` | The rules and the data, as plain functions. They never import Fastify, so the room server can use them too                                                                |
-| `live/`                                | Running drafts: `LiveRoom` (`room.ts`), the registry, the draft store (`store.ts`), and `toDraftView`, which decides what players see of a draft                          |
-| `socket/`                              | The room server (Socket.IO): auth, `room:join`, `room:start`, the draft actions, lobby updates, presence and draft updates                                                |
-| `http/`                                | The Fastify app (`buildApp(services)`), auth preHandlers, rate limits, error replies and the routes (`http/routes/`)                                                      |
-| `index.ts`                             | Creates the services, checks the catalog, builds the app, listens, and on shutdown closes the app before the services                                                     |
-| `test/`                                | Test helpers: `database.ts` (a database per test file), `services.ts`, `http.ts` (`buildTestApp`), `socket.ts`, `catalog.ts` and `time.ts` (a fake clock and scheduler)   |
+| Path                                               | What it holds                                                                                                                                                                             |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `services.ts`                                      | `createServices(config)`: the pool, guest tokens, origin check, catalog, artist service, room service, room events, live rooms, the draft store and the clock and scheduler, created once |
+| `auth/`, `rooms/`, `artists/`, `db/`, `origins.ts` | The rules and the data, as plain functions. They never import Fastify, so the room server can use them too                                                                                |
+| `live/`                                            | Running drafts: `LiveRoom` (`room.ts`), the registry, the draft store (`store.ts`), and `toDraftView`, which decides what players see of a draft                                          |
+| `socket/`                                          | The room server (Socket.IO): auth, `room:join`, `room:start`, the draft actions, lobby updates, presence and draft updates                                                                |
+| `http/`                                            | The Fastify app (`buildApp(services)`), auth preHandlers, rate limits, error replies and the routes (`http/routes/`)                                                                      |
+| `index.ts`                                         | Creates the services, checks the catalog, builds the app, listens, and on shutdown closes the app before the services                                                                     |
+| `test/`                                            | Test helpers: `database.ts` (a database per test file), `services.ts`, `http.ts` (`buildTestApp`), `socket.ts`, `catalog.ts` and `time.ts` (a fake clock and scheduler)                   |
 
 A lint rule keeps `fastify` imports inside `http/` (and test helpers). Route plugins get the services and the HTTP pieces as their options (`RouteDeps`). `buildApp` also attaches the room server to Fastify's HTTP server, so both share one port.
 
@@ -383,9 +405,9 @@ The player ID is deliberately not called a guest ID: the database stores it as `
 
 Every error response has the same shape: `{ "error": { "code": "unauthorized", "message": "…" } }`.
 
-### Room API
+### HTTP API
 
-Everything before the draft starts is plain HTTP. The request schemas, response types and error codes live in `packages/api` (`@draft/api`): the API validates requests with the schemas, and the web app imports the types.
+Everything before the draft starts is plain HTTP, and so is the artist catalog. The request schemas, response types and error codes live in `packages/api` (`@draft/api`): the API validates requests with the schemas, and the web app imports the types.
 
 | Endpoint                             | Token    | What it does                                                                          |
 | ------------------------------------ | -------- | ------------------------------------------------------------------------------------- |
@@ -397,20 +419,25 @@ Everything before the draft starts is plain HTTP. The request schemas, response 
 | `DELETE /api/rooms/:code/players/me` | Required | Leaves the lobby. The owner can't leave                                               |
 | `PATCH /api/rooms/:code/settings`    | Required | Changes some settings. Owner only, lobby only                                         |
 | `DELETE /api/rooms/:code`            | Required | Deletes the room and its players. Owner only, lobby only                              |
+| `GET /api/artists`                   | None     | The catalog as `{ id, name, tier }`, headliners first                                 |
+| `POST /api/artist-suggestions`       | Required | Saves a suggestion (see [Suggestions](#suggestions)). 10 per guest per hour           |
 
-| Error                | Status | When                                                              |
-| -------------------- | ------ | ----------------------------------------------------------------- |
-| `validation_failed`  | 400    | A bad request body. The message names each bad field              |
-| `unauthorized`       | 401    | A missing or invalid guest token                                  |
-| `not_owner`          | 403    | Someone other than the owner changed settings or deleted the room |
-| `room_not_found`     | 404    | No room has that code                                             |
-| `room_locked`        | 409    | The draft has started, so the lobby is closed                     |
-| `room_full`          | 409    | The room already has as many players as its limit allows          |
-| `already_own_room`   | 409    | Creating a room while you own one in the lobby or drafting        |
-| `too_many_players`   | 409    | The owner set the player limit below how many have joined         |
-| `name_taken`         | 409    | Someone in the room has that name, ignoring case                  |
-| `owner_cannot_leave` | 409    | The owner tried to leave                                          |
-| `rate_limited`       | 429    | Too many requests: creating rooms, guest tokens, or lobby lists   |
+| Error                | Status | When                                                                         |
+| -------------------- | ------ | ---------------------------------------------------------------------------- |
+| `validation_failed`  | 400    | A bad request body. The message names each bad field                         |
+| `unauthorized`       | 401    | A missing or invalid guest token                                             |
+| `not_owner`          | 403    | Someone other than the owner changed settings or deleted the room            |
+| `room_not_found`     | 404    | No room has that code                                                        |
+| `artist_not_found`   | 404    | A suggestion names an artist id that isn't in the catalog                    |
+| `room_locked`        | 409    | The draft has started, so the lobby is closed                                |
+| `room_full`          | 409    | The room already has as many players as its limit allows                     |
+| `already_own_room`   | 409    | Creating a room while you own one in the lobby or drafting                   |
+| `too_many_players`   | 409    | The owner set the player limit below how many have joined                    |
+| `name_taken`         | 409    | Someone in the room has that name, ignoring case                             |
+| `owner_cannot_leave` | 409    | The owner tried to leave                                                     |
+| `artist_exists`      | 409    | A suggestion to add an artist who's already in the catalog                   |
+| `already_in_tier`    | 409    | A suggestion to move an artist to the tier they're already in                |
+| `rate_limited`       | 429    | Too many requests: creating rooms, guest tokens, lobby lists, or suggestions |
 
 Codes are case-insensitive in URLs. Joins and leaves lock the room's row, so two people can't both take the last seat. In `apps/server`, routes (`src/http/routes/`) validate requests and call the room service (`src/rooms/service.ts`), which applies the lobby rules and runs the queries. Its errors and their messages are in `src/rooms/errors.ts`. After each join, leave or settings change, the service emits `roomChanged` on `services.roomEvents`, and the room server pushes the new room to its sockets.
 

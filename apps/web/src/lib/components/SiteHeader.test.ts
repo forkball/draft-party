@@ -9,5 +9,10 @@ test("links the title to the home page", () => {
 
 test("shows a custom title", () => {
   render(SiteHeader, { title: "Friday draft" });
-  expect(screen.getByRole("link").textContent).toBe("Friday draft");
+  expect(screen.getByRole("link", { name: "Friday draft" }).getAttribute("href")).toBe("/");
+});
+
+test("links to the artist catalog", () => {
+  render(SiteHeader);
+  expect(screen.getByRole("link", { name: "Artists" }).getAttribute("href")).toBe("/artists");
 });
