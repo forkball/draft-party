@@ -16,16 +16,17 @@ export type Artist = z.infer<typeof ArtistSchema>;
 /** Thrown when a catalog file can't be read or fails validation. Lists every problem found. */
 export class CatalogError extends Error {
   override name = "CatalogError";
+  // Plain fields, not parameter properties, so Node can run the import script without a build.
+  readonly path: string;
+  readonly problems: string[];
 
-  constructor(
-    readonly path: string,
-    readonly problems: string[],
-    options?: ErrorOptions,
-  ) {
+  constructor(path: string, problems: string[], options?: ErrorOptions) {
     super(
       `Invalid artist catalog ${path}:\n${problems.map((p) => `  - ${p}`).join("\n")}`,
       options,
     );
+    this.path = path;
+    this.problems = problems;
   }
 }
 

@@ -155,7 +155,7 @@ There are no pool parameters for now: every room drafts from the whole catalog. 
 
 ## Artist data
 
-Artists come from **our own catalog**, a hand-curated list in `packages/catalog/artists.yml`. The game never calls an API in the middle of a draft, so rate limits, slow responses and bad data can't break a game, and every game and test is reproducible.
+Artists come from **our own catalog**, `packages/catalog/artists.yml`, generated from Last.fm's global top-artists chart (see [Importing from Last.fm](#importing-from-lastfm)). The game reads only the committed file and never calls an API in the middle of a draft, so rate limits, slow responses and bad data can't break a game, and every game and test is reproducible.
 
 ### The catalog
 
@@ -164,15 +164,27 @@ Each artist has a stable `id` (a lowercase slug), a `name` and a `popularity`:
 ```yaml
 - id: radiohead
   name: Radiohead
-  popularity: 92 # bigger = more popular; only the order matters
+  popularity: 7012345 # Last.fm listeners; bigger = more popular, only the order matters
 ```
 
-- **Popularity is a ranking, not a tier.** The numbers are hand-made, and only their order matters.
+- **Popularity is a ranking, not a tier.** It's the artist's Last.fm listener count, and only the order matters.
 - **Rules:** ids and names are unique (names ignoring case), and popularity is greater than 0. Loading fails if the file breaks one, with an error naming each bad entry.
 - **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A 4-player room needs 40.
-- **Editing:** add or reorder entries freely, but never change an `id`: lineups and votes refer to it. `pnpm --filter @draft/catalog test` checks the file.
+- **Editing:** never change an `id`: lineups and votes refer to it. Hand edits are lost the next time the import runs. `pnpm --filter @draft/catalog test` checks the file.
 
 Code reads the catalog through the `CatalogSource` interface in `@draft/catalog`, so another source can replace the YAML file without touching game code. `YamlCatalogSource` reads the file from `CATALOG_PATH`, or the package's own `artists.yml` by default, validates it once and keeps it in memory. The API loads it on boot and refuses to start if it's invalid, rather than failing when the first draft starts.
+
+### Importing from Last.fm
+
+```sh
+LASTFM_API_KEY=… pnpm --filter @draft/catalog import:lastfm [count]
+```
+
+This replaces `artists.yml` with the top `count` artists (default 100, at least 60) of Last.fm's global chart, with `popularity` set to listener count. It needs a Last.fm API key (free, from last.fm/api/account/create) and runs by hand, not in CI: the chart moves every week, so review the diff before committing.
+
+- An artist already in the catalog under the same name (ignoring case) keeps its `id`. New artists get a slug of their name, numbered if two names share one.
+- It skips duplicate names, entries without a listener count, and names with no Latin letters to make an id from, and prints what it skipped and which artists left the catalog.
+- Removing an artist is safe: a room copies its pool when the draft starts, so finished lineups keep their names.
 
 ### Assigning tiers
 
@@ -203,11 +215,11 @@ Admins are accounts with `is_admin` set. There's no UI to grant it, so it's set 
 update accounts set is_admin = true where lower(username) = lower('…');
 ```
 
-Tiers come from a ranking, so to move an artist, change their `popularity` until they sort into the right slice.
+Tiers come from a ranking, so to move an artist, change their `popularity` until they sort into the right slice. Until manual overrides exist (see [Planned](#planned)), the next import undoes that.
 
 ### Planned
 
-- **Last.fm import:** a scheduled job that builds a catalog of a few thousand artists from Last.fm's listener counts and genre tags, and refreshes it weekly or monthly.
+- **Bigger Last.fm import:** a scheduled job that builds a catalog of a few thousand artists with genre tags, and refreshes it weekly or monthly, instead of the hand-run import of the top chart.
 - **Genre filters:** tiers assigned within the room's genres, so a "jazz" room gets the biggest jazz acts as its headliners even though they'd rank below today's pop stars across the whole catalog.
 - **Manual overrides:** a small hand-edited list that can **promote, demote or exclude** artists when the imported numbers get it wrong, such as duplicate names, side projects and joke entries.
 
@@ -307,7 +319,7 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 - Player nomination of artists
 - Resetting a forgotten password (it needs a way to send email), and signing in with Google or other providers
 - Leagues, seasons and stats over time
-- Genre filters and the Last.fm catalog (see [Planned](#planned))
+- Genre filters and a scheduled Last.fm import (see [Planned](#planned))
 - Era or decade filters. Last.fm measures today's listening, so it can't rank how big an artist was in past decades.
 
 ---
