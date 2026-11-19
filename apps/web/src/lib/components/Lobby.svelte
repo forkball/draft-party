@@ -64,10 +64,13 @@
 
   let busy = $state(false);
   let error = $state("");
+  // Shown next to the control that failed, since they're spread down the page.
+  let errorAt = $state<"players" | "settings" | "end">("players");
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>, at: typeof errorAt = "players") {
     busy = true;
     error = "";
+    errorAt = at;
     try {
       await action();
     } catch (e) {
@@ -84,7 +87,7 @@
       saved = updated.settings;
       draft = { ...updated.settings };
       onchange(updated);
-    });
+    }, "settings");
   }
 </script>
 
@@ -107,6 +110,44 @@
   <Card.Content>
     <PlayerList players={room.players} maxPlayers={room.maxPlayers} {online} showReady />
   </Card.Content>
+  <Card.Footer class="flex flex-col items-stretch gap-2">
+    {#if isOwner}
+      <Button
+        size="lg"
+        class="h-12 text-base"
+        disabled={busy || !enoughPlayers || notReady.length > 0 || !start}
+        onclick={() => start && run(start)}
+      >
+        Start the draft
+      </Button>
+      <p class="text-center text-sm text-muted-foreground">
+        {#if !enoughPlayers}
+          You need at least {MIN_PLAYERS} players to start.
+        {:else if notReady.length > 0}
+          Waiting for {names.format(notReady)} to be ready.
+        {:else if !start}
+          Connecting to the room…
+        {/if}
+      </p>
+    {:else}
+      <Button
+        size="lg"
+        class="h-12 text-base"
+        variant={ready ? "outline" : "default"}
+        aria-pressed={ready}
+        disabled={busy}
+        onclick={() => run(async () => onchange(await setReady(!ready)))}
+      >
+        {ready ? "Not ready" : "I'm ready"}
+      </Button>
+      <p class="text-center text-sm text-muted-foreground">
+        {ready
+          ? "Waiting for the owner to start the draft."
+          : "The owner can start once everyone is ready."}
+      </p>
+    {/if}
+    {#if error && errorAt === "players"}<ErrorAlert message={error} />{/if}
+  </Card.Footer>
 </Card.Root>
 
 <!-- The saved settings, not the owner's unsaved edits: that's the draft everyone else will play. -->
@@ -124,6 +165,7 @@
       <form class="flex flex-col gap-4" onsubmit={save}>
         <SettingsFields bind:settings={draft} disabled={busy} joined={room.players.length} />
         <Button type="submit" variant="outline" disabled={busy || !dirty}>Save settings</Button>
+        {#if error && errorAt === "settings"}<ErrorAlert message={error} />{/if}
       </form>
     {:else}
       <SettingsSummary settings={room.settings} />
@@ -131,43 +173,10 @@
   </Card.Content>
 </Card.Root>
 
-{#if error}<ErrorAlert message={error} />{/if}
-
+{#if error && errorAt === "end"}<ErrorAlert message={error} />{/if}
 {#if isOwner}
-  <Button
-    size="lg"
-    class="h-12 text-base"
-    disabled={busy || !enoughPlayers || notReady.length > 0 || !start}
-    onclick={() => start && run(start)}
-  >
-    Start the draft
-  </Button>
-  <p class="text-center text-sm text-muted-foreground">
-    {#if !enoughPlayers}
-      You need at least {MIN_PLAYERS} players to start.
-    {:else if notReady.length > 0}
-      Waiting for {names.format(notReady)} to be ready.
-    {:else if !start}
-      Connecting to the room…
-    {/if}
-  </p>
   <DeleteRoomButton code={room.code} disabled={busy} {deleteRoom} {ondeleted} />
 {:else}
-  <Button
-    size="lg"
-    class="h-12 text-base"
-    variant={ready ? "outline" : "default"}
-    aria-pressed={ready}
-    disabled={busy}
-    onclick={() => run(async () => onchange(await setReady(!ready)))}
-  >
-    {ready ? "Not ready" : "I'm ready"}
-  </Button>
-  <p class="text-center text-sm text-muted-foreground">
-    {ready
-      ? "Waiting for the owner to start the draft."
-      : "The owner can start once everyone is ready."}
-  </p>
   <Button
     variant="link"
     class="self-center text-muted-foreground"
@@ -176,7 +185,7 @@
       run(async () => {
         await leave();
         onleft();
-      })}
+      }, "end")}
   >
     Leave room
   </Button>
