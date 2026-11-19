@@ -29,7 +29,7 @@
           <Badge variant="secondary">{tierLabel(lot.tier)}</Badge>
           <!-- A new tab, so the draft keeps running in this one. -->
           <a
-            href={resolve("/artists/suggest/[[artist]]", { artist: lot.artistId })}
+            href={resolve("/festival/artists/suggest/[[artist]]", { artist: lot.artistId })}
             target="_blank"
             rel="noopener"
             class="text-xs text-muted-foreground"

@@ -12,9 +12,10 @@ test("shows a custom title", () => {
   expect(screen.getByRole("link", { name: "Friday draft" }).getAttribute("href")).toBe("/");
 });
 
-test("links to the artist catalog", () => {
-  render(SiteHeader);
-  expect(screen.getByRole("link", { name: "Artists" }).getAttribute("href")).toBe("/artists");
+test("links to submissions, and nothing that belongs to one theme", () => {
+  render(SiteHeader, { accountLoaded: true });
+  expect(screen.getByRole("link", { name: "Submit" }).getAttribute("href")).toBe("/submissions");
+  expect(screen.queryByRole("link", { name: "Artists" })).toBeNull();
 });
 
 test("offers to sign in to a guest, once it knows", () => {

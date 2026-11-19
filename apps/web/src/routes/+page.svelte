@@ -27,7 +27,8 @@
 <header class="pt-4 pb-2">
   <div class="flex items-baseline justify-between gap-4">
     <h1 class="text-3xl leading-tight font-bold tracking-tight">Draft Party</h1>
-    <nav aria-label="Site">
+    <nav aria-label="Site" class="flex items-baseline gap-4">
+      <a href={resolve("/submissions")} class="text-sm">Submit</a>
       <AccountLink account={accountState.account} loaded={accountState.loaded} />
     </nav>
   </div>
@@ -71,8 +72,3 @@
 {#if browser}
   <HomeRooms loadMine={() => rooms().mine()} loadLobbies={() => rooms().lobbies()} />
 {/if}
-
-<p class="text-sm text-muted-foreground">
-  Think an artist is in the wrong tier, or missing from the game?
-  <a href={resolve("/artists")}>Browse the artists</a> and suggest a change.
-</p>

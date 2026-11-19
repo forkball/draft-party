@@ -3,9 +3,12 @@ import { expect, test } from "@playwright/test";
 test("browse the artists, suggest a tier change, and can't add one who's there", async ({
   page,
 }) => {
+  // Submissions are theme-neutral: the festival theme's catalog is one section.
   await page.goto("/");
-  await page.getByRole("link", { name: "Browse the artists" }).click();
-  await expect(page.getByRole("heading", { name: "Artists", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "Submit" }).click();
+  await expect(page.getByRole("heading", { name: "Submissions", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: /An artist is in the wrong tier/ }).click();
+  await expect(page.getByRole("heading", { name: "Festival artists", level: 1 })).toBeVisible();
 
   await page.getByLabel("Find an artist").fill("radiohead");
   await page.getByRole("link", { name: "Suggest a change to Radiohead" }).click();
@@ -17,8 +20,13 @@ test("browse the artists, suggest a tier change, and can't add one who's there",
   await page.getByRole("button", { name: "Send suggestion" }).click();
   await expect(page.getByRole("status")).toContainText("Thanks!");
 
+  // "Something else" opens on its own kind.
+  await page.getByRole("link", { name: "All submissions" }).click();
+  await page.getByRole("link", { name: /Something else/ }).click();
+  await expect(page.getByRole("radio", { name: "Something else" })).toBeChecked();
+
   // Adding an artist who's already in the catalog says so.
-  await page.goto("/artists/suggest");
+  await page.goto("/festival/artists/suggest");
   await page.getByLabel("Artist name").fill("radiohead");
   await page.getByRole("button", { name: "Send suggestion" }).click();
   await expect(page.getByRole("alert")).toHaveText(/already in the catalog/);

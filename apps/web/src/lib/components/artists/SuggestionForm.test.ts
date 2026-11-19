@@ -86,3 +86,15 @@ test("shows a readable error and lets the player try again", async () => {
   expect((await screen.findByRole("alert")).textContent).toMatch(/already in the catalog/);
   expect(send().disabled).toBe(false);
 });
+
+test("forgets an error once the player switches to another kind of suggestion", async () => {
+  const submit = vi.fn(() => Promise.reject(apiError(409, "artist_exists")));
+  render(SuggestionForm, { artists, kind: "add", submit, onsubmitted: vi.fn() });
+
+  await userEvent.type(screen.getByLabelText("Artist name"), "radiohead");
+  await userEvent.click(send());
+  await screen.findByRole("alert");
+
+  await userEvent.click(screen.getByLabelText("Something else"));
+  expect(screen.queryByRole("alert")).toBeNull();
+});

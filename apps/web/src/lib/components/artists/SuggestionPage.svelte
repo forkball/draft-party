@@ -1,15 +1,20 @@
 <script lang="ts">
+  import type { ArtistSuggestionKind, CatalogArtist } from "@draft/api";
   import { resolve } from "$app/paths";
-  import { page } from "$app/state";
-  import { artists } from "#lib/api.ts";
-  import SuggestionForm from "#lib/components/artists/SuggestionForm.svelte";
-  import { buttonVariants } from "#lib/components/ui/button/index.ts";
-  import type { PageProps } from "./$types";
+  import { artists as artistsApi } from "#lib/api.ts";
+  import { buttonVariants } from "../ui/button/index.ts";
+  import SuggestionForm from "./SuggestionForm.svelte";
 
-  let { data }: PageProps = $props();
-
-  // From an artist, it's most likely about their tier. Without one, about someone missing.
-  const artistId = $derived(page.params.artist ?? "");
+  let {
+    artists,
+    kind,
+    artistId = "",
+  }: {
+    artists: CatalogArtist[];
+    /** What the form opens on. */
+    kind: ArtistSuggestionKind;
+    artistId?: string;
+  } = $props();
 
   let sent = $state(false);
   // A new form each time, so "Suggest another" starts clean.
@@ -36,21 +41,22 @@
       >
         Suggest another
       </button>
-      <a href={resolve("/artists")} class={buttonVariants({ variant: "outline" })}>
-        Back to the artists
+      <a href={resolve("/submissions")} class={buttonVariants({ variant: "outline" })}>
+        All submissions
       </a>
     </div>
   </div>
 {:else}
   <p class="text-muted-foreground">
-    Tiers come from a ranking of the whole catalog, so moving one artist up nudges others down.
+    For the festival catalog. Tiers come from a ranking of the whole catalog, so moving one artist
+    up nudges others down.
   </p>
-  {#key `${artistId}:${round}`}
+  {#key `${kind}:${artistId}:${round}`}
     <SuggestionForm
-      artists={data.artists}
-      kind={artistId ? "tier" : "add"}
+      {artists}
+      {kind}
       {artistId}
-      submit={(body) => artists().suggest(body)}
+      submit={(body) => artistsApi().suggest(body)}
       onsubmitted={() => (sent = true)}
     />
   {/key}
