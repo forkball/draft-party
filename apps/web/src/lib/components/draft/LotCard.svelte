@@ -26,11 +26,8 @@
 <section aria-label="Up for auction">
   <Card.Root>
     <Card.Content class="flex flex-col gap-3">
-      <div class="flex items-center justify-between gap-2">
+      <div>
         <Badge variant="secondary">{tierLabel(lot.tier)}</Badge>
-        {#if lot.openerId !== you}
-          <span class="text-sm text-muted-foreground">{name(lot.openerId)} opens</span>
-        {/if}
       </div>
       <h2 class="text-3xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere]">
         {artist?.name ?? "Unknown artist"}
