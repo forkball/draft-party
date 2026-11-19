@@ -101,14 +101,14 @@ describeWithDatabase("room service", () => {
     });
   });
 
-  describe("one open room per owner", () => {
+  describe("no new room while in an open one", () => {
     test("an owner can't create a second room while the first is in the lobby or drafting", async () => {
       const owner = randomUUID();
       const { code } = value(await rooms.createRoom(owner, "Ana"));
 
-      expect(await rooms.createRoom(owner, "Ana")).toEqual(failure("already_own_room"));
+      expect(await rooms.createRoom(owner, "Ana")).toEqual(failure("already_in_room"));
       await setStatus(code, "drafting");
-      expect(await rooms.createRoom(owner, "Ana")).toEqual(failure("already_own_room"));
+      expect(await rooms.createRoom(owner, "Ana")).toEqual(failure("already_in_room"));
       expect(await rooms.listRoomsForPlayer(owner)).toHaveLength(1);
     });
 
@@ -131,11 +131,19 @@ describeWithDatabase("room service", () => {
       expect((await rooms.createRoom(owner, "Ana")).ok).toBe(true);
     });
 
-    test("joining someone else's room doesn't count", async () => {
-      const { stranger, code } = await lobby();
-      value(await rooms.joinRoom(code, stranger, "Cal"));
+    test("a player in someone else's open room can't create one", async () => {
+      const { player, code } = await lobby();
 
-      expect((await rooms.createRoom(stranger, "Cal")).ok).toBe(true);
+      expect(await rooms.createRoom(player, "Ben")).toEqual(failure("already_in_room"));
+      await setStatus(code, "drafting");
+      expect(await rooms.createRoom(player, "Ben")).toEqual(failure("already_in_room"));
+    });
+
+    test("a player whose room is over can create one", async () => {
+      const { player, code } = await lobby();
+      await setStatus(code, "voting");
+
+      expect((await rooms.createRoom(player, "Ben")).ok).toBe(true);
     });
 
     test("two creates at once: exactly one gets a room", async () => {
@@ -146,7 +154,7 @@ describeWithDatabase("room service", () => {
           rooms.createRoom(owner, "Ana"),
         ]);
         expect(results.filter((result) => result.ok)).toHaveLength(1);
-        expect(results.filter((result) => !result.ok)).toEqual([failure("already_own_room")]);
+        expect(results.filter((result) => !result.ok)).toEqual([failure("already_in_room")]);
       }
     });
   });

@@ -13,7 +13,7 @@ export const ERROR_STATUS = {
   artist_not_found: 404,
   room_locked: 409,
   room_full: 409,
-  already_own_room: 409,
+  already_in_room: 409,
   too_many_players: 409,
   name_taken: 409,
   owner_cannot_leave: 409,
