@@ -614,7 +614,7 @@ Every call checks the time first, so a bid after the deadline is rejected with `
 
 A skip hands the opening to the next player in draft order who has room and hasn't skipped this lot, with a fresh open countdown (`skipped { playerId, openerId, deadline }`). The lot keeps who skipped (`skipped`). When nobody's left, the artist is dropped (`lotDiscarded`) and the break starts then. `state.openerIndex` stays on the lot's first opener, so the rotation doesn't change. A skip that would drop the last artist in the pool is rejected with `last_artist`. `openerAfterSkip(state)` says who'd open next, or `undefined` if a skip drops the artist.
 
-A pass or fold that leaves nobody able to outbid the high bidder awards the lot at `now`, and the break starts then. The lot keeps who passed (`passed`, emptied by every bid) and who folded (`folded`).
+An opening offer, bid, pass or fold that leaves nobody able to outbid the high bidder awards the lot at `now`, and the break starts then. The lot keeps who passed (`passed`, emptied by every bid) and who folded (`folded`).
 
 The events (`lotStarted`, `offerChanged`, `opened`, `skipped`, `lotDiscarded`, `bidAccepted`, `passed`, `folded`, `lotWon`, `draftCompleted`) are what the server broadcasts. `canBid(state, playerId, amount, now)` returns `"ok"` or the reason `apply` would reject the bid, for the web app's bid button, `canPass(state, playerId, "pass" | "fold", now)` does the same for passing and folding, and `canSkip(state, playerId, now)` for skipping. `lineupFor(state, playerId)` returns a lineup as it's billed, by tier and then by price paid, and `isComplete(state)` says whether the draft is over. The reasons for both `apply` and `startDraft` are in `src/reasons.ts`.
 

@@ -84,7 +84,9 @@ export function act<S extends GameState>(
       const deadline = now + state.settings.bidTimeoutMs;
       events.push({ type: "bidAccepted", playerId, amount, deadline });
       // A new high bid is something new to pass on, so earlier passes no longer hold.
-      state = { ...state, lot: { ...lot, highBid: { playerId, amount }, passed: [], deadline } };
+      const next = { ...lot, highBid: { playerId, amount }, passed: [], deadline };
+      state = { ...state, lot: next };
+      if (!anyoneCanOutbid(state, next)) state = award(state, next, events);
       break;
     }
     case "pass":
@@ -153,10 +155,16 @@ function open<S extends GameState>(
   const playerId = lot.openerId;
   const deadline = at + state.settings.bidTimeoutMs;
   events.push({ type: "opened", playerId, amount, deadline });
-  return {
-    ...state,
-    lot: { ...lot, phase: "bidding", offerField: amount, highBid: { playerId, amount }, deadline },
+  const next: Lot = {
+    ...lot,
+    phase: "bidding",
+    offerField: amount,
+    highBid: { playerId, amount },
+    deadline,
   };
+  state = { ...state, lot: next };
+  // Nobody left to outbid the opener, so there's nothing to wait for.
+  return anyoneCanOutbid(state, next) ? state : award(state, next, events);
 }
 
 function award<S extends GameState>(state: S, lot: Lot, events: GameEvent[]): S {
