@@ -677,6 +677,7 @@ The draft screen (`src/lib/components/draft/`) shows a `DraftView` from the room
 | `DraftScreen` | All of the above, plus "Outbid!", the `aria-live` announcements, and the break and the end             |
 
 - **Clock:** deadlines are in server time. Every snapshot and update carries `serverNow`, and the offset from the device's clock (`#lib/draft/clock.ts`) corrects every countdown.
+- **The end:** when the draft completes in front of a player, the screen shows "The draft is over" for 3 seconds, then the room page takes them to the voting page (`/vote/[code]`). The card keeps a **Go to voting** link. A player who opens the room after the draft finished gets the same link.
 - **Cancelling:** below the draft screen, the owner gets **Cancel draft** (`DeleteRoomButton`, the same confirm-and-delete as the lobby's Delete room). Everyone else then sees that the owner cancelled the draft.
 - **Feedback:** `describeUpdate` (`#lib/draft/feedback.ts`) turns an update's `GameEvent`s into sentences for the `aria-live` region, and says whether you were outbid.
 - **Fixtures:** `#lib/draft/fixtures.ts` plays a 3-player draft with the real rules to each state the screen has to show. Component tests use them, and so does `/dev/draft`, which runs them in the browser against a pretend server with bots (`#lib/draft/sandbox.svelte.ts`). Vercel previews can't reach a live draft, so that's how to try the screen there. `vite.config.ts` builds it only when `VERCEL_ENV` is `preview`, and in development.

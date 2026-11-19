@@ -17,6 +17,8 @@
 
   // Until the live connection is up (or if it can't be), the page asks for the room this often.
   const REFRESH_MS = 3000;
+  /** How long the "draft is over" card shows before the page moves on to voting. */
+  const TO_VOTING_DELAY_MS = 3000;
   const heading = "text-2xl font-bold tracking-tight";
 
   const code = $derived(page.params.code!.toUpperCase());
@@ -36,6 +38,17 @@
   const connect = $derived(!!fetched?.you?.joined);
   const draft = $derived(live?.draft);
   const isOwner = $derived(!!room?.you?.isOwner);
+
+  // When the draft ends in front of you, a beat to see the last result, then on to voting.
+  const finished = $derived(draft?.view.phase === "complete");
+  $effect(() => {
+    if (!finished) return;
+    const timer = setTimeout(
+      () => void goto(resolve("/vote/[code]", { code })),
+      TO_VOTING_DELAY_MS,
+    );
+    return () => clearTimeout(timer);
+  });
 
   const deleteRoom = () => api.delete(code);
   const leaveDeleted = () => goto(resolve("/"));
@@ -120,7 +133,7 @@
     online={live.online}
     actions={live.actions}
     feedback={live.feedback}
-    resultsHref={resolve("/r/[code]/results", { code: room.code })}
+    votingHref={resolve("/vote/[code]", { code: room.code })}
   />
   {#if isOwner && draft.view.phase !== "complete"}
     <DeleteRoomButton code={room.code} drafting {deleteRoom} ondeleted={leaveDeleted} />
@@ -155,7 +168,7 @@
 {:else if joined}
   <h1 class={heading}>Room {room.code}</h1>
   <p>The draft is over.</p>
-  <p><a href={resolve("/r/[code]/results", { code: room.code })}>See the lineups</a></p>
+  <p><a href={resolve("/vote/[code]", { code: room.code })}>Go to voting</a></p>
 {:else if room.status === "lobby"}
   <h1 class={heading}>Room {room.code}</h1>
   <JoinRoomForm
