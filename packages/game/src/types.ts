@@ -99,7 +99,14 @@ export interface DraftOptions {
   order?: PlayerId[];
 }
 
-export type Action = PlayerAction | { type: "tick" };
+export type Action =
+  | PlayerAction
+  | { type: "tick" }
+  /**
+   * The server restarted. A countdown that ran out, or nearly, while it was down
+   * gets `graceMs` from now, so players can react before anything is awarded.
+   */
+  | { type: "resume"; graceMs: number };
 
 export type PlayerAction =
   | { type: "setOffer"; playerId: PlayerId; amount: number }
@@ -121,7 +128,9 @@ export type GameEvent =
   | { type: "lotDiscarded"; playerId: PlayerId; artistId: string }
   | { type: "lotWon"; playerId: PlayerId; artistId: string; price: number }
   | { type: "lotStarted"; artistId: string; tier: number; openerId: PlayerId; deadline: number }
-  | { type: "draftCompleted" };
+  | { type: "draftCompleted" }
+  /** The server restarted, and the current countdown, or the break, now ends at `deadline`. */
+  | { type: "resumed"; deadline: number };
 
 export type Result<S, R> = { ok: true; state: S; events: GameEvent[] } | { ok: false; reason: R };
 

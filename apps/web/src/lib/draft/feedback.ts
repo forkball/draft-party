@@ -65,6 +65,9 @@ export function describeUpdate(
       case "draftCompleted":
         announcements.push("The draft is over.");
         break;
+      case "resumed":
+        announcements.push("The server restarted. The countdown picks up from here.");
+        break;
       case "offerChanged":
         // Only the opener sees their offer field, and they're the one typing it.
         break;

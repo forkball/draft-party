@@ -15,6 +15,8 @@ import { Server, type Socket } from "socket.io";
 import type { z } from "zod";
 import { drainLiveRooms } from "../live/registry.ts";
 import { LiveRoom } from "../live/room.ts";
+import { readSnapshot } from "../live/snapshot.ts";
+import { loadRunningDrafts } from "../live/store.ts";
 import { eventsFor } from "../live/view.ts";
 import { FIRST_DRAFT_VERSION } from "../rooms/service.ts";
 import type { Services } from "../services.ts";
@@ -31,11 +33,20 @@ type RoomIo = Server<ClientToServerEvents, ServerToClientEvents, never, SocketDa
 
 /** The part of the Fastify (pino) logger the room server uses. */
 export interface Logger {
+  info(details: object, message: string): void;
   error(details: object, message: string): void;
 }
 
 export interface RoomServer {
   io: RoomIo;
+  /**
+   * Picks back up every draft that was running when the server last stopped,
+   * before it takes traffic. If the drafts can't be loaded, as while the database
+   * is down, it logs that and keeps retrying in the background. Never rejects.
+   */
+  recover(): Promise<void>;
+  /** Whether `recover` has finished. Until then, joins and draft actions fail. */
+  readonly recovered: boolean;
   /**
    * Stops the live rooms taking actions and waits for what they queued to be
    * saved, then disconnects every socket and stops listening for room changes.
@@ -52,6 +63,9 @@ export const DRAIN_TIMEOUT_MS = 10_000;
 
 /** How long shutdown lets connections send what they've buffered before closing them. */
 const FLUSH_TIMEOUT_MS = 1_000;
+
+/** How long to wait before trying again to load the drafts to recover. */
+export const RECOVERY_RETRY_MS = 2_000;
 
 /** The Socket.IO room that a room's updates are sent to. */
 export const channel = (code: string) => `room:${code}`;
@@ -71,7 +85,7 @@ export function createRoomServer(
   services: Services,
   log: Logger,
 ): RoomServer {
-  const { rooms, liveRooms, roomEvents, clock, scheduler, draftStore } = services;
+  const { config, rooms, liveRooms, roomEvents, clock, scheduler, draftStore } = services;
   const io: RoomIo = new Server(httpServer, {
     // CORS headers for the long-polling transport. allowRequest is what rejects
     // other origins, for WebSockets too, which CORS doesn't cover.
@@ -119,8 +133,13 @@ export function createRoomServer(
     }
   }
 
-  function createLiveRoom(code: string, roomId: string, state: DraftState) {
-    return new LiveRoom(code, roomId, state, FIRST_DRAFT_VERSION, {
+  function createLiveRoom(
+    code: string,
+    roomId: string,
+    state: DraftState,
+    version = FIRST_DRAFT_VERSION,
+  ) {
+    return new LiveRoom(code, roomId, state, version, {
       clock,
       scheduler,
       store: draftStore,
@@ -132,6 +151,55 @@ export function createRoomServer(
       },
       log,
     });
+  }
+
+  let recovered = false;
+  let closing = false;
+  let recovering: Promise<void> | undefined;
+  let retry: NodeJS.Timeout | undefined;
+
+  /**
+   * Loads every drafting room's last saved state and resumes it, so a countdown
+   * that ran out while the server was down gets a grace period. A snapshot that
+   * can't be read is logged and skipped: the room's owner can still delete it.
+   * Throws only if the drafts can't be loaded at all.
+   */
+  async function recoverDrafts() {
+    const drafts = await loadRunningDrafts(services.db);
+    const resumed: Promise<unknown>[] = [];
+    for (const { code, roomId, version, state } of drafts) {
+      if (liveRooms.has(code)) continue;
+      let live: LiveRoom;
+      try {
+        live = createLiveRoom(code, roomId, readSnapshot(state, clock()), version);
+      } catch (error) {
+        log.error({ err: error, code, version }, "draft recovery skipped a bad snapshot");
+        continue;
+      }
+      liveRooms.set(code, live);
+      // A failed save is logged, and retried by the room itself.
+      resumed.push(live.resume(config.resumeGraceMs));
+    }
+    await Promise.all(resumed);
+    log.info(
+      { rooms: resumed.length, skipped: drafts.length - resumed.length },
+      "drafts recovered",
+    );
+  }
+
+  async function recover() {
+    try {
+      await recoverDrafts();
+      recovered = true;
+    } catch (error) {
+      log.error({ err: error }, "loading drafts to recover failed, retrying");
+      if (closing) return;
+      retry = setTimeout(() => {
+        retry = undefined;
+        recovering = recover();
+      }, RECOVERY_RETRY_MS);
+      retry.unref();
+    }
   }
 
   function announcePresence(code: string) {
@@ -176,6 +244,8 @@ export function createRoomServer(
     const { playerId } = socket.data;
 
     handle(socket, "room:join", RoomJoinPayloadSchema, async ({ code }) => {
+      // The draft would look lost until it's picked back up.
+      if (!recovered) return failure("internal_error");
       const result = await rooms.getRoom(code, playerId);
       // getRoom only fails with room_not_found.
       if (!result.ok) return failure("room_not_found");
@@ -220,6 +290,7 @@ export function createRoomServer(
       type: PlayerAction["type"],
     ) {
       handle(socket, event, DraftActionPayloadSchema, async ({ code, amount }) => {
+        if (!recovered) return failure("internal_error");
         const live = liveRooms.get(code);
         if (!live) return failure("draft_not_running");
         return live.act({ type, playerId, amount });
@@ -235,6 +306,7 @@ export function createRoomServer(
       ["draft:skip", "skip"],
     ] as const) {
       handle(socket, event, DraftPassPayloadSchema, async ({ code }) => {
+        if (!recovered) return failure("internal_error");
         const live = liveRooms.get(code);
         if (!live) return failure("draft_not_running");
         return live.act({ type, playerId });
@@ -282,7 +354,17 @@ export function createRoomServer(
 
   return {
     io,
+    recover() {
+      recovering ??= recover();
+      return recovering;
+    },
+    get recovered() {
+      return recovered;
+    },
     async close() {
+      closing = true;
+      clearTimeout(retry);
+      await recovering;
       // Queued actions are saved and broadcast before the sockets go.
       if (!(await drainLiveRooms(liveRooms, DRAIN_TIMEOUT_MS))) {
         log.error({ rooms: [...liveRooms.keys()] }, "live rooms didn't finish saving in time");

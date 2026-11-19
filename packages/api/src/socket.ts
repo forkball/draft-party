@@ -48,8 +48,8 @@ export type RoomJoinAck = Ack<{
   room: RoomView;
   /**
    * The live draft, while the room is drafting. `null` in the lobby, and after
-   * the draft. Until restart recovery exists, also `null` for a draft that was
-   * running when the server restarted.
+   * the draft. Also `null` for a draft whose saved state the server couldn't
+   * pick back up after a restart.
    */
   draft: DraftSnapshot | null;
   /** The room's players with at least one connected socket, this one included. */

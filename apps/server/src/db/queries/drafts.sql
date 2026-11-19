@@ -48,3 +48,11 @@ SET status = 'voting',
   voting_closes_at = CAST(:draft_completed_at! AS timestamptz)
     + make_interval(hours => coalesce((settings ->> 'votingWindowHours')::int, CAST(:default_window_hours! AS int)))
 WHERE id = :id!;
+
+/* @name SelectRunningDrafts */
+-- Every draft in progress, to pick back up when the server starts.
+SELECT rooms.id AS room_id, rooms.code, room_state.version, room_state.state
+FROM rooms
+JOIN room_state ON room_state.room_id = rooms.id
+WHERE rooms.status = 'drafting'
+ORDER BY rooms.started_at;

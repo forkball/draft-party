@@ -9,18 +9,22 @@ function atLeast(level: Config["logLevel"], configured: Config["logLevel"]): Con
   return LEVEL_ORDER.indexOf(level) > LEVEL_ORDER.indexOf(configured) ? level : configured;
 }
 
-/** GET /health: Fly's health check. Up means the process answers and the database does too. */
-export async function healthRoutes(app: FastifyInstance, { services }: RouteDeps) {
+/**
+ * GET /health: Fly's health check. Up means the process answers, the database
+ * does too, and the drafts running before the last restart have been picked back up.
+ */
+export async function healthRoutes(app: FastifyInstance, { services, isRecovered }: RouteDeps) {
   const { config, db } = services;
 
   // Fly calls this every 15s, so its per-request info logs would bury everything else.
   app.get("/health", { logLevel: atLeast("warn", config.logLevel) }, async (request, reply) => {
     try {
       await db.query("select 1");
-      return { status: "ok" };
     } catch (error) {
       request.log.error(error, "database unreachable");
       return reply.code(503).send({ status: "unavailable" });
     }
+    if (!isRecovered()) return reply.code(503).send({ status: "recovering" });
+    return { status: "ok" };
   });
 }

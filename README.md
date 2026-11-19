@@ -581,11 +581,15 @@ Each room has **one timer**, aimed at `nextDeadline(state)`: the end of the open
 
 **The end of the draft:** once the change that completes it is saved and sent, the room leaves `services.liveRooms` and the room server sends `room:updated` with `status: voting`. Later actions get `draft_not_running`.
 
-**Cancelling the draft:** the owner deletes the room over HTTP. `deleteRoom` in `src/live/registry.ts` runs the delete through the live room's queue (`LiveRoom.endWith`), behind the actions already queued, so nothing is saved for a room that's gone. If the delete succeeds, the live room stops for good and leaves `services.liveRooms`, later actions get `draft_not_running`, and everyone gets `room:deleted`. If it fails, as it does for anyone but the owner, the draft carries on. A room the server lost track of (see below) is deleted the same way.
+**Cancelling the draft:** the owner deletes the room over HTTP. `deleteRoom` in `src/live/registry.ts` runs the delete through the live room's queue (`LiveRoom.endWith`), behind the actions already queued, so nothing is saved for a room that's gone. If the delete succeeds, the live room stops for good and leaves `services.liveRooms`, later actions get `draft_not_running`, and everyone gets `room:deleted`. If it fails, as it does for anyone but the owner, the draft carries on. A room whose draft couldn't be picked back up after a restart (see below) is deleted the same way.
 
 **Shutdown:** on `SIGTERM`, the room server stops the live rooms taking new actions (they get `server_error`), waits up to 10 seconds for what they've queued to be saved and sent, then disconnects the sockets.
 
-Live rooms are in memory, which is why the API runs on one machine. They're lost on restart for now: `room:join` then returns `draft: null` for a room that's drafting.
+Live rooms are in memory, which is why the API runs on one machine.
+
+**Restart recovery:** every change is saved before anyone hears about it, so a restart (a deploy or a crash) loses nothing. When the API starts, before it takes traffic (Fastify's `onReady`, which `listen` waits for), the room server loads every drafting room's `room_state` and creates a `LiveRoom` for it at its saved version. Each one saves a `resume` action first (`LiveRoom.resume`), which gives a countdown that ran out, or nearly, while the server was down `RESUME_GRACE_MS` (default 5 seconds) from now, so nothing is awarded before players have reconnected. Until that `resume` is saved, the room refuses players' actions with `server_error`, and a failed save is retried. Socket.IO clients reconnect by themselves and call `room:join` again, which returns the current snapshot.
+
+A snapshot that can't be read (`src/live/snapshot.ts` dry-runs it) is logged with the room code and skipped: the other rooms still recover, and `room:join` returns `draft: null` for that room, so its owner can delete it. If the drafts can't be loaded at all, as when the database is down, the API starts anyway and retries every 2 seconds. Until recovery finishes, `/health` returns `503 { status: "recovering" }`, and `room:join` and draft actions fail with `internal_error` rather than say the draft isn't running.
 
 ### Game rules
 
@@ -599,17 +603,20 @@ A draft starts with `startDraft({ players, pool, settings, seed, now, order? })`
 
 After that, the draft goes through `apply(state, action, now)`, which returns `{ ok: true, state, events }` or `{ ok: false, reason }`. It's a plain function call: no I/O, and it never mutates `state`. It doesn't read the clock either, so the time comes in as `now` (epoch ms). Money is integer dollars.
 
-| Action                          | What it does                                                       |
-| ------------------------------- | ------------------------------------------------------------------ |
-| `setOffer { playerId, amount }` | The opener edits their offer field                                 |
-| `open { playerId, amount }`     | The opener makes the opening offer, which starts the bid countdown |
-| `bid { playerId, amount }`      | A bid. It must beat the high bid by $1 and fit the bidder's budget |
-| `pass { playerId }`             | Sits out the high bid. The next bid clears it                      |
-| `fold { playerId }`             | Sits out the rest of the lot                                       |
-| `skip { playerId }`             | The opener passes on opening, so the next player opens instead     |
-| `tick`                          | Tells the rules what time it is, so a countdown that ran out ends  |
+| Action                          | What it does                                                           |
+| ------------------------------- | ---------------------------------------------------------------------- |
+| `setOffer { playerId, amount }` | The opener edits their offer field                                     |
+| `open { playerId, amount }`     | The opener makes the opening offer, which starts the bid countdown     |
+| `bid { playerId, amount }`      | A bid. It must beat the high bid by $1 and fit the bidder's budget     |
+| `pass { playerId }`             | Sits out the high bid. The next bid clears it                          |
+| `fold { playerId }`             | Sits out the rest of the lot                                           |
+| `skip { playerId }`             | The opener passes on opening, so the next player opens instead         |
+| `tick`                          | Tells the rules what time it is, so a countdown that ran out ends      |
+| `resume { graceMs }`            | After a restart: the current deadline becomes at least `now + graceMs` |
 
 Players send offers and bids. Only the server sends `tick`: it sets a timer for `nextDeadline(state)` and calls `apply` with a `tick` when it fires. When the open countdown runs out, the offer field is submitted. When the bid countdown runs out, the high bidder wins. The next lot starts 5 seconds after that, so `nextDeadline` is the end of the break until then, and `undefined` once the draft is complete. Actions during the break are rejected with `lot_closed`.
+
+Only the server sends `resume`, once, when it picks a draft back up after a restart. It moves the lot's deadline, or the end of the break, to at least `now + graceMs`, leaves a later one alone, and emits `resumed { deadline }`. Unlike every other action, it doesn't resolve what was due first, so it never awards a lot.
 
 Every call checks the time first, so a bid after the deadline is rejected with `lot_closed` even if the timer hasn't fired yet. A rejection returns no state, so the lot is still awarded by the server's `tick`. A countdown ends at its deadline, not at `now`, and the break is counted from the moment the lot was won, so a late timer gives the same result.
 
@@ -617,7 +624,7 @@ A skip hands the opening to the next player in draft order who has room and hasn
 
 A pass or fold that leaves nobody able to outbid the high bidder awards the lot at `now`, and the break starts then. The lot keeps who passed (`passed`, emptied by every bid) and who folded (`folded`).
 
-The events (`lotStarted`, `offerChanged`, `opened`, `skipped`, `lotDiscarded`, `bidAccepted`, `passed`, `folded`, `lotWon`, `draftCompleted`) are what the server broadcasts. `canBid(state, playerId, amount, now)` returns `"ok"` or the reason `apply` would reject the bid, for the web app's bid button, `canPass(state, playerId, "pass" | "fold", now)` does the same for passing and folding, and `canSkip(state, playerId, now)` for skipping. `lineupFor(state, playerId)` returns a lineup as it's billed, by tier and then by price paid, and `isComplete(state)` says whether the draft is over. The reasons for both `apply` and `startDraft` are in `src/reasons.ts`.
+The events (`lotStarted`, `offerChanged`, `opened`, `skipped`, `lotDiscarded`, `bidAccepted`, `passed`, `folded`, `lotWon`, `draftCompleted`, `resumed`) are what the server broadcasts. `canBid(state, playerId, amount, now)` returns `"ok"` or the reason `apply` would reject the bid, for the web app's bid button, `canPass(state, playerId, "pass" | "fold", now)` does the same for passing and folding, and `canSkip(state, playerId, now)` for skipping. `lineupFor(state, playerId)` returns a lineup as it's billed, by tier and then by price paid, and `isComplete(state)` says whether the draft is over. The reasons for both `apply` and `startDraft` are in `src/reasons.ts`.
 
 **Voting** is in `src/voting.ts`. `ballotFormat(lineupCount)` is `head_to_head` for 2 lineups and `ranked` for more. `checkBallot(lineupIds, voterId, ranking)` returns `"ok"`, `own_lineup` or `incomplete_ranking`: players (`voterId`) rank everyone but themselves, and the crowd (`null`) ranks everyone; a head-to-head ballot has one entry. `tallyVotes(lineups, ballots)` counts the ballots into the players' pick and the crowd pick, from each lineup's spend and each ballot's `voterKind` and `ranking`.
 
@@ -704,6 +711,7 @@ It runs `shadcn-svelte add`, which downloads the component and adds its dependen
 | `CATALOG_PATH`           | API     | The package's `artists.yml` | Path to the artist catalog. The server's bundle doesn't include it, so the Docker image copies the file and sets this |
 | `GUEST_RATE_LIMIT`       | API     | `10`                        | New guest tokens one IP can get a minute. The end-to-end tests raise it                                               |
 | `ALLOWED_ORIGIN_PATTERN` | API     | None                        | A regex for more allowed origins (the web app's preview deployments). Must be anchored with `^` and `$`               |
+| `RESUME_GRACE_MS`        | API     | `5000`                      | After a restart, how long a countdown that ran out while the API was down gets. `0`–`60000`                           |
 
 Both apps refuse to start with an invalid value, naming the variable.
 

@@ -4,9 +4,9 @@ import { buildTestApp } from "../../test/http.ts";
 import { UNREACHABLE_DATABASE_URL } from "../../test/services.ts";
 
 describeWithDatabase("with a database", () => {
-  const db = useTestDatabase({ migrated: false });
+  const db = useTestDatabase();
 
-  test("GET /health returns ok", async () => {
+  test("GET /health returns ok once the drafts are recovered", async () => {
     const app = buildTestApp(db.url);
     afterAll(() => app.close());
     const response = await app.inject({ method: "GET", url: "/health" });

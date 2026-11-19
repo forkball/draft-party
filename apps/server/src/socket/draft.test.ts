@@ -50,7 +50,12 @@ describeWithDatabase("the live draft over sockets", () => {
     app.addHook("onClose", () => services.close());
     url = await listen(app);
   });
-  afterEach(() => app.close());
+  afterEach(async () => {
+    await app.close();
+    // The next test's app would pick these drafts back up, and their countdowns
+    // would share its fake clock.
+    await db.pool.query("delete from rooms where status = 'drafting'");
+  });
 
   interface Seat {
     guest: TestGuest;

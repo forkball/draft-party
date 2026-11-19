@@ -383,6 +383,118 @@ describe("the break between lots", () => {
   });
 });
 
+describe("resuming after a restart", () => {
+  const GRACE_MS = 5_000;
+  const resume = { type: "resume", graceMs: GRACE_MS } as const;
+  const { state: opening } = start({ order: ["ana", "ben", "cal"] });
+  const openDeadline = T0 + OPEN_MS;
+  const { state: bidding } = must(opening, open("ana", 3), T0 + 1_000);
+  const bidDeadline = T0 + 1_000 + BID_MS;
+  const { state: inBreak } = must(bidding, tick, bidDeadline);
+  const breakEnds = bidDeadline + LOT_BREAK_MS;
+
+  test.each([
+    {
+      name: "an opening countdown that ran out",
+      state: opening,
+      deadline: openDeadline,
+      now: openDeadline + 60_000,
+      expected: openDeadline + 60_000 + GRACE_MS,
+    },
+    {
+      name: "a bid countdown that ran out",
+      state: bidding,
+      deadline: bidDeadline,
+      now: bidDeadline + 1,
+      expected: bidDeadline + 1 + GRACE_MS,
+    },
+    {
+      name: "a bid countdown about to run out",
+      state: bidding,
+      deadline: bidDeadline,
+      now: bidDeadline - 1_000,
+      expected: bidDeadline - 1_000 + GRACE_MS,
+    },
+    {
+      name: "a bid countdown with time left",
+      state: bidding,
+      deadline: bidDeadline,
+      now: bidDeadline - 6_000,
+      expected: bidDeadline,
+    },
+    {
+      name: "a bid countdown ending exactly at the grace",
+      state: bidding,
+      deadline: bidDeadline,
+      now: bidDeadline - GRACE_MS,
+      expected: bidDeadline,
+    },
+    {
+      name: "a break that ran out",
+      state: inBreak,
+      deadline: breakEnds,
+      now: breakEnds + 30_000,
+      expected: breakEnds + 30_000 + GRACE_MS,
+    },
+    {
+      name: "a break with time left",
+      state: inBreak,
+      deadline: breakEnds,
+      now: breakEnds - 10_000,
+      expected: breakEnds,
+    },
+  ])(
+    "$name: the deadline becomes the later of it and now + grace",
+    ({ state, deadline, now, expected }) => {
+      expect(nextDeadline(state)).toBe(deadline);
+      const result = must(state, resume, now);
+      expect(nextDeadline(result.state)).toBe(expected);
+      expect(result.events).toEqual([{ type: "resumed", deadline: expected }]);
+      // Nothing else changes: nothing is awarded, and no lot starts.
+      const restored = state.lot
+        ? { ...result.state, lot: { ...result.state.lot!, deadline } }
+        : { ...result.state, nextLotAt: deadline };
+      expect(restored).toEqual(state);
+    },
+  );
+
+  test("never awards a lot, however late", () => {
+    const { state, events } = must(bidding, resume, bidDeadline + 3_600_000);
+    expect(events.map((e) => e.type)).toEqual(["resumed"]);
+    expect(state.lot).toMatchObject({
+      artistId: bidding.lot!.artistId,
+      highBid: { playerId: "ana", amount: 3 },
+    });
+    expect(state.players.ana!.lineup).toEqual([]);
+  });
+
+  test("the lot is awarded once the grace runs out, not before", () => {
+    const now = bidDeadline + 60_000;
+    const { state } = must(bidding, resume, now);
+    expect(won(must(state, tick, now + GRACE_MS - 1).events)).toEqual([]);
+    expect(apply(state, bid("ben", 4), now + GRACE_MS - 1)).toMatchObject({ ok: true });
+    expect(won(must(state, tick, now + GRACE_MS).events)).toEqual([
+      { type: "lotWon", playerId: "ana", artistId: bidding.lot!.artistId, price: 3 },
+    ]);
+  });
+
+  test("a complete draft has nothing to resume", () => {
+    const { state: complete } = tickToEnd(opening);
+    expect(apply(complete, resume, T0 + 999_999_999)).toEqual({
+      ok: true,
+      state: complete,
+      events: [],
+    });
+  });
+
+  test.each([-1, 1.5, Number.NaN])("rejects a grace of %s", (graceMs) => {
+    expect(apply(bidding, { type: "resume", graceMs }, bidDeadline)).toEqual({
+      ok: false,
+      reason: "invalid_amount",
+    });
+  });
+});
+
 describe("ending a lot early", () => {
   const { state: opening } = start({ order: ["ana", "ben", "cal"] });
   const opened = must(opening, open("ana", 3), T0 + 1_000).state;
