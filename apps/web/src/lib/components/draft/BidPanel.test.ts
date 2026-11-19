@@ -102,6 +102,19 @@ describe("pass and fold", () => {
     expect(button("Fold")).toBeNull();
   });
 
+  test("with two players in the lot, the options are just Claim and Pass", async () => {
+    const { state, now } = holding();
+    const view = viewOf(state, BEN);
+    const full = Array.from({ length: 5 }, (_, i) => ({ artistId: `x${i}`, tier: 1, price: 1 }));
+    view.players[CAL] = { ...view.players[CAL]!, lineup: full };
+    const props = renderWith(view, BEN, now);
+
+    await userEvent.click(screen.getByRole("button", { name: /Claim for \$4/ }));
+    expect(props.bid).toHaveBeenCalledWith(4);
+    expect(button("Pass")).not.toBeNull();
+    expect(screen.queryByLabelText("Your own amount")).toBeNull();
+  });
+
   test("the high bidder gets neither", () => {
     const { state, now } = holding();
     renderWith(viewOf(state, ANA), ANA, now);

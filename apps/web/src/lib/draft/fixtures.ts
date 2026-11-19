@@ -129,7 +129,8 @@ function playLot(moment: Moment, winner: PlayerId, price: number): Moment {
     moment = act(moment, open(opener, 0), moment.now + 1000);
     moment = act(moment, bid(winner, price), moment.now + 1000);
   }
-  moment = act(moment, tick, moment.state.lot!.deadline);
+  // A lot nobody can outbid is already awarded.
+  if (moment.state.lot) moment = act(moment, tick, moment.state.lot.deadline);
   if (moment.state.nextLotAt !== null) moment = act(moment, tick, moment.state.nextLotAt);
   return moment;
 }

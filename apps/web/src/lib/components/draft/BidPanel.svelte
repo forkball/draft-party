@@ -44,6 +44,10 @@
   // Folding only differs from passing when someone besides the high bidder could bid after you.
   const canFold = $derived(passCheck(view, you, "fold", now) === "ok" && playersInLot(view) > 2);
 
+  // With only you and the high bidder left, there's nobody to outbid you but
+  // them, so the amount is a formality: claim at the lowest price, or pass.
+  const claiming = $derived(blocked === "ok" && playersInLot(view) <= 2);
+
   async function send(action: () => Promise<DraftActionResult>) {
     pending = true;
     error = "";
@@ -65,21 +69,32 @@
 </script>
 
 <section aria-label="Bid" class="flex flex-col gap-3">
-  <div class="grid grid-cols-2 gap-2">
-    {#each quick as { step, amount } (step)}
-      {@const reason = check(amount)}
-      <Button
-        size="lg"
-        class="h-14 flex-col gap-0 text-base"
-        disabled={pending || reason !== "ok"}
-        title={reason === "ok" ? undefined : BID_REASONS[reason]}
-        onclick={() => place(amount)}
-      >
-        <span class="font-mono text-lg font-bold tabular-nums">Bid ${amount}</span>
-        <span class="text-xs opacity-80">+${step}</span>
-      </Button>
-    {/each}
-  </div>
+  {#if claiming}
+    <Button
+      size="lg"
+      class="h-14 flex-col gap-0 text-base"
+      disabled={pending}
+      onclick={() => place(high + 1)}
+    >
+      <span class="font-mono text-lg font-bold tabular-nums">Claim for ${high + 1}</span>
+    </Button>
+  {:else}
+    <div class="grid grid-cols-2 gap-2">
+      {#each quick as { step, amount } (step)}
+        {@const reason = check(amount)}
+        <Button
+          size="lg"
+          class="h-14 flex-col gap-0 text-base"
+          disabled={pending || reason !== "ok"}
+          title={reason === "ok" ? undefined : BID_REASONS[reason]}
+          onclick={() => place(amount)}
+        >
+          <span class="font-mono text-lg font-bold tabular-nums">Bid ${amount}</span>
+          <span class="text-xs opacity-80">+${step}</span>
+        </Button>
+      {/each}
+    </div>
+  {/if}
 
   {#if canPass || canFold}
     <div class="grid gap-2" class:grid-cols-2={canPass && canFold}>
@@ -101,35 +116,37 @@
     </div>
   {/if}
 
-  <form class="flex items-end gap-2" onsubmit={submitCustom}>
-    <div class="flex flex-1 flex-col gap-1.5">
-      <Label for={id}>Your own amount</Label>
-      <div class="relative flex items-center">
-        <span class="pointer-events-none absolute left-3 text-muted-foreground" aria-hidden="true"
-          >$</span
-        >
-        <Input
-          {id}
-          type="number"
-          inputmode="numeric"
-          min={high + 1}
-          step={1}
-          bind:value={custom}
-          aria-invalid={customCheck && customCheck !== "ok" ? true : undefined}
-          aria-describedby="{id}-reason"
-          class="h-11 pl-7 font-mono [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-        />
+  {#if !claiming}
+    <form class="flex items-end gap-2" onsubmit={submitCustom}>
+      <div class="flex flex-1 flex-col gap-1.5">
+        <Label for={id}>Your own amount</Label>
+        <div class="relative flex items-center">
+          <span class="pointer-events-none absolute left-3 text-muted-foreground" aria-hidden="true"
+            >$</span
+          >
+          <Input
+            {id}
+            type="number"
+            inputmode="numeric"
+            min={high + 1}
+            step={1}
+            bind:value={custom}
+            aria-invalid={customCheck && customCheck !== "ok" ? true : undefined}
+            aria-describedby="{id}-reason"
+            class="h-11 pl-7 font-mono [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          />
+        </div>
       </div>
-    </div>
-    <Button
-      type="submit"
-      variant="outline"
-      class="h-11 px-5"
-      disabled={pending || customCheck !== "ok"}
-    >
-      {pending ? "Bidding…" : "Bid"}
-    </Button>
-  </form>
+      <Button
+        type="submit"
+        variant="outline"
+        class="h-11 px-5"
+        disabled={pending || customCheck !== "ok"}
+      >
+        {pending ? "Bidding…" : "Bid"}
+      </Button>
+    </form>
+  {/if}
 
   <p id="{id}-reason" class="min-h-5 text-sm text-muted-foreground" data-testid="bid-reason">
     {#if pending}

@@ -57,6 +57,7 @@ Passing and folding:
 - **Fold** sits out the rest of this artist, whatever anyone bids next. It's only offered when more than 2 players are still in the lot: with 2, a pass already ends it.
 - The high bidder can't pass or fold, and neither can anyone during the opening offer.
 - As soon as **nobody but the high bidder can still bid** (everyone else has passed, folded, can't afford more than the high bid, or has a full lineup), the high bidder wins at once, without waiting for the countdown. With 2 players, that means a pass ends the lot.
+- With only you and the high bidder still in the lot, you don't pick an amount: you get **Claim** (the lowest bid, $1 over the high bid) or **Pass**.
 
 Skipping:
 
