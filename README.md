@@ -184,8 +184,7 @@ Players send suggestions from **Submissions** (`/submissions`), a theme-neutral 
 - **Add an artist:** someone missing, optionally with the tier they'd fit in. Names already in the catalog (ignoring case) are turned away.
 - **Something else:** a free-text note, optionally about one artist: a wrong name, a duplicate, an artist to remove.
 
-The header and home page link only to Submissions, never to one theme's pages. During a draft, the lot card also has a **Wrong tier?** link that opens the form for that artist in a new tab, so the draft keeps running.
-
+The header and home page link only to Submissions, never to one theme's pages.
 Suggestions don't change anything by themselves. Each is a row in `artist_suggestions`, with the artist's tier when it was made (the catalog moves on), and a `status` of `open`, `accepted` or `declined`. To review them, read the open ones, edit `artists.yml`, and mark them done:
 
 ```sql

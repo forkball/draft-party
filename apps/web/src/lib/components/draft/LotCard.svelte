@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { DraftArtist, DraftView, LotView } from "@draft/api";
-  import { resolve } from "$app/paths";
   import { tierLabel } from "#lib/draft/tiers.ts";
   import { Badge } from "../ui/badge/index.ts";
   import * as Card from "../ui/card/index.ts";
@@ -25,20 +24,7 @@
   <Card.Root>
     <Card.Content class="flex flex-col gap-3">
       <div class="flex items-center justify-between gap-2">
-        <div class="flex items-baseline gap-2">
-          <Badge variant="secondary">{tierLabel(lot.tier)}</Badge>
-          <!-- A new tab, so the draft keeps running in this one. -->
-          <a
-            href={resolve("/festival/artists/suggest/[[artist]]", { artist: lot.artistId })}
-            target="_blank"
-            rel="noopener"
-            class="text-xs text-muted-foreground"
-            aria-label="Suggest a different tier for {artist?.name ??
-              'this artist'} (opens in a new tab)"
-          >
-            Wrong tier?
-          </a>
-        </div>
+        <Badge variant="secondary">{tierLabel(lot.tier)}</Badge>
         <span class="text-sm text-muted-foreground">
           {lot.openerId === you ? "You open" : `${name(lot.openerId)} opens`}
         </span>
