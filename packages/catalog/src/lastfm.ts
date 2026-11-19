@@ -137,7 +137,11 @@ const HEADER = `# The artist catalog: Last.fm's global top-artists chart, genera
 # A 4-player room needs at least 40 artists (5 tiers x 2 x 4 players); a test enforces it.
 `;
 
+/** Most popular first, ties by id: the order tiers are cut in, so the file reads top-down. */
 export function catalogToYaml(artists: Artist[], date: string): string {
-  const body = stringify(artists, { lineWidth: 0 });
+  const sorted = [...artists].sort(
+    (a, b) => b.popularity - a.popularity || a.id.localeCompare(b.id),
+  );
+  const body = stringify(sorted, { lineWidth: 0 });
   return `${HEADER}#\n# Imported ${date}.\n\n${body}`;
 }

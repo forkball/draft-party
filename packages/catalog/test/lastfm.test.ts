@@ -107,4 +107,17 @@ describe("catalogToYaml", () => {
     expect(yaml).toContain("# Imported 2026-11-19.");
     expect(parseCatalog(parse(yaml), "inline")).toEqual(artists);
   });
+
+  it("lists the most popular first, ties by id", () => {
+    const yaml = catalogToYaml(
+      [
+        { id: "small", name: "Small", popularity: 1 },
+        { id: "b-tie", name: "B Tie", popularity: 5 },
+        { id: "a-tie", name: "A Tie", popularity: 5 },
+      ],
+      "2026-11-19",
+    );
+    const ids = parseCatalog(parse(yaml), "inline").map((a) => a.id);
+    expect(ids).toEqual(["a-tie", "b-tie", "small"]);
+  });
 });
