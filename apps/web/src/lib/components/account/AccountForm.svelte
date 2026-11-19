@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DISPLAY_NAME_MAX } from "@draft/game";
   import type { AccountView } from "@draft/api";
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
@@ -58,7 +59,7 @@
       id="{uid}-name"
       class="h-10"
       bind:value={displayName}
-      maxlength={24}
+      maxlength={DISPLAY_NAME_MAX}
       autocomplete="nickname"
       disabled={busy}
       oninput={() => (saved = false)}

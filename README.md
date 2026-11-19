@@ -26,6 +26,8 @@ Before the draft starts, the room owner configures:
 - **Voting audience:** whether voting is for players only, or also open to people outside the group (see [Voting](#voting)). The room owner can change this when the draft ends.
 - **Voting window:** how long voting stays open (default **24 hours**). The room owner can change it when the draft ends too.
 
+Players pick a name of up to **12 characters** (so it fits on a player card), unique in the room ignoring case.
+
 The draft order is **randomized** when the draft starts. Nobody chooses it.
 
 ### 2. Live auction
@@ -595,7 +597,7 @@ A snapshot that can't be read (`src/live/snapshot.ts` dry-runs it) is logged wit
 
 Every game rule lives in `packages/game` (`@draft/game`), so the server and the browser agree on them exactly: the server enforces them, and the web app uses them to show which bids are valid. Apps don't hard-code rules.
 
-The fixed numbers are in `src/rules.ts`: room size, lineup size, tier count, pool depth, the break between lots, and the limits and defaults for the budget and the two countdowns. `@draft/api` builds its room settings schema from them.
+The fixed numbers are in `src/rules.ts`: room size, the longest player name, lineup size, tier count, pool depth, the break between lots, and the limits and defaults for the budget and the two countdowns. `@draft/api` builds its room settings schema from them.
 
 A draft starts with `startDraft({ players, pool, settings, seed, now, order? })`. It splits the pool into tiers, shuffles the draft order and puts the first lot up, and returns `{ ok: true, state, events }` or `{ ok: false, reason }`. It checks all of its input, even though `@draft/api` validates it too: 2–4 players with unique IDs, settings within their limits, a pool with unique IDs and enough artists in every tier. `pool` is `{ id, name, popularity }[]`, the same shape as the catalog's `Artist`, but `@draft/game` doesn't depend on `@draft/catalog`. `order` sets the draft order instead of shuffling it, for tests and replays only.
 
