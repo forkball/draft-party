@@ -230,7 +230,7 @@ describeWithDatabase("account routes", () => {
       expect(cleared.json<MeResponse>().account?.displayName).toBeNull();
     });
 
-    test.each([{}, { displayName: "" }, { displayName: "x".repeat(25) }])(
+    test.each([{}, { displayName: "" }, { displayName: "x".repeat(13) }])(
       "rejects %j",
       async (body) => {
         const guest = await newGuest(app);

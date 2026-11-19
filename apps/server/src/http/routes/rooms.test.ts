@@ -57,7 +57,7 @@ describeWithDatabase("room routes", () => {
       { body: undefined, field: "body" },
       { body: {}, field: "displayName" },
       { body: { displayName: "" }, field: "displayName" },
-      { body: { displayName: "x".repeat(25) }, field: "displayName" },
+      { body: { displayName: "x".repeat(13) }, field: "displayName" },
       { body: { displayName: "Ana", settings: { budget: 1000 } }, field: "settings.budget" },
       { body: { displayName: "Ana", extra: true }, field: "extra" },
     ])("rejects $body, naming $field", async ({ body, field }) => {

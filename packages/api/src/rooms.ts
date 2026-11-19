@@ -1,4 +1,4 @@
-import { AUCTION_SETTINGS, MAX_PLAYERS, MIN_PLAYERS } from "@draft/game";
+import { AUCTION_SETTINGS, DISPLAY_NAME_MAX, MAX_PLAYERS, MIN_PLAYERS } from "@draft/game";
 import { z } from "zod";
 
 export { MAX_PLAYERS, MIN_PLAYERS } from "@draft/game";
@@ -19,12 +19,12 @@ export const RoomCodeSchema = z
 export const RoomStatusSchema = z.enum(["lobby", "drafting", "voting", "closed"]);
 export type RoomStatus = z.infer<typeof RoomStatusSchema>;
 
-/** A player's name in one room. Trimmed, 1–24 characters, no control characters. */
+/** A player's name in one room. Trimmed, 1–`DISPLAY_NAME_MAX` characters, no control characters. */
 export const DisplayNameSchema = z
   .string()
   .trim()
   .min(1, "can't be empty")
-  .max(24, "must be at most 24 characters")
+  .max(DISPLAY_NAME_MAX, `must be at most ${DISPLAY_NAME_MAX} characters`)
   .regex(/^[^\p{Cc}]*$/u, "can't contain control characters");
 
 /** A room's settings, all set. The owner can change them while the room is in the lobby. */
@@ -108,7 +108,10 @@ export interface RoomView {
   you?: { playerId: string; joined: boolean; isOwner: boolean };
 }
 
-/** A room as it appears in a list: `GET /api/me/rooms` and `GET /api/lobbies`. */
+/**
+ * A room as it appears in a list: `GET /api/me/rooms` (your active rooms, so
+ * never `closed`) and `GET /api/lobbies`.
+ */
 export interface RoomSummary {
   code: string;
   status: RoomStatus;

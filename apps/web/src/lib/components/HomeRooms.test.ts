@@ -47,7 +47,7 @@ test("links each room to its page", async () => {
 test("shows an empty state for each list", async () => {
   render(HomeRooms, { loadMine: async () => [], loadLobbies: async () => [] });
 
-  expect(await screen.findByText("You haven't joined any rooms yet.")).toBeTruthy();
+  expect(await screen.findByText("You're not in any rooms right now.")).toBeTruthy();
   expect(screen.getByText("No public rooms are waiting for players right now.")).toBeTruthy();
   expect(screen.queryByRole("list")).toBeNull();
 });

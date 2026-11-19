@@ -1,6 +1,8 @@
 /** Types generated for queries found in "src/db/queries/rooms.sql" */
 import { PreparedQuery } from '@pgtyped/runtime';
 
+export type DateOrString = Date | string;
+
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
 /** 'FindRoomByCode' parameters type */
@@ -209,6 +211,7 @@ export const updateRoomSettings = new PreparedQuery<IUpdateRoomSettingsParams,IU
 /** 'ListRoomsForPlayer' parameters type */
 export interface IListRoomsForPlayerParams {
   limit: number;
+  now: DateOrString;
   player_id: string;
 }
 
@@ -219,7 +222,6 @@ export interface IListRoomsForPlayerResult {
   player_count: number;
   settings: Json;
   status: string;
-  voting_closes_at: Date | null;
 }
 
 /** 'ListRoomsForPlayer' query type */
@@ -228,17 +230,23 @@ export interface IListRoomsForPlayerQuery {
   result: IListRoomsForPlayerResult;
 }
 
-const listRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true,"limit":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":291,"b":301}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":342,"b":348}]}],"statement":"-- The rooms a player is in, most recently joined first.\nSELECT r.code, r.status, r.owner_player_id, r.settings, r.voting_closes_at,\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS \"player_count!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nWHERE me.player_id = :player_id!\nORDER BY me.joined_at DESC, r.id\nLIMIT :limit!"};
+const listRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true,"now":true,"limit":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":489,"b":499}]},{"name":"now","required":true,"transform":{"type":"scalar"},"locs":[{"a":619,"b":623}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":665,"b":671}]}],"statement":"-- The active rooms a player is in, most recently joined first. A room whose\n-- vote has ended, by the owner closing it or the window running out, is left\n-- out (the same rule as isVotingClosed), here rather than after the LIMIT so\n-- old rooms can't crowd out active ones.\nSELECT r.code, r.status, r.owner_player_id, r.settings,\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS \"player_count!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nWHERE me.player_id = :player_id!\n  AND r.status <> 'closed'\n  AND r.voting_closed_at IS NULL\n  AND (r.voting_closes_at IS NULL OR r.voting_closes_at > :now!)\nORDER BY me.joined_at DESC, r.id\nLIMIT :limit!"};
 
 /**
  * Query generated from SQL:
  * ```
- * -- The rooms a player is in, most recently joined first.
- * SELECT r.code, r.status, r.owner_player_id, r.settings, r.voting_closes_at,
+ * -- The active rooms a player is in, most recently joined first. A room whose
+ * -- vote has ended, by the owner closing it or the window running out, is left
+ * -- out (the same rule as isVotingClosed), here rather than after the LIMIT so
+ * -- old rooms can't crowd out active ones.
+ * SELECT r.code, r.status, r.owner_player_id, r.settings,
  *   (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS "player_count!"
  * FROM room_players me
  * JOIN rooms r ON r.id = me.room_id
  * WHERE me.player_id = :player_id!
+ *   AND r.status <> 'closed'
+ *   AND r.voting_closed_at IS NULL
+ *   AND (r.voting_closes_at IS NULL OR r.voting_closes_at > :now!)
  * ORDER BY me.joined_at DESC, r.id
  * LIMIT :limit!
  * ```

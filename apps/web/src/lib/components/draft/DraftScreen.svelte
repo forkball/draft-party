@@ -5,6 +5,7 @@
   import type { UpdateFeedback } from "#lib/draft/feedback.ts";
   import type { DraftActions } from "#lib/draft/live-draft-events.ts";
   import { aloneInLot, skipCheck } from "#lib/draft/view.ts";
+  import { headerState } from "#lib/header.svelte.ts";
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
   import BidPanel from "./BidPanel.svelte";
@@ -41,6 +42,12 @@
     /** Where the results are, for when the draft is over. */
     resultsHref: string;
   } = $props();
+
+  // The site links are a tap away from leaving mid-auction, and no use here.
+  $effect(() => {
+    headerState.hideNav = true;
+    return () => (headerState.hideNav = false);
+  });
 
   let now = $state(serverTime(0));
   $effect(() => {
@@ -80,11 +87,16 @@
 </div>
 
 {#if outbidBy !== undefined}
+  <!-- A toast over the page, so it never moves the bid buttons. The live region says it too. -->
   <div
-    class="animate-in rounded-lg bg-destructive px-4 py-3 text-center text-lg font-bold text-white zoom-in-95 fade-in"
+    class="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex justify-center px-4"
     aria-hidden="true"
   >
-    Outbid!
+    <div
+      class="animate-in rounded-full bg-destructive px-5 py-2.5 text-lg font-bold text-white shadow-lg slide-in-from-bottom-4 fade-in dark:text-black"
+    >
+      Outbid!
+    </div>
   </div>
 {/if}
 
@@ -94,8 +106,9 @@
       <Card.Title><h2>The draft is over</h2></Card.Title>
       <Card.Description>Every lineup has {LINEUP_SIZE} artists.</Card.Description>
     </Card.Header>
-    <Card.Content>
+    <Card.Content class="flex flex-col gap-3">
       <Button href={resultsHref} size="lg" class="h-12 w-full text-base">See the lineups</Button>
+      <PlayerStrip {view} {you} {online} />
     </Card.Content>
   </Card.Root>
 {:else if !lot}
@@ -110,6 +123,7 @@
           label="Next artist in"
         />
       {/if}
+      <PlayerStrip {view} {you} {online} />
     </Card.Content>
   </Card.Root>
 {:else}
@@ -119,7 +133,9 @@
     players={view.players}
     {you}
     alone={aloneInLot(view, you)}
-  />
+  >
+    <PlayerStrip {view} {you} {online} />
+  </LotCard>
   <Countdown
     deadline={lot.deadline}
     {serverOffset}
@@ -154,8 +170,6 @@
     as nobody bids.
   </p>
 {/if}
-
-<PlayerStrip {view} {you} {online} />
 
 {#if me}
   <MyLineup {view} {artists} {you} />

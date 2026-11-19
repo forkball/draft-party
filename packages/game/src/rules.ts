@@ -5,6 +5,9 @@
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
 
+/** The longest player name. It has to fit on a player card during the draft. */
+export const DISPLAY_NAME_MAX = 12;
+
 /** Every lineup has this many artists. A player with a full lineup can't bid. */
 export const LINEUP_SIZE = 5;
 

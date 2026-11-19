@@ -14,7 +14,7 @@ Every player starts with the same budget. Each round, the game puts a new artist
 
 One player creates a room and becomes the **room owner**. A player can't create a room while they're in another open one (in the lobby or drafting), whether they own it or joined it, so to create another they delete or leave that room, or wait for its draft to finish. They share a link or code, and friends join the lobby. A room holds **2–4 players**, and the room owner picks the limit. The lobby **locks when the draft starts**, so nobody can join partway through. Until the draft finishes, the room owner can **delete the room**: everyone is sent out and the code stops working. During the draft, this is **Cancel draft**: the draft stops for everyone, and the room goes with every lineup so far, so nothing is voted on.
 
-The home page lists **your rooms** (ones you created or joined on this device) and **open lobbies** (public rooms still waiting for players).
+The home page lists **your rooms** (ones you created or joined on this device, until they close) and **open lobbies** (public rooms still waiting for players).
 
 Before the draft starts, the room owner configures:
 
@@ -25,6 +25,8 @@ Before the draft starts, the room owner configures:
 - **Pool parameters:** none yet. Every room drafts from the whole catalog (see [Room settings](#room-settings))
 - **Voting audience:** whether voting is for players only, or also open to people outside the group (see [Voting](#voting)). The room owner can change this when the draft ends.
 - **Voting window:** how long voting stays open (default **24 hours**). The room owner can change it when the draft ends too.
+
+Players pick a name of up to **12 characters** (so it fits on a player card), unique in the room ignoring case.
 
 The draft order is **randomized** when the draft starts. Nobody chooses it.
 
@@ -447,7 +449,7 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | ----------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
 | `POST /api/rooms`                         | Required | Creates a room (`{ displayName, settings? }`). The creator is owner and first player                             |
 | `GET /api/rooms/:code`                    | Optional | The room. With a token, `you` says whether you've joined and whether you're the owner                            |
-| `GET /api/me/rooms`                       | Required | The rooms you're in, most recent first, at most 20                                                               |
+| `GET /api/me/rooms`                       | Required | The rooms you're in that aren't closed, most recent first, at most 20                                            |
 | `GET /api/lobbies`                        | None     | Public rooms in the lobby with a free seat, newest first, at most 20                                             |
 | `POST /api/rooms/:code/players`           | Required | Joins the lobby (`{ displayName }`). Joining a room you're already in changes nothing                            |
 | `DELETE /api/rooms/:code/players/me`      | Required | Leaves the lobby. The owner can't leave                                                                          |
@@ -606,7 +608,7 @@ A snapshot that can't be read (`src/live/snapshot.ts` dry-runs it) is logged wit
 
 Every game rule lives in `packages/game` (`@draft/game`), so the server and the browser agree on them exactly: the server enforces them, and the web app uses them to show which bids are valid. Apps don't hard-code rules.
 
-The fixed numbers are in `src/rules.ts`: room size, lineup size, tier count, pool depth, the break between lots, and the limits and defaults for the budget and the two countdowns. `@draft/api` builds its room settings schema from them.
+The fixed numbers are in `src/rules.ts`: room size, the longest player name, lineup size, tier count, pool depth, the break between lots, and the limits and defaults for the budget and the two countdowns. `@draft/api` builds its room settings schema from them.
 
 A draft starts with `startDraft({ players, pool, settings, seed, now, order? })`. It splits the pool into tiers, shuffles the draft order and puts the first lot up, and returns `{ ok: true, state, events }` or `{ ok: false, reason }`. It checks all of its input, even though `@draft/api` validates it too: 2–4 players with unique IDs, settings within their limits, a pool with unique IDs and enough artists in every tier. `pool` is `{ id, name, popularity }[]`, the same shape as the catalog's `Artist`, but `@draft/game` doesn't depend on `@draft/catalog`. `order` sets the draft order instead of shuffling it, for tests and replays only.
 

@@ -42,7 +42,7 @@ test("opener during opening: the offer field and Open, no bidding", () => {
 
   expect(within(lot()).getByText(ARTISTS[state.lot!.artistId]!.name)).toBeTruthy();
   expect(within(lot()).getByText("Headliner")).toBeTruthy();
-  expect(within(lot()).getByText("You open")).toBeTruthy();
+  expect(within(lot()).queryByText("You open")).toBeNull();
   expect(screen.getByLabelText("Your opening offer")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Open at $0" })).toBeTruthy();
   expect(screen.getByRole("timer").textContent).toBe("12s");
@@ -61,7 +61,8 @@ test("bidding: the high bid, and bid buttons over it", () => {
   renderScenario("Bidding");
 
   expect(within(lot()).getByText("$3")).toBeTruthy();
-  expect(within(lot()).getByText("Ana")).toBeTruthy();
+  // The players are in the lot card too, so look at the high bid's own line.
+  expect(within(within(lot()).getByText("$3").parentElement!).getByText("Ana")).toBeTruthy();
   expect(bidButtons().map((button) => [button.textContent?.trim(), button.disabled])).toEqual([
     [expect.stringMatching(/^Bid \$4/), false],
     [expect.stringMatching(/^Bid \$8/), false],
@@ -75,7 +76,9 @@ test("holding the high bid: no bidding against yourself", () => {
   expect(bidButtons().every((button) => button.disabled)).toBe(true);
   expect(screen.getByText(BID_REASONS.already_high_bidder)).toBeTruthy();
   const strip = screen.getByRole("list", { name: "Players, in draft order" });
-  expect(within(strip).getAllByRole("listitem")[0]!.textContent).toMatch(/Ana\s*\(you\).*High bid/);
+  expect(within(strip).getAllByRole("listitem")[0]!.textContent).toMatch(
+    /Ana\s*\(you\).*high bid/i,
+  );
 });
 
 test("outbid: it flashes, it's announced, and you can bid again", () => {
