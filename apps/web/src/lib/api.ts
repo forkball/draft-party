@@ -17,6 +17,7 @@ import type {
   ResultsResponse,
   RoomSummary,
   RoomView,
+  SetReadyRequest,
   UpdateRoomSettingsRequest,
   UpdateVotingRequest,
   VotesResponse,
@@ -94,6 +95,9 @@ export const rooms = (api: ApiClient = apiClient()) => ({
   leave: (code: string) => api.delete<void>(`${path(code)}/players/me`),
   /** Deletes the room. Owner only, in the lobby. */
   delete: (code: string) => api.delete<void>(path(code)),
+  /** Says you're ready for the draft to start, or takes it back. Lobby only. */
+  setReady: (code: string, body: SetReadyRequest) =>
+    api.patch<RoomView>(`${path(code)}/players/me`, body),
   updateSettings: (code: string, body: UpdateRoomSettingsRequest) =>
     api.patch<RoomView>(`${path(code)}/settings`, body),
   /** Every finished lineup. Players-only rooms need a player's token. */

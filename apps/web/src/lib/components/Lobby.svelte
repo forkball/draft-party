@@ -19,6 +19,7 @@
     updateSettings,
     online,
     leave,
+    setReady,
     deleteRoom,
     start,
     onchange,
@@ -31,6 +32,8 @@
     /** Who's connected, once the live connection knows. */
     online?: ReadonlySet<string>;
     leave: () => Promise<void>;
+    /** Says this player is ready for the draft to start, or takes it back. */
+    setReady: (ready: boolean) => Promise<RoomView>;
     /** Deletes the room. Owner only. */
     deleteRoom: () => Promise<void>;
     /** Starts the draft. Missing until the live connection is up, so the button stays off. */
@@ -42,6 +45,9 @@
 
   const isOwner = $derived(room.you?.isOwner ?? false);
   const enoughPlayers = $derived(room.players.length >= MIN_PLAYERS);
+  const ready = $derived(room.players.find((p) => p.playerId === room.you?.playerId)?.ready);
+  const notReady = $derived(room.players.filter((p) => !p.ready).map((p) => p.displayName));
+  const names = new Intl.ListFormat("en", { type: "conjunction" });
 
   // The owner edits a copy. A refresh replaces it only while it has no unsaved changes.
   let saved = $state.raw(untrack(() => room.settings));
@@ -99,7 +105,7 @@
     <Card.Title><h2>Players ({room.players.length}/{room.maxPlayers})</h2></Card.Title>
   </Card.Header>
   <Card.Content>
-    <PlayerList players={room.players} maxPlayers={room.maxPlayers} {online} />
+    <PlayerList players={room.players} maxPlayers={room.maxPlayers} {online} showReady />
   </Card.Content>
 </Card.Root>
 
@@ -131,7 +137,7 @@
   <Button
     size="lg"
     class="h-12 text-base"
-    disabled={busy || !enoughPlayers || !start}
+    disabled={busy || !enoughPlayers || notReady.length > 0 || !start}
     onclick={() => start && run(start)}
   >
     Start the draft
@@ -139,13 +145,29 @@
   <p class="text-center text-sm text-muted-foreground">
     {#if !enoughPlayers}
       You need at least {MIN_PLAYERS} players to start.
+    {:else if notReady.length > 0}
+      Waiting for {names.format(notReady)} to be ready.
     {:else if !start}
       Connecting to the room…
     {/if}
   </p>
   <DeleteRoomButton code={room.code} disabled={busy} {deleteRoom} {ondeleted} />
 {:else}
-  <p class="text-center text-sm text-muted-foreground">Waiting for the owner to start the draft.</p>
+  <Button
+    size="lg"
+    class="h-12 text-base"
+    variant={ready ? "outline" : "default"}
+    aria-pressed={ready}
+    disabled={busy}
+    onclick={() => run(async () => onchange(await setReady(!ready)))}
+  >
+    {ready ? "Not ready" : "I'm ready"}
+  </Button>
+  <p class="text-center text-sm text-muted-foreground">
+    {ready
+      ? "Waiting for the owner to start the draft."
+      : "The owner can start once everyone is ready."}
+  </p>
   <Button
     variant="link"
     class="self-center text-muted-foreground"

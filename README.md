@@ -28,6 +28,8 @@ Before the draft starts, the room owner configures:
 
 The draft order is **randomized** when the draft starts. Nobody chooses it.
 
+Every other player clicks **I'm ready** when they're happy with the settings, and can take it back with **Not ready**. The lobby shows who's ready, and the room owner can only **start the draft once everyone is ready**. Changing a setting clears everyone's ready, so they agree to the new settings. The room owner doesn't need to: starting the draft is how they say it.
+
 ### 2. Live auction
 
 Every lineup has **5 artists**.

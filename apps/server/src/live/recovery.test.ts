@@ -5,7 +5,7 @@ import type { Services } from "../services.ts";
 import { RECOVERY_RETRY_MS } from "../socket/server.ts";
 import { testCatalog } from "../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
-import { createRoom, join, newGuest, type buildTestApp } from "../test/http.ts";
+import { createRoom, join, newGuest, ready, type buildTestApp } from "../test/http.ts";
 import { createTestServices } from "../test/services.ts";
 import { connect, listen, settle } from "../test/socket.ts";
 import { FakeTime } from "../test/time.ts";
@@ -62,6 +62,7 @@ describeWithDatabase("restart recovery", () => {
     const ben = await newGuest(run.app);
     const { code } = await createRoom(run.app, ana, { displayName: "Ana" });
     await join(run.app, ben, code, "Ben");
+    await ready(run.app, ben, code);
     const started = await run.services.rooms.startDraft(code, ana.playerId);
     if (!started.ok) throw new Error(started.error);
     return { code, ana, ben, state: started.value.state };
@@ -74,6 +75,7 @@ describeWithDatabase("restart recovery", () => {
     const ben = await newGuest(first.app);
     const { code } = await createRoom(first.app, ana, { displayName: "Ana" });
     await join(first.app, ben, code, "Ben");
+    await ready(first.app, ben, code);
     const socket = await connect(url, ana.token);
     await socket.timeout(ACK_TIMEOUT_MS).emitWithAck("room:join", { code });
     expect(await socket.timeout(ACK_TIMEOUT_MS).emitWithAck("room:start", { code })).toEqual({
@@ -184,6 +186,7 @@ describeWithDatabase("while the drafts can't be loaded", () => {
       const ben = await newGuest(setup.app);
       const room = await createRoom(setup.app, ana, { displayName: "Ana" });
       await join(setup.app, ben, room.code, "Ben");
+      await ready(setup.app, ben, room.code);
       const started = await setup.services.rooms.startDraft(room.code, ana.playerId);
       if (!started.ok) throw new Error(started.error);
       return { code: room.code, ana };

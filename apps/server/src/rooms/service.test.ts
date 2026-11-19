@@ -38,15 +38,21 @@ describeWithDatabase("room service", () => {
   const setStatus = (code: string, status: RoomStatus) =>
     db.pool.query("update rooms set status = $2 where code = $1", [code, status]);
 
-  /** A room with its owner (Ana) and a second player (Ben), plus `extra` more players. */
-  async function lobby(extra = 0) {
+  /**
+   * A room with its owner (Ana) and a second player (Ben), plus `extra` more
+   * players, all ready unless `ready` is false.
+   */
+  async function lobby(extra = 0, { ready = true } = {}) {
     const owner = randomUUID();
     const player = randomUUID();
     const { code } = value(await rooms.createRoom(owner, "Ana"));
-    value(await rooms.joinRoom(code, player, "Ben"));
-    for (let i = 0; i < extra; i++) value(await rooms.joinRoom(code, randomUUID(), `Extra ${i}`));
+    const others = [player, ...Array.from({ length: extra }, () => randomUUID())];
+    for (const [i, id] of others.entries()) {
+      value(await rooms.joinRoom(code, id, i === 0 ? "Ben" : `Extra ${i - 1}`));
+      if (ready) value(await rooms.setReady(code, id, true));
+    }
     changed = [];
-    return { owner, player, stranger: randomUUID(), code };
+    return { owner, player, others, stranger: randomUUID(), code };
   }
 
   const names = async (code: string) =>
@@ -60,10 +66,10 @@ describeWithDatabase("room service", () => {
         code: expect.stringMatching(/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/),
         status: "lobby",
         settings: DEFAULT_ROOM_SETTINGS,
-        players: [{ playerId: owner, displayName: "Ana", isOwner: true }],
+        players: [{ playerId: owner, displayName: "Ana", isOwner: true, ready: true }],
         maxPlayers: 4,
         createdAt: expect.any(String),
-        you: { joined: true, isOwner: true },
+        you: { playerId: owner, joined: true, isOwner: true },
       });
     });
 
@@ -91,9 +97,9 @@ describeWithDatabase("room service", () => {
     test("`you` says whether the viewer is in the room, and owns it", async () => {
       const { owner, player, stranger, code } = await lobby();
       const you = async (viewer: string) => value(await rooms.getRoom(code, viewer)).you;
-      expect(await you(owner)).toEqual({ joined: true, isOwner: true });
-      expect(await you(player)).toEqual({ joined: true, isOwner: false });
-      expect(await you(stranger)).toEqual({ joined: false, isOwner: false });
+      expect(await you(owner)).toEqual({ playerId: owner, joined: true, isOwner: true });
+      expect(await you(player)).toEqual({ playerId: player, joined: true, isOwner: false });
+      expect(await you(stranger)).toEqual({ playerId: stranger, joined: false, isOwner: false });
     });
 
     test("fails with room_not_found for an unknown code", async () => {
@@ -281,10 +287,10 @@ describeWithDatabase("room service", () => {
 
       const room = value(await rooms.joinRoom(code, ben, "Ben"));
       expect(room.players).toEqual([
-        { playerId: owner, displayName: "Ana", isOwner: true },
-        { playerId: ben, displayName: "Ben", isOwner: false },
+        { playerId: owner, displayName: "Ana", isOwner: true, ready: true },
+        { playerId: ben, displayName: "Ben", isOwner: false, ready: false },
       ]);
-      expect(room.you).toEqual({ joined: true, isOwner: false });
+      expect(room.you).toEqual({ playerId: ben, joined: true, isOwner: false });
     });
 
     test("is idempotent for a player already in, even under another name or after the start", async () => {
@@ -472,6 +478,51 @@ describeWithDatabase("room service", () => {
         failure("room_not_found"),
       );
     });
+
+    test("a change clears everyone's ready, and saving the same values doesn't", async () => {
+      const { owner, code } = await lobby(1);
+      const readiness = async () =>
+        value(await rooms.getRoom(code)).players.map((player) => player.ready);
+
+      value(await rooms.updateSettings(code, owner, { budget: DEFAULT_ROOM_SETTINGS.budget }));
+      expect(await readiness()).toEqual([true, true, true]);
+
+      value(await rooms.updateSettings(code, owner, { budget: 40 }));
+      // The owner is always ready.
+      expect(await readiness()).toEqual([true, false, false]);
+    });
+  });
+
+  describe("setReady", () => {
+    test("a player says they're ready, and takes it back", async () => {
+      const { player, code } = await lobby(0, { ready: false });
+      const readyOf = (room: RoomView) => room.players.find((p) => p.playerId === player)?.ready;
+
+      expect(readyOf(value(await rooms.setReady(code, player, true)))).toBe(true);
+      expect(changed).toEqual([code]);
+      expect(readyOf(value(await rooms.getRoom(code)))).toBe(true);
+      expect(readyOf(value(await rooms.setReady(code, player, false)))).toBe(false);
+    });
+
+    test("the owner stays ready", async () => {
+      const { owner, code } = await lobby();
+      const room = value(await rooms.setReady(code, owner, false));
+      expect(room.players[0]).toMatchObject({ playerId: owner, ready: true });
+    });
+
+    test.each<{ name: string; error: RoomError; who: "player" | "stranger"; status?: RoomStatus }>([
+      { name: "someone not in the room", error: "not_a_player", who: "stranger" },
+      { name: "a draft that started", error: "room_locked", who: "player", status: "drafting" },
+    ])("fails with $error for $name", async ({ error, who, status }) => {
+      const room = await lobby(0, { ready: false });
+      if (status) await setStatus(room.code, status);
+      expect(await rooms.setReady(room.code, room[who], true)).toEqual(failure(error));
+      expect(changed).toEqual([]);
+    });
+
+    test("fails with room_not_found for an unknown room", async () => {
+      expect(await rooms.setReady("ZZZZZZ", randomUUID(), true)).toEqual(failure("room_not_found"));
+    });
   });
 
   describe("startDraft", () => {
@@ -492,8 +543,10 @@ describeWithDatabase("room service", () => {
     }
 
     test("fixes the pool and the draft order, and saves the first state and event", async () => {
-      const { owner, player, code } = await lobby(1);
+      const { owner, player, others, code } = await lobby(1);
       value(await rooms.updateSettings(code, owner, { budget: 50, openTimeoutSec: 20 }));
+      // The change cleared their ready.
+      for (const id of others) value(await rooms.setReady(code, id, true));
       changed = [];
 
       const { room, state } = value(await rooms.startDraft(code, owner));
@@ -559,6 +612,7 @@ describeWithDatabase("room service", () => {
       players?: number;
       status?: RoomStatus;
       catalogSize?: number;
+      ready?: boolean;
     }>([
       { name: "an unknown room", error: "room_not_found" },
       { name: "another player", error: "not_owner", who: "player" },
@@ -566,11 +620,12 @@ describeWithDatabase("room service", () => {
       { name: "a room that's drafting", error: "room_locked", status: "drafting" },
       { name: "a room that's voting", error: "room_locked", status: "voting" },
       { name: "an owner alone in the room", error: "not_enough_players", players: 1 },
+      { name: "a player who isn't ready", error: "players_not_ready", players: 3, ready: false },
       // 3 players need 6 artists per tier: 29 artists leave the last tier with 5.
       { name: "a catalog too small", error: "pool_too_small", players: 3, catalogSize: 29 },
     ])(
       "fails with $error for $name, and saves nothing",
-      async ({ error, who, players = 2, status, catalogSize }) => {
+      async ({ error, who, players = 2, status, catalogSize, ready = true }) => {
         const service = catalogSize
           ? createRoomService({
               db: db.pool,
@@ -585,6 +640,8 @@ describeWithDatabase("room service", () => {
         for (let i = 1; i < players; i++) {
           ids.player = randomUUID();
           value(await service.joinRoom(code, ids.player, `Player ${i}`));
+          // When some aren't ready, the first one is.
+          if (ready || i === 1) value(await service.setReady(code, ids.player, true));
         }
         if (status) await setStatus(code, status);
         const target = error === "room_not_found" ? "ZZZZZZ" : code;

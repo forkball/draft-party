@@ -7,12 +7,12 @@ export function roomView(overrides: Partial<RoomView> = {}): RoomView {
     status: "lobby",
     settings: { ...DEFAULT_ROOM_SETTINGS },
     players: [
-      { playerId: "p1", displayName: "Ana", isOwner: true },
-      { playerId: "p2", displayName: "Ben", isOwner: false },
+      { playerId: "p1", displayName: "Ana", isOwner: true, ready: true },
+      { playerId: "p2", displayName: "Ben", isOwner: false, ready: true },
     ],
     maxPlayers: 4,
     createdAt: "2026-11-15T12:00:00.000Z",
-    you: { joined: true, isOwner: true },
+    you: { playerId: "p1", joined: true, isOwner: true },
     ...overrides,
   };
 }

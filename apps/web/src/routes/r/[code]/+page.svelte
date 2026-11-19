@@ -132,6 +132,7 @@
     online={live?.online}
     updateSettings={(patch) => api.updateSettings(code, patch)}
     leave={() => api.leave(code)}
+    setReady={(ready) => api.setReady(code, { ready })}
     {deleteRoom}
     start={live?.status === "live" ? () => live!.start() : undefined}
     onchange={(updated) => (fetched = updated)}
