@@ -178,6 +178,15 @@ export function fullLineup(t0 = FIXTURE_T0): Moment {
   return act(moment, open(moment.state.lot!.openerId, 2), moment.now + 2000);
 }
 
+/** Ben and Cal have full lineups, so Ana is the only one who could bid on her lot. */
+export function alone(t0 = FIXTURE_T0): Moment {
+  const moment = opening(t0);
+  const full = Array.from({ length: 5 }, (_, i) => ({ artistId: `won-${i}`, tier: 1, price: 1 }));
+  const players = { ...moment.state.players };
+  for (const id of [BEN, CAL]) players[id] = { ...players[id]!, lineup: full };
+  return { ...moment, state: { ...moment.state, players } };
+}
+
 /** Every lineup is full: each player won the lots they opened. */
 export function complete(t0 = FIXTURE_T0): Moment {
   let moment = start(t0);
@@ -200,6 +209,7 @@ export const SCENARIOS = {
   "Break between lots": { build: lotBreak, viewer: ANA },
   Broke: { build: broke, viewer: ANA },
   "Full lineup": { build: fullLineup, viewer: ANA },
+  "Only player left": { build: alone, viewer: ANA },
   "Draft complete": { build: complete, viewer: ANA },
 } satisfies Record<string, { build: (t0?: number) => Moment; viewer: PlayerId }>;
 

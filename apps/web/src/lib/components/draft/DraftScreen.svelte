@@ -113,7 +113,13 @@
     </Card.Content>
   </Card.Root>
 {:else}
-  <LotCard {lot} artist={artists[lot.artistId]} players={view.players} {you} />
+  <LotCard
+    {lot}
+    artist={artists[lot.artistId]}
+    players={view.players}
+    {you}
+    alone={aloneInLot(view, you)}
+  />
   <Countdown
     deadline={lot.deadline}
     {serverOffset}

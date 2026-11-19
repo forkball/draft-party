@@ -9,12 +9,15 @@
     artist,
     players,
     you,
+    alone = false,
   }: {
     lot: LotView;
     /** From the snapshot's artists. */
     artist: DraftArtist | undefined;
     players: DraftView["players"];
     you: string;
+    /** Nobody besides the opener could bid. */
+    alone?: boolean;
   } = $props();
 
   const name = (id: string) => (id === you ? "You" : (players[id]?.name ?? "Someone"));
@@ -40,9 +43,11 @@
         </p>
       {:else}
         <p class="text-muted-foreground">
-          {lot.openerId === you
-            ? "Make the opening offer to start the bidding."
-            : `Waiting for ${name(lot.openerId)}'s opening offer.`}
+          {lot.openerId === you && alone
+            ? "Nobody else can bid, so they're yours to claim."
+            : lot.openerId === you
+              ? "Make the opening offer to start the bidding."
+              : `Waiting for ${name(lot.openerId)}'s opening offer.`}
         </p>
       {/if}
       {#if lot.skipped.length > 0}

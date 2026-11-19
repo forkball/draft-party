@@ -141,9 +141,11 @@
       Skip this artist
     </Button>
     <p class="text-sm text-muted-foreground">
-      {skipTo === null
-        ? "Everyone else skipped. If you skip too, nobody gets this artist and the next one comes up."
-        : `Don't want them? ${skipTo} opens instead.`}
+      {skipTo === null && alone
+        ? "Nobody else can take them. If you skip, nobody gets this artist and the next one comes up."
+        : skipTo === null
+          ? "Everyone else skipped. If you skip too, nobody gets this artist and the next one comes up."
+          : `Don't want them? ${skipTo} opens instead.`}
     </p>
   {/if}
   {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
