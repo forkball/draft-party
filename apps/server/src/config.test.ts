@@ -19,6 +19,7 @@ describe("loadConfig", () => {
       allowedOriginPattern: null,
       catalogPath: undefined,
       guestRateLimit: 10,
+      resumeGraceMs: 5_000,
     });
   });
 
@@ -35,6 +36,7 @@ describe("loadConfig", () => {
         ALLOWED_ORIGIN_PATTERN: "^https://draft-[a-z0-9]+\\.example\\.com$",
         CATALOG_PATH: "/app/artists.yml",
         GUEST_RATE_LIMIT: "100",
+        RESUME_GRACE_MS: "0",
       }),
     ).toEqual({
       nodeEnv: "production",
@@ -47,6 +49,7 @@ describe("loadConfig", () => {
       allowedOriginPattern: /^https:\/\/draft-[a-z0-9]+\.example\.com$/,
       catalogPath: "/app/artists.yml",
       guestRateLimit: 100,
+      resumeGraceMs: 0,
     });
   });
 
@@ -60,6 +63,8 @@ describe("loadConfig", () => {
   test.each([
     { env: { PORT: "abc" }, variable: "PORT" },
     { env: { GUEST_RATE_LIMIT: "0" }, variable: "GUEST_RATE_LIMIT" },
+    { env: { RESUME_GRACE_MS: "-1" }, variable: "RESUME_GRACE_MS" },
+    { env: { RESUME_GRACE_MS: "60001" }, variable: "RESUME_GRACE_MS" },
     { env: { PORT: "80.5" }, variable: "PORT" },
     { env: { PORT: "-1" }, variable: "PORT" },
     { env: { PORT: "65536" }, variable: "PORT" },

@@ -53,6 +53,8 @@ const EnvSchema = z.object({
   // How many guest tokens one IP can get a minute. The end-to-end tests raise it,
   // because every browser they open is a new guest.
   GUEST_RATE_LIMIT: z.coerce.number().int().min(1).default(10),
+  // After a restart, a countdown that ran out while the server was down gets this long.
+  RESUME_GRACE_MS: z.coerce.number().int().min(0).max(60_000).default(5_000),
 });
 
 /** Variables whose values never appear in error messages, because they hold secrets. */
@@ -74,6 +76,8 @@ export interface Config {
   catalogPath: string | undefined;
   /** New guest tokens one IP can get a minute. */
   guestRateLimit: number;
+  /** After a restart, how long players get before a countdown that ran out ends. */
+  resumeGraceMs: number;
 }
 
 export class ConfigError extends Error {
@@ -110,5 +114,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     allowedOriginPattern: data.ALLOWED_ORIGIN_PATTERN,
     catalogPath: data.CATALOG_PATH,
     guestRateLimit: data.GUEST_RATE_LIMIT,
+    resumeGraceMs: data.RESUME_GRACE_MS,
   };
 }

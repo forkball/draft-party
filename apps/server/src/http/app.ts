@@ -63,8 +63,15 @@ export function buildApp(services: Services, options: BuildAppOptions = {}): Fas
   app.decorateRequest("playerId", null);
   app.decorateRequest("signedIn", false);
 
+  const roomServer = createRoomServer(app.server, services, app.log);
+  // Before Fastify takes traffic: `listen` and `inject` wait for it.
+  app.addHook("onReady", () => roomServer.recover());
+  // Before Fastify closes the HTTP server, which waits for open connections.
+  app.addHook("preClose", () => roomServer.close());
+
   const deps: RouteDeps = {
     services,
+    isRecovered: () => roomServer.recovered,
     auth: authenticate(services.tokens),
     optionalAuth: authenticateOptional(services.tokens),
     rateLimit: createRateLimits(app, behindFly),
@@ -104,10 +111,6 @@ export function buildApp(services: Services, options: BuildAppOptions = {}): Fas
   app.register(roomRoutes, deps);
   app.register(artistRoutes, deps);
   app.register(votingRoutes, deps);
-
-  const roomServer = createRoomServer(app.server, services, app.log);
-  // Before Fastify closes the HTTP server, which waits for open connections.
-  app.addHook("preClose", () => roomServer.close());
 
   return app;
 }

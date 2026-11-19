@@ -5,8 +5,8 @@ import type { Action, ApplyResult, GameEvent, GameState, Lot, Player, PlayerId }
 // keeps its own fields through every step. `draft.ts` wraps them to run a whole
 // draft, and `index.ts` exports only the draft's versions.
 
-/** The actions one lot's auction handles on its own: all but `skip`. */
-export type LotAction = Exclude<Action, { type: "skip" }>;
+/** The actions one lot's auction handles on its own: all but `skip` and `resume`. */
+export type LotAction = Exclude<Action, { type: "skip" } | { type: "resume" }>;
 
 /** Puts an artist up for auction and starts the open countdown at `at`. */
 export function startLot<S extends GameState>(

@@ -71,6 +71,8 @@ export class LiveRoom {
   #closed = false;
   /** Ended early: what was queued behind the end is refused rather than saved. */
   #ended = false;
+  /** Set until a `resume` is saved: until then, nothing else is applied. */
+  #resumeGraceMs: number | undefined;
 
   constructor(
     readonly code: string,
@@ -112,6 +114,18 @@ export class LiveRoom {
   /** Starts the countdowns. */
   start(): void {
     this.#arm();
+  }
+
+  /**
+   * Starts a draft picked back up after a restart, instead of `start`. It saves
+   * a `resume` first, which gives a countdown that ran out while the server was
+   * down `graceMs` from now. Until that's saved, players' actions are refused,
+   * because applying one would award the lot whose deadline passed. A failed
+   * save is retried. Resolves once the first attempt is saved or has failed.
+   */
+  resume(graceMs: number): Promise<ActionResult> {
+    this.#resumeGraceMs = graceMs;
+    return this.#enqueue({ type: "resume", graceMs });
   }
 
   /** Queues a player's action. Resolves once it's saved and broadcast, or refused. */
@@ -159,12 +173,17 @@ export class LiveRoom {
   async #step(action: Action): Promise<ActionResult> {
     const { clock, store, broadcast, onComplete, log } = this.deps;
     if (this.#ended) return { ok: false, code: "draft_not_running" };
+    if (this.#resumeGraceMs !== undefined && action.type !== "resume") {
+      return { ok: false, code: "server_error" };
+    }
     const now = clock();
     const result = apply(this.#state, action, now);
     if (!result.ok) return { ok: false, code: result.reason };
     const { state, events } = result;
-    // A timer that fired a little early: nothing was due yet.
-    if (events.length === 0 && action.type === "tick") {
+    const automatic = action.type === "tick" || action.type === "resume";
+    // A timer that fired a little early, or a draft with nothing to resume.
+    if (events.length === 0 && automatic) {
+      this.#resumeGraceMs = undefined;
       this.#arm();
       return { ok: true };
     }
@@ -175,10 +194,11 @@ export class LiveRoom {
     } catch (error) {
       // Nothing changed and nobody was told. The timer retries a failed tick.
       log.error({ err: error, code: this.code, version, action: action.type }, "draft save failed");
-      this.#arm(action.type === "tick" ? SAVE_RETRY_MS : 0);
+      this.#arm(automatic ? SAVE_RETRY_MS : 0);
       return { ok: false, code: "server_error" };
     }
 
+    if (action.type === "resume") this.#resumeGraceMs = undefined;
     this.#state = state;
     this.#version = version;
     try {
@@ -192,16 +212,21 @@ export class LiveRoom {
     return { ok: true };
   }
 
-  /** Aims the timer at the next deadline, replacing any earlier one. */
+  /**
+   * Aims the timer at the next deadline, replacing any earlier one. While a
+   * `resume` hasn't been saved, it retries that instead.
+   */
   #arm(minDelayMs = 0) {
     this.#disarm();
-    const deadline = nextDeadline(this.#state);
+    const resuming = this.#resumeGraceMs !== undefined;
+    const deadline = resuming ? this.deps.clock() : nextDeadline(this.#state);
     if (this.#closed || deadline === undefined) return;
     const delay = Math.max(deadline - this.deps.clock(), minDelayMs, 0);
     this.#timer = this.deps.scheduler.setTimeout(() => {
       this.#timer = undefined;
+      const graceMs = this.#resumeGraceMs;
       // Behind any actions already queued.
-      void this.#enqueue({ type: "tick" });
+      void this.#enqueue(graceMs === undefined ? { type: "tick" } : { type: "resume", graceMs });
     }, delay);
   }
 

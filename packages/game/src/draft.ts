@@ -81,6 +81,8 @@ export function startDraft(options: DraftOptions): StartResult {
  * catches up on anything that was due.
  */
 export function apply(state: DraftState, action: Action, now: number): ApplyResult {
+  // Before anything due is resolved: that's the point of it.
+  if (action.type === "resume") return resume(state, action.graceMs, now);
   const events: GameEvent[] = [];
   state = advance(state, now, events);
   if (action.type === "tick") return { ok: true, state, events };
@@ -230,6 +232,34 @@ function skip(
     state: { ...state, lot: { ...lot, openerId, offerField: 0, skipped, deadline } },
     events,
   };
+}
+
+/**
+ * After a restart: moves the current deadline (the lot's countdown, or the end of
+ * the break) to at least `graceMs` from now. A later deadline stays as it is.
+ * Nothing that was due is resolved, so nothing is awarded while players catch up.
+ */
+function resume(state: DraftState, graceMs: number, now: number): ApplyResult {
+  if (!Number.isSafeInteger(graceMs) || graceMs < 0) return { ok: false, reason: "invalid_amount" };
+  const earliest = now + graceMs;
+  if (state.lot) {
+    const deadline = Math.max(state.lot.deadline, earliest);
+    return {
+      ok: true,
+      state: { ...state, lot: { ...state.lot, deadline } },
+      events: [{ type: "resumed", deadline }],
+    };
+  }
+  if (state.nextLotAt !== null) {
+    const nextLotAt = Math.max(state.nextLotAt, earliest);
+    return {
+      ok: true,
+      state: { ...state, nextLotAt },
+      events: [{ type: "resumed", deadline: nextLotAt }],
+    };
+  }
+  // A complete draft has nothing to wait for.
+  return { ok: true, state, events: [] };
 }
 
 // Resolves everything due by `now`, each at its own time, so a late timer gives

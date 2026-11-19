@@ -96,7 +96,7 @@ describe("room server without a database", () => {
   });
 
   test.each(["draft:setOffer", "draft:open", "draft:bid"] as const)(
-    "%s validates its payload, and needs a running draft",
+    "%s validates its payload, and fails until the drafts are recovered",
     async (event) => {
       const socket = await connect(url, token);
       const sendAction = (payload: unknown) =>
@@ -109,10 +109,11 @@ describe("room server without a database", () => {
       ]) {
         expect(await sendAction(payload)).toEqual({ ok: false, code: "validation_failed" });
       }
-      // No database needed: the live rooms are in memory, and there are none.
+      // Without the database the drafts can't be picked back up, so whether
+      // this one is running isn't known yet.
       expect(await sendAction({ code: "K7MPQ2", amount: 1 })).toEqual({
         ok: false,
-        code: "draft_not_running",
+        code: "internal_error",
       });
     },
   );

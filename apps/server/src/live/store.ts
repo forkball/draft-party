@@ -6,6 +6,7 @@ import {
   insertLineupPicks,
   insertRoomEvent,
   markRoomVoting,
+  selectRunningDrafts,
   updateRoomState,
 } from "../db/queries/drafts.queries.ts";
 import { withTransaction } from "../db/transaction.ts";
@@ -110,6 +111,26 @@ export function createDraftStore(db: Pool): DraftStore {
       });
     },
   };
+}
+
+/** A draft in progress as it was last saved. */
+export interface SavedDraft {
+  roomId: string;
+  code: string;
+  version: number;
+  /** As saved, unchecked: a snapshot can be corrupt. */
+  state: unknown;
+}
+
+/** Every draft in progress, oldest first, to pick back up after a restart. */
+export async function loadRunningDrafts(db: Pool): Promise<SavedDraft[]> {
+  const rows = await selectRunningDrafts.run(undefined, db);
+  return rows.map(({ room_id, code, version, state }) => ({
+    roomId: room_id,
+    code,
+    version,
+    state,
+  }));
 }
 
 /** Game values are plain JSON, but interfaces don't say so to PgTyped's `Json` type. */

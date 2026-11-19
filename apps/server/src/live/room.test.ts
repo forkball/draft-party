@@ -57,7 +57,7 @@ interface Broadcast {
   savedVersions: number[];
 }
 
-function setup(state = started()) {
+function setup(state = started(), { resuming = false } = {}) {
   const time = new FakeTime(T0);
   const store = new FakeStore();
   const broadcasts: Broadcast[] = [];
@@ -79,7 +79,7 @@ function setup(state = started()) {
     log: { error: vi.fn() },
   };
   const room = new LiveRoom("K7MPQ2", "room-id", state, 1, deps);
-  room.start();
+  if (!resuming) room.start();
   return { room, time, store, broadcasts, order, deps };
 }
 
@@ -242,6 +242,70 @@ describe("LiveRoom", () => {
         highBid: { playerId: ANA, amount: 0 },
       });
       expect(broadcasts.map((b) => b.version)).toEqual([2]);
+    });
+  });
+
+  describe("resume", () => {
+    const GRACE_MS = 5_000;
+
+    /** A room picked back up `downMs` after its opening countdown ran out. */
+    function restarted(downMs: number) {
+      const setupResult = setup(started(), { resuming: true });
+      setupResult.time.now = T0 + OPEN_MS + downMs;
+      return setupResult;
+    }
+
+    test("saves resume as the next version, then aims the timer at the grace's end", async () => {
+      const { room, store, time } = restarted(60_000);
+      const resumeAt = time.now;
+      expect(await room.resume(GRACE_MS)).toEqual({ ok: true });
+      expect(store.saved).toEqual([
+        expect.objectContaining({
+          version: 2,
+          action: { type: "resume", graceMs: GRACE_MS },
+          now: resumeAt,
+          events: [{ type: "resumed", deadline: resumeAt + GRACE_MS }],
+        }),
+      ]);
+      expect(room.version).toBe(2);
+      expect(room.state.lot).toMatchObject({ phase: "opening", deadline: resumeAt + GRACE_MS });
+      expect(time.pending).toEqual([resumeAt + GRACE_MS]);
+
+      // The countdown carries on from there: the opener opens at $0 when it ends.
+      time.runNext();
+      await flush();
+      expect(room.state.lot).toMatchObject({ phase: "bidding", highBid: { playerId: ANA } });
+    });
+
+    test("players can act during the grace", async () => {
+      const { room } = restarted(60_000);
+      await room.resume(GRACE_MS);
+      expect(await room.act({ type: "open", playerId: ANA, amount: 3 })).toEqual({ ok: true });
+      expect(room.state.lot!.highBid).toEqual({ playerId: ANA, amount: 3 });
+    });
+
+    test("a failed resume is retried, and refuses players' actions until it's saved", async () => {
+      const { room, store, time, deps } = restarted(60_000);
+      store.fail = true;
+      expect(await room.resume(GRACE_MS)).toEqual({ ok: false, code: "server_error" });
+      expect(deps.log.error).toHaveBeenCalledWith(
+        expect.objectContaining({ action: "resume" }),
+        "draft save failed",
+      );
+      // An open now would be applied after the deadline that passed.
+      store.fail = false;
+      expect(await room.act({ type: "open", playerId: ANA, amount: 3 })).toEqual({
+        ok: false,
+        code: "server_error",
+      });
+      expect(store.saved).toEqual([]);
+      expect(time.pending).toEqual([time.now + SAVE_RETRY_MS]);
+
+      time.runNext();
+      await flush();
+      expect(store.saved.map((c) => c.action.type)).toEqual(["resume"]);
+      expect(room.state.lot).toMatchObject({ phase: "opening", deadline: time.now + GRACE_MS });
+      expect(await room.act({ type: "open", playerId: ANA, amount: 3 })).toEqual({ ok: true });
     });
   });
 

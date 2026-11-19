@@ -143,10 +143,7 @@
   {#if live?.status === "failed" && live.failure}
     <ErrorAlert message={socketErrorMessage(live.failure)} />
   {:else if live?.status === "live"}
-    <p>
-      The server lost track of this draft, probably because it restarted. Picking a draft back up
-      after a restart isn't supported yet.
-    </p>
+    <p>The server couldn't pick this draft back up after it restarted, so it can't carry on.</p>
     {#if isOwner}
       <DeleteRoomButton code={room.code} drafting {deleteRoom} ondeleted={leaveDeleted} />
     {/if}

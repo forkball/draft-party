@@ -55,3 +55,11 @@ test("announces skips, and an artist nobody wanted", () => {
     [`Cal skipped too. Nobody wanted ${artist}, so the next artist comes up.`],
   );
 });
+
+test("announces a restart", () => {
+  const resumed = act(holding(), { type: "resume", graceMs: 5000 });
+  expect(describeUpdate(viewOf(resumed.before, ANA), resumed.events, ANA, ARTISTS)).toEqual({
+    announcements: ["The server restarted. The countdown picks up from here."],
+    outbid: false,
+  });
+});

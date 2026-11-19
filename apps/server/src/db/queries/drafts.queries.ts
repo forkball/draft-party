@@ -254,3 +254,36 @@ const markRoomVotingIR: any = {"usedParamSet":{"draft_completed_at":true,"defaul
 export const markRoomVoting = new PreparedQuery<IMarkRoomVotingParams,IMarkRoomVotingResult>(markRoomVotingIR);
 
 
+/** 'SelectRunningDrafts' parameters type */
+export type ISelectRunningDraftsParams = void;
+
+/** 'SelectRunningDrafts' return type */
+export interface ISelectRunningDraftsResult {
+  code: string;
+  room_id: string;
+  state: Json;
+  version: number;
+}
+
+/** 'SelectRunningDrafts' query type */
+export interface ISelectRunningDraftsQuery {
+  params: ISelectRunningDraftsParams;
+  result: ISelectRunningDraftsResult;
+}
+
+const selectRunningDraftsIR: any = {"usedParamSet":{},"params":[],"statement":"-- Every draft in progress, to pick back up when the server starts.\nSELECT rooms.id AS room_id, rooms.code, room_state.version, room_state.state\nFROM rooms\nJOIN room_state ON room_state.room_id = rooms.id\nWHERE rooms.status = 'drafting'\nORDER BY rooms.started_at"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- Every draft in progress, to pick back up when the server starts.
+ * SELECT rooms.id AS room_id, rooms.code, room_state.version, room_state.state
+ * FROM rooms
+ * JOIN room_state ON room_state.room_id = rooms.id
+ * WHERE rooms.status = 'drafting'
+ * ORDER BY rooms.started_at
+ * ```
+ */
+export const selectRunningDrafts = new PreparedQuery<ISelectRunningDraftsParams,ISelectRunningDraftsResult>(selectRunningDraftsIR);
+
+
