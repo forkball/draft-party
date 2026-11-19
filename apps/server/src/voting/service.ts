@@ -127,6 +127,23 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     return row ? toBallot(row) : null;
   }
 
+  /**
+   * Whether `playerId` is in a head-to-head room whose other player has voted.
+   * That vote can only be a concession to `playerId`, which settles the players'
+   * pick, so `playerId` has nothing left to vote on.
+   */
+  async function opponentConceded(
+    client: Pool | PoolClient,
+    roomId: string,
+    lineups: Lineup[],
+    playerId: string | null,
+  ) {
+    if (ballotFormat(lineups.length) !== "head_to_head") return false;
+    if (!lineups.some((lineup) => lineup.playerId === playerId)) return false;
+    const opponent = lineups.find((lineup) => lineup.playerId !== playerId)!;
+    return (await ballotOf(client, roomId, opponent.playerId)) !== null;
+  }
+
   /** Runs `fn` with the room's row locked, so ballots, changes and closing happen one at a time. */
   async function withVotingRoom<T>(
     code: string,
@@ -171,6 +188,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       const lineups = await lineupsOf(db, row.id);
       const voterKind = voterKindOf(room.value, lineups, viewerId);
       const ids = lineups.map((lineup) => lineup.playerId);
+      const conceded = await opponentConceded(db, row.id, lineups, viewerId);
       return ok({
         voting: votingView(room.value, lineups, clock()),
         lineups: lineups.map(({ playerId, displayName }) => ({ playerId, displayName })),
@@ -180,6 +198,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
             ? ballotCandidates(ids, voterKind === "player" ? viewerId : null)
             : [],
           ballot: await ballotOf(db, row.id, viewerId),
+          opponentConceded: conceded,
         },
       });
     },
@@ -199,6 +218,9 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
         const voterKind = voterKindOf(room, lineups, voterId);
         if (!voterKind) return fail("not_eligible");
         if (await ballotOf(client, room.row.id, voterId)) return fail("already_voted");
+        if (await opponentConceded(client, room.row.id, lineups, voterId)) {
+          return fail("opponent_conceded");
+        }
 
         const ids = lineups.map((lineup) => lineup.playerId);
         const check = checkBallot(ids, voterKind === "player" ? voterId : null, ranking);
@@ -223,7 +245,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
 
     /**
      * The ballot counts, and the tallies for whoever may see them: while voting
-     * is open, players who've voted; once it closes, everyone.
+     * is open, players who've voted or been conceded to; once it closes, everyone.
      */
     async getVotes(
       code: string,
@@ -237,14 +259,16 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       const [counts] = await countBallots.run({ room_id: row.id }, db);
       const ballots = { players: counts!.players, crowd: counts!.crowd };
 
+      const lineups = await lineupsOf(db, row.id);
       let visible = final;
       if (!visible && viewerId !== null) {
         const ballot = await findBallot.run({ room_id: row.id, voter_player_id: viewerId }, db);
-        visible = ballot[0]?.voter_kind === "player";
+        visible =
+          ballot[0]?.voter_kind === "player" ||
+          (await opponentConceded(db, row.id, lineups, viewerId));
       }
       if (!visible) return ok({ final, ballots, tallies: null });
 
-      const lineups = await lineupsOf(db, row.id);
       const rows = await listBallots.run({ room_id: row.id }, db);
       const tally = tallyVotes(
         lineups,

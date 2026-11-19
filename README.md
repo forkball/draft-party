@@ -251,7 +251,7 @@ When voting is open to people outside the group, there are **two separate result
 
 That way, a player who brings in lots of friends can't drown out the group. When only the players vote, there's just the players' pick.
 
-**Live standings:** while voting is open, players who have voted can see the standings so far, in both picks. Everyone else, including players who haven't voted yet, only sees how many ballots are in. Once voting closes, everyone sees the results.
+**Live standings:** while voting is open, players who have voted can see the standings so far, in both picks, and so can a player whose head-to-head opponent conceded to them. Everyone else, including players who haven't voted yet, only sees how many ballots are in. Once voting closes, everyone sees the results.
 
 **Ties:** if two lineups finish with the same number of votes or points, the lineup that **spent less** in the draft wins. If they spent exactly the same, they share the win. For example, if a 2-player head-to-head ends 3 votes to 3, the lineup that spent less wins.
 
@@ -263,7 +263,7 @@ In every voting mode:
 - **Voting is optional for players.** If you think an opponent's lineup is better than yours, you can give them your vote. Otherwise, you can skip voting.
 - **Head-to-head (2 players):** you can vote for your opponent, or skip.
 
-In a 2-player room where only the players vote, the only possible vote is for your opponent. Voting for them means conceding that their lineup is better. If neither player votes, it's a tie.
+In a 2-player room, the only possible vote for a player is for their opponent. Voting for them means conceding that their lineup is better. Once one player concedes, the other has nothing left to vote on, so they don't vote. If neither player votes, it's a tie.
 
 ---
 
@@ -504,15 +504,15 @@ Once a draft finishes, `GET /api/rooms/:code/results` returns every lineup (a `R
 
 Once a draft finishes, the room moves to `voting`, and voting is plain HTTP too. The schemas and types are in `@draft/api` (`src/voting.ts`). The ballot checks and the tally are in `@draft/game` (see [Game rules](#game-rules)). The voting service (`apps/server/src/voting/service.ts`) decides who may vote and who sees what, and stores the ballots.
 
-| Endpoint                             | Token    | What it does                                                                                                               |
-| ------------------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/rooms/:code/ballot`        | Optional | The format, the window, the lineups, and for you: how you'd vote (`player`, `crowd` or `null`), what you rank, your ballot |
-| `POST /api/rooms/:code/ballot`       | Required | Casts your ballot (`{ ranking }`: player IDs, best first; one for head-to-head). Final                                     |
-| `GET /api/rooms/:code/votes`         | Optional | The ballot counts, and the tallies for those who may see them, with `final`                                                |
-| `PATCH /api/rooms/:code/voting`      | Required | Changes `{ audience?, windowHours? }`. Owner only, while voting is open                                                    |
-| `POST /api/rooms/:code/voting/close` | Required | Ends voting now. Owner only, while voting is open                                                                          |
+| Endpoint                             | Token    | What it does                                                                                                                                               |
+| ------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/rooms/:code/ballot`        | Optional | The format, the window, the lineups, and for you: how you'd vote (`player`, `crowd` or `null`), what you rank, your ballot, whether your opponent conceded |
+| `POST /api/rooms/:code/ballot`       | Required | Casts your ballot (`{ ranking }`: player IDs, best first; one for head-to-head). Final                                                                     |
+| `GET /api/rooms/:code/votes`         | Optional | The ballot counts, and the tallies for those who may see them, with `final`                                                                                |
+| `PATCH /api/rooms/:code/voting`      | Required | Changes `{ audience?, windowHours? }`. Owner only, while voting is open                                                                                    |
+| `POST /api/rooms/:code/voting/close` | Required | Ends voting now. Owner only, while voting is open                                                                                                          |
 
-`GET /votes` returns `tallies` (the players' pick, and the crowd pick unless only the players vote) to players who have voted while voting is open, and to everyone once it closes. Everyone else gets `tallies: null` and the counts. Each pick has the `standings` (score and spend per lineup, best first), the `winners` and the `tiebreak` (`none`, `spend` or `shared`).
+`GET /votes` returns `tallies` (the players' pick, and the crowd pick unless only the players vote) to players who have voted, or whose head-to-head opponent conceded, while voting is open, and to everyone once it closes. Everyone else gets `tallies: null` and the counts. Each pick has the `standings` (score and spend per lineup, best first), the `winners` and the `tiebreak` (`none`, `spend` or `shared`).
 
 **Closed** means the owner closed voting early, or the window ran out. The API works this out whenever it checks, so nothing runs when the window ends: a room whose window has run out reads as `closed` everywhere, even though its row still says `voting`. The window is stored as `rooms.voting_closes_at`, set when the draft completes and moved when the owner changes the window, which always counts from the end of the draft. A shorter window that has already run out ends voting at once.
 
@@ -526,6 +526,7 @@ Ballots are stored in `ballots`, whose primary key is `(room_id, voter_player_id
 | `not_owner`          | 403    | Someone other than the owner changed or closed voting       |
 | `voting_not_open`    | 409    | The room is still in the lobby or drafting                  |
 | `already_voted`      | 409    | A second ballot from the same voter                         |
+| `opponent_conceded`  | 409    | A head-to-head player voting after their opponent conceded  |
 | `voting_closed`      | 409    | Voting, or changing it, after it closed                     |
 
 ### Room server
@@ -659,7 +660,7 @@ The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the dra
 - **The display name** the player last used is remembered in `localStorage`.
 - **Live connection:** a player's room page connects to the room server with Socket.IO (`#lib/draft/connect.ts`) and keeps the room, the draft, presence and the clock offset in a `LiveRoom` (`#lib/draft/live-room.svelte.ts`). It calls `room:join` on every connect, so a reconnect picks up the current snapshot, and it skips stale versions: a snapshot older than the draft it has, or an update that isn't newer, so a late message can't roll the draft back. `#lib/draft/live-draft-events.ts` sends the draft actions and waits up to 10 seconds for each acknowledgement. Until the connection is up, the page asks for the room over HTTP every 3 seconds while the tab is visible.
 - **Results page:** `/r/[code]/results` is rendered on the server, so a shared link previews in chat apps: `og:title`, and an `og:description` built from each player's headliner (`#lib/results.ts`). The server has no guest token, so for a players-only room the API answers `not_a_player`, and the page renders a shell whose `ResultsView` loads the lineups in the browser with the player's token. Every room but a `public` one gets `noindex`.
-- **Vote page:** `/vote/[code]` renders the lineups and meta tags on the server, the same way as the results page (both use `loadResults` in `#lib/load-results.ts`). `VoteView` (`#lib/components/voting/`) then loads the ballot, the votes and the room in the browser with the guest token. It shows the ballot, with a "Votes are final" confirmation before submitting. After you vote, your ballot is read-only: players see the live standings, and everyone else sees the ballot count. Once voting closes, everyone sees the players' pick and the crowd pick, and how any tie was broken. The owner also gets `OwnerVotingPanel`: who can vote, the window, sharing, and closing voting early. A ranked ballot (`RankedBallot`) reorders by dragging a row's handle, using pointer events, so touch works, or with each row's up and down buttons, and announces each move to screen readers. Its API calls come in as a `VoteApi` (`#lib/voting.ts`), so tests pass fakes.
+- **Vote page:** `/vote/[code]` renders the lineups and meta tags on the server, the same way as the results page (both use `loadResults` in `#lib/load-results.ts`). `VoteView` (`#lib/components/voting/`) then loads the ballot, the votes and the room in the browser with the guest token. It shows the ballot, with a "Votes are final" confirmation before submitting. After you vote, your ballot is read-only: players see the live standings, and everyone else sees the ballot count. A head-to-head player whose opponent conceded gets no ballot, only the live standings. While voting is open, the page checks the ballot and the votes every 15 seconds, and when the tab comes back into view, so other people's ballots and the owner's changes show up without a reload. A ballot that turns out to be stale, like conceding after your opponent did, refreshes the page's view at once. Once voting closes, everyone sees the players' pick and the crowd pick, and how any tie was broken. The owner also gets `OwnerVotingPanel`: who can vote, the window, sharing, and closing voting early. A ranked ballot (`RankedBallot`) reorders by dragging a row's handle, using pointer events, so touch works, or with each row's up and down buttons, and announces each move to screen readers. Its API calls come in as a `VoteApi` (`#lib/voting.ts`), so tests pass fakes.
 - **Mobile first:** pages work from 320px wide, in light and dark mode (dark follows the system setting).
 
 #### Draft screen

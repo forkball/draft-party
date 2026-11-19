@@ -60,6 +60,11 @@ export interface BallotResponse {
     voterKind: VoterKind | null;
     /** The player IDs your ballot ranks: every lineup but your own. Empty when you can't vote. */
     candidates: string[];
+    /**
+     * Head-to-head only: your opponent, your one candidate, conceded to you. You
+     * have nothing left to vote on, and see the live standings as if you'd voted.
+     */
+    opponentConceded: boolean;
     /** Your ballot, once you've voted. */
     ballot: Ballot | null;
   };
