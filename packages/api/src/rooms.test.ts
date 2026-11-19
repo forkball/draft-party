@@ -25,13 +25,13 @@ describe("DisplayNameSchema", () => {
   test.each([
     { input: "Ana", output: "Ana" },
     { input: "  Ana  ", output: "Ana" },
-    { input: "x".repeat(24), output: "x".repeat(24) },
+    { input: "x".repeat(12), output: "x".repeat(12) },
     { input: "DJ 🎧 Ünïcödé", output: "DJ 🎧 Ünïcödé" },
   ])("accepts $input", ({ input, output }) => {
     expect(DisplayNameSchema.parse(input)).toBe(output);
   });
 
-  test.each(["", "   ", "x".repeat(25), "Ana\nBen", "Ana\u0000", "tab\there", "\u007f"])(
+  test.each(["", "   ", "x".repeat(13), "Ana\nBen", "Ana\u0000", "tab\there", "\u007f"])(
     "rejects %j",
     (name) => {
       expect(DisplayNameSchema.safeParse(name).success).toBe(false);

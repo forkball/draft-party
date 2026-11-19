@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DISPLAY_NAME_MAX } from "@draft/game";
   import { DEFAULT_ROOM_SETTINGS, type CreateRoomRequest, type RoomView } from "@draft/api";
   import { loadDisplayName, saveDisplayName } from "#lib/display-name.ts";
   import { errorMessage } from "#lib/errors.ts";
@@ -50,7 +51,7 @@
       class="h-10"
       bind:value={displayName}
       required
-      maxlength={24}
+      maxlength={DISPLAY_NAME_MAX}
       autocomplete="nickname"
     />
   </div>

@@ -34,6 +34,13 @@ test("links a signed-in player to their account", () => {
   expect(screen.getByRole("link", { name: "Account" }).getAttribute("href")).toBe("/account");
 });
 
+test("hides the links when asked, but keeps the title", () => {
+  render(SiteHeader, { accountLoaded: true, nav: false });
+  expect(screen.getByRole("link", { name: "Draft Party" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Feedback" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+});
+
 test("shows admins the same links as everyone: review is on the Feedback page", () => {
   render(SiteHeader, {
     accountLoaded: true,
