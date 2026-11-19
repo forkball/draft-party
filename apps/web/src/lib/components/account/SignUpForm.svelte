@@ -78,7 +78,7 @@
       disabled={locked}
     />
     <p id="{uid}-email-hint" class="text-sm text-muted-foreground">
-      You can sign in with it instead of your username. We don't send email yet.
+      You can sign in with it instead of your username.
     </p>
   </div>
   <div class="flex flex-col gap-1.5">
