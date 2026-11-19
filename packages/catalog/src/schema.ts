@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GENRES } from "./genres.ts";
 
 /** Lowercase letters and digits, in groups joined by single hyphens: `the-national`. */
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -9,6 +10,11 @@ export const ArtistSchema = z.strictObject({
   name: z.string().trim().min(1, "can't be empty"),
   /** Bigger means more popular. Only the order matters: tiers come from percentiles. */
   popularity: z.number().positive("must be greater than 0"),
+  /** Most fitting first. Empty when the import found none it recognises. */
+  genres: z
+    .array(z.enum(GENRES))
+    .refine((genres) => new Set(genres).size === genres.length, "lists a genre twice")
+    .default([]),
 });
 
 export type Artist = z.infer<typeof ArtistSchema>;

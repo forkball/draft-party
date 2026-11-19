@@ -9,6 +9,7 @@ export function testCatalog(size = 40): CatalogSource & { artists: Artist[] } {
     id: `artist-${i + 1}`,
     name: `Artist ${i + 1}`,
     popularity: size - i,
+    genres: [],
   }));
   return { artists, getArtists: async () => artists };
 }

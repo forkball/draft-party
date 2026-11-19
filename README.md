@@ -149,7 +149,7 @@ Each tier must hold enough artists to cover every player. In practice, a tier ne
 
 ### Room settings
 
-There are no pool parameters for now: every room drafts from the whole catalog. Genre filters, such as hip-hop, indie or electronic, are planned for when the catalog has genres (see [Planned](#planned)).
+There are no pool parameters for now: every room drafts from the whole catalog. The catalog has genres, and genre filters, such as hip-hop, indie or electronic, are planned (see [Planned](#planned)).
 
 ---
 
@@ -159,16 +159,18 @@ Artists come from **our own catalog**, `packages/catalog/artists.yml`, generated
 
 ### The catalog
 
-Each artist has a stable `id` (a lowercase slug), a `name` and a `popularity`:
+Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity` and `genres`:
 
 ```yaml
 - id: radiohead
   name: Radiohead
-  popularity: 7012345 # Last.fm listeners; bigger = more popular, only the order matters
+  popularity: 8522662 # Last.fm listeners; bigger = more popular, only the order matters
+  genres: [rock, indie] # most fitting first; optional
 ```
 
 - **Popularity is a ranking, not a tier.** It's the artist's Last.fm listener count, and only the order matters.
-- **Rules:** ids and names are unique (names ignoring case), and popularity is greater than 0. Loading fails if the file breaks one, with an error naming each bad entry.
+- **Genres** come from a fixed list in `packages/catalog/src/genres.ts`: pop, rock, indie, hip-hop, rnb, electronic, metal, punk, folk, country, jazz, latin and k-pop. An artist can have up to three, or none. Nothing in the game uses them yet: they're the data genre filters need (see [Planned](#planned)).
+- **Rules:** ids and names are unique (names ignoring case), popularity is greater than 0, and genres are from the list, without repeats. Loading fails if the file breaks one, with an error naming each bad entry.
 - **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A 4-player room needs 40.
 - **Editing:** never change an `id`: lineups and votes refer to it. Hand edits are lost the next time the import runs. `pnpm --filter @draft/catalog test` checks the file.
 
@@ -177,14 +179,16 @@ Code reads the catalog through the `CatalogSource` interface in `@draft/catalog`
 ### Importing from Last.fm
 
 ```sh
-LASTFM_API_KEY=… pnpm --filter @draft/catalog import:lastfm [count]
+pnpm --filter @draft/catalog import:lastfm [count]
 ```
 
-This replaces `artists.yml` with the top `count` artists (default 100, at least 60) of Last.fm's global chart, with `popularity` set to listener count. It needs a Last.fm API key (free, from last.fm/api/account/create) and runs by hand, not in CI: the chart moves every week, so review the diff before committing.
+This replaces `artists.yml` with the top `count` artists (default 100, at least 60) of Last.fm's global chart, with `popularity` set to listener count and `genres` from each artist's Last.fm tags. It needs a Last.fm API key (free, from last.fm/api/account/create) in `LASTFM_API_KEY`, set in `.env` or the environment. It runs by hand, not in CI: the chart moves every week, so review the diff before committing. The catalog currently holds the top 200.
 
 - An artist already in the catalog under the same name (ignoring case) keeps its `id`. New artists get a slug of their name, numbered if two names share one.
 - It skips duplicate names, entries without a listener count, and names with no Latin letters to make an id from, and prints what it skipped and which artists left the catalog.
 - Removing an artist is safe: a room copies its pool when the draft starts, so finished lineups keep their names.
+- **Genres:** it fetches each artist's top tags (one request each, paced to stay under Last.fm's limit of 5 a second, so 200 artists take about a minute). Tags map to genres through `TAG_GENRES` in `packages/catalog/src/lastfm.ts`, and tags that aren't genres, like "seen live" or "female vocalists", are ignored. Only tags used at least 20 on Last.fm's 0–100 scale count, and an artist keeps at most three genres, in tag order.
+- It prints the artists that got no genres and the most common tags that didn't map to one, so you can add a mapping when a real genre is missing.
 
 ### Assigning tiers
 
@@ -220,7 +224,7 @@ Tiers come from a ranking, so to move an artist, change their `popularity` until
 ### Planned
 
 - **Bigger Last.fm import:** a scheduled job that builds a catalog of a few thousand artists with genre tags, and refreshes it weekly or monthly, instead of the hand-run import of the top chart.
-- **Genre filters:** tiers assigned within the room's genres, so a "jazz" room gets the biggest jazz acts as its headliners even though they'd rank below today's pop stars across the whole catalog.
+- **Genre filters:** tiers assigned within the room's genres, so a "jazz" room gets the biggest jazz acts as its headliners even though they'd rank below today's pop stars across the whole catalog. A genre needs 40 artists for a 4-player room: in the current catalog, only pop, rock, indie, electronic and hip-hop have that many.
 - **Manual overrides:** a small hand-edited list that can **promote, demote or exclude** artists when the imported numbers get it wrong, such as duplicate names, side projects and joke entries.
 
 ---
@@ -723,20 +727,21 @@ It runs `shadcn-svelte add`, which downloads the component and adds its dependen
 
 ### Configuration
 
-| Variable                 | Used by | Default                     | Values                                                                                                                |
-| ------------------------ | ------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_API_URL`         | Web app | Required                    | The API's base URL, like `http://localhost:8080`                                                                      |
-| `NODE_ENV`               | API     | `development`               | `development` (pretty logs), `production`, `test`                                                                     |
-| `HOST`                   | API     | `0.0.0.0`                   | Interface to listen on                                                                                                |
-| `PORT`                   | API     | `8080`                      | `0`–`65535` (`0` picks a free port)                                                                                   |
-| `LOG_LEVEL`              | API     | `info`                      | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`                                                          |
-| `DATABASE_URL`           | API     | Required                    | A `postgres://` URL. In production, a secret on Fly                                                                   |
-| `GUEST_TOKEN_SECRET`     | API     | Required                    | Signs guest tokens. At least 32 characters: `openssl rand -base64 32`. In production, a secret on Fly                 |
-| `ALLOWED_ORIGINS`        | API     | None                        | Comma-separated web origins that may call the API, like `http://localhost:5173`                                       |
-| `CATALOG_PATH`           | API     | The package's `artists.yml` | Path to the artist catalog. The server's bundle doesn't include it, so the Docker image copies the file and sets this |
-| `GUEST_RATE_LIMIT`       | API     | `10`                        | New guest tokens one IP can get a minute. The end-to-end tests raise it                                               |
-| `ALLOWED_ORIGIN_PATTERN` | API     | None                        | A regex for more allowed origins (the web app's preview deployments). Must be anchored with `^` and `$`               |
-| `RESUME_GRACE_MS`        | API     | `5000`                      | After a restart, how long a countdown that ran out while the API was down gets. `0`–`60000`                           |
+| Variable                 | Used by        | Default                     | Values                                                                                                                |
+| ------------------------ | -------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_API_URL`         | Web app        | Required                    | The API's base URL, like `http://localhost:8080`                                                                      |
+| `NODE_ENV`               | API            | `development`               | `development` (pretty logs), `production`, `test`                                                                     |
+| `HOST`                   | API            | `0.0.0.0`                   | Interface to listen on                                                                                                |
+| `PORT`                   | API            | `8080`                      | `0`–`65535` (`0` picks a free port)                                                                                   |
+| `LOG_LEVEL`              | API            | `info`                      | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`                                                          |
+| `DATABASE_URL`           | API            | Required                    | A `postgres://` URL. In production, a secret on Fly                                                                   |
+| `GUEST_TOKEN_SECRET`     | API            | Required                    | Signs guest tokens. At least 32 characters: `openssl rand -base64 32`. In production, a secret on Fly                 |
+| `ALLOWED_ORIGINS`        | API            | None                        | Comma-separated web origins that may call the API, like `http://localhost:5173`                                       |
+| `CATALOG_PATH`           | API            | The package's `artists.yml` | Path to the artist catalog. The server's bundle doesn't include it, so the Docker image copies the file and sets this |
+| `GUEST_RATE_LIMIT`       | API            | `10`                        | New guest tokens one IP can get a minute. The end-to-end tests raise it                                               |
+| `ALLOWED_ORIGIN_PATTERN` | API            | None                        | A regex for more allowed origins (the web app's preview deployments). Must be anchored with `^` and `$`               |
+| `RESUME_GRACE_MS`        | API            | `5000`                      | After a restart, how long a countdown that ran out while the API was down gets. `0`–`60000`                           |
+| `LASTFM_API_KEY`         | Catalog import | None                        | A Last.fm API key, only for `import:lastfm`. Never needed by the apps                                                 |
 
 Both apps refuse to start with an invalid value, naming the variable.
 
