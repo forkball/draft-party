@@ -42,7 +42,7 @@ test("opener during opening: the offer field and Open, no bidding", () => {
 
   expect(within(lot()).getByText(ARTISTS[state.lot!.artistId]!.name)).toBeTruthy();
   expect(within(lot()).getByText("Headliner")).toBeTruthy();
-  expect(within(lot()).getByText("You open")).toBeTruthy();
+  expect(within(lot()).queryByText("You open")).toBeNull();
   expect(screen.getByLabelText("Your opening offer")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Open at $0" })).toBeTruthy();
   expect(screen.getByRole("timer").textContent).toBe("12s");
