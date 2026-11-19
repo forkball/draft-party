@@ -9,6 +9,7 @@
   <title>Review submissions · Draft Party</title>
 </svelte:head>
 
+<p class="text-sm"><a href={resolve("/submissions")}>← Feedback</a></p>
 <h1 class="text-2xl font-bold tracking-tight">Review submissions</h1>
 
 {#if !accountState.loaded}
