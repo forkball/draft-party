@@ -169,13 +169,13 @@ When a draft starts:
 
 ### Suggestions
 
-Players can browse the catalog at `/festival/artists`, which lists every artist in the tier a draft would put them in, and suggest a change at `/festival/artists/suggest`. Both live under the festival theme, because artists are this theme's catalog: other themes will have their own. There are three kinds:
+Players send suggestions from **Submissions** (`/submissions`), a theme-neutral page linked as **Submit** from the header and the home page. It has a section per theme, and each theme adds its own. The festival section links to the catalog at `/festival/artists`, which lists every artist in the tier a draft would put them in, and to the form at `/festival/artists/suggest` (`/festival/artists/suggest/other` opens it on "something else"). There are three kinds:
 
 - **Move an artist to another tier:** they think someone's bigger or smaller than they're listed.
 - **Add an artist:** someone missing, optionally with the tier they'd fit in. Names already in the catalog (ignoring case) are turned away.
 - **Something else:** a free-text note, optionally about one artist: a wrong name, a duplicate, an artist to remove.
 
-Nothing site-wide links to them, so the header and home page stay theme-neutral. They're reached from the draft: the lot card has a **Wrong tier?** link that opens the form for that artist in a new tab, so the draft keeps running.
+The header and home page link only to Submissions, never to one theme's pages. During a draft, the lot card also has a **Wrong tier?** link that opens the form for that artist in a new tab, so the draft keeps running.
 
 Suggestions don't change anything by themselves. Each is a row in `artist_suggestions`, with the artist's tier when it was made (the catalog moves on), and a `status` of `open`, `accepted` or `declined`. To review them, read the open ones, edit `artists.yml`, and mark them done:
 

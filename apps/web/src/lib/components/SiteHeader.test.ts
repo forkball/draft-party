@@ -12,8 +12,9 @@ test("shows a custom title", () => {
   expect(screen.getByRole("link", { name: "Friday draft" }).getAttribute("href")).toBe("/");
 });
 
-test("links nothing that belongs to one theme", () => {
+test("links to submissions, and nothing that belongs to one theme", () => {
   render(SiteHeader, { accountLoaded: true });
+  expect(screen.getByRole("link", { name: "Submit" }).getAttribute("href")).toBe("/submissions");
   expect(screen.queryByRole("link", { name: "Artists" })).toBeNull();
 });
 

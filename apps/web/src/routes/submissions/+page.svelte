@@ -1,0 +1,52 @@
+<script lang="ts">
+  import { resolve } from "$app/paths";
+  import * as Card from "#lib/components/ui/card/index.ts";
+
+  const itemClass = "flex flex-col gap-0.5 hover:no-underline [&:hover_.title]:underline";
+</script>
+
+<svelte:head>
+  <title>Submissions · Draft Party</title>
+</svelte:head>
+
+<header class="flex flex-col gap-2">
+  <h1 class="text-2xl font-bold tracking-tight">Submissions</h1>
+  <p class="text-muted-foreground">
+    Help keep each theme's catalog right. Pick what you'd like to send: every submission is read,
+    and the catalogs are updated by hand.
+  </p>
+</header>
+
+<!-- One section per theme. A new theme adds its own. -->
+<Card.Root>
+  <Card.Header>
+    <Card.Title><h2>Festival</h2></Card.Title>
+    <Card.Description>The artists festival drafts put up for auction</Card.Description>
+  </Card.Header>
+  <Card.Content>
+    <ul class="flex flex-col divide-y" aria-label="Festival submissions">
+      <li class="py-3 first:pt-0 last:pb-0">
+        <a href={resolve("/festival/artists")} class={itemClass}>
+          <span class="title font-medium">An artist is in the wrong tier</span>
+          <span class="text-sm text-muted-foreground">
+            Find them in the catalog and say where they belong.
+          </span>
+        </a>
+      </li>
+      <li class="py-3 first:pt-0 last:pb-0">
+        <a href={resolve("/festival/artists/suggest/[[artist]]", {})} class={itemClass}>
+          <span class="title font-medium">An artist is missing</span>
+          <span class="text-sm text-muted-foreground">Suggest someone to add.</span>
+        </a>
+      </li>
+      <li class="py-3 first:pt-0 last:pb-0">
+        <a href={resolve("/festival/artists/suggest/other")} class={itemClass}>
+          <span class="title font-medium">Something else</span>
+          <span class="text-sm text-muted-foreground">
+            A wrong name, a duplicate, an artist to remove.
+          </span>
+        </a>
+      </li>
+    </ul>
+  </Card.Content>
+</Card.Root>

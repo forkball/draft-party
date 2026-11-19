@@ -3,8 +3,11 @@ import { expect, test } from "@playwright/test";
 test("browse the artists, suggest a tier change, and can't add one who's there", async ({
   page,
 }) => {
-  // Only the festival theme has artists, so nothing site-wide links here: drafts do.
-  await page.goto("/festival/artists");
+  // Submissions are theme-neutral: the festival theme's catalog is one section.
+  await page.goto("/");
+  await page.getByRole("link", { name: "Submit" }).click();
+  await expect(page.getByRole("heading", { name: "Submissions", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: /An artist is in the wrong tier/ }).click();
   await expect(page.getByRole("heading", { name: "Festival artists", level: 1 })).toBeVisible();
 
   await page.getByLabel("Find an artist").fill("radiohead");
@@ -16,6 +19,11 @@ test("browse the artists, suggest a tier change, and can't add one who's there",
   await page.getByLabel("Why? (optional)").fill("An end-to-end test");
   await page.getByRole("button", { name: "Send suggestion" }).click();
   await expect(page.getByRole("status")).toContainText("Thanks!");
+
+  // "Something else" opens on its own kind.
+  await page.getByRole("link", { name: "All submissions" }).click();
+  await page.getByRole("link", { name: /Something else/ }).click();
+  await expect(page.getByRole("radio", { name: "Something else" })).toBeChecked();
 
   // Adding an artist who's already in the catalog says so.
   await page.goto("/festival/artists/suggest");
