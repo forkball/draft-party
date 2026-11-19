@@ -131,10 +131,11 @@ const findOpenRoomOfIR: any = {"usedParamSet":{"player_id":true},"params":[{"nam
 /**
  * Query generated from SQL:
  * ```
- * -- A room the player owns that's still in the lobby or drafting.
- * SELECT code
- * FROM rooms
- * WHERE owner_player_id = :player_id! AND status IN ('lobby', 'drafting')
+ * -- A room the player is in, as owner or guest, that's still in the lobby or drafting.
+ * SELECT r.code
+ * FROM room_players p
+ * JOIN rooms r ON r.id = p.room_id
+ * WHERE p.player_id = :player_id! AND r.status IN ('lobby', 'drafting')
  * LIMIT 1
  * ```
  */
