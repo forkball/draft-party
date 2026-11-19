@@ -1,5 +1,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
+  import { accountState } from "#lib/account.svelte.ts";
+  import ReviewEntry from "#lib/components/admin/ReviewEntry.svelte";
   import * as Card from "#lib/components/ui/card/index.ts";
 
   const itemClass = "flex flex-col gap-0.5 hover:no-underline [&:hover_.title]:underline";
@@ -16,6 +18,8 @@
     and the catalogs are updated by hand.
   </p>
 </header>
+
+<ReviewEntry isAdmin={accountState.account?.isAdmin ?? false} />
 
 <!-- One section per theme. A new theme adds its own. -->
 <Card.Root>

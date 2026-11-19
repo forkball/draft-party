@@ -195,7 +195,7 @@ The header and home page link only to Submissions, never to one theme's pages. D
 
 Suggestions don't change anything by themselves. Each is a row in `artist_suggestions`, with the artist's tier when it was made (the catalog moves on), and a `status` of `open`, `accepted` or `declined`.
 
-Admins review them at `/admin/submissions`, linked as **Review** in the header for admins only. It has a tab per status, newest first. Each submission says what it asks for, the note, and who sent it (a username, or "a guest"), with **Accept** and **Decline**, or **Reopen** once it's handled. Accepting only marks it handled: make the change in `artists.yml` by hand.
+Admins review them at `/admin/submissions`, reached from a **Review submissions** entry at the top of the Feedback page that only admins see, so the nav bar is the same for everyone. It has a tab per status, newest first. Each submission says what it asks for, the note, and who sent it (a username, or "a guest"), with **Accept** and **Decline**, or **Reopen** once it's handled. Accepting only marks it handled: make the change in `artists.yml` by hand.
 
 Admins are accounts with `is_admin` set. There's no UI to grant it, so it's set in the database, and every admin request checks it again, so unsetting it takes effect at once:
 
@@ -705,7 +705,7 @@ It runs `shadcn-svelte add`, which downloads the component and adds its dependen
 
 1. Branch off `main`.
 2. Before pushing, run what CI runs: `pnpm lint && pnpm typecheck && pnpm test`.
-3. Open a pull request. CI runs the same checks, and Vercel comments with a preview URL when the web app changed.
+3. Open a pull request, filling in the template (`.github/pull_request_template.md`). CI runs the same checks, and Vercel comments with a preview URL when the web app changed.
 4. Merge. **`main` is production:** CI runs the checks again, then deploys the API, and Vercel deploys the web app.
 
 ### Configuration
