@@ -8,6 +8,7 @@
     VotingView,
   } from "@draft/api";
   import { resolve } from "$app/paths";
+  import { ApiError } from "#lib/api-client.ts";
   import { errorMessage } from "#lib/errors.ts";
   import { AUDIENCE_LABELS } from "#lib/settings.ts";
   import { timeLeft, type VoteApi } from "#lib/voting.ts";
@@ -25,6 +26,7 @@
     shareUrl,
     api,
     clock = Date.now,
+    pollMs = 15_000,
   }: {
     code: string;
     access: "public" | "players_only" | "not_finished";
@@ -33,6 +35,8 @@
     shareUrl: string;
     api: VoteApi;
     clock?: () => number;
+    /** How often the page checks for other people's votes and the owner's changes. */
+    pollMs?: number;
   } = $props();
 
   let ballot = $state<BallotResponse | null>(null);
@@ -97,12 +101,53 @@
     }
   });
 
+  // Other people's ballots and the owner's changes don't reach this page any
+  // other way: a head-to-head opponent conceding, say, or the owner closing voting.
+  // Bumped by this page's own changes, so a poll that started before one can't undo it.
+  let revision = 0;
+  async function poll() {
+    const started = revision;
+    try {
+      const [b, v] = await Promise.all([api.ballot(), api.votes()]);
+      if (revision !== started) return;
+      ballot = b;
+      votes = v;
+      now = clock();
+    } catch {
+      // Keep showing what's there: the next poll tries again.
+    }
+  }
+
+  const polling = $derived(!!ballot && !closed);
+  $effect(() => {
+    if (!polling) return;
+    const timer = setInterval(poll, pollMs);
+    const onVisible = () => document.visibilityState === "visible" && void poll();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  });
+
+  async function submit(ranking: string[]) {
+    try {
+      return await api.submit(ranking);
+    } catch (error) {
+      // The ballot was out of date: show what happened instead.
+      if (error instanceof ApiError && error.code === "opponent_conceded") void poll();
+      throw error;
+    }
+  }
+
   function voted(cast: Ballot) {
+    revision++;
     if (ballot) ballot = { ...ballot, you: { ...ballot.you, ballot: cast } };
     void refreshVotes();
   }
 
   function votingChanged(next: VotingView) {
+    revision++;
     if (ballot) ballot = { ...ballot, voting: next };
     now = clock();
     void refreshVotes();
@@ -214,7 +259,7 @@
       format={voting.format}
       voterKind={you.voterKind}
       {candidates}
-      submit={api.submit}
+      {submit}
       onvoted={voted}
     />
   {:else}
