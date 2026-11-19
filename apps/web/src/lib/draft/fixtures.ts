@@ -154,6 +154,10 @@ export const passedOn = (t0 = FIXTURE_T0): Moment =>
 export const foldedOn = (t0 = FIXTURE_T0): Moment =>
   act(holding(t0), { type: "fold", playerId: BEN }, t0 + 5000);
 
+/** Ana skipped lot 1, so Ben opens it instead. */
+export const skipped = (t0 = FIXTURE_T0): Moment =>
+  act(opening(t0), { type: "skip", playerId: ANA }, t0 + 4000);
+
 /** Lot 1 went to Ben for $6, and it's the break before lot 2. */
 export function lotBreak(t0 = FIXTURE_T0): Moment {
   const moment = outbid(t0);
@@ -186,6 +190,7 @@ export function complete(t0 = FIXTURE_T0): Moment {
 export const SCENARIOS = {
   "Opener during opening": { build: opening, viewer: ANA },
   "Waiting for the opener": { build: opening, viewer: BEN },
+  "Opener after a skip": { build: skipped, viewer: BEN },
   "Holding the high bid": { build: holding, viewer: ANA },
   Bidding: { build: holding, viewer: CAL },
   Outbid: { build: outbid, viewer: ANA },

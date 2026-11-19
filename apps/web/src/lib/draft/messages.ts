@@ -15,6 +15,7 @@ export const BID_REASONS: Record<RejectionReason, string> = {
   lot_closed: "Bidding on this artist is over.",
   passed: "You passed. You can bid again once someone else does.",
   folded: "You folded on this artist.",
+  last_artist: "Everyone else skipped, and there's no other artist left, so you have to open.",
   unknown_player: "You're not playing in this draft.",
   invalid_amount: "Enter a whole number of dollars.",
 };

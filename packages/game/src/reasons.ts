@@ -11,6 +11,9 @@ export const REJECTION_REASONS = [
   "passed",
   // A player who folded is out of this lot for good.
   "folded",
+  // Everyone else skipped this artist and no other artist is left, so the last
+  // opener can't skip too.
+  "last_artist",
   // Input the rules can't trust, even if the caller validated it.
   "unknown_player",
   "invalid_amount",

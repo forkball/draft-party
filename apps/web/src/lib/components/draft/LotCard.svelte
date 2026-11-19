@@ -59,6 +59,11 @@
             : `Waiting for ${name(lot.openerId)}'s opening offer.`}
         </p>
       {/if}
+      {#if lot.skipped.length > 0}
+        <p class="text-sm text-muted-foreground">
+          Skipped by {lot.skipped.map((id) => (id === you ? "you" : name(id))).join(", ")}
+        </p>
+      {/if}
     </Card.Content>
   </Card.Root>
 </section>

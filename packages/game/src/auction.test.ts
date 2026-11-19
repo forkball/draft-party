@@ -1,9 +1,8 @@
 import { describe, expect, test } from "vitest";
 // The single-lot auction on its own. `draft.test.ts` covers whole drafts.
-import { apply, canBid, nextDeadline, passRejection, startLot } from "./auction.ts";
+import { apply, canBid, nextDeadline, passRejection, startLot, type LotAction } from "./auction.ts";
 import {
   LINEUP_SIZE,
-  type Action,
   type GameEvent,
   type GameState,
   type LineupEntry,
@@ -46,7 +45,7 @@ const lotFor = (openerId: string) =>
 const opening = lotFor("ana");
 
 /** Applies actions in order, failing the test on any rejection. */
-function run(state: GameState, steps: [Action, number][]) {
+function run(state: GameState, steps: [LotAction, number][]) {
   const events: GameEvent[] = [];
   for (const [action, now] of steps) {
     const result = apply(state, action, now);
@@ -62,7 +61,7 @@ const bidding = run(opening, [[open("ana", 5), T0]]).state;
 const BID_DEADLINE = T0 + BID_MS;
 
 describe("purity", () => {
-  const cases: [string, GameState, Action, number][] = [
+  const cases: [string, GameState, LotAction, number][] = [
     ["setOffer", opening, setOffer("ana", 3), T0],
     ["open", opening, open("ana", 3), T0],
     ["auto-open on tick", opening, tick, OPEN_DEADLINE],
@@ -93,6 +92,7 @@ describe("startLot", () => {
       offerField: 0,
       passed: [],
       folded: [],
+      skipped: [],
       deadline: OPEN_DEADLINE,
     });
   });

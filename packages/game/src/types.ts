@@ -35,6 +35,11 @@ export interface Lot {
   passed: PlayerId[];
   /** Who folded: out of this lot whatever happens next. */
   folded: PlayerId[];
+  /**
+   * Who skipped opening this artist, in order. Each skip hands the opening to
+   * the next player in draft order. Skipping doesn't stop them bidding later.
+   */
+  skipped: PlayerId[];
   /** The open deadline, then the bid deadline. */
   deadline: number;
 }
@@ -101,7 +106,8 @@ export type PlayerAction =
   | { type: "open"; playerId: PlayerId; amount: number }
   | { type: "bid"; playerId: PlayerId; amount: number }
   | { type: "pass"; playerId: PlayerId }
-  | { type: "fold"; playerId: PlayerId };
+  | { type: "fold"; playerId: PlayerId }
+  | { type: "skip"; playerId: PlayerId };
 
 export type GameEvent =
   | { type: "offerChanged"; playerId: PlayerId; amount: number }
@@ -109,6 +115,10 @@ export type GameEvent =
   | { type: "bidAccepted"; playerId: PlayerId; amount: number; deadline: number }
   | { type: "passed"; playerId: PlayerId }
   | { type: "folded"; playerId: PlayerId }
+  /** The opener skipped, and `openerId` opens instead, by `deadline`. */
+  | { type: "skipped"; playerId: PlayerId; openerId: PlayerId; deadline: number }
+  /** Everyone skipped, `playerId` last, so nobody gets the artist. The break starts. */
+  | { type: "lotDiscarded"; playerId: PlayerId; artistId: string }
   | { type: "lotWon"; playerId: PlayerId; artistId: string; price: number }
   | { type: "lotStarted"; artistId: string; tier: number; openerId: PlayerId; deadline: number }
   | { type: "draftCompleted" };

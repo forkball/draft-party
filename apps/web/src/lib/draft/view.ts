@@ -2,6 +2,7 @@ import type { DraftView } from "@draft/api";
 import {
   canBid,
   canPass,
+  canSkip,
   LINEUP_SIZE,
   lineupFor,
   type DraftState,
@@ -54,6 +55,21 @@ export function passCheck(
 ): "ok" | RejectionReason {
   if (!view.lot || now >= view.lot.deadline) return "lot_closed";
   return canPass(asState(view), playerId, type, now);
+}
+
+/**
+ * What the server would say to a skip at server time `now`, like `bidCheck`.
+ * Skipping the last artist anywhere isn't allowed, so the state gets stand-ins
+ * for the artists left: how many there are, not which ones.
+ */
+export function skipCheck(
+  view: DraftView,
+  playerId: PlayerId,
+  now: number,
+): "ok" | RejectionReason {
+  if (!view.lot || now >= view.lot.deadline) return "lot_closed";
+  const pool = view.artistsLeftByTier.map((left) => Array.from({ length: left }, () => ""));
+  return canSkip({ ...asState(view), pool }, playerId, now);
 }
 
 /**

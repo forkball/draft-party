@@ -16,12 +16,20 @@
     budget,
     setOffer,
     open,
+    skip,
+    skipTo,
   }: {
     /** The offer field as the server has it, so a reload picks up where it was. */
     offerField: number;
     budget: number;
     setOffer: (amount: number) => Promise<DraftActionResult>;
     open: (amount: number) => Promise<DraftActionResult>;
+    skip: () => Promise<DraftActionResult>;
+    /**
+     * Who opens if you skip: a name, `null` if nobody's left so the artist is
+     * dropped, or `undefined` if you can't skip.
+     */
+    skipTo: string | null | undefined;
   } = $props();
 
   const id = $props.id();
@@ -63,6 +71,16 @@
     if (!result.ok) error = actionFailureMessage(result.code);
   }
 
+  async function onskip() {
+    if (pending) return;
+    clearTimeout(timer);
+    pending = true;
+    error = "";
+    const result = await skip();
+    pending = false;
+    if (!result.ok) error = actionFailureMessage(result.code);
+  }
+
   onDestroy(() => clearTimeout(timer));
 </script>
 
@@ -83,7 +101,7 @@
         bind:value={amount}
         {oninput}
         aria-invalid={invalid ? true : undefined}
-        aria-describedby="{id}-hint"
+        aria-describedby={invalid ? `${id}-hint` : undefined}
         class="h-12 pl-7 font-mono text-lg [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
       />
     </div>
@@ -91,9 +109,23 @@
       {pending ? "Opening…" : `Open at $${amount ?? 0}`}
     </Button>
   </div>
-  <p id="{id}-hint" class="text-sm text-muted-foreground">
-    {invalid ||
-      `Anything from $0 to $${budget}. If the countdown runs out, this amount is submitted for you.`}
-  </p>
+  {#if invalid}<p id="{id}-hint" class="text-sm text-muted-foreground">{invalid}</p>{/if}
+  {#if skipTo !== undefined}
+    <Button
+      type="button"
+      variant="outline"
+      size="lg"
+      class="h-12"
+      disabled={pending}
+      onclick={onskip}
+    >
+      Skip this artist
+    </Button>
+    <p class="text-sm text-muted-foreground">
+      {skipTo === null
+        ? "Everyone else skipped. If you skip too, nobody gets this artist and the next one comes up."
+        : `Don't want them? ${skipTo} opens instead.`}
+    </p>
+  {/if}
   {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
 </form>
