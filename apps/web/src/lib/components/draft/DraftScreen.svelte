@@ -106,8 +106,9 @@
       <Card.Title><h2>The draft is over</h2></Card.Title>
       <Card.Description>Every lineup has {LINEUP_SIZE} artists.</Card.Description>
     </Card.Header>
-    <Card.Content>
+    <Card.Content class="flex flex-col gap-3">
       <Button href={resultsHref} size="lg" class="h-12 w-full text-base">See the lineups</Button>
+      <PlayerStrip {view} {you} {online} />
     </Card.Content>
   </Card.Root>
 {:else if !lot}
@@ -122,6 +123,7 @@
           label="Next artist in"
         />
       {/if}
+      <PlayerStrip {view} {you} {online} />
     </Card.Content>
   </Card.Root>
 {:else}
@@ -131,7 +133,9 @@
     players={view.players}
     {you}
     alone={aloneInLot(view, you)}
-  />
+  >
+    <PlayerStrip {view} {you} {online} />
+  </LotCard>
   <Countdown
     deadline={lot.deadline}
     {serverOffset}
@@ -166,8 +170,6 @@
     as nobody bids.
   </p>
 {/if}
-
-<PlayerStrip {view} {you} {online} />
 
 {#if me}
   <MyLineup {view} {artists} {you} />

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { DraftArtist, DraftView, LotView } from "@draft/api";
+  import type { Snippet } from "svelte";
   import { tierLabel } from "#lib/draft/tiers.ts";
   import { Badge } from "../ui/badge/index.ts";
   import * as Card from "../ui/card/index.ts";
@@ -10,6 +11,7 @@
     players,
     you,
     alone = false,
+    children,
   }: {
     lot: LotView;
     /** From the snapshot's artists. */
@@ -18,6 +20,8 @@
     you: string;
     /** Nobody besides the opener could bid. */
     alone?: boolean;
+    /** Shown under the lot's details: the players. */
+    children?: Snippet;
   } = $props();
 
   const name = (id: string) => (id === you ? "You" : (players[id]?.name ?? "Someone"));
@@ -52,6 +56,7 @@
           Skipped by {lot.skipped.map((id) => (id === you ? "you" : name(id))).join(", ")}
         </p>
       {/if}
+      {@render children?.()}
     </Card.Content>
   </Card.Root>
 </section>
