@@ -701,7 +701,7 @@ It runs `shadcn-svelte add`, which downloads the component and adds its dependen
 
 1. Branch off `main`.
 2. Before pushing, run what CI runs: `pnpm lint && pnpm typecheck && pnpm test`.
-3. Open a pull request. CI runs the same checks, and Vercel comments with a preview URL when the web app changed.
+3. Open a pull request, filling in the template (`.github/pull_request_template.md`). CI runs the same checks, and Vercel comments with a preview URL when the web app changed.
 4. Merge. **`main` is production:** CI runs the checks again, then deploys the API, and Vercel deploys the web app.
 
 ### Configuration
