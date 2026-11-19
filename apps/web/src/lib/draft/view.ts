@@ -87,3 +87,13 @@ export function playersInLot(view: DraftView): number {
 export function lineupOf(view: DraftView, playerId: PlayerId): LineupEntry[] {
   return lineupFor(asState(view), playerId);
 }
+
+/**
+ * Whether nobody else could bid on the lot: everyone else has a full lineup or
+ * no money. The opener then has no auction to run, only to claim the artist or skip.
+ */
+export function aloneInLot(view: DraftView, playerId: PlayerId): boolean {
+  return Object.entries(view.players).every(
+    ([id, player]) => id === playerId || player.lineup.length >= LINEUP_SIZE || player.budget <= 0,
+  );
+}

@@ -57,12 +57,12 @@ Passing and folding:
 - **Fold** sits out the rest of this artist, whatever anyone bids next. It's only offered when more than 2 players are still in the lot: with 2, a pass already ends it.
 - The high bidder can't pass or fold, and neither can anyone during the opening offer.
 - As soon as **nobody but the high bidder can still bid** (everyone else has passed, folded, can't afford more than the high bid, or has a full lineup), the high bidder wins at once, without waiting for the countdown. With 2 players, that means a pass ends the lot.
-- With only you and the high bidder still in the lot, you don't pick an amount: you get **Claim** (the lowest bid, $1 over the high bid) or **Pass**.
 
 Skipping:
 
 - The auction opener can **Skip** instead of opening. The next player in draft order (skipping full lineups) becomes the auction opener for the same artist, with a fresh opening time limit. They can open or skip too.
 - If **everyone skips**, nobody wants the artist. They're dropped from the draft for good, and after the break a different artist comes up. The draft order moves on as usual: the player after the artist's first auction opener opens the next one.
+- If nobody else could bid (everyone else has a full lineup or no money), the opener has no offer to make. They get **Claim for free**, which wins the artist at $0 at once, or **Skip**.
 - Skipping only gives up the opening. A player who skipped can still bid once someone opens.
 - If the time limit runs out, the offer field is submitted as usual, so a player who's away still opens.
 - The last player who could open can't skip if no other artist is left anywhere in the pool.
