@@ -5,6 +5,7 @@
   import type { UpdateFeedback } from "#lib/draft/feedback.ts";
   import type { DraftActions } from "#lib/draft/live-draft-events.ts";
   import { aloneInLot, skipCheck } from "#lib/draft/view.ts";
+  import { headerState } from "#lib/header.svelte.ts";
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
   import BidPanel from "./BidPanel.svelte";
@@ -41,6 +42,12 @@
     /** Where the results are, for when the draft is over. */
     resultsHref: string;
   } = $props();
+
+  // The site links are a tap away from leaving mid-auction, and no use here.
+  $effect(() => {
+    headerState.hideNav = true;
+    return () => (headerState.hideNav = false);
+  });
 
   let now = $state(serverTime(0));
   $effect(() => {

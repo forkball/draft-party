@@ -5,6 +5,7 @@
   import { accountState } from "#lib/account.svelte.ts";
   import favicon from "#lib/assets/favicon.svg";
   import SiteHeader from "#lib/components/SiteHeader.svelte";
+  import { headerState } from "#lib/header.svelte.ts";
   import type { LayoutProps } from "./$types";
 
   let { children }: LayoutProps = $props();
@@ -19,7 +20,11 @@
 
 <!-- The home page is the title itself, so it doesn't need the header. -->
 {#if page.route.id !== "/"}
-  <SiteHeader account={accountState.account} accountLoaded={accountState.loaded} />
+  <SiteHeader
+    account={accountState.account}
+    accountLoaded={accountState.loaded}
+    nav={!headerState.hideNav}
+  />
 {/if}
 
 <main class="mx-auto flex max-w-lg flex-col gap-4 px-4 pt-4 pb-12">
