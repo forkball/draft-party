@@ -52,11 +52,13 @@ test("create a room, a friend joins, both see each other, and the owner controls
   await expect(owner.getByRole("button", { name: "Save settings" })).toBeVisible();
 
   // The owner's settings changes reach the other players.
-  await expect(friend.getByText("$30")).toBeVisible();
+  await expect(friend.getByText("$30", { exact: true })).toBeVisible();
+  await expect(friend.getByText(/lineup with \$30\./)).toBeVisible();
   await owner.getByLabel(/Budget/).fill("75");
   await owner.getByRole("button", { name: "Save settings" }).click();
   await expect(owner.getByRole("button", { name: "Save settings" })).toBeDisabled();
-  await expect(friend.getByText("$75")).toBeVisible();
+  await expect(friend.getByText("$75", { exact: true })).toBeVisible();
+  await expect(friend.getByText(/lineup with \$75\./)).toBeVisible();
 
   // With enough players and the live connection up, the owner can start.
   await expect(owner.getByRole("button", { name: "Start the draft" })).toBeEnabled();
