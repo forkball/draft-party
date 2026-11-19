@@ -76,3 +76,11 @@ export async function join(
   if (response.statusCode !== 200) throw new Error(`join ${code}: ${response.body}`);
   return response.json();
 }
+
+/** Says the guest is ready for the draft to start, as every player must be. */
+export async function ready(app: FastifyInstance, guest: TestGuest, code: string) {
+  const response = await call(app, guest, "PATCH", `/api/rooms/${code}/players/me`, {
+    ready: true,
+  });
+  if (response.statusCode !== 200) throw new Error(`ready ${code}: ${response.body}`);
+}

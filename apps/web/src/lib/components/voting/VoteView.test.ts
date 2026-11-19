@@ -57,8 +57,8 @@ const counts = (players: number, crowd = 0): VotesResponse => ({
   tallies: null,
 });
 
-const owner = { you: { joined: true, isOwner: true } } as RoomView;
-const notOwner = { you: { joined: true, isOwner: false } } as RoomView;
+const owner = { you: { playerId: "p1", joined: true, isOwner: true } } as RoomView;
+const notOwner = { you: { playerId: "p2", joined: true, isOwner: false } } as RoomView;
 
 function fakeApi(overrides: Partial<VoteApi> = {}): VoteApi {
   return {

@@ -53,13 +53,17 @@ describeWithDatabase("account routes", () => {
       });
       expect(me).toEqual({
         playerId: guest.playerId,
-        account: { username: "Ana.B", email: "ana@example.com", displayName: null },
+        account: { username: "Ana.B", email: "ana@example.com", displayName: null, isAdmin: false },
       });
 
       const rooms = await call(app, asAccount(guest, token), "GET", "/api/me/rooms");
       expect(rooms.json<{ code: string }[]>().map((r) => r.code)).toEqual([room.code]);
       const view = await call(app, asAccount(guest, token), "GET", `/api/rooms/${room.code}`);
-      expect(view.json<RoomView>().you).toEqual({ joined: true, isOwner: true });
+      expect(view.json<RoomView>().you).toEqual({
+        playerId: guest.playerId,
+        joined: true,
+        isOwner: true,
+      });
     });
 
     test("stores a scrypt hash, never the password", async () => {
@@ -206,7 +210,7 @@ describeWithDatabase("account routes", () => {
       const signedIn = await call(app, asAccount(guest, token), "GET", "/api/me");
       expect(signedIn.json<MeResponse>()).toEqual({
         playerId: guest.playerId,
-        account: { ...names, displayName: null },
+        account: { ...names, displayName: null, isAdmin: false },
       });
       const asGuest = await call(app, guest, "GET", "/api/me");
       expect(asGuest.json<MeResponse>().account).toBeNull();

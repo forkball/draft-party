@@ -10,6 +10,7 @@ export interface IFindAccountByPlayerIdParams {
 export interface IFindAccountByPlayerIdResult {
   display_name: string | null;
   email: string;
+  is_admin: boolean;
   password_hash: string;
   player_id: string;
   username: string;
@@ -21,12 +22,12 @@ export interface IFindAccountByPlayerIdQuery {
   result: IFindAccountByPlayerIdResult;
 }
 
-const findAccountByPlayerIdIR: any = {"usedParamSet":{"player_id":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":95,"b":105}]}],"statement":"SELECT player_id, username, email, password_hash, display_name\nFROM accounts\nWHERE player_id = :player_id!"};
+const findAccountByPlayerIdIR: any = {"usedParamSet":{"player_id":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":105,"b":115}]}],"statement":"SELECT player_id, username, email, password_hash, display_name, is_admin\nFROM accounts\nWHERE player_id = :player_id!"};
 
 /**
  * Query generated from SQL:
  * ```
- * SELECT player_id, username, email, password_hash, display_name
+ * SELECT player_id, username, email, password_hash, display_name, is_admin
  * FROM accounts
  * WHERE player_id = :player_id!
  * ```
@@ -43,6 +44,7 @@ export interface IFindAccountByLoginParams {
 export interface IFindAccountByLoginResult {
   display_name: string | null;
   email: string;
+  is_admin: boolean;
   password_hash: string;
   player_id: string;
   username: string;
@@ -54,12 +56,12 @@ export interface IFindAccountByLoginQuery {
   result: IFindAccountByLoginResult;
 }
 
-const findAccountByLoginIR: any = {"usedParamSet":{"login":true},"params":[{"name":"login","required":true,"transform":{"type":"scalar"},"locs":[{"a":97,"b":103},{"a":133,"b":139}]}],"statement":"SELECT player_id, username, email, password_hash, display_name\nFROM accounts\nWHERE email = lower(:login!) OR lower(username) = lower(:login!)"};
+const findAccountByLoginIR: any = {"usedParamSet":{"login":true},"params":[{"name":"login","required":true,"transform":{"type":"scalar"},"locs":[{"a":107,"b":113},{"a":143,"b":149}]}],"statement":"SELECT player_id, username, email, password_hash, display_name, is_admin\nFROM accounts\nWHERE email = lower(:login!) OR lower(username) = lower(:login!)"};
 
 /**
  * Query generated from SQL:
  * ```
- * SELECT player_id, username, email, password_hash, display_name
+ * SELECT player_id, username, email, password_hash, display_name, is_admin
  * FROM accounts
  * WHERE email = lower(:login!) OR lower(username) = lower(:login!)
  * ```
@@ -79,6 +81,7 @@ export interface IInsertAccountParams {
 export interface IInsertAccountResult {
   display_name: string | null;
   email: string;
+  is_admin: boolean;
   password_hash: string;
   player_id: string;
   username: string;
@@ -90,14 +93,14 @@ export interface IInsertAccountQuery {
   result: IInsertAccountResult;
 }
 
-const insertAccountIR: any = {"usedParamSet":{"player_id":true,"username":true,"email":true,"password_hash":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":73,"b":83}]},{"name":"username","required":true,"transform":{"type":"scalar"},"locs":[{"a":86,"b":95}]},{"name":"email","required":true,"transform":{"type":"scalar"},"locs":[{"a":98,"b":104}]},{"name":"password_hash","required":true,"transform":{"type":"scalar"},"locs":[{"a":107,"b":121}]}],"statement":"INSERT INTO accounts (player_id, username, email, password_hash)\nVALUES (:player_id!, :username!, :email!, :password_hash!)\nRETURNING player_id, username, email, password_hash, display_name"};
+const insertAccountIR: any = {"usedParamSet":{"player_id":true,"username":true,"email":true,"password_hash":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":73,"b":83}]},{"name":"username","required":true,"transform":{"type":"scalar"},"locs":[{"a":86,"b":95}]},{"name":"email","required":true,"transform":{"type":"scalar"},"locs":[{"a":98,"b":104}]},{"name":"password_hash","required":true,"transform":{"type":"scalar"},"locs":[{"a":107,"b":121}]}],"statement":"INSERT INTO accounts (player_id, username, email, password_hash)\nVALUES (:player_id!, :username!, :email!, :password_hash!)\nRETURNING player_id, username, email, password_hash, display_name, is_admin"};
 
 /**
  * Query generated from SQL:
  * ```
  * INSERT INTO accounts (player_id, username, email, password_hash)
  * VALUES (:player_id!, :username!, :email!, :password_hash!)
- * RETURNING player_id, username, email, password_hash, display_name
+ * RETURNING player_id, username, email, password_hash, display_name, is_admin
  * ```
  */
 export const insertAccount = new PreparedQuery<IInsertAccountParams,IInsertAccountResult>(insertAccountIR);
@@ -141,6 +144,7 @@ export interface IUpdateDisplayNameParams {
 export interface IUpdateDisplayNameResult {
   display_name: string | null;
   email: string;
+  is_admin: boolean;
   password_hash: string;
   player_id: string;
   username: string;
@@ -152,7 +156,7 @@ export interface IUpdateDisplayNameQuery {
   result: IUpdateDisplayNameResult;
 }
 
-const updateDisplayNameIR: any = {"usedParamSet":{"display_name":true,"player_id":true},"params":[{"name":"display_name","required":false,"transform":{"type":"scalar"},"locs":[{"a":35,"b":47}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":67,"b":77}]}],"statement":"UPDATE accounts\nSET display_name = :display_name\nWHERE player_id = :player_id!\nRETURNING player_id, username, email, password_hash, display_name"};
+const updateDisplayNameIR: any = {"usedParamSet":{"display_name":true,"player_id":true},"params":[{"name":"display_name","required":false,"transform":{"type":"scalar"},"locs":[{"a":35,"b":47}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":67,"b":77}]}],"statement":"UPDATE accounts\nSET display_name = :display_name\nWHERE player_id = :player_id!\nRETURNING player_id, username, email, password_hash, display_name, is_admin"};
 
 /**
  * Query generated from SQL:
@@ -160,7 +164,7 @@ const updateDisplayNameIR: any = {"usedParamSet":{"display_name":true,"player_id
  * UPDATE accounts
  * SET display_name = :display_name
  * WHERE player_id = :player_id!
- * RETURNING player_id, username, email, password_hash, display_name
+ * RETURNING player_id, username, email, password_hash, display_name, is_admin
  * ```
  */
 export const updateDisplayName = new PreparedQuery<IUpdateDisplayNameParams,IUpdateDisplayNameResult>(updateDisplayNameIR);

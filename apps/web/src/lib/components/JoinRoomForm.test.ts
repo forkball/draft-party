@@ -7,10 +7,10 @@ import JoinRoomForm from "./JoinRoomForm.svelte";
 
 beforeEach(() => localStorage.clear());
 
-const visitor = () => roomView({ you: { joined: false, isOwner: false } });
+const visitor = () => roomView({ you: { playerId: "p9", joined: false, isOwner: false } });
 
 test("joins with the name entered", async () => {
-  const joined = roomView({ you: { joined: true, isOwner: false } });
+  const joined = roomView({ you: { playerId: "p2", joined: true, isOwner: false } });
   const join = vi.fn(async () => joined);
   const onjoined = vi.fn();
   render(JoinRoomForm, { room: visitor(), join, onjoined });
@@ -42,9 +42,10 @@ test("says the room is full instead of showing the form", () => {
     playerId: `p${i}`,
     displayName: name,
     isOwner: i === 0,
+    ready: true,
   }));
   render(JoinRoomForm, {
-    room: roomView({ players, you: { joined: false, isOwner: false } }),
+    room: roomView({ players, you: { playerId: "p9", joined: false, isOwner: false } }),
     join: vi.fn(),
     onjoined: vi.fn(),
   });

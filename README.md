@@ -30,6 +30,8 @@ Players pick a name of up to **12 characters** (so it fits on a player card), un
 
 The draft order is **randomized** when the draft starts. Nobody chooses it.
 
+Every other player clicks **I'm ready** when they're happy with the settings, and can take it back with **Not ready**. The lobby shows who's ready, and the room owner can only **start the draft once everyone is ready**. Changing a setting clears everyone's ready, so they agree to the new settings. The room owner doesn't need to: starting the draft is how they say it.
+
 ### 2. Live auction
 
 Every lineup has **5 artists**.
@@ -181,20 +183,24 @@ When a draft starts:
 
 ### Suggestions
 
-Players send suggestions from **Submissions** (`/submissions`), a theme-neutral page linked as **Submit** from the header and the home page. It has a section per theme, and each theme adds its own. The festival section links to the catalog at `/festival/artists`, which lists every artist in the tier a draft would put them in, and to the form at `/festival/artists/suggest` (`/festival/artists/suggest/other` opens it on "something else"). There are three kinds:
+Players send suggestions from **Submissions** (`/submissions`), a theme-neutral page linked as **Feedback** from the header and the home page. It has a section per theme, and each theme adds its own. The festival section links to the catalog at `/festival/artists`, which lists every artist in the tier a draft would put them in, and to the form at `/festival/artists/suggest` (`/festival/artists/suggest/other` opens it on "something else"). There are three kinds:
 
 - **Move an artist to another tier:** they think someone's bigger or smaller than they're listed.
 - **Add an artist:** someone missing, optionally with the tier they'd fit in. Names already in the catalog (ignoring case) are turned away.
 - **Something else:** a free-text note, optionally about one artist: a wrong name, a duplicate, an artist to remove.
 
-The header and home page link only to Submissions, never to one theme's pages.
-Suggestions don't change anything by themselves. Each is a row in `artist_suggestions`, with the artist's tier when it was made (the catalog moves on), and a `status` of `open`, `accepted` or `declined`. To review them, read the open ones, edit `artists.yml`, and mark them done:
+The header and home page link only to Submissions, never to one theme's pages. During a draft, the lot card also has a **Wrong tier?** link that opens the form for that artist in a new tab, so the draft keeps running.
+
+#### Reviewing
+
+Suggestions don't change anything by themselves. Each is a row in `artist_suggestions`, with the artist's tier when it was made (the catalog moves on), and a `status` of `open`, `accepted` or `declined`.
+
+Admins review them at `/admin/submissions`, linked as **Review** in the header for admins only. It has a tab per status, newest first. Each submission says what it asks for, the note, and who sent it (a username, or "a guest"), with **Accept** and **Decline**, or **Reopen** once it's handled. Accepting only marks it handled: make the change in `artists.yml` by hand.
+
+Admins are accounts with `is_admin` set. There's no UI to grant it, so it's set in the database, and every admin request checks it again, so unsetting it takes effect at once:
 
 ```sql
-select created_at, kind, artist_name, current_tier, suggested_tier, note
-from artist_suggestions where status = 'open' order by created_at;
-
-update artist_suggestions set status = 'accepted' where id = '…';
+update accounts set is_admin = true where lower(username) = lower('…');
 ```
 
 Tiers come from a ranking, so to move an artist, change their `popularity` until they sort into the right slice.
@@ -439,44 +445,48 @@ Every error response has the same shape: `{ "error": { "code": "unauthorized", "
 
 Everything before the draft starts is plain HTTP, and so are the artist catalog and signing in. The request schemas, response types and error codes live in `packages/api` (`@draft/api`): the API validates requests with the schemas, and the web app imports the types.
 
-| Endpoint                             | Token    | What it does                                                                                                     |
-| ------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------- |
-| `POST /api/rooms`                    | Required | Creates a room (`{ displayName, settings? }`). The creator is owner and first player                             |
-| `GET /api/rooms/:code`               | Optional | The room. With a token, `you` says whether you've joined and whether you're the owner                            |
-| `GET /api/me/rooms`                  | Required | The rooms you're in, most recent first, at most 20                                                               |
-| `GET /api/lobbies`                   | None     | Public rooms in the lobby with a free seat, newest first, at most 20                                             |
-| `POST /api/rooms/:code/players`      | Required | Joins the lobby (`{ displayName }`). Joining a room you're already in changes nothing                            |
-| `DELETE /api/rooms/:code/players/me` | Required | Leaves the lobby. The owner can't leave                                                                          |
-| `PATCH /api/rooms/:code/settings`    | Required | Changes some settings. Owner only, lobby only                                                                    |
-| `DELETE /api/rooms/:code`            | Required | Deletes the room and its players, cancelling the draft if it has started. Owner only, until the draft finishes   |
-| `GET /api/artists`                   | None     | The catalog as `{ id, name, tier }`, headliners first                                                            |
-| `POST /api/artist-suggestions`       | Required | Saves a suggestion (see [Suggestions](#suggestions)). 10 per guest per hour                                      |
-| `GET /api/me`                        | Required | `{ playerId, account }`. `account` is null for a guest                                                           |
-| `PATCH /api/me`                      | Account  | Sets the display name (`{ displayName }`, or `null` to clear it)                                                 |
-| `POST /api/auth/sign-up`             | Required | Turns the guest into an account (`{ username, email, password }`). 5 per guest per hour                          |
-| `POST /api/auth/sign-in`             | None     | `{ login, password }`, where `login` is the username or email. 10 tries per account and 20 per IP per 15 minutes |
+| Endpoint                                  | Token    | What it does                                                                                                     |
+| ----------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
+| `POST /api/rooms`                         | Required | Creates a room (`{ displayName, settings? }`). The creator is owner and first player                             |
+| `GET /api/rooms/:code`                    | Optional | The room. With a token, `you` says whether you've joined and whether you're the owner                            |
+| `GET /api/me/rooms`                       | Required | The rooms you're in, most recent first, at most 20                                                               |
+| `GET /api/lobbies`                        | None     | Public rooms in the lobby with a free seat, newest first, at most 20                                             |
+| `POST /api/rooms/:code/players`           | Required | Joins the lobby (`{ displayName }`). Joining a room you're already in changes nothing                            |
+| `DELETE /api/rooms/:code/players/me`      | Required | Leaves the lobby. The owner can't leave                                                                          |
+| `PATCH /api/rooms/:code/settings`         | Required | Changes some settings. Owner only, lobby only                                                                    |
+| `DELETE /api/rooms/:code`                 | Required | Deletes the room and its players, cancelling the draft if it has started. Owner only, until the draft finishes   |
+| `GET /api/artists`                        | None     | The catalog as `{ id, name, tier }`, headliners first                                                            |
+| `POST /api/artist-suggestions`            | Required | Saves a suggestion (see [Suggestions](#suggestions)). 10 per guest per hour                                      |
+| `GET /api/admin/artist-suggestions`       | Admin    | `?status=open` (the default), `accepted` or `declined`: that status's suggestions, newest first, at most 200     |
+| `PATCH /api/admin/artist-suggestions/:id` | Admin    | Sets a suggestion's status (`{ status }`)                                                                        |
+| `GET /api/me`                             | Required | `{ playerId, account }`. `account` is null for a guest                                                           |
+| `PATCH /api/me`                           | Account  | Sets the display name (`{ displayName }`, or `null` to clear it)                                                 |
+| `POST /api/auth/sign-up`                  | Required | Turns the guest into an account (`{ username, email, password }`). 5 per guest per hour                          |
+| `POST /api/auth/sign-in`                  | None     | `{ login, password }`, where `login` is the username or email. 10 tries per account and 20 per IP per 15 minutes |
 
-| Error                 | Status | When                                                                                                    |
-| --------------------- | ------ | ------------------------------------------------------------------------------------------------------- |
-| `validation_failed`   | 400    | A bad request body. The message names each bad field                                                    |
-| `invalid_credentials` | 400    | A wrong username, email or password. The same for each, so it doesn't reveal which accounts exist       |
-| `unauthorized`        | 401    | A missing or invalid guest token                                                                        |
-| `not_owner`           | 403    | Someone other than the owner changed settings or deleted the room                                       |
-| `not_signed_in`       | 403    | A guest tried to change an account                                                                      |
-| `room_not_found`      | 404    | No room has that code                                                                                   |
-| `artist_not_found`    | 404    | A suggestion names an artist id that isn't in the catalog                                               |
-| `room_locked`         | 409    | The draft has started, so the lobby is closed                                                           |
-| `room_full`           | 409    | The room already has as many players as its limit allows                                                |
-| `already_own_room`    | 409    | Creating a room while you own one in the lobby or drafting                                              |
-| `too_many_players`    | 409    | The owner set the player limit below how many have joined                                               |
-| `name_taken`          | 409    | Someone in the room has that name, ignoring case                                                        |
-| `owner_cannot_leave`  | 409    | The owner tried to leave                                                                                |
-| `draft_finished`      | 409    | The owner tried to delete a room whose draft has finished                                               |
-| `artist_exists`       | 409    | A suggestion to add an artist who's already in the catalog                                              |
-| `already_in_tier`     | 409    | A suggestion to move an artist to the tier they're already in                                           |
-| `username_taken`      | 409    | Signing up with a username someone has, ignoring case                                                   |
-| `email_taken`         | 409    | Signing up with an email that already has an account                                                    |
-| `rate_limited`        | 429    | Too many requests: creating rooms, guest tokens, lobby lists, suggestions, sign-ups or sign-in attempts |
+| Error                  | Status | When                                                                                                    |
+| ---------------------- | ------ | ------------------------------------------------------------------------------------------------------- |
+| `validation_failed`    | 400    | A bad request body. The message names each bad field                                                    |
+| `invalid_credentials`  | 400    | A wrong username, email or password. The same for each, so it doesn't reveal which accounts exist       |
+| `unauthorized`         | 401    | A missing or invalid guest token                                                                        |
+| `not_owner`            | 403    | Someone other than the owner changed settings or deleted the room                                       |
+| `not_signed_in`        | 403    | A guest tried to change an account, or to review submissions                                            |
+| `not_admin`            | 403    | An account that isn't an admin tried to review submissions                                              |
+| `room_not_found`       | 404    | No room has that code                                                                                   |
+| `artist_not_found`     | 404    | A suggestion names an artist id that isn't in the catalog                                               |
+| `suggestion_not_found` | 404    | An admin updated a suggestion that doesn't exist                                                        |
+| `room_locked`          | 409    | The draft has started, so the lobby is closed                                                           |
+| `room_full`            | 409    | The room already has as many players as its limit allows                                                |
+| `already_own_room`     | 409    | Creating a room while you own one in the lobby or drafting                                              |
+| `too_many_players`     | 409    | The owner set the player limit below how many have joined                                               |
+| `name_taken`           | 409    | Someone in the room has that name, ignoring case                                                        |
+| `owner_cannot_leave`   | 409    | The owner tried to leave                                                                                |
+| `draft_finished`       | 409    | The owner tried to delete a room whose draft has finished                                               |
+| `artist_exists`        | 409    | A suggestion to add an artist who's already in the catalog                                              |
+| `already_in_tier`      | 409    | A suggestion to move an artist to the tier they're already in                                           |
+| `username_taken`       | 409    | Signing up with a username someone has, ignoring case                                                   |
+| `email_taken`          | 409    | Signing up with an email that already has an account                                                    |
+| `rate_limited`         | 429    | Too many requests: creating rooms, guest tokens, lobby lists, suggestions, sign-ups or sign-in attempts |
 
 Codes are case-insensitive in URLs. Joins and leaves lock the room's row, so two people can't both take the last seat. In `apps/server`, routes (`src/http/routes/`) validate requests and call the room service (`src/rooms/service.ts`), which applies the lobby rules and runs the queries. Its errors and their messages are in `src/rooms/errors.ts`. After each join, leave or settings change, the service emits `roomChanged` on `services.roomEvents`, and the room server pushes the new room to its sockets.
 

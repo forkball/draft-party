@@ -148,6 +148,10 @@ test("three players and an outsider vote, the owner closes voting, and both pick
       headers: { authorization: `Bearer ${player.token}` },
       data: { displayName: player.name },
     });
+    await request.patch(`${API_URL}/api/rooms/${code}/players/me`, {
+      headers: { authorization: `Bearer ${player.token}` },
+      data: { ready: true },
+    });
   }
   await playDraft(code, [ana!, ben!, cal!]);
 

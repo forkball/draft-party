@@ -38,10 +38,10 @@ describeWithDatabase("room routes", () => {
           votingWindowHours: 24,
           visibility: "private",
         },
-        players: [{ playerId: owner.playerId, displayName: "Ana", isOwner: true }],
+        players: [{ playerId: owner.playerId, displayName: "Ana", isOwner: true, ready: true }],
         maxPlayers: 4,
         createdAt: expect.any(String),
-        you: { joined: true, isOwner: true },
+        you: { playerId: owner.playerId, joined: true, isOwner: true },
       });
     });
 
@@ -142,7 +142,11 @@ describeWithDatabase("room routes", () => {
 
     test("includes `you` when the request carries a token", async () => {
       const response = await call(app, owner, "GET", `/api/rooms/${room.code}`);
-      expect(response.json<RoomView>().you).toEqual({ joined: true, isOwner: true });
+      expect(response.json<RoomView>().you).toEqual({
+        playerId: owner.playerId,
+        joined: true,
+        isOwner: true,
+      });
     });
 
     test("returns 401 for an invalid token, so the web app replaces it", async () => {
@@ -195,10 +199,29 @@ describeWithDatabase("room routes", () => {
 
       const joined = await join(app, ben, room.code, "Ben");
       expect(joined.players).toEqual([
-        { playerId: owner.playerId, displayName: "Ana", isOwner: true },
-        { playerId: ben.playerId, displayName: "Ben", isOwner: false },
+        { playerId: owner.playerId, displayName: "Ana", isOwner: true, ready: true },
+        { playerId: ben.playerId, displayName: "Ben", isOwner: false, ready: false },
       ]);
-      expect(joined.you).toEqual({ joined: true, isOwner: false });
+      expect(joined.you).toEqual({ playerId: ben.playerId, joined: true, isOwner: false });
+    });
+  });
+
+  describe("ready", () => {
+    test("a player says they're ready, and takes it back", async () => {
+      const room = await createRoom(app, await newGuest(app), { displayName: "Ana" });
+      const ben = await newGuest(app);
+      await join(app, ben, room.code, "Ben");
+      const url = `/api/rooms/${room.code}/players/me`;
+
+      const readied = await call(app, ben, "PATCH", url, { ready: true });
+      expect(readied.statusCode).toBe(200);
+      expect(readied.json<RoomView>().players[1]).toMatchObject({
+        displayName: "Ben",
+        ready: true,
+      });
+
+      const unreadied = await call(app, ben, "PATCH", url, { ready: false });
+      expect(unreadied.json<RoomView>().players[1]?.ready).toBe(false);
     });
   });
 
@@ -212,7 +235,11 @@ describeWithDatabase("room routes", () => {
       expect(response.statusCode).toBe(204);
       const after = await call(app, ben, "GET", `/api/rooms/${room.code}`);
       expect(after.json<RoomView>().players).toHaveLength(1);
-      expect(after.json<RoomView>().you).toEqual({ joined: false, isOwner: false });
+      expect(after.json<RoomView>().you).toEqual({
+        playerId: ben.playerId,
+        joined: false,
+        isOwner: false,
+      });
     });
   });
 
@@ -375,6 +402,16 @@ describeWithDatabase("room routes", () => {
         name: "the owner leaving",
         error: "owner_cannot_leave",
         request: (s) => [s.owner, "DELETE", `/api/rooms/${s.code}/players/me`],
+      },
+      {
+        name: "someone not in the room saying they're ready",
+        error: "not_a_player",
+        request: (s) => [s.stranger, "PATCH", `/api/rooms/${s.code}/players/me`, { ready: true }],
+      },
+      {
+        name: "saying you're ready without saying whether",
+        error: "validation_failed",
+        request: (s) => [s.player, "PATCH", `/api/rooms/${s.code}/players/me`, {}],
       },
       {
         name: "joining with an empty name",

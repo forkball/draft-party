@@ -1,5 +1,7 @@
 import type {
   ArtistSuggestionRequest,
+  ArtistSuggestionStatus,
+  ArtistSuggestionView,
   ArtistSuggestionResponse,
   Ballot,
   BallotResponse,
@@ -15,6 +17,7 @@ import type {
   ResultsResponse,
   RoomSummary,
   RoomView,
+  SetReadyRequest,
   UpdateRoomSettingsRequest,
   UpdateVotingRequest,
   VotesResponse,
@@ -92,6 +95,9 @@ export const rooms = (api: ApiClient = apiClient()) => ({
   leave: (code: string) => api.delete<void>(`${path(code)}/players/me`),
   /** Deletes the room. Owner only, in the lobby. */
   delete: (code: string) => api.delete<void>(path(code)),
+  /** Says you're ready for the draft to start, or takes it back. Lobby only. */
+  setReady: (code: string, body: SetReadyRequest) =>
+    api.patch<RoomView>(`${path(code)}/players/me`, body),
   updateSettings: (code: string, body: UpdateRoomSettingsRequest) =>
     api.patch<RoomView>(`${path(code)}/settings`, body),
   /** Every finished lineup. Players-only rooms need a player's token. */
@@ -118,4 +124,14 @@ export const artists = (api: ApiClient = apiClient()) => ({
   list: () => api.get<CatalogArtist[]>("/api/artists"),
   suggest: (body: ArtistSuggestionRequest) =>
     api.post<ArtistSuggestionResponse>("/api/artist-suggestions", body),
+});
+
+/** Reviewing players' submissions. Admins only. */
+export const admin = (api: ApiClient = apiClient()) => ({
+  suggestions: (status: ArtistSuggestionStatus) =>
+    api.get<ArtistSuggestionView[]>(
+      `/api/admin/artist-suggestions?${new URLSearchParams({ status })}`,
+    ),
+  setStatus: (id: string, status: ArtistSuggestionStatus) =>
+    api.patch<void>(`/api/admin/artist-suggestions/${encodeURIComponent(id)}`, { status }),
 });

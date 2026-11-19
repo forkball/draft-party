@@ -28,7 +28,10 @@
   <div class="flex items-baseline justify-between gap-4">
     <h1 class="text-3xl leading-tight font-bold tracking-tight">Draft Party</h1>
     <nav aria-label="Site" class="flex items-baseline gap-4">
-      <a href={resolve("/submissions")} class="text-sm">Submit</a>
+      {#if accountState.account?.isAdmin}
+        <a href={resolve("/admin/submissions")} class="text-sm">Review</a>
+      {/if}
+      <a href={resolve("/submissions")} class="text-sm">Feedback</a>
       <AccountLink account={accountState.account} loaded={accountState.loaded} />
     </nav>
   </div>

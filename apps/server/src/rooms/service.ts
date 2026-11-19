@@ -12,6 +12,7 @@ import {
 import type { CatalogSource } from "@draft/catalog";
 import { splitTiers, startDraft, type DraftOptions, type DraftState } from "@draft/game";
 import { randomInt } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type { PoolClient } from "pg";
 import type { Pool } from "../db/pool.ts";
 import {
@@ -22,7 +23,13 @@ import {
   markRoomDrafting,
   setDraftPosition,
 } from "../db/queries/drafts.queries.ts";
-import { deletePlayer, insertPlayer, listPlayers } from "../db/queries/players.queries.ts";
+import {
+  clearReady,
+  deletePlayer,
+  insertPlayer,
+  listPlayers,
+  setPlayerReady,
+} from "../db/queries/players.queries.ts";
 import {
   findRoomByCode,
   deleteRoom,
@@ -108,6 +115,7 @@ export function createRoomService({
       playerId: row.player_id,
       displayName: row.display_name,
       isOwner: row.player_id === room.owner_player_id,
+      ready: row.ready || row.player_id === room.owner_player_id,
     }));
     const settings = readSettings(room.settings);
     return {
@@ -119,6 +127,7 @@ export function createRoomService({
       createdAt: room.created_at.toISOString(),
       ...(viewerPlayerId !== undefined && {
         you: {
+          playerId: viewerPlayerId,
           joined: players.some((player) => player.playerId === viewerPlayerId),
           isOwner: room.owner_player_id === viewerPlayerId,
         },
@@ -279,8 +288,27 @@ export function createRoomService({
     },
 
     /**
+     * Says a player is ready for the draft to start, or takes it back. Only in
+     * the lobby. The owner is always ready, so for them it changes nothing.
+     */
+    async setReady(code: string, playerId: string, ready: boolean): Promise<Result<RoomView>> {
+      const result = await withLockedRoom(code, async (client, room) => {
+        if (room.status !== "lobby") return fail("room_locked");
+        const updated = await setPlayerReady.run(
+          { room_id: room.id, player_id: playerId, ready },
+          client,
+        );
+        if (updated.length === 0) return fail("not_a_player");
+        return ok(await view(client, room, playerId));
+      });
+      if (result.ok) events.emit("roomChanged", code);
+      return result;
+    },
+
+    /**
      * Changes some of a room's settings. Owner only, and only in the lobby. The
      * player limit can't go below how many players are already in.
+     * A change clears everyone's ready.
      */
     async updateSettings(
       code: string,
@@ -295,6 +323,10 @@ export function createRoomService({
         const players = await listPlayers.run({ room_id: room.id }, client);
         if (players.length > settings.maxPlayers) return fail("too_many_players");
         await updateRoomSettings.run({ id: room.id, settings }, client);
+        // Players said they were ready for the old settings, not these.
+        if (!isDeepStrictEqual(settings, readSettings(room.settings))) {
+          await clearReady.run({ room_id: room.id }, client);
+        }
         return ok(await view(client, { ...room, settings }, playerId));
       });
       if (result.ok) events.emit("roomChanged", code);
@@ -304,7 +336,7 @@ export function createRoomService({
     /**
      * Starts the draft: fixes the artist pool and the draft order, and saves the
      * first state and event. Owner only, from the lobby, with at least
-     * MIN_PLAYERS. The room's row stays locked until it's saved, so a draft
+     * MIN_PLAYERS, all of them ready. The room's row stays locked until it's saved, so a draft
      * starts once however many times this is called. Doesn't emit `roomChanged`:
      * the room server announces the start itself.
      */
@@ -319,6 +351,9 @@ export function createRoomService({
           if (room.status !== "lobby") return fail("room_locked");
           const players = await listPlayers.run({ room_id: room.id }, client);
           if (players.length < MIN_PLAYERS) return fail("not_enough_players");
+          if (players.some((p) => !p.ready && p.player_id !== room.owner_player_id)) {
+            return fail("players_not_ready");
+          }
 
           const settings = readSettings(room.settings);
           const pool = await catalog.getArtists();

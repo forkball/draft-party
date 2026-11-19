@@ -63,3 +63,35 @@ export type ArtistSuggestionRequest = z.input<typeof ArtistSuggestionRequestSche
 export interface ArtistSuggestionResponse {
   id: string;
 }
+
+export const ARTIST_SUGGESTION_STATUSES = ["open", "accepted", "declined"] as const;
+export const ArtistSuggestionStatusSchema = z.enum(ARTIST_SUGGESTION_STATUSES);
+export type ArtistSuggestionStatus = z.infer<typeof ArtistSuggestionStatusSchema>;
+
+/** A suggestion as an admin reviews it. */
+export interface ArtistSuggestionView {
+  id: string;
+  kind: ArtistSuggestionKind;
+  /** The catalog artist it's about, if any. */
+  artistId: string | null;
+  /** The artist's name when it was made, or the name of the artist to add. */
+  artistName: string | null;
+  /** The artist's tier when it was made: the catalog moves on. */
+  currentTier: number | null;
+  suggestedTier: number | null;
+  note: string | null;
+  status: ArtistSuggestionStatus;
+  createdAt: string;
+  /** The username of the account that sent it, or null for a guest. */
+  submittedBy: string | null;
+}
+
+/** `GET /api/admin/artist-suggestions?status=…`: one status, newest first. */
+export const ListArtistSuggestionsQuerySchema = z.strictObject({
+  status: ArtistSuggestionStatusSchema.default("open"),
+});
+
+export const UpdateArtistSuggestionRequestSchema = z.strictObject({
+  status: ArtistSuggestionStatusSchema,
+});
+export type UpdateArtistSuggestionRequest = z.input<typeof UpdateArtistSuggestionRequestSchema>;

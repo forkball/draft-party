@@ -10,7 +10,7 @@ const result: AuthResponse = {
   token: "t",
   me: {
     playerId: "p1",
-    account: { username: "ana", email: "ana@example.com", displayName: null },
+    account: { username: "ana", email: "ana@example.com", displayName: null, isAdmin: false },
   },
 };
 
