@@ -1,6 +1,7 @@
 <script lang="ts">
   import type {
     Ballot,
+    BallotFormat,
     BallotResponse,
     ResultsResponse,
     VotesResponse,
@@ -108,6 +109,22 @@
   }
 </script>
 
+{#snippet live(tallies: NonNullable<VotesResponse["tallies"]>, format: BallotFormat)}
+  <section class="flex flex-col gap-3" aria-labelledby="live-heading">
+    <h2 id="live-heading" class="text-xl font-semibold">Live: voting still open</h2>
+    <Standings title="Players' pick" pick={tallies.players} {format} {nameOf} />
+    {#if tallies.crowd}
+      <Standings
+        title="Crowd pick"
+        empty="No votes from outside the group yet."
+        pick={tallies.crowd}
+        {format}
+        {nameOf}
+      />
+    {/if}
+  </section>
+{/snippet}
+
 <h1 class="text-2xl font-bold tracking-tight">Vote on room {code}</h1>
 
 {#if access === "not_finished"}
@@ -173,31 +190,22 @@
     </Card.Root>
 
     {#if you.voterKind === "player" && votes.tallies}
-      <section class="flex flex-col gap-3" aria-labelledby="live-heading">
-        <h2 id="live-heading" class="text-xl font-semibold">Live: voting still open</h2>
-        <Standings
-          title="Players' pick"
-          pick={votes.tallies.players}
-          format={voting.format}
-          {nameOf}
-        />
-        {#if votes.tallies.crowd}
-          <Standings
-            title="Crowd pick"
-            empty={closed
-              ? "Nobody outside the group voted."
-              : "No votes from outside the group yet."}
-            pick={votes.tallies.crowd}
-            format={voting.format}
-            {nameOf}
-          />
-        {/if}
-      </section>
+      {@render live(votes.tallies, voting.format)}
     {:else}
       <p>
         {ballotCount} ballot{ballotCount === 1 ? "" : "s"} in. The results show here when voting closes.
       </p>
     {/if}
+  {:else if you.opponentConceded}
+    <Card.Root>
+      <Card.Header>
+        <Card.Title><h2>Your vote</h2></Card.Title>
+        <Card.Description>
+          {nameOf(you.candidates[0] ?? "")} conceded to you, so there's nothing left for you to vote on.
+        </Card.Description>
+      </Card.Header>
+    </Card.Root>
+    {#if votes.tallies}{@render live(votes.tallies, voting.format)}{/if}
   {:else if you.voterKind}
     {#if you.voterKind === "player"}
       <p class="text-sm text-muted-foreground">Vote to unlock the live standings.</p>

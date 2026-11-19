@@ -82,7 +82,12 @@ describeWithDatabase("voting routes", () => {
           { playerId: ana.playerId, displayName: "Ana" },
           { playerId: ben.playerId, displayName: "Ben" },
         ]),
-        you: { voterKind: "player", candidates: [ben.playerId], ballot: null },
+        you: {
+          voterKind: "player",
+          candidates: [ben.playerId],
+          ballot: null,
+          opponentConceded: false,
+        },
       });
     });
 
@@ -119,6 +124,7 @@ describeWithDatabase("voting routes", () => {
       { name: "a vote for your own lineup", error: "own_lineup" },
       { name: "a ranking with someone not in the room", error: "incomplete_ranking" },
       { name: "a second ballot", error: "already_voted" },
+      { name: "a ballot after the opponent conceded", error: "opponent_conceded" },
       { name: "a ballot after the owner closed voting", error: "voting_closed" },
     ] as const)("returns the right error for $name", async ({ error }) => {
       const { code, ana, ben } = await voting();
@@ -130,6 +136,10 @@ describeWithDatabase("voting routes", () => {
         already_voted: async () => {
           await ballot(ana, code, [ben.playerId]);
           return ballot(ana, code, [ben.playerId]);
+        },
+        opponent_conceded: async () => {
+          await ballot(ana, code, [ben.playerId]);
+          return ballot(ben, code, [ana.playerId]);
         },
         voting_closed: async () => {
           await call(app, ana, "POST", `/api/rooms/${code}/voting/close`);
@@ -189,16 +199,24 @@ describeWithDatabase("voting routes", () => {
       expect(votes.tallies?.players.winners).toEqual([ben.playerId]);
     });
 
+    test("while open, the player who was conceded to sees the live tallies", async () => {
+      const { code, ana, ben } = await voting();
+      await ballot(ana, code, [ben.playerId]);
+      const votes = (await call(app, ben, "GET", `/api/rooms/${code}/votes`)).json<VotesResponse>();
+      expect(votes.tallies?.players.winners).toEqual([ben.playerId]);
+    });
+
     test.each(["a player who hasn't voted", "a request with no token"])(
       "while open, %s only sees the ballot count",
       async (who) => {
-        const { code, ana, ben } = await voting();
-        await ballot(ana, code, [ben.playerId]);
+        const { code, ana, ben } = await voting({ votingAudience: "link" });
+        // A player's ballot would be a concession, which shows the other player the tallies.
+        await ballot(await newGuest(app), code, [ana.playerId]);
         const viewer = who === "a request with no token" ? null : ben;
         const response = await call(app, viewer, "GET", `/api/rooms/${code}/votes`);
         expect(response.json()).toEqual({
           final: false,
-          ballots: { players: 1, crowd: 0 },
+          ballots: { players: 0, crowd: 1 },
           tallies: null,
         });
       },

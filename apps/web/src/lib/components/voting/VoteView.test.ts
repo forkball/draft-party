@@ -32,7 +32,7 @@ function ballotResponse(
   return {
     voting: votingView(voting),
     lineups: players,
-    you: { voterKind: "player", candidates: [], ballot: null, ...you },
+    you: { voterKind: "player", candidates: [], ballot: null, opponentConceded: false, ...you },
   };
 }
 
@@ -122,6 +122,30 @@ test("head-to-head: a player concedes, confirms, and then sees the live standing
   expect(within(screen.getByRole("list", { name: "Your ballot" })).getByText("Ben")).toBeTruthy();
   // Read-only: nothing to vote with any more.
   expect(screen.queryByRole("button", { name: /Concede|Confirm vote|^Vote$/ })).toBeNull();
+  const standings = screen.getByRole("list", { name: "Players' pick standings" });
+  expect(standings.textContent).toMatch(/Ben.*1 vote/);
+});
+
+test("head-to-head: once the opponent concedes, the other player has nothing to vote on", async () => {
+  const api = fakeApi({
+    ballot: async () =>
+      ballotResponse(
+        { voterKind: "player", candidates: ["ana"], opponentConceded: true },
+        { format: "head_to_head", audience: "players" },
+        lineups.slice(0, 2),
+      ),
+    votes: async () => ({
+      final: false,
+      ballots: { players: 1, crowd: 0 },
+      tallies: { players: pick({ ben: 1, ana: 0 }, { ballots: 1 }), crowd: null },
+    }),
+  });
+  show(api);
+
+  expect(await screen.findByText(/Ana conceded to you/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Concede|Vote/ })).toBeNull();
+  expect(screen.queryByText("Vote to unlock the live standings.")).toBeNull();
+  expect(screen.getByRole("heading", { name: "Live: voting still open" })).toBeTruthy();
   const standings = screen.getByRole("list", { name: "Players' pick standings" });
   expect(standings.textContent).toMatch(/Ben.*1 vote/);
 });
