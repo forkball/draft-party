@@ -6,6 +6,7 @@
   import { ApiError, rooms } from "#lib/api.ts";
   import DraftScreen from "#lib/components/draft/DraftScreen.svelte";
   import DeleteRoomButton from "#lib/components/DeleteRoomButton.svelte";
+  import DraftRundown from "#lib/components/DraftRundown.svelte";
   import ErrorAlert from "#lib/components/ErrorAlert.svelte";
   import JoinRoomForm from "#lib/components/JoinRoomForm.svelte";
   import Lobby from "#lib/components/Lobby.svelte";
@@ -161,6 +162,7 @@
     join={(displayName) => api.join(code, { displayName })}
     onjoined={(updated) => (fetched = updated)}
   />
+  <DraftRundown settings={room.settings} />
 {:else}
   <h1 class={heading}>Room {room.code}</h1>
   <p>This draft is already in progress, so nobody new can join.</p>
