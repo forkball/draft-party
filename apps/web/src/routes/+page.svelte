@@ -31,7 +31,7 @@
       {#if accountState.account?.isAdmin}
         <a href={resolve("/admin/submissions")} class="text-sm">Review</a>
       {/if}
-      <a href={resolve("/submissions")} class="text-sm">Submit</a>
+      <a href={resolve("/submissions")} class="text-sm">Feedback</a>
       <AccountLink account={accountState.account} loaded={accountState.loaded} />
     </nav>
   </div>
