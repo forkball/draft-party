@@ -22,7 +22,7 @@ test("lists the artists by tier, each linking to a suggestion about them", () =>
   expect(screen.queryByRole("list", { name: "Sub-headliner" })).toBeNull();
   expect(
     screen.getByRole("link", { name: "Suggest a change to Big Thief" }).getAttribute("href"),
-  ).toBe("/artists/suggest/big-thief");
+  ).toBe("/festival/artists/suggest/big-thief");
 });
 
 test("filters by name, ignoring case and accents", async () => {
@@ -42,6 +42,6 @@ test("offers to suggest an artist nobody matches", async () => {
 
   expect(screen.getByText(/No artist matches “Phoebe”/)).toBeTruthy();
   expect(screen.getByRole("link", { name: "Suggest adding them" }).getAttribute("href")).toBe(
-    "/artists/suggest",
+    "/festival/artists/suggest",
   );
 });

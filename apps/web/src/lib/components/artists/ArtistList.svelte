@@ -46,8 +46,8 @@
           <li class="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
             <span class="font-medium [overflow-wrap:anywhere]">{artist.name}</span>
             <a
-              href={resolve("/artists/suggest/[[artist]]", { artist: artist.id })}
-              class="shrink-0 text-sm"
+              href={resolve("/festival/artists/suggest/[[artist]]", { artist: artist.id })}
+              class="shrink-0 text-xs text-muted-foreground"
               aria-label="Suggest a change to {artist.name}"
             >
               Suggest a change
@@ -60,6 +60,6 @@
 {:else}
   <p class="text-muted-foreground">
     No artist matches “{filter.trim()}”.
-    <a href={resolve("/artists/suggest/[[artist]]", {})}>Suggest adding them</a>
+    <a href={resolve("/festival/artists/suggest/[[artist]]", {})}>Suggest adding them</a>
   </p>
 {/each}

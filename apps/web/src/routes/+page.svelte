@@ -71,8 +71,3 @@
 {#if browser}
   <HomeRooms loadMine={() => rooms().mine()} loadLobbies={() => rooms().lobbies()} />
 {/if}
-
-<p class="text-sm text-muted-foreground">
-  Think an artist is in the wrong tier, or missing from the game?
-  <a href={resolve("/artists")}>Browse the artists</a> and suggest a change.
-</p>

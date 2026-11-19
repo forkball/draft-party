@@ -36,7 +36,7 @@
       >
         Suggest another
       </button>
-      <a href={resolve("/artists")} class={buttonVariants({ variant: "outline" })}>
+      <a href={resolve("/festival/artists")} class={buttonVariants({ variant: "outline" })}>
         Back to the artists
       </a>
     </div>

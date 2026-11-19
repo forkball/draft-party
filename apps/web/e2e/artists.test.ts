@@ -3,9 +3,9 @@ import { expect, test } from "@playwright/test";
 test("browse the artists, suggest a tier change, and can't add one who's there", async ({
   page,
 }) => {
-  await page.goto("/");
-  await page.getByRole("link", { name: "Browse the artists" }).click();
-  await expect(page.getByRole("heading", { name: "Artists", level: 1 })).toBeVisible();
+  // Only the festival theme has artists, so nothing site-wide links here: drafts do.
+  await page.goto("/festival/artists");
+  await expect(page.getByRole("heading", { name: "Festival artists", level: 1 })).toBeVisible();
 
   await page.getByLabel("Find an artist").fill("radiohead");
   await page.getByRole("link", { name: "Suggest a change to Radiohead" }).click();
@@ -18,7 +18,7 @@ test("browse the artists, suggest a tier change, and can't add one who's there",
   await expect(page.getByRole("status")).toContainText("Thanks!");
 
   // Adding an artist who's already in the catalog says so.
-  await page.goto("/artists/suggest");
+  await page.goto("/festival/artists/suggest");
   await page.getByLabel("Artist name").fill("radiohead");
   await page.getByRole("button", { name: "Send suggestion" }).click();
   await expect(page.getByRole("alert")).toHaveText(/already in the catalog/);

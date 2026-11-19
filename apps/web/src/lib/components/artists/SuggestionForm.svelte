@@ -104,7 +104,14 @@
       class="flex flex-col gap-3"
       aria-labelledby="{uid}-kind"
       disabled={locked}
-      bind:value={() => kind, (v) => (kind = v as ArtistSuggestionKind)}
+      bind:value={
+        () => kind,
+        (v) => {
+          kind = v as ArtistSuggestionKind;
+          // An error about the last kind of suggestion says nothing about this one.
+          error = "";
+        }
+      }
     >
       {#each Object.entries(KIND_LABELS) as [value, label] (value)}
         <div class="flex items-center gap-2">
