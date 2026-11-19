@@ -412,13 +412,22 @@ describeWithDatabase("voting service", () => {
     });
   });
 
-  test("once the window runs out, the room reads as closed", async () => {
+  test("once the window runs out, the room reads as closed and leaves the player's rooms", async () => {
     const { code, ana } = await voted(2);
     expect(value(await rooms.getRoom(code)).status).toBe("voting");
+    expect(await rooms.listRoomsForPlayer(ana)).toEqual([
+      expect.objectContaining({ code, status: "voting" }),
+    ]);
     now = DONE + 24 * HOUR;
     expect(value(await rooms.getRoom(code)).status).toBe("closed");
-    const [listed] = await rooms.listRoomsForPlayer(ana);
-    expect(listed).toMatchObject({ code, status: "closed" });
+    expect(await rooms.listRoomsForPlayer(ana)).toEqual([]);
+  });
+
+  test("a room the owner closed leaves the player's rooms", async () => {
+    const { code, ana, ben } = await voted(2);
+    value(await voting.closeVoting(code, ana));
+    expect(await rooms.listRoomsForPlayer(ana)).toEqual([]);
+    expect(await rooms.listRoomsForPlayer(ben)).toEqual([]);
   });
 });
 

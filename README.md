@@ -14,7 +14,7 @@ Every player starts with the same budget. Each round, the game puts a new artist
 
 One player creates a room and becomes the **room owner**. A player can't create a room while they're in another open one (in the lobby or drafting), whether they own it or joined it, so to create another they delete or leave that room, or wait for its draft to finish. They share a link or code, and friends join the lobby. A room holds **2–4 players**, and the room owner picks the limit. The lobby **locks when the draft starts**, so nobody can join partway through. Until the draft finishes, the room owner can **delete the room**: everyone is sent out and the code stops working. During the draft, this is **Cancel draft**: the draft stops for everyone, and the room goes with every lineup so far, so nothing is voted on.
 
-The home page lists **your rooms** (ones you created or joined on this device) and **open lobbies** (public rooms still waiting for players).
+The home page lists **your rooms** (ones you created or joined on this device, until they close) and **open lobbies** (public rooms still waiting for players).
 
 Before the draft starts, the room owner configures:
 
@@ -449,7 +449,7 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | ----------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
 | `POST /api/rooms`                         | Required | Creates a room (`{ displayName, settings? }`). The creator is owner and first player                             |
 | `GET /api/rooms/:code`                    | Optional | The room. With a token, `you` says whether you've joined and whether you're the owner                            |
-| `GET /api/me/rooms`                       | Required | The rooms you're in, most recent first, at most 20                                                               |
+| `GET /api/me/rooms`                       | Required | The rooms you're in that aren't closed, most recent first, at most 20                                            |
 | `GET /api/lobbies`                        | None     | Public rooms in the lobby with a free seat, newest first, at most 20                                             |
 | `POST /api/rooms/:code/players`           | Required | Joins the lobby (`{ displayName }`). Joining a room you're already in changes nothing                            |
 | `DELETE /api/rooms/:code/players/me`      | Required | Leaves the lobby. The owner can't leave                                                                          |

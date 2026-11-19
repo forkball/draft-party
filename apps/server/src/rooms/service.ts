@@ -190,16 +190,18 @@ export function createRoomService({
       return ok(await view(db, room, viewerPlayerId));
     },
 
-    /** The rooms a player is in, most recently joined first. */
+    /**
+     * The active rooms a player is in (not closed), most recently joined first.
+     * Finished rooms belong on a profile, not in this list.
+     */
     async listRoomsForPlayer(playerId: string): Promise<RoomSummary[]> {
       const rows = await listRoomsForPlayer.run(
-        { player_id: playerId, limit: ROOM_LIST_LIMIT },
+        { player_id: playerId, now: new Date(clock()), limit: ROOM_LIST_LIMIT },
         db,
       );
-      const now = clock();
       return rows.map((row) => ({
         code: row.code,
-        status: roomStatus(row, now),
+        status: row.status as RoomStatus,
         players: row.player_count,
         maxPlayers: readSettings(row.settings).maxPlayers,
         isOwner: row.owner_player_id === playerId,
