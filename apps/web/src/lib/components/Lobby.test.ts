@@ -162,7 +162,7 @@ test("explains how the draft works, with the room's own numbers", () => {
     .closest("[data-slot=card]");
   expect(rundown).toBeTruthy();
   const text = rundown!.textContent!.replace(/\s+/g, " ");
-  expect(text).toMatch(/Everyone gets \$50 to build a festival lineup of 5 artists/);
-  expect(text).toMatch(/within 20 seconds/);
-  expect(text).toMatch(/restarts the 8-second countdown/);
+  expect(text).toMatch(/Build a 5-artist festival lineup with \$50/);
+  expect(text).toMatch(/20s to name a starting price/);
+  expect(text).toMatch(/resets the 8s countdown/);
 });
