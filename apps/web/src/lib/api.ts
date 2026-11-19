@@ -5,6 +5,10 @@ import type {
   BallotResponse,
   CatalogArtist,
   CreateRoomRequest,
+  AuthResponse,
+  SignInRequest,
+  SignUpRequest,
+  UpdateMeRequest,
   GuestResponse,
   JoinRoomRequest,
   MeResponse,
@@ -41,6 +45,9 @@ export const guestToken = () => guest().getToken();
 /** Replaces a guest token that the room server rejected. Browser only. */
 export const renewGuestToken = () => guest().renewToken();
 
+/** Keeps an account's token after signing in. Browser only. */
+export const setAccountToken = (token: string) => guest().setToken(token);
+
 /**
  * An API client for this environment. In `load` functions, pass SvelteKit's `fetch`.
  * In the browser, requests carry the guest token, which is created on first use.
@@ -65,8 +72,14 @@ export const guests = (api: ApiClient) => ({
   create: () => api.post<GuestResponse>("/api/guests"),
 });
 
-/** Who this guest is. */
-export const me = (api: ApiClient = apiClient()) => api.get<MeResponse>("/api/me");
+/** Who this browser is, signing up and signing in. */
+export const account = (api: ApiClient = apiClient()) => ({
+  me: () => api.get<MeResponse>("/api/me"),
+  update: (body: UpdateMeRequest) => api.patch<MeResponse>("/api/me", body),
+  /** Turns this browser's guest into an account. */
+  signUp: (body: SignUpRequest) => api.post<AuthResponse>("/api/auth/sign-up", body),
+  signIn: (body: SignInRequest) => api.post<AuthResponse>("/api/auth/sign-in", body),
+});
 
 export const rooms = (api: ApiClient = apiClient()) => ({
   create: (body: CreateRoomRequest) => api.post<RoomView>("/api/rooms", body),

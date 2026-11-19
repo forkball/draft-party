@@ -6,6 +6,7 @@ import { authenticate } from "./auth.ts";
 const tokens = createGuestTokens("x".repeat(32));
 const app = Fastify();
 app.decorateRequest("playerId", null);
+app.decorateRequest("signedIn", false);
 app.get("/private", { preHandler: authenticate(tokens) }, async (request) => ({
   playerId: request.playerId,
 }));

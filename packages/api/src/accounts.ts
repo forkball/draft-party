@@ -1,0 +1,67 @@
+import { z } from "zod";
+import { DisplayNameSchema } from "./rooms.ts";
+
+/** An email address as typed: surrounding spaces and capitals don't matter. */
+export const EmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254, "must be at most 254 characters")
+  .pipe(z.email("must be an email address"));
+
+export const USERNAME_HINT = "3–16 characters: letters, numbers, and . _ - only";
+
+/** Shown as typed, unique ignoring case. No "@", so signing in can tell it from an email. */
+export const UsernameSchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9._-]{3,16}$/, `must be ${USERNAME_HINT}`);
+
+export const PASSWORD_MIN_LENGTH = 8;
+
+/** Taken as typed: spaces count. The upper bound only stops absurd inputs. */
+export const PasswordSchema = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH, `must be at least ${PASSWORD_MIN_LENGTH} characters`)
+  .max(200, "must be at most 200 characters");
+
+/** A signed-in player's account, as they see it. */
+export interface AccountView {
+  username: string;
+  email: string;
+  /** Pre-fills the name when creating or joining a room. */
+  displayName: string | null;
+}
+
+export interface MeResponse {
+  playerId: string;
+  /** Null for a guest. */
+  account: AccountView | null;
+}
+
+/** Signing up turns the calling guest into an account, keeping their player ID. */
+export const SignUpRequestSchema = z.strictObject({
+  username: UsernameSchema,
+  email: EmailSchema,
+  password: PasswordSchema,
+});
+export type SignUpRequest = z.input<typeof SignUpRequestSchema>;
+
+/** `login` is a username or an email. */
+export const SignInRequestSchema = z.strictObject({
+  login: z.string().trim().min(1, "can't be empty").max(254),
+  password: z.string().min(1, "can't be empty").max(200),
+});
+export type SignInRequest = z.input<typeof SignInRequestSchema>;
+
+export interface AuthResponse {
+  /** The account token, which replaces the browser's guest token. */
+  token: string;
+  me: MeResponse & { account: AccountView };
+}
+
+/** `null` clears the display name. */
+export const UpdateMeRequestSchema = z.strictObject({
+  displayName: DisplayNameSchema.nullable(),
+});
+export type UpdateMeRequest = z.input<typeof UpdateMeRequestSchema>;

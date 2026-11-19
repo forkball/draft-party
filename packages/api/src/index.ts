@@ -2,6 +2,7 @@
 // types and error codes, and the room server's socket events and draft view. The
 // server validates what it receives with these schemas, and the web app imports
 // the types.
+export * from "./accounts.ts";
 export * from "./artists.ts";
 export * from "./draft.ts";
 export * from "./errors.ts";
@@ -12,9 +13,5 @@ export * from "./voting.ts";
 
 export interface GuestResponse {
   token: string;
-  playerId: string;
-}
-
-export interface MeResponse {
   playerId: string;
 }

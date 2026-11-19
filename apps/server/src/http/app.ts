@@ -12,6 +12,7 @@ import { authenticate, authenticateOptional } from "./auth.ts";
 import { errorBody, sendError } from "./errors.ts";
 import { createRateLimits } from "./rate-limit.ts";
 import type { RouteDeps } from "./route-deps.ts";
+import { accountRoutes } from "./routes/accounts.ts";
 import { artistRoutes } from "./routes/artists.ts";
 import { guestRoutes } from "./routes/guests.ts";
 import { healthRoutes } from "./routes/health.ts";
@@ -60,6 +61,7 @@ export function buildApp(services: Services, options: BuildAppOptions = {}): Fas
     trustProxy: behindFly,
   });
   app.decorateRequest("playerId", null);
+  app.decorateRequest("signedIn", false);
 
   const deps: RouteDeps = {
     services,
@@ -98,6 +100,7 @@ export function buildApp(services: Services, options: BuildAppOptions = {}): Fas
 
   app.register(healthRoutes, deps);
   app.register(guestRoutes, deps);
+  app.register(accountRoutes, deps);
   app.register(roomRoutes, deps);
   app.register(artistRoutes, deps);
   app.register(votingRoutes, deps);

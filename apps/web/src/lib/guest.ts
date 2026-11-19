@@ -11,8 +11,10 @@ export interface GuestSessionOptions {
 export interface GuestSession {
   /** The stored token, or a new one from the API on the first visit. */
   getToken(): Promise<string>;
-  /** Forgets the current token and gets a new one: the API rejected it. */
+  /** Forgets the current token and gets a new guest one: the API rejected it, or the player signed out. */
   renewToken(): Promise<string>;
+  /** Replaces the token with an account's, after signing in. */
+  setToken(token: string): void;
 }
 
 /**
@@ -61,6 +63,10 @@ export function createGuestSession({ storage, issueToken }: GuestSessionOptions)
       token = null;
       write(null);
       return getToken();
+    },
+    setToken(value) {
+      token = value;
+      write(value);
     },
   };
 }

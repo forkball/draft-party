@@ -282,12 +282,13 @@ In a 2-player room where only the players vote, the only possible vote is for yo
 - Shareable lineup page and voting
 - Browsing the artist catalog, and suggesting tier changes and new artists
 - Opening voting beyond the group, if the room owner chooses (set before the draft, can change after)
+- Playing as a guest, or creating an account (username, email and password) to be the same player on any device
 
 **Out (for now)**
 
 - Themes other than music
 - Player nomination of artists
-- Accounts beyond simple guest names
+- Resetting a forgotten password (it needs a way to send email), and signing in with Google or other providers
 - Leagues, seasons and stats over time
 - Genre filters and the Last.fm catalog (see [Planned](#planned))
 - Era or decade filters. Last.fm measures today's listening, so it can't rank how big an artist was in past decades.
@@ -343,15 +344,15 @@ Apps may import packages, and packages may import each other. Packages never imp
 
 **Inside `apps/server/src`**, the API is split by whether code knows about HTTP:
 
-| Path                                                          | What it holds                                                                                                                                                                                                                                                |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `services.ts`                                                 | `createServices(config)`: the pool, guest tokens, origin check, catalog, artist, room and voting services, room events, live rooms, the draft store and the clock and scheduler, created once                                                                |
-| `auth/`, `rooms/`, `voting/`, `artists/`, `db/`, `origins.ts` | The rules and the data, as plain functions. They never import Fastify, so the room server can use them too                                                                                                                                                   |
-| `live/`                                                       | Running drafts: `LiveRoom` (`room.ts`), the registry, the draft store (`store.ts`), and `toDraftView`, which decides what players see of a draft                                                                                                             |
-| `socket/`                                                     | The room server (Socket.IO): auth, `room:join`, `room:start`, the draft actions, lobby updates, presence and draft updates                                                                                                                                   |
-| `http/`                                                       | The Fastify app (`buildApp(services)`), auth preHandlers, rate limits, error replies and the routes (`http/routes/`)                                                                                                                                         |
-| `index.ts`                                                    | Creates the services, checks the catalog, builds the app, listens, and on shutdown closes the app before the services                                                                                                                                        |
-| `test/`                                                       | Test helpers: `database.ts` (a database per test file), `services.ts`, `http.ts` (`buildTestApp`), `socket.ts`, `catalog.ts`, `time.ts` (a fake clock and scheduler) and `voting.ts` (`finishDraft`, which moves a room to voting without playing the draft) |
+| Path                                                                       | What it holds                                                                                                                                                                                                                                                |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `services.ts`                                                              | `createServices(config)`: the pool, guest tokens, origin check, catalog, account, artist, room and voting services, room events, live rooms, the draft store and the clock and scheduler, created once                                                       |
+| `auth/`, `accounts/`, `rooms/`, `voting/`, `artists/`, `db/`, `origins.ts` | The rules and the data, as plain functions. They never import Fastify, so the room server can use them too                                                                                                                                                   |
+| `live/`                                                                    | Running drafts: `LiveRoom` (`room.ts`), the registry, the draft store (`store.ts`), and `toDraftView`, which decides what players see of a draft                                                                                                             |
+| `socket/`                                                                  | The room server (Socket.IO): auth, `room:join`, `room:start`, the draft actions, lobby updates, presence and draft updates                                                                                                                                   |
+| `http/`                                                                    | The Fastify app (`buildApp(services)`), auth preHandlers, rate limits, error replies and the routes (`http/routes/`)                                                                                                                                         |
+| `index.ts`                                                                 | Creates the services, checks the catalog, builds the app, listens, and on shutdown closes the app before the services                                                                                                                                        |
+| `test/`                                                                    | Test helpers: `database.ts` (a database per test file), `services.ts`, `http.ts` (`buildTestApp`), `socket.ts`, `catalog.ts`, `time.ts` (a fake clock and scheduler) and `voting.ts` (`finishDraft`, which moves a room to voting without playing the draft) |
 
 A lint rule keeps `fastify` imports inside `http/` (and test helpers). Route plugins get the services and the HTTP pieces as their options (`RouteDeps`). `buildApp` also attaches the room server to Fastify's HTTP server, so both share one port.
 
@@ -406,49 +407,64 @@ Test each rule where it lives. The lobby rules (who can join, leave or change se
 
 Supabase serves the `public` schema over a REST API to the `anon` and `authenticated` roles. Only our API may touch the database, so the **Data API is turned off** in the Supabase project settings. As a backstop, migrations enable row-level security with no policies on every table, and revoke all privileges from those two roles when they exist (they don't on plain Postgres).
 
-### Guest identity
+### Guest identity and accounts
 
-There are no accounts. The first time a browser calls the API, it gets a **guest token** from `POST /api/guests`: a JWT signed with `GUEST_TOKEN_SECRET`, whose `sub` is a new **player ID**, valid for a year. The web app keeps it in `localStorage` (`apps/web/src/lib/guest.ts`) and sends it as `Authorization: Bearer <token>`. When the API rejects it with a 401, the web app gets a new one and retries once.
+Everyone starts as a guest. The first time a browser calls the API, it gets a **guest token** from `POST /api/guests`: a JWT signed with `GUEST_TOKEN_SECRET`, whose `sub` is a new **player ID**, valid for a year. The web app keeps it in `localStorage` (`apps/web/src/lib/guest.ts`) and sends it as `Authorization: Bearer <token>`. When the API rejects it with a 401, the web app gets a new one and retries once.
 
-On the API, a route that needs a player adds `preHandler: auth` (see `apps/server/src/http/routes/guests.ts`), and reads the player with `requirePlayer(request)`. `GET /api/me` returns the caller's `playerId`. Tokens aren't stored anywhere, and they're never logged.
+On the API, a route that needs a player adds `preHandler: auth` (see `apps/server/src/http/routes/accounts.ts`), and reads the player with `requirePlayer(request)`. `request.signedIn` says whether the token is an account's. Tokens aren't stored anywhere, and they're never logged.
 
-The player ID is deliberately not called a guest ID: the database stores it as `player_id`, and if accounts are added, a guest who registers keeps the same ID, so their rooms and lineups come with them. Only the token type (`typ: "guest"`) says how they signed in.
+**Accounts** let a player be the same player on any device. They sign up with a **username** (3–16 letters, numbers, `.`, `_` or `-`, unique ignoring case), an **email** and a **password** (at least 8 characters), and sign in with the username or the email. The email isn't verified: it's there so the account can be recovered once the app can send email.
+
+- **Signing up** (`POST /api/auth/sign-up`, with the guest token) creates the account with the **guest's player ID**, so their rooms and lineups come with them, without moving any data. A player who's already signed in gets a new player ID instead.
+- **Signing in** (`POST /api/auth/sign-in`) on a browser that played as a guest leaves that guest's rooms behind.
+- Both answer with an **account token**: the same JWT, with `typ: "user"`, valid for 90 days, which replaces the guest token in `localStorage`. Tokens can't be revoked, which is why they don't last a year. Signing out forgets the token and gets a new guest.
+- `GET /api/me` returns `{ playerId, account }`, where `account` (`{ username, email, displayName }`) is only looked up for an account token: guest tokens never touch the database. The display name pre-fills the room forms.
+
+**Passwords** are hashed with scrypt (`apps/server/src/accounts/password.ts`), stored as `scrypt$N=…,r=…,p=…$<salt>$<key>`. The parameters travel with the hash, so the cost can be raised later: a sign-in rehashes a password made at a lower cost. Each hash takes 64 MiB, and they run one at a time, so a burst of sign-ins can't run the machine out of memory. Tests use a lower cost. A sign-in that names no account still checks a decoy hash, so it takes as long as a wrong password and doesn't reveal which usernames exist. A wrong password is a **400**, not a 401: the web app reads a 401 as its own token being rejected, and would swap the player's guest for a new one.
 
 Every error response has the same shape: `{ "error": { "code": "unauthorized", "message": "…" } }`.
 
 ### HTTP API
 
-Everything before the draft starts is plain HTTP, and so is the artist catalog. The request schemas, response types and error codes live in `packages/api` (`@draft/api`): the API validates requests with the schemas, and the web app imports the types.
+Everything before the draft starts is plain HTTP, and so are the artist catalog and signing in. The request schemas, response types and error codes live in `packages/api` (`@draft/api`): the API validates requests with the schemas, and the web app imports the types.
 
-| Endpoint                             | Token    | What it does                                                                          |
-| ------------------------------------ | -------- | ------------------------------------------------------------------------------------- |
-| `POST /api/rooms`                    | Required | Creates a room (`{ displayName, settings? }`). The creator is owner and first player  |
-| `GET /api/rooms/:code`               | Optional | The room. With a token, `you` says whether you've joined and whether you're the owner |
-| `GET /api/me/rooms`                  | Required | The rooms you're in, most recent first, at most 20                                    |
-| `GET /api/lobbies`                   | None     | Public rooms in the lobby with a free seat, newest first, at most 20                  |
-| `POST /api/rooms/:code/players`      | Required | Joins the lobby (`{ displayName }`). Joining a room you're already in changes nothing |
-| `DELETE /api/rooms/:code/players/me` | Required | Leaves the lobby. The owner can't leave                                               |
-| `PATCH /api/rooms/:code/settings`    | Required | Changes some settings. Owner only, lobby only                                         |
-| `DELETE /api/rooms/:code`            | Required | Deletes the room and its players. Owner only, lobby only                              |
-| `GET /api/artists`                   | None     | The catalog as `{ id, name, tier }`, headliners first                                 |
-| `POST /api/artist-suggestions`       | Required | Saves a suggestion (see [Suggestions](#suggestions)). 10 per guest per hour           |
+| Endpoint                             | Token    | What it does                                                                                                     |
+| ------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------- |
+| `POST /api/rooms`                    | Required | Creates a room (`{ displayName, settings? }`). The creator is owner and first player                             |
+| `GET /api/rooms/:code`               | Optional | The room. With a token, `you` says whether you've joined and whether you're the owner                            |
+| `GET /api/me/rooms`                  | Required | The rooms you're in, most recent first, at most 20                                                               |
+| `GET /api/lobbies`                   | None     | Public rooms in the lobby with a free seat, newest first, at most 20                                             |
+| `POST /api/rooms/:code/players`      | Required | Joins the lobby (`{ displayName }`). Joining a room you're already in changes nothing                            |
+| `DELETE /api/rooms/:code/players/me` | Required | Leaves the lobby. The owner can't leave                                                                          |
+| `PATCH /api/rooms/:code/settings`    | Required | Changes some settings. Owner only, lobby only                                                                    |
+| `DELETE /api/rooms/:code`            | Required | Deletes the room and its players. Owner only, lobby only                                                         |
+| `GET /api/artists`                   | None     | The catalog as `{ id, name, tier }`, headliners first                                                            |
+| `POST /api/artist-suggestions`       | Required | Saves a suggestion (see [Suggestions](#suggestions)). 10 per guest per hour                                      |
+| `GET /api/me`                        | Required | `{ playerId, account }`. `account` is null for a guest                                                           |
+| `PATCH /api/me`                      | Account  | Sets the display name (`{ displayName }`, or `null` to clear it)                                                 |
+| `POST /api/auth/sign-up`             | Required | Turns the guest into an account (`{ username, email, password }`). 5 per guest per hour                          |
+| `POST /api/auth/sign-in`             | None     | `{ login, password }`, where `login` is the username or email. 10 tries per account and 20 per IP per 15 minutes |
 
-| Error                | Status | When                                                                         |
-| -------------------- | ------ | ---------------------------------------------------------------------------- |
-| `validation_failed`  | 400    | A bad request body. The message names each bad field                         |
-| `unauthorized`       | 401    | A missing or invalid guest token                                             |
-| `not_owner`          | 403    | Someone other than the owner changed settings or deleted the room            |
-| `room_not_found`     | 404    | No room has that code                                                        |
-| `artist_not_found`   | 404    | A suggestion names an artist id that isn't in the catalog                    |
-| `room_locked`        | 409    | The draft has started, so the lobby is closed                                |
-| `room_full`          | 409    | The room already has as many players as its limit allows                     |
-| `already_own_room`   | 409    | Creating a room while you own one in the lobby or drafting                   |
-| `too_many_players`   | 409    | The owner set the player limit below how many have joined                    |
-| `name_taken`         | 409    | Someone in the room has that name, ignoring case                             |
-| `owner_cannot_leave` | 409    | The owner tried to leave                                                     |
-| `artist_exists`      | 409    | A suggestion to add an artist who's already in the catalog                   |
-| `already_in_tier`    | 409    | A suggestion to move an artist to the tier they're already in                |
-| `rate_limited`       | 429    | Too many requests: creating rooms, guest tokens, lobby lists, or suggestions |
+| Error                 | Status | When                                                                                                    |
+| --------------------- | ------ | ------------------------------------------------------------------------------------------------------- |
+| `validation_failed`   | 400    | A bad request body. The message names each bad field                                                    |
+| `invalid_credentials` | 400    | A wrong username, email or password. The same for each, so it doesn't reveal which accounts exist       |
+| `unauthorized`        | 401    | A missing or invalid guest token                                                                        |
+| `not_owner`           | 403    | Someone other than the owner changed settings or deleted the room                                       |
+| `not_signed_in`       | 403    | A guest tried to change an account                                                                      |
+| `room_not_found`      | 404    | No room has that code                                                                                   |
+| `artist_not_found`    | 404    | A suggestion names an artist id that isn't in the catalog                                               |
+| `room_locked`         | 409    | The draft has started, so the lobby is closed                                                           |
+| `room_full`           | 409    | The room already has as many players as its limit allows                                                |
+| `already_own_room`    | 409    | Creating a room while you own one in the lobby or drafting                                              |
+| `too_many_players`    | 409    | The owner set the player limit below how many have joined                                               |
+| `name_taken`          | 409    | Someone in the room has that name, ignoring case                                                        |
+| `owner_cannot_leave`  | 409    | The owner tried to leave                                                                                |
+| `artist_exists`       | 409    | A suggestion to add an artist who's already in the catalog                                              |
+| `already_in_tier`     | 409    | A suggestion to move an artist to the tier they're already in                                           |
+| `username_taken`      | 409    | Signing up with a username someone has, ignoring case                                                   |
+| `email_taken`         | 409    | Signing up with an email that already has an account                                                    |
+| `rate_limited`        | 429    | Too many requests: creating rooms, guest tokens, lobby lists, suggestions, sign-ups or sign-in attempts |
 
 Codes are case-insensitive in URLs. Joins and leaves lock the room's row, so two people can't both take the last seat. In `apps/server`, routes (`src/http/routes/`) validate requests and call the room service (`src/rooms/service.ts`), which applies the lobby rules and runs the queries. Its errors and their messages are in `src/rooms/errors.ts`. After each join, leave or settings change, the service emits `roomChanged` on `services.roomEvents`, and the room server pushes the new room to its sockets.
 

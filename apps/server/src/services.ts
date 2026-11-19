@@ -1,3 +1,4 @@
+import { createAccountService, type AccountService } from "./accounts/service.ts";
 import { createArtistService, type ArtistService } from "./artists/service.ts";
 import { YamlCatalogSource, type CatalogSource } from "@draft/catalog";
 import { createGuestTokens, type GuestTokens } from "./auth/guest-token.ts";
@@ -25,6 +26,8 @@ export interface Services {
   scheduler: Scheduler;
   db: Pool;
   tokens: GuestTokens;
+  /** Signing up, signing in, and players' accounts. */
+  accounts: AccountService;
   /** Whether a browser on this origin may call the API: CORS, and the socket handshake. */
   isAllowedOrigin: (origin: string | undefined) => boolean;
   /** The artists drafts start from. */
@@ -70,6 +73,7 @@ export function createServices(
     scheduler,
     db,
     tokens: createGuestTokens(config.guestTokenSecret, clock),
+    accounts: createAccountService({ db }),
     isAllowedOrigin: createOriginCheck(config),
     catalog,
     artists: createArtistService({ db, catalog }),
