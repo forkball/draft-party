@@ -35,7 +35,7 @@ export function toDraftView(code: string, state: DraftState, viewerId: PlayerId)
 
 /** The opener's draft offer is theirs alone until they open. */
 function toLotView(lot: Lot, viewerId: PlayerId): LotView {
-  const { artistId, tier, openerId, phase, highBid, passed, folded, deadline } = lot;
+  const { artistId, tier, openerId, phase, highBid, passed, folded, skipped, deadline } = lot;
   return {
     artistId,
     tier,
@@ -44,6 +44,7 @@ function toLotView(lot: Lot, viewerId: PlayerId): LotView {
     ...(highBid && { highBid: { playerId: highBid.playerId, amount: highBid.amount } }),
     passed: [...passed],
     folded: [...folded],
+    skipped: [...skipped],
     deadline,
     ...(openerId === viewerId && { offerField: lot.offerField }),
   };

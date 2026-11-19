@@ -1,9 +1,10 @@
 <script lang="ts">
   import type { DraftArtists, DraftView } from "@draft/api";
-  import { LINEUP_SIZE, LOT_BREAK_MS } from "@draft/game";
+  import { LINEUP_SIZE, LOT_BREAK_MS, openerAfterSkip } from "@draft/game";
   import { serverTime } from "#lib/draft/clock.ts";
   import type { UpdateFeedback } from "#lib/draft/feedback.ts";
   import type { DraftActions } from "#lib/draft/live-draft-events.ts";
+  import { skipCheck } from "#lib/draft/view.ts";
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
   import BidPanel from "./BidPanel.svelte";
@@ -65,6 +66,12 @@
   const full = $derived(!!me && me.lineup.length >= LINEUP_SIZE);
   const broke = $derived(!!me && !full && me.budget === 0);
   const lot = $derived(view.lot);
+  const canSkip = $derived(skipCheck(view, you, now) === "ok");
+  const skipTo = $derived.by(() => {
+    if (!canSkip) return undefined;
+    const next = openerAfterSkip(view);
+    return next === undefined ? null : (view.players[next]?.name ?? "the next player");
+  });
 </script>
 
 <!-- Read out politely, so new high bids and wins don't cut each other off. -->
@@ -121,6 +128,8 @@
         budget={me.budget}
         setOffer={actions.setOffer}
         open={actions.open}
+        skip={actions.skip}
+        {skipTo}
       />
     {/key}
   {:else if lot.phase === "bidding" && me && !full}

@@ -46,6 +46,17 @@ export function describeUpdate(
       case "folded":
         announcements.push(`${name(event.playerId)} folded.`);
         break;
+      case "skipped":
+        announcements.push(
+          `${name(event.playerId)} skipped. ` +
+            (event.openerId === you ? "You open." : `${name(event.openerId)} opens.`),
+        );
+        break;
+      case "lotDiscarded":
+        announcements.push(
+          `${name(event.playerId)} skipped too. Nobody wanted ${artist(event.artistId)}, so the next artist comes up.`,
+        );
+        break;
       case "lotWon":
         announcements.push(
           `${name(event.playerId)} won ${artist(event.artistId)} for $${event.price}.`,

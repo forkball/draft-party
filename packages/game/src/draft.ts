@@ -17,6 +17,7 @@ import type {
   DraftState,
   GameEvent,
   LineupEntry,
+  Lot,
   PlayerId,
   PoolArtist,
   StartResult,
@@ -83,6 +84,7 @@ export function apply(state: DraftState, action: Action, now: number): ApplyResu
   const events: GameEvent[] = [];
   state = advance(state, now, events);
   if (action.type === "tick") return { ok: true, state, events };
+  if (action.type === "skip") return skip(state, action.playerId, now, events);
   const hadLot = state.lot !== null;
   const result = auction.act(state, action, now, events);
   // A pass or fold can end the lot early: then the break starts now.
@@ -100,6 +102,33 @@ export function canPass(
   now: number,
 ): "ok" | RejectionReason {
   return auction.passRejection(advance(state, now, []), playerId, type) ?? "ok";
+}
+
+/** What `apply` would say to a skip at `now`, for the UI's skip button. */
+export function canSkip(
+  state: DraftState,
+  playerId: PlayerId,
+  now: number,
+): "ok" | RejectionReason {
+  return skipRejection(advance(state, now, []), playerId) ?? "ok";
+}
+
+/**
+ * Who opens the current lot if its opener skips: the next player in draft order
+ * with room in their lineup who hasn't skipped it yet. `undefined` if there's
+ * nobody, so a skip would discard the artist.
+ */
+export function openerAfterSkip(
+  state: Pick<DraftState, "order" | "players"> & { lot: Pick<Lot, "openerId" | "skipped"> | null },
+): PlayerId | undefined {
+  const { order, players, lot } = state;
+  if (!lot) return undefined;
+  const start = order.indexOf(lot.openerId);
+  for (let step = 1; step < order.length; step++) {
+    const id = order[(start + step) % order.length]!;
+    if (players[id]!.lineup.length < LINEUP_SIZE && !lot.skipped.includes(id)) return id;
+  }
+  return undefined;
 }
 
 /** What `apply` would say to this bid at `now`, for the UI's bid button. */
@@ -163,6 +192,46 @@ export function splitTiers(pool: readonly PoolArtist[]): string[][] {
   return tiers;
 }
 
+function skipRejection(state: DraftState, playerId: PlayerId): RejectionReason | undefined {
+  const reason = auction.skipRejection(state, playerId);
+  if (reason) return reason;
+  // Discarding the last artist would leave nothing to fill the lineups with.
+  if (!openerAfterSkip(state) && state.pool.every((tier) => tier.length === 0)) {
+    return "last_artist";
+  }
+  return undefined;
+}
+
+/**
+ * The opener passes on opening: the next player who hasn't skipped opens instead,
+ * with a fresh opening countdown. If everyone has skipped, nobody wants the
+ * artist: they're dropped from the draft, and the break before the next lot
+ * starts. The draft order moves on from the lot's first opener either way.
+ */
+function skip(
+  state: DraftState,
+  playerId: PlayerId,
+  now: number,
+  events: GameEvent[],
+): ApplyResult {
+  const reason = skipRejection(state, playerId);
+  if (reason) return { ok: false, reason };
+  const lot = state.lot!; // the checks reject when there's no lot
+  const openerId = openerAfterSkip(state);
+  if (!openerId) {
+    events.push({ type: "lotDiscarded", playerId, artistId: lot.artistId });
+    return { ok: true, state: afterLot({ ...state, lot: null }, now, events), events };
+  }
+  const deadline = now + state.settings.openTimeoutMs;
+  events.push({ type: "skipped", playerId, openerId, deadline });
+  const skipped = [...lot.skipped, playerId];
+  return {
+    ok: true,
+    state: { ...state, lot: { ...lot, openerId, offerField: 0, skipped, deadline } },
+    events,
+  };
+}
+
 // Resolves everything due by `now`, each at its own time, so a late timer gives
 // the same result as one that fired on time.
 function advance(state: DraftState, now: number, events: GameEvent[]): DraftState {
@@ -179,7 +248,7 @@ function advance(state: DraftState, now: number, events: GameEvent[]): DraftStat
   }
 }
 
-/** After a lot is won at `at`: the draft ends, or the break before the next lot starts. */
+/** After a lot is won or discarded at `at`: the draft ends, or the break before the next lot starts. */
 function afterLot(state: DraftState, at: number, events: GameEvent[]): DraftState {
   if (Object.values(state.players).every((p) => p.lineup.length >= LINEUP_SIZE)) {
     events.push({ type: "draftCompleted" });

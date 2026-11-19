@@ -1,8 +1,8 @@
 import { canBid, REJECTION_REASONS } from "@draft/game";
 import { describe, expect, test } from "vitest";
 import { BID_CASES } from "./bid-cases.ts";
-import { ANA, BEN, complete, holding, opening, viewOf } from "./fixtures.ts";
-import { bidCheck, lineupOf } from "./view.ts";
+import { act, ANA, BEN, CAL, complete, holding, opening, skipped, viewOf } from "./fixtures.ts";
+import { bidCheck, lineupOf, skipCheck } from "./view.ts";
 
 describe("bidCheck", () => {
   test.each(BID_CASES)(
@@ -16,7 +16,9 @@ describe("bidCheck", () => {
 
   test("the table covers every reason canBid can give", () => {
     const covered = new Set(BID_CASES.map((c) => c.expected));
-    const reasons = REJECTION_REASONS.filter((reason) => reason !== "not_opener");
+    const reasons = REJECTION_REASONS.filter(
+      (reason) => reason !== "not_opener" && reason !== "last_artist",
+    );
     expect([...covered].sort()).toEqual(["ok", ...reasons].sort());
   });
 
@@ -38,4 +40,23 @@ test("lineupOf bills by tier, then price", () => {
   const lineup = lineupOf(viewOf(state, ANA), ANA);
   expect(lineup).toHaveLength(5);
   expect(lineup.map((entry) => entry.tier)).toEqual([...lineup.map((e) => e.tier)].sort());
+});
+
+describe("skipCheck", () => {
+  test("only the opener can skip, before opening", () => {
+    const { state, now } = opening();
+    expect(skipCheck(viewOf(state, ANA), ANA, now)).toBe("ok");
+    expect(skipCheck(viewOf(state, BEN), BEN, now)).toBe("not_opener");
+    const { state: held, now: later } = holding();
+    expect(skipCheck(viewOf(held, ANA), ANA, later)).toBe("wrong_phase");
+  });
+
+  test("the last opener can't skip once no other artist is left", () => {
+    const moment = skipped();
+    const { state, now } = act(moment, { type: "skip", playerId: BEN }, moment.now + 1000);
+    const view = viewOf(state, CAL);
+    expect(skipCheck(view, CAL, now)).toBe("ok");
+    const noneLeft = { ...view, artistsLeftByTier: view.artistsLeftByTier.map(() => 0) };
+    expect(skipCheck(noneLeft, CAL, now)).toBe("last_artist");
+  });
 });

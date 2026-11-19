@@ -12,6 +12,8 @@ function renderPanel(overrides: Record<string, unknown> = {}) {
     budget: 30,
     setOffer: vi.fn(async () => ({ ok: true as const })),
     open: vi.fn(async () => ({ ok: true as const })),
+    skip: vi.fn(async () => ({ ok: true as const })),
+    skipTo: "Ben" as string | null | undefined,
     ...overrides,
   };
   render(OpenPanel, props);
@@ -70,4 +72,22 @@ test("a refused opening shows the reason", async () => {
   await user().click(screen.getByRole("button", { name: "Open at $0" }));
 
   expect((await screen.findByRole("alert")).textContent).toMatch(/countdown already ran out/);
+});
+
+test("Skip says who opens instead, and sends the skip", async () => {
+  const props = renderPanel();
+  expect(screen.getByText("Don't want them? Ben opens instead.")).toBeTruthy();
+
+  await user().click(screen.getByRole("button", { name: "Skip this artist" }));
+  expect(props.skip).toHaveBeenCalledOnce();
+});
+
+test("the last one to skip is told the artist is dropped", () => {
+  renderPanel({ skipTo: null });
+  expect(screen.getByText(/nobody gets this artist/)).toBeTruthy();
+});
+
+test("no Skip when you can't skip", () => {
+  renderPanel({ skipTo: undefined });
+  expect(screen.queryByRole("button", { name: "Skip this artist" })).toBeNull();
 });

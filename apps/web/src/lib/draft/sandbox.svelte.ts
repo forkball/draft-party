@@ -5,6 +5,7 @@ import type { DraftView } from "@draft/api";
 import {
   apply,
   canBid,
+  canSkip,
   nextDeadline,
   type Action,
   type ApplyResult,
@@ -47,7 +48,7 @@ export class SandboxDraft {
             done(result.ok ? { ok: true } : { ok: false, code: result.reason });
           }, LATENCY_MS),
         );
-    const sit = (type: "pass" | "fold") => (): Promise<DraftActionResult> =>
+    const sit = (type: "pass" | "fold" | "skip") => (): Promise<DraftActionResult> =>
       new Promise((done) =>
         setTimeout(() => {
           const result = this.apply({ type, playerId: you });
@@ -60,6 +61,7 @@ export class SandboxDraft {
       bid: act("bid"),
       pass: sit("pass"),
       fold: sit("fold"),
+      skip: sit("skip"),
     };
   }
 
@@ -107,10 +109,18 @@ export class SandboxDraft {
     const { lot } = this.state;
     if (!lot) return;
     if (lot.phase === "opening") {
-      if (lot.openerId === this.you) return;
+      const { openerId } = lot;
+      if (openerId === this.you) return;
+      // Now and then a bot doesn't want the artist, so skips show up too.
+      const skip = Math.random() < 0.2 && canSkip(this.state, openerId, Date.now()) === "ok";
       const amount = Math.floor(Math.random() * 4);
       this.botTimer = setTimeout(
-        () => this.apply({ type: "open", playerId: lot.openerId, amount }),
+        () =>
+          this.apply(
+            skip
+              ? { type: "skip", playerId: openerId }
+              : { type: "open", playerId: openerId, amount },
+          ),
         1500 + Math.random() * 2500,
       );
       return;

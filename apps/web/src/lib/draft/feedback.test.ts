@@ -1,6 +1,17 @@
 import { expect, test } from "vitest";
 import { describeUpdate } from "./feedback.ts";
-import { ANA, ARTISTS, BEN, CAL, holding, lotBreak, outbid, viewOf } from "./fixtures.ts";
+import {
+  act,
+  ANA,
+  ARTISTS,
+  BEN,
+  CAL,
+  holding,
+  lotBreak,
+  outbid,
+  skipped,
+  viewOf,
+} from "./fixtures.ts";
 
 test("someone else's bid over yours is an outbid", () => {
   const { before, events } = outbid();
@@ -29,4 +40,18 @@ test("announces openings and wins by name", () => {
   expect(describeUpdate(viewOf(won.before, ANA), won.events, ANA, ARTISTS).announcements).toEqual([
     `Ben won ${artist} for $6.`,
   ]);
+});
+
+test("announces skips, and an artist nobody wanted", () => {
+  const first = skipped();
+  expect(
+    describeUpdate(viewOf(first.before, BEN), first.events, BEN, ARTISTS).announcements,
+  ).toEqual(["Ana skipped. You open."]);
+
+  const second = act(first, { type: "skip", playerId: BEN }, first.now + 1000);
+  const last = act(second, { type: "skip", playerId: CAL }, second.now + 1000);
+  const artist = ARTISTS[first.state.lot!.artistId]!.name;
+  expect(describeUpdate(viewOf(last.before, ANA), last.events, ANA, ARTISTS).announcements).toEqual(
+    [`Cal skipped too. Nobody wanted ${artist}, so the next artist comes up.`],
+  );
 });
