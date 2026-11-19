@@ -29,7 +29,21 @@ test("offers to sign in to a guest, once it knows", () => {
 test("links a signed-in player to their account", () => {
   render(SiteHeader, {
     accountLoaded: true,
-    account: { username: "ana", email: "ana@example.com", displayName: "Ana" },
+    account: { username: "ana", email: "ana@example.com", displayName: "Ana", isAdmin: false },
   });
   expect(screen.getByRole("link", { name: "Account" }).getAttribute("href")).toBe("/account");
+});
+
+test("links an admin to the review page, and nobody else", () => {
+  const account = { username: "ana", email: "ana@example.com", displayName: null };
+  const { rerender } = render(SiteHeader, {
+    accountLoaded: true,
+    account: { ...account, isAdmin: false },
+  });
+  expect(screen.queryByRole("link", { name: "Review" })).toBeNull();
+
+  rerender({ accountLoaded: true, account: { ...account, isAdmin: true } });
+  expect(screen.getByRole("link", { name: "Review" }).getAttribute("href")).toBe(
+    "/admin/submissions",
+  );
 });

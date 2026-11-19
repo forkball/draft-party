@@ -45,11 +45,13 @@ const toAccount = (row: {
   username: string;
   email: string;
   display_name: string | null;
+  is_admin: boolean;
 }): Account => ({
   playerId: row.player_id,
   username: row.username,
   email: row.email,
   displayName: row.display_name,
+  isAdmin: row.is_admin,
 });
 
 export function createAccountService({ db }: { db: Pool }): AccountService {

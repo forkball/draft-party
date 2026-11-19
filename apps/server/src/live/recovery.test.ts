@@ -209,9 +209,11 @@ describeWithDatabase("while the drafts can't be loaded", () => {
     });
 
     await db.pool.query("alter table room_state_away rename to room_state");
-    await vi.waitFor(() => expect(run.services.liveRooms.has(code)).toBe(true), {
+    // Health turns 200 once every room has resumed, which is after the room is
+    // back in liveRooms: wait for the health itself, not the room.
+    await vi.waitFor(async () => expect((await health()).statusCode).toBe(200), {
       timeout: RECOVERY_RETRY_MS * 3,
     });
-    expect((await health()).statusCode).toBe(200);
+    expect(run.services.liveRooms.has(code)).toBe(true);
   });
 });

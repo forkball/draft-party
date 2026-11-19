@@ -1,5 +1,7 @@
 import type {
   ArtistSuggestionRequest,
+  ArtistSuggestionStatus,
+  ArtistSuggestionView,
   ArtistSuggestionResponse,
   Ballot,
   BallotResponse,
@@ -118,4 +120,14 @@ export const artists = (api: ApiClient = apiClient()) => ({
   list: () => api.get<CatalogArtist[]>("/api/artists"),
   suggest: (body: ArtistSuggestionRequest) =>
     api.post<ArtistSuggestionResponse>("/api/artist-suggestions", body),
+});
+
+/** Reviewing players' submissions. Admins only. */
+export const admin = (api: ApiClient = apiClient()) => ({
+  suggestions: (status: ArtistSuggestionStatus) =>
+    api.get<ArtistSuggestionView[]>(
+      `/api/admin/artist-suggestions?${new URLSearchParams({ status })}`,
+    ),
+  setStatus: (id: string, status: ArtistSuggestionStatus) =>
+    api.patch<void>(`/api/admin/artist-suggestions/${encodeURIComponent(id)}`, { status }),
 });

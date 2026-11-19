@@ -1,0 +1,99 @@
+import type { ArtistSuggestionStatus, ArtistSuggestionView } from "@draft/api";
+import { render, screen, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { expect, test, vi } from "vitest";
+import { apiError } from "../fixtures.ts";
+import SubmissionReview from "./SubmissionReview.svelte";
+
+const base = {
+  artistId: null,
+  artistName: null,
+  currentTier: null,
+  suggestedTier: null,
+  note: null,
+  status: "open" as const,
+  createdAt: "2026-11-19T12:00:00.000Z",
+  submittedBy: null,
+};
+const tier: ArtistSuggestionView = {
+  ...base,
+  id: "s1",
+  kind: "tier",
+  artistId: "big-thief",
+  artistName: "Big Thief",
+  currentTier: 3,
+  suggestedTier: 2,
+  note: "Sold out two arenas.",
+  submittedBy: "ana",
+};
+const add: ArtistSuggestionView = {
+  ...base,
+  id: "s2",
+  kind: "add",
+  artistName: "Wednesday",
+  suggestedTier: 4,
+};
+const other: ArtistSuggestionView = {
+  ...base,
+  id: "s3",
+  kind: "other",
+  note: "More jazz, please.",
+};
+
+function setup(byStatus: Partial<Record<ArtistSuggestionStatus, ArtistSuggestionView[]>>) {
+  const load = vi.fn(async (status: ArtistSuggestionStatus) => byStatus[status] ?? []);
+  const setStatus = vi.fn(async () => {});
+  render(SubmissionReview, { load, setStatus });
+  return { load, setStatus };
+}
+
+test("says what each open submission asks for, and who sent it", async () => {
+  const { load } = setup({ open: [tier, add, other] });
+
+  const list = await screen.findByRole("list", { name: "Open submissions" });
+  expect(load).toHaveBeenCalledWith("open");
+  const items = within(list).getAllByRole("listitem");
+  expect(items[0]!.textContent).toMatch(/Move Big Thief from Mid-card to Sub-headliner/);
+  expect(items[0]!.textContent).toMatch(/Sold out two arenas\./);
+  expect(items[0]!.textContent).toMatch(/From ana/);
+  expect(items[1]!.textContent).toMatch(/Add Wednesday \(Undercard\)/);
+  expect(items[1]!.textContent).toMatch(/From a guest/);
+  expect(items[2]!.textContent).toMatch(/General/);
+  expect(items[2]!.textContent).toMatch(/More jazz, please\./);
+});
+
+test("accepting or declining moves a submission off the open list", async () => {
+  const { setStatus } = setup({ open: [tier, add] });
+  const list = await screen.findByRole("list", { name: "Open submissions" });
+
+  await userEvent.click(within(list).getAllByRole("button", { name: "Accept" })[0]!);
+  expect(setStatus).toHaveBeenCalledWith("s1", "accepted");
+  await userEvent.click(within(list).getByRole("button", { name: "Decline" }));
+  expect(setStatus).toHaveBeenCalledWith("s2", "declined");
+
+  expect(await screen.findByText(/Nothing to review/)).toBeTruthy();
+});
+
+test("the other tabs list their submissions, which can be reopened", async () => {
+  const { load, setStatus } = setup({ accepted: [{ ...tier, status: "accepted" }] });
+  await screen.findByText(/Nothing to review/);
+
+  await userEvent.click(screen.getByRole("button", { name: "Accepted" }));
+  expect(load).toHaveBeenLastCalledWith("accepted");
+  const list = await screen.findByRole("list", { name: "Accepted submissions" });
+  await userEvent.click(within(list).getByRole("button", { name: "Reopen" }));
+  expect(setStatus).toHaveBeenCalledWith("s1", "open");
+
+  await userEvent.click(screen.getByRole("button", { name: "Declined" }));
+  expect(await screen.findByText("No declined submissions.")).toBeTruthy();
+});
+
+test("explains a failed action, and keeps the submission", async () => {
+  const load = vi.fn(async () => [tier]);
+  const setStatus = vi.fn(() => Promise.reject(apiError(403, "not_admin")));
+  render(SubmissionReview, { load, setStatus });
+
+  await userEvent.click(await screen.findByRole("button", { name: "Accept" }));
+  expect((await screen.findByRole("alert")).textContent).toMatch(/Only admins/);
+  expect(screen.getByText(/Move Big Thief/)).toBeTruthy();
+});

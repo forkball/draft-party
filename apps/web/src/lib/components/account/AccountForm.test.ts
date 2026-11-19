@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import AccountForm from "./AccountForm.svelte";
 
-const account = { username: "ana", email: "ana@example.com", displayName: "Ana" };
+const account = { username: "ana", email: "ana@example.com", displayName: "Ana", isAdmin: false };
 
 function setup() {
   const save = vi.fn(async () => {});
