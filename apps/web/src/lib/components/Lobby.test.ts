@@ -5,12 +5,21 @@ import { expect, test, vi } from "vitest";
 import { apiError, roomView } from "./fixtures.ts";
 import Lobby from "./Lobby.svelte";
 
+/** The room with one player's ready changed. */
+function withReady(room: RoomView, playerId: string, ready: boolean): RoomView {
+  return {
+    ...room,
+    players: room.players.map((p) => (p.playerId === playerId ? { ...p, ready } : p)),
+  };
+}
+
 function renderLobby(room: RoomView, overrides: Record<string, unknown> = {}) {
   const props = {
     room,
     shareUrl: "https://draft.example/r/K7MPQ2",
     updateSettings: vi.fn(async (patch) => ({ ...room, settings: { ...room.settings, ...patch } })),
     leave: vi.fn(async () => {}),
+    setReady: vi.fn(async (ready: boolean) => withReady(room, "p2", ready)),
     deleteRoom: vi.fn(async () => {}),
     onchange: vi.fn(),
     onleft: vi.fn(),
@@ -48,7 +57,7 @@ test("the owner can change the player limit, but not below who's in", async () =
   const room = roomView();
   const props = renderLobby({
     ...room,
-    players: [...room.players, { playerId: "p3", displayName: "Cal", isOwner: false }],
+    players: [...room.players, { playerId: "p3", displayName: "Cal", isOwner: false, ready: true }],
   });
 
   const field = screen.getByLabelText<HTMLInputElement>("Max players");
@@ -88,6 +97,27 @@ test("Start stays off with fewer than 2 players", () => {
     true,
   );
   expect(screen.getByText(/at least 2 players/)).toBeTruthy();
+});
+
+test("Start stays off until every player is ready, and says who it's waiting for", () => {
+  const room = roomView();
+  renderLobby(
+    {
+      ...withReady(room, "p2", false),
+      players: [
+        ...withReady(room, "p2", false).players,
+        { playerId: "p3", displayName: "Cal", isOwner: false, ready: false },
+      ],
+    },
+    { start: vi.fn() },
+  );
+
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start the draft" }).disabled).toBe(
+    true,
+  );
+  expect(screen.getByText("Waiting for Ben and Cal to be ready.")).toBeTruthy();
+  const items = screen.getAllByRole("listitem");
+  expect(items[1]?.textContent).toMatch(/Ben\s*Not ready/);
 });
 
 test("Start stays off until starting is wired up", () => {
@@ -133,7 +163,7 @@ test("the owner sees why deleting failed, and stays in the room", async () => {
 });
 
 test("other players see read-only settings, no Start button, and can leave", async () => {
-  const props = renderLobby(roomView({ you: { joined: true, isOwner: false } }), {
+  const props = renderLobby(roomView({ you: { playerId: "p2", joined: true, isOwner: false } }), {
     start: vi.fn(),
   });
 
@@ -150,8 +180,29 @@ test("other players see read-only settings, no Start button, and can leave", asy
   expect(props.onleft).toHaveBeenCalledOnce();
 });
 
+test("a player says they're ready, and can take it back", async () => {
+  const room = withReady(
+    roomView({ you: { playerId: "p2", joined: true, isOwner: false } }),
+    "p2",
+    false,
+  );
+  const props = renderLobby(room);
+
+  await userEvent.click(screen.getByRole("button", { name: "I'm ready" }));
+  expect(props.setReady).toHaveBeenCalledWith(true);
+  expect(props.onchange).toHaveBeenCalledWith(withReady(room, "p2", true));
+});
+
+test("a ready player sees Not ready, to take it back", async () => {
+  const props = renderLobby(roomView({ you: { playerId: "p2", joined: true, isOwner: false } }));
+
+  expect(screen.getByText("Waiting for the owner to start the draft.")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Not ready" }));
+  expect(props.setReady).toHaveBeenCalledWith(false);
+});
+
 test("explains how the draft works, with the room's own numbers", () => {
-  const room = roomView({ you: { joined: true, isOwner: false } });
+  const room = roomView({ you: { playerId: "p2", joined: true, isOwner: false } });
   renderLobby({
     ...room,
     settings: { ...room.settings, budget: 50, openTimeoutSec: 20, bidTimeoutSec: 8 },

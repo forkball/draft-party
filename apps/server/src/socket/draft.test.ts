@@ -5,7 +5,7 @@ import { buildApp } from "../http/app.ts";
 import type { Services } from "../services.ts";
 import { testCatalog } from "../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
-import { buildTestApp, createRoom, join, newGuest, type TestGuest } from "../test/http.ts";
+import { buildTestApp, createRoom, join, newGuest, ready, type TestGuest } from "../test/http.ts";
 import { createTestServices } from "../test/services.ts";
 import { connect, listen, next, record, settle, type ClientSocket } from "../test/socket.ts";
 import { FakeTime } from "../test/time.ts";
@@ -68,7 +68,11 @@ describeWithDatabase("the live draft over sockets", () => {
   async function draft(players = 2) {
     const guests = await Promise.all(NAMES.slice(0, players).map(() => newGuest(app)));
     const { code } = await createRoom(app, guests[0]!, { displayName: NAMES[0] });
-    for (const [i, guest] of guests.entries()) if (i > 0) await join(app, guest, code, NAMES[i]!);
+    for (const [i, guest] of guests.entries()) {
+      if (i === 0) continue;
+      await join(app, guest, code, NAMES[i]!);
+      await ready(app, guest, code);
+    }
 
     const seats: Seat[] = [];
     for (const [i, guest] of guests.entries()) {

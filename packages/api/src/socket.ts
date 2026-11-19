@@ -24,6 +24,8 @@ export const SOCKET_ERROR_CODES = [
   "room_locked",
   // `room:start`: fewer than MIN_PLAYERS players.
   "not_enough_players",
+  // `room:start`: a player other than the owner hasn't said they're ready.
+  "players_not_ready",
   // `room:start`: a tier of the catalog has too few artists for this many players.
   "pool_too_small",
   // A draft action for a room with no draft running: still in the lobby, or already voting.

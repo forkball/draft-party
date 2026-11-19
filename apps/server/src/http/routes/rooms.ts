@@ -2,6 +2,7 @@ import {
   CreateRoomRequestSchema,
   JoinRoomRequestSchema,
   RoomCodeSchema,
+  SetReadyRequestSchema,
   UpdateRoomSettingsRequestSchema,
   type RoomSummary,
   type RoomView,
@@ -24,7 +25,7 @@ interface CodeParams {
 
 /**
  * Everything before the draft starts: creating rooms, looking them up, joining
- * and leaving the lobby, and the owner changing settings. Deleting a room also
+ * and leaving the lobby, saying you're ready, and the owner changing settings. Deleting a room also
  * works during the draft, and cancels it.
  */
 export async function roomRoutes(
@@ -98,6 +99,19 @@ export async function roomRoutes(
       if (!code) return sendRoomError(reply, "room_not_found");
       const result = await rooms.leaveRoom(code, requirePlayer(request));
       return result.ok ? reply.code(204).send() : sendRoomError(reply, result.error);
+    },
+  );
+
+  app.patch<{ Params: CodeParams }>(
+    "/api/rooms/:code/players/me",
+    { preHandler: auth },
+    async (request, reply) => {
+      const code = codeFrom(request.params);
+      if (!code) return sendRoomError(reply, "room_not_found");
+      const body = parse(SetReadyRequestSchema, request.body);
+      if (!body.ok) return sendError(reply, "validation_failed", body.message);
+      const result = await rooms.setReady(code, requirePlayer(request), body.data.ready);
+      return result.ok ? result.value : sendRoomError(reply, result.error);
     },
   );
 

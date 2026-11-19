@@ -5,7 +5,7 @@ async function player(browser: Browser): Promise<Page> {
   return context.newPage();
 }
 
-/** Ana creates a room, Ben joins it, and Ana starts the draft. */
+/** Ana creates a room, Ben joins it and says he's ready, and Ana starts the draft. */
 async function startDraft(ana: Page, ben: Page, bidCountdownSec?: number) {
   await ana.goto("/");
   await ana.getByRole("button", { name: "Create a room" }).click();
@@ -24,7 +24,12 @@ async function startDraft(ana: Page, ben: Page, bidCountdownSec?: number) {
     await ana.getByRole("button", { name: "Save settings" }).click();
     await expect(ana.getByRole("button", { name: "Save settings" })).toBeDisabled();
   }
-  await ana.getByRole("button", { name: "Start the draft" }).click();
+  // Start stays off until Ben is ready, and turns on as his ready is broadcast.
+  const start = ana.getByRole("button", { name: "Start the draft" });
+  await expect(start).toBeDisabled();
+  await ben.getByRole("button", { name: "I'm ready" }).click();
+  await expect(start).toBeEnabled();
+  await start.click();
 }
 
 const lot = (page: Page) => page.getByRole("region", { name: "Up for auction" });

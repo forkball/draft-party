@@ -59,7 +59,11 @@ describeWithDatabase("account routes", () => {
       const rooms = await call(app, asAccount(guest, token), "GET", "/api/me/rooms");
       expect(rooms.json<{ code: string }[]>().map((r) => r.code)).toEqual([room.code]);
       const view = await call(app, asAccount(guest, token), "GET", `/api/rooms/${room.code}`);
-      expect(view.json<RoomView>().you).toEqual({ joined: true, isOwner: true });
+      expect(view.json<RoomView>().you).toEqual({
+        playerId: guest.playerId,
+        joined: true,
+        isOwner: true,
+      });
     });
 
     test("stores a scrypt hash, never the password", async () => {

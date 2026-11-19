@@ -76,12 +76,21 @@ export type JoinRoomRequest = z.input<typeof JoinRoomRequestSchema>;
 export const UpdateRoomSettingsRequestSchema = RoomSettingsPatchSchema;
 export type UpdateRoomSettingsRequest = z.input<typeof UpdateRoomSettingsRequestSchema>;
 
+/** `PATCH /api/rooms/:code/players/me`: say you're ready to start, or take it back. */
+export const SetReadyRequestSchema = z.strictObject({ ready: z.boolean() });
+export type SetReadyRequest = z.input<typeof SetReadyRequestSchema>;
+
 // --- Responses ---
 
 export interface RoomPlayer {
   playerId: string;
   displayName: string;
   isOwner: boolean;
+  /**
+   * Whether they've said they're ready for the draft to start. Always true for
+   * the owner, who says so by starting it. Changing a setting clears it.
+   */
+  ready: boolean;
 }
 
 /** A room, as `GET /api/rooms/:code` and the lobby endpoints return it. */
@@ -96,7 +105,7 @@ export interface RoomView {
   /** ISO 8601. */
   createdAt: string;
   /** Only when the request carried a guest token. */
-  you?: { joined: boolean; isOwner: boolean };
+  you?: { playerId: string; joined: boolean; isOwner: boolean };
 }
 
 /** A room as it appears in a list: `GET /api/me/rooms` and `GET /api/lobbies`. */

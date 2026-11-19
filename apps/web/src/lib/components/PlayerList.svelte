@@ -7,11 +7,14 @@
     players,
     maxPlayers,
     online,
+    showReady = false,
   }: {
     players: RoomPlayer[];
     maxPlayers: number;
     /** Who's connected. Unknown until the live connection is up, so no dots are shown until then. */
     online?: ReadonlySet<string>;
+    /** Whether to show who's ready, in the lobby. */
+    showReady?: boolean;
   } = $props();
 </script>
 
@@ -25,7 +28,13 @@
         ></span>
       {/if}
       <span class="flex-1 [overflow-wrap:anywhere]">{player.displayName}</span>
-      {#if player.isOwner}<Badge>Owner</Badge>{/if}
+      {#if player.isOwner}
+        <Badge>Owner</Badge>
+      {:else if showReady}
+        <Badge variant={player.ready ? "secondary" : "outline"}>
+          {player.ready ? "Ready" : "Not ready"}
+        </Badge>
+      {/if}
     </li>
   {/each}
   {#each { length: maxPlayers - players.length }, i (i)}

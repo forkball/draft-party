@@ -4,7 +4,7 @@ import { buildApp } from "../http/app.ts";
 import type { Services } from "../services.ts";
 import { testCatalog } from "../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
-import { buildTestApp, call, createRoom, join, newGuest } from "../test/http.ts";
+import { buildTestApp, call, createRoom, join, newGuest, ready } from "../test/http.ts";
 import { createTestServices, UNREACHABLE_DATABASE_URL } from "../test/services.ts";
 import {
   client,
@@ -165,6 +165,7 @@ describeWithDatabase("room server", () => {
     const ben = await newGuest(app);
     const { code } = await createRoom(app, ana, { displayName: "Ana" });
     await join(app, ben, code, "Ben");
+    await ready(app, ben, code);
     const anaSocket = await connect(url, ana.token);
     const benSocket = await connect(url, ben.token);
     await enter(anaSocket, code);
@@ -368,7 +369,12 @@ describeWithDatabase("room server", () => {
   });
 
   describe("room:start", () => {
-    test.each<{ name: string; code: string; who: "ana" | "ben"; setup?: "alone" | "started" }>([
+    test.each<{
+      name: string;
+      code: string;
+      who: "ana" | "ben";
+      setup?: "alone" | "started" | "unready";
+    }>([
       { name: "another player", code: "not_owner", who: "ben" },
       {
         name: "an owner alone in the room",
@@ -377,11 +383,15 @@ describeWithDatabase("room server", () => {
         setup: "alone",
       },
       { name: "a draft that already started", code: "room_locked", who: "ana", setup: "started" },
+      { name: "a player who isn't ready", code: "players_not_ready", who: "ana", setup: "unready" },
     ])("fails with $code for $name", async ({ code: error, who, setup }) => {
       const ana = await newGuest(app);
       const ben = await newGuest(app);
       const { code } = await createRoom(app, ana, { displayName: "Ana" });
-      if (setup !== "alone") await join(app, ben, code, "Ben");
+      if (setup !== "alone") {
+        await join(app, ben, code, "Ben");
+        if (setup !== "unready") await ready(app, ben, code);
+      }
       const anaSocket = await connect(url, ana.token);
       if (setup === "started")
         expect(await send(anaSocket, "room:start", { code })).toEqual({ ok: true });
@@ -396,7 +406,9 @@ describeWithDatabase("room server", () => {
         const smallUrl = await listen(small);
         const ana = await newGuest(small);
         const { code } = await createRoom(small, ana, { displayName: "Ana" });
-        await join(small, await newGuest(small), code, "Ben");
+        const ben = await newGuest(small);
+        await join(small, ben, code, "Ben");
+        await ready(small, ben, code);
         const socket = await connect(smallUrl, ana.token);
         expect(await send(socket, "room:start", { code })).toEqual({
           ok: false,

@@ -51,7 +51,14 @@ test("create a room, a friend joins, both see each other, and the owner controls
   await expect(friend.getByRole("button", { name: "Save settings" })).toHaveCount(0);
   await expect(owner.getByRole("button", { name: "Save settings" })).toBeVisible();
 
-  // The owner's settings changes reach the other players.
+  // Ben says he's ready, and the owner sees it.
+  const benRow = owner.getByRole("listitem").filter({ hasText: "Ben" });
+  await expect(benRow).toContainText("Not ready");
+  await friend.getByRole("button", { name: "I'm ready" }).click();
+  await expect(benRow).toContainText("Ready");
+  await expect(benRow).not.toContainText("Not ready");
+
+  // The owner's settings changes reach the other players, and clear their ready.
   await expect(friend.getByText("$30", { exact: true })).toBeVisible();
   await expect(friend.getByText(/lineup with \$30\./)).toBeVisible();
   await owner.getByLabel(/Budget/).fill("75");
@@ -59,8 +66,12 @@ test("create a room, a friend joins, both see each other, and the owner controls
   await expect(owner.getByRole("button", { name: "Save settings" })).toBeDisabled();
   await expect(friend.getByText("$75", { exact: true })).toBeVisible();
   await expect(friend.getByText(/lineup with \$75\./)).toBeVisible();
+  await expect(benRow).toContainText("Not ready");
+  await expect(owner.getByText("Waiting for Ben to be ready.")).toBeVisible();
+  await expect(owner.getByRole("button", { name: "Start the draft" })).toBeDisabled();
 
-  // With enough players and the live connection up, the owner can start.
+  // Once everyone's ready, with the live connection up, the owner can start.
+  await friend.getByRole("button", { name: "I'm ready" }).click();
   await expect(owner.getByRole("button", { name: "Start the draft" })).toBeEnabled();
 
   // The room shows up in the friend's rooms on the home page.

@@ -4,7 +4,7 @@ import { markRoomVoting } from "../db/queries/drafts.queries.ts";
 import type { RoomService } from "../rooms/service.ts";
 
 /**
- * Finishes a room's draft without playing it: starts it, gives each player in
+ * Finishes a room's draft without playing it: readies everyone, starts it, gives each player in
  * `spent` one pick at that price, and moves the room to voting at
  * `completedAt`, as the room server does when the last lot is won. A real
  * draft fills every lineup; votes only need what each lineup cost.
@@ -25,6 +25,10 @@ export async function finishDraft(
     completedAt: number;
   },
 ): Promise<void> {
+  await pool.query(
+    "update room_players set ready = true where room_id = (select id from rooms where code = $1)",
+    [code],
+  );
   const started = await rooms.startDraft(code, ownerId);
   if (!started.ok) throw new Error(`startDraft ${code}: ${started.error}`);
   const { roomId } = started.value;

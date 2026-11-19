@@ -11,6 +11,7 @@ export interface IListPlayersResult {
   display_name: string;
   joined_at: Date;
   player_id: string;
+  ready: boolean;
 }
 
 /** 'ListPlayers' query type */
@@ -19,12 +20,12 @@ export interface IListPlayersQuery {
   result: IListPlayersResult;
 }
 
-const listPlayersIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":76,"b":84}]}],"statement":"SELECT player_id, display_name, joined_at\nFROM room_players\nWHERE room_id = :room_id!\nORDER BY joined_at, player_id"};
+const listPlayersIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":83,"b":91}]}],"statement":"SELECT player_id, display_name, joined_at, ready\nFROM room_players\nWHERE room_id = :room_id!\nORDER BY joined_at, player_id"};
 
 /**
  * Query generated from SQL:
  * ```
- * SELECT player_id, display_name, joined_at
+ * SELECT player_id, display_name, joined_at, ready
  * FROM room_players
  * WHERE room_id = :room_id!
  * ORDER BY joined_at, player_id
@@ -89,5 +90,65 @@ const deletePlayerIR: any = {"usedParamSet":{"room_id":true,"player_id":true},"p
  * ```
  */
 export const deletePlayer = new PreparedQuery<IDeletePlayerParams,IDeletePlayerResult>(deletePlayerIR);
+
+
+/** 'SetPlayerReady' parameters type */
+export interface ISetPlayerReadyParams {
+  player_id: string;
+  ready: boolean;
+  room_id: string;
+}
+
+/** 'SetPlayerReady' return type */
+export interface ISetPlayerReadyResult {
+  player_id: string;
+}
+
+/** 'SetPlayerReady' query type */
+export interface ISetPlayerReadyQuery {
+  params: ISetPlayerReadyParams;
+  result: ISetPlayerReadyResult;
+}
+
+const setPlayerReadyIR: any = {"usedParamSet":{"ready":true,"room_id":true,"player_id":true},"params":[{"name":"ready","required":true,"transform":{"type":"scalar"},"locs":[{"a":32,"b":38}]},{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":56,"b":64}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":82,"b":92}]}],"statement":"UPDATE room_players\nSET ready = :ready!\nWHERE room_id = :room_id! AND player_id = :player_id!\nRETURNING player_id"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * UPDATE room_players
+ * SET ready = :ready!
+ * WHERE room_id = :room_id! AND player_id = :player_id!
+ * RETURNING player_id
+ * ```
+ */
+export const setPlayerReady = new PreparedQuery<ISetPlayerReadyParams,ISetPlayerReadyResult>(setPlayerReadyIR);
+
+
+/** 'ClearReady' parameters type */
+export interface IClearReadyParams {
+  room_id: string;
+}
+
+/** 'ClearReady' return type */
+export type IClearReadyResult = void;
+
+/** 'ClearReady' query type */
+export interface IClearReadyQuery {
+  params: IClearReadyParams;
+  result: IClearReadyResult;
+}
+
+const clearReadyIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":128,"b":136}]}],"statement":"-- After the owner changes a setting, so everyone agrees to the new ones.\nUPDATE room_players\nSET ready = false\nWHERE room_id = :room_id!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- After the owner changes a setting, so everyone agrees to the new ones.
+ * UPDATE room_players
+ * SET ready = false
+ * WHERE room_id = :room_id!
+ * ```
+ */
+export const clearReady = new PreparedQuery<IClearReadyParams,IClearReadyResult>(clearReadyIR);
 
 
