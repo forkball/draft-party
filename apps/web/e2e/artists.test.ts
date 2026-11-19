@@ -5,7 +5,7 @@ test("browse the artists, suggest a tier change, and can't add one who's there",
 }) => {
   // Submissions are theme-neutral: the festival theme's catalog is one section.
   await page.goto("/");
-  await page.getByRole("link", { name: "Submit" }).click();
+  await page.getByRole("link", { name: "Feedback" }).click();
   await expect(page.getByRole("heading", { name: "Submissions", level: 1 })).toBeVisible();
   await page.getByRole("link", { name: /An artist is in the wrong tier/ }).click();
   await expect(page.getByRole("heading", { name: "Festival artists", level: 1 })).toBeVisible();
