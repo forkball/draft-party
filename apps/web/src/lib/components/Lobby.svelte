@@ -3,14 +3,14 @@
   import { untrack } from "svelte";
   import { errorMessage } from "#lib/errors.ts";
   import { changedSettings } from "#lib/settings.ts";
+  import DeleteRoomButton from "./DeleteRoomButton.svelte";
   import ErrorAlert from "./ErrorAlert.svelte";
   import PlayerList from "./PlayerList.svelte";
   import SettingsFields from "./SettingsFields.svelte";
   import SettingsSummary from "./SettingsSummary.svelte";
   import ShareButton from "./ShareButton.svelte";
-  import { Button, buttonVariants } from "./ui/button/index.ts";
+  import { Button } from "./ui/button/index.ts";
   import * as Card from "./ui/card/index.ts";
-  import * as Dialog from "./ui/dialog/index.ts";
 
   let {
     room,
@@ -38,8 +38,6 @@
     onleft: () => void;
     ondeleted: () => void;
   } = $props();
-
-  let confirmingDelete = $state(false);
 
   const isOwner = $derived(room.you?.isOwner ?? false);
   const enoughPlayers = $derived(room.players.length >= MIN_PLAYERS);
@@ -141,45 +139,7 @@
       Connecting to the room…
     {/if}
   </p>
-  <Dialog.Root bind:open={confirmingDelete}>
-    <Dialog.Trigger
-      class={buttonVariants({
-        variant: "link",
-        class: "self-center text-muted-foreground hover:text-destructive",
-      })}
-      disabled={busy}
-    >
-      Delete room
-    </Dialog.Trigger>
-    <Dialog.Content>
-      <Dialog.Header>
-        <Dialog.Title>Delete room {room.code}?</Dialog.Title>
-        <Dialog.Description>
-          Everyone in the lobby is sent out, and the code stops working. This can't be undone.
-        </Dialog.Description>
-      </Dialog.Header>
-      <Dialog.Footer>
-        <Dialog.Close class={buttonVariants({ variant: "outline" })} disabled={busy}>
-          Keep room
-        </Dialog.Close>
-        <Button
-          variant="destructive"
-          disabled={busy}
-          onclick={() =>
-            run(async () => {
-              try {
-                await deleteRoom();
-              } finally {
-                confirmingDelete = false;
-              }
-              ondeleted();
-            })}
-        >
-          Delete room
-        </Button>
-      </Dialog.Footer>
-    </Dialog.Content>
-  </Dialog.Root>
+  <DeleteRoomButton code={room.code} disabled={busy} {deleteRoom} {ondeleted} />
 {:else}
   <p class="text-center text-sm text-muted-foreground">Waiting for the owner to start the draft.</p>
   <Button

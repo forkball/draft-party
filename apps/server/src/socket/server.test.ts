@@ -282,6 +282,59 @@ describeWithDatabase("room server", () => {
     });
   });
 
+  describe("cancelling a draft", () => {
+    test("the owner deletes a drafting room: it stops, and everyone is told once", async () => {
+      const { ana, ben, code, anaSocket, benSocket } = await lobby();
+      expect(await send(anaSocket, "room:start", { code })).toEqual({ ok: true });
+      await settle();
+      const live = services.liveRooms.get(code)!;
+      const opener = live.state.lot!.openerId;
+      const openerSocket = opener === ana.playerId ? anaSocket : benSocket;
+      const benEvents = record(benSocket);
+
+      const deleted = [next(anaSocket, "room:deleted"), next(benSocket, "room:deleted")];
+      expect((await call(app, ana, "DELETE", `/api/rooms/${code}`)).statusCode).toBe(204);
+      expect(await Promise.all(deleted)).toEqual([{ code }, { code }]);
+      expect(services.liveRooms.has(code)).toBe(false);
+      const open = openerSocket
+        .timeout(ACK_TIMEOUT_MS)
+        .emitWithAck("draft:open", { code, amount: 1 });
+      expect(await open).toEqual({
+        ok: false,
+        code: "draft_not_running",
+      });
+
+      await settle();
+      expect(benEvents.received.map((r) => r.event)).toEqual(["room:deleted"]);
+      const { rows } = await db.pool.query("select 1 from rooms where code = $1", [code]);
+      expect(rows).toEqual([]);
+      expect((await call(app, ben, "GET", `/api/rooms/${code}`)).statusCode).toBe(404);
+    });
+
+    test("another player can't, and the draft carries on", async () => {
+      const { ben, code, anaSocket } = await lobby();
+      await send(anaSocket, "room:start", { code });
+
+      const response = await call(app, ben, "DELETE", `/api/rooms/${code}`);
+      expect(response.statusCode).toBe(403);
+      expect(response.json().error).toMatchObject({ code: "not_owner" });
+      const live = services.liveRooms.get(code)!;
+      const opener = live.state.lot!.openerId;
+      expect(await live.act({ type: "open", playerId: opener, amount: 1 })).toEqual({ ok: true });
+    });
+
+    test("the owner can delete a drafting room the server lost track of", async () => {
+      const { ana, code, anaSocket } = await lobby();
+      await send(anaSocket, "room:start", { code });
+      // As after a restart: the room says drafting, but nothing runs it.
+      await services.liveRooms.get(code)!.close();
+      services.liveRooms.delete(code);
+
+      expect((await call(app, ana, "DELETE", `/api/rooms/${code}`)).statusCode).toBe(204);
+      expect((await call(app, ana, "GET", `/api/rooms/${code}`)).statusCode).toBe(404);
+    });
+  });
+
   describe("presence", () => {
     test("counts tabs per player: only the first and the last change it", async () => {
       const ana = await newGuest(app);

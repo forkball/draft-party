@@ -362,4 +362,55 @@ describe("LiveRoom", () => {
       expect(time.pending).toEqual([]);
     });
   });
+
+  describe("endWith", () => {
+    test("runs after what's queued is saved, then refuses everything after it", async () => {
+      const { room, store, broadcasts, time } = setup();
+      store.hold = true;
+      const opened = room.act({ type: "open", playerId: ANA, amount: 1 });
+      const steps: string[] = [];
+      const ended = room.endWith(async () => {
+        steps.push(`end after version ${store.saved.at(-1)?.version}`);
+        return { ok: true };
+      });
+      const behind = room.act({ type: "bid", playerId: BEN, amount: 2 });
+
+      store.release();
+      expect(await ended).toEqual({ ok: true });
+      expect(await opened).toEqual({ ok: true });
+      expect(steps).toEqual(["end after version 2"]);
+      expect(await behind).toEqual({ ok: false, code: "draft_not_running" });
+      expect(await room.act({ type: "bid", playerId: CAL, amount: 3 })).toEqual({
+        ok: false,
+        code: "draft_not_running",
+      });
+      expect(store.saved.map((c) => c.version)).toEqual([2]);
+      expect(broadcasts.map((b) => b.version)).toEqual([2]);
+      expect(time.pending).toEqual([]);
+    });
+
+    test("a countdown that runs out while the end runs saves nothing", async () => {
+      const { room, store, time } = setup();
+      let finish!: () => void;
+      const ended = room.endWith(async () => {
+        await new Promise<void>((resolve) => (finish = resolve));
+        return { ok: true };
+      });
+      await flush();
+      // The opening countdown fires, queueing a tick behind the end.
+      time.runNext();
+      finish();
+      await ended;
+      await flush();
+      expect(store.saved).toEqual([]);
+      expect(time.pending).toEqual([]);
+    });
+
+    test("a failed end leaves the draft running", async () => {
+      const { room, time } = setup();
+      expect(await room.endWith(async () => ({ ok: false }))).toEqual({ ok: false });
+      expect(time.pending).toEqual([T0 + OPEN_MS]);
+      expect(await room.act({ type: "open", playerId: ANA, amount: 1 })).toEqual({ ok: true });
+    });
+  });
 });

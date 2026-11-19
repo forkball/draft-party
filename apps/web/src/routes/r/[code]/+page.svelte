@@ -5,6 +5,7 @@
   import { page } from "$app/state";
   import { ApiError, rooms } from "#lib/api.ts";
   import DraftScreen from "#lib/components/draft/DraftScreen.svelte";
+  import DeleteRoomButton from "#lib/components/DeleteRoomButton.svelte";
   import ErrorAlert from "#lib/components/ErrorAlert.svelte";
   import JoinRoomForm from "#lib/components/JoinRoomForm.svelte";
   import Lobby from "#lib/components/Lobby.svelte";
@@ -33,6 +34,10 @@
   // Whether to connect: decided by the HTTP room, so the connection can't close itself.
   const connect = $derived(!!fetched?.you?.joined);
   const draft = $derived(live?.draft);
+  const isOwner = $derived(!!room?.you?.isOwner);
+
+  const deleteRoom = () => api.delete(code);
+  const leaveDeleted = () => goto(resolve("/"));
 
   async function refresh() {
     try {
@@ -92,7 +97,11 @@
 
 {#if live?.deleted}
   <h1 class={heading}>Room {code}</h1>
-  <p>This room has been deleted.</p>
+  {#if live.room?.status === "drafting"}
+    <p>The owner cancelled the draft, and the room has been deleted.</p>
+  {:else}
+    <p>This room has been deleted.</p>
+  {/if}
   <p><a href={resolve("/")}>Back to the start</a></p>
 {:else if error}
   <h1 class={heading}>Room {code}</h1>
@@ -112,6 +121,9 @@
     feedback={live.feedback}
     resultsHref={resolve("/r/[code]/results", { code: room.code })}
   />
+  {#if isOwner && draft.view.phase !== "complete"}
+    <DeleteRoomButton code={room.code} drafting {deleteRoom} ondeleted={leaveDeleted} />
+  {/if}
 {:else if joined && room.status === "lobby"}
   <h1 class="sr-only">Room {room.code}</h1>
   <Lobby
@@ -120,11 +132,11 @@
     online={live?.online}
     updateSettings={(patch) => api.updateSettings(code, patch)}
     leave={() => api.leave(code)}
-    deleteRoom={() => api.delete(code)}
+    {deleteRoom}
     start={live?.status === "live" ? () => live!.start() : undefined}
     onchange={(updated) => (fetched = updated)}
     onleft={() => goto(resolve("/"))}
-    ondeleted={() => goto(resolve("/"))}
+    ondeleted={leaveDeleted}
   />
 {:else if joined && room.status === "drafting"}
   <h1 class={heading}>Room {room.code}</h1>
@@ -135,6 +147,9 @@
       The server lost track of this draft, probably because it restarted. Picking a draft back up
       after a restart isn't supported yet.
     </p>
+    {#if isOwner}
+      <DeleteRoomButton code={room.code} drafting {deleteRoom} ondeleted={leaveDeleted} />
+    {/if}
   {:else}
     <p class="text-muted-foreground">Connecting to the draft…</p>
   {/if}

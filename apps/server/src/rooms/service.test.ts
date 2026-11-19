@@ -355,6 +355,15 @@ describeWithDatabase("room service", () => {
       expect(changed).toEqual([code]);
     });
 
+    test("deletes a room whose draft has started, which cancels the draft", async () => {
+      const { owner, code } = await lobby();
+      await setStatus(code, "drafting");
+
+      expect(await rooms.deleteRoom(code, owner)).toEqual({ ok: true, value: undefined });
+      expect(await rooms.getRoom(code)).toEqual(failure("room_not_found"));
+      expect(changed).toEqual([code]);
+    });
+
     test.each<{
       name: string;
       error: RoomError;
@@ -364,12 +373,12 @@ describeWithDatabase("room service", () => {
       { name: "another player", error: "not_owner", who: "player" },
       { name: "someone not in the room", error: "not_owner", who: "stranger" },
       {
-        name: "the owner once the draft has started",
-        error: "room_locked",
-        who: "owner",
+        name: "another player once the draft has started",
+        error: "not_owner",
+        who: "player",
         status: "drafting",
       },
-      { name: "the owner while voting", error: "room_locked", who: "owner", status: "voting" },
+      { name: "the owner while voting", error: "draft_finished", who: "owner", status: "voting" },
     ])("fails with $error for $name, and keeps the room", async ({ error, who, status }) => {
       const room = await lobby();
       if (status) await setStatus(room.code, status);

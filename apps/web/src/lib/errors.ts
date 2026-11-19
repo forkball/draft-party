@@ -37,6 +37,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   voting_closed: "Voting has closed.",
   not_a_player: "Only the players in this room can see that.",
   draft_not_finished: "The lineups are ready once the draft ends.",
+  draft_finished: "The draft has already finished, so the room can't be deleted.",
   rate_limited: "Too many tries. Wait a minute and try again.",
   internal_error: "Something went wrong on our side. Try again in a moment.",
 };
