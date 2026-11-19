@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { DraftView } from "@draft/api";
   import { LINEUP_SIZE } from "@draft/game";
+  import CrownIcon from "@lucide/svelte/icons/crown";
   import { cn } from "#lib/utils.ts";
   import { Badge } from "../ui/badge/index.ts";
 
@@ -45,6 +46,10 @@
           {player.name}{#if playerId === you}&nbsp;<span class="text-muted-foreground">(you)</span
             >{/if}
         </span>
+        {#if playerId === highBidder}
+          <CrownIcon class="ml-auto size-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <span class="sr-only">, high bid</span>
+        {/if}
       </div>
       <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
         <span class="font-mono font-semibold tabular-nums">${player.budget}</span>
@@ -54,7 +59,6 @@
         {#if playerId === opener}<Badge variant="outline" class="ml-auto px-1.5 py-0 text-[10px]"
             >Opener</Badge
           >{/if}
-        {#if playerId === highBidder}<Badge class="px-1.5 py-0 text-[10px]">High bid</Badge>{/if}
       </div>
     </li>
   {/each}

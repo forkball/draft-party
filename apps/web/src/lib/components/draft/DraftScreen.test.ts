@@ -76,7 +76,9 @@ test("holding the high bid: no bidding against yourself", () => {
   expect(bidButtons().every((button) => button.disabled)).toBe(true);
   expect(screen.getByText(BID_REASONS.already_high_bidder)).toBeTruthy();
   const strip = screen.getByRole("list", { name: "Players, in draft order" });
-  expect(within(strip).getAllByRole("listitem")[0]!.textContent).toMatch(/Ana\s*\(you\).*High bid/);
+  expect(within(strip).getAllByRole("listitem")[0]!.textContent).toMatch(
+    /Ana\s*\(you\).*high bid/i,
+  );
 });
 
 test("outbid: it flashes, it's announced, and you can bid again", () => {
