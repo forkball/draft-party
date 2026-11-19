@@ -517,6 +517,15 @@ describe("ending a lot early", () => {
     expect(canPass(opening, "ben", "pass", T0)).toBe("wrong_phase");
   });
 
+  test("an opening offer nobody can outbid wins without waiting for the countdown", () => {
+    // Everyone has 5, so nobody can raise an offer of 5.
+    const { state } = start({ players: [ana, ben], settings: { budget: 5 } });
+    const opener = state.lot!.openerId;
+    const result = must(state, open(opener, 5), T0 + 1_000);
+    expect(result.state.lot).toBeNull();
+    expect(result.state.players[opener]!.lineup).toHaveLength(1);
+  });
+
   test("a two-player draft where every opening offer is passed on completes", () => {
     let { state } = start({ players: [ana, ben], pool: makePool(20) });
     let at = T0;
@@ -529,11 +538,10 @@ describe("ending a lot early", () => {
       const opener = state.lot.openerId;
       state = must(state, open(opener, 1), (at += 1_000)).state;
       const other = opener === "ana" ? "ben" : "ana";
-      // Once the other lineup is full, nobody can pass: the countdown ends it.
-      state =
-        state.players[other]!.lineup.length < LINEUP_SIZE
-          ? must(state, pass(other), (at += 1_000)).state
-          : must(state, tick, state.lot!.deadline).state;
+      // Once the other lineup is full, nobody can outbid: the opening offer wins at once.
+      if (state.players[other]!.lineup.length < LINEUP_SIZE) {
+        state = must(state, pass(other), (at += 1_000)).state;
+      }
       at = state.nextLotAt ?? at;
     }
     expect(Object.values(state.players).map((p) => p.lineup.length)).toEqual([5, 5]);
@@ -633,7 +641,7 @@ describe("skipping the opening", () => {
         continue;
       }
       state = must(state, open(state.lot.openerId, 0), (at += 1_000)).state;
-      state = must(state, tick, state.lot!.deadline).state;
+      if (state.lot) state = must(state, tick, state.lot.deadline).state;
       at = state.nextLotAt ?? at;
     }
     expect(Object.values(state.players).map((p) => p.lineup.length)).toEqual([5, 5]);

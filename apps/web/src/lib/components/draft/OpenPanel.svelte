@@ -18,6 +18,7 @@
     open,
     skip,
     skipTo,
+    alone = false,
   }: {
     /** The offer field as the server has it, so a reload picks up where it was. */
     offerField: number;
@@ -30,6 +31,8 @@
      * dropped, or `undefined` if you can't skip.
      */
     skipTo: string | null | undefined;
+    /** Nobody else can bid, so there's no offer to make: claim the artist for free, or skip. */
+    alone?: boolean;
   } = $props();
 
   const id = $props.id();
@@ -81,35 +84,51 @@
     if (!result.ok) error = actionFailureMessage(result.code);
   }
 
+  async function claim() {
+    if (pending) return;
+    clearTimeout(timer);
+    pending = true;
+    error = "";
+    const result = await open(0);
+    pending = false;
+    if (!result.ok) error = actionFailureMessage(result.code);
+  }
+
   onDestroy(() => clearTimeout(timer));
 </script>
 
 <form class="flex flex-col gap-2" onsubmit={submit} aria-label="Opening offer">
-  <Label for={id}>Your opening offer</Label>
-  <div class="flex gap-2">
-    <div class="relative flex flex-1 items-center">
-      <span class="pointer-events-none absolute left-3 text-muted-foreground" aria-hidden="true"
-        >$</span
-      >
-      <Input
-        {id}
-        type="number"
-        inputmode="numeric"
-        min={0}
-        max={budget}
-        step={1}
-        bind:value={amount}
-        {oninput}
-        aria-invalid={invalid ? true : undefined}
-        aria-describedby={invalid ? `${id}-hint` : undefined}
-        class="h-12 pl-7 font-mono text-lg [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-      />
-    </div>
-    <Button type="submit" size="lg" class="h-12 px-6 text-base" disabled={!!invalid || pending}>
-      {pending ? "Opening…" : `Open at $${amount ?? 0}`}
+  {#if alone}
+    <Button type="button" size="lg" class="h-12 text-base" disabled={pending} onclick={claim}>
+      {pending ? "Claiming…" : "Claim for free"}
     </Button>
-  </div>
-  {#if invalid}<p id="{id}-hint" class="text-sm text-muted-foreground">{invalid}</p>{/if}
+  {:else}
+    <Label for={id}>Your opening offer</Label>
+    <div class="flex gap-2">
+      <div class="relative flex flex-1 items-center">
+        <span class="pointer-events-none absolute left-3 text-muted-foreground" aria-hidden="true"
+          >$</span
+        >
+        <Input
+          {id}
+          type="number"
+          inputmode="numeric"
+          min={0}
+          max={budget}
+          step={1}
+          bind:value={amount}
+          {oninput}
+          aria-invalid={invalid ? true : undefined}
+          aria-describedby={invalid ? `${id}-hint` : undefined}
+          class="h-12 pl-7 font-mono text-lg [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        />
+      </div>
+      <Button type="submit" size="lg" class="h-12 px-6 text-base" disabled={!!invalid || pending}>
+        {pending ? "Opening…" : `Open at $${amount ?? 0}`}
+      </Button>
+    </div>
+    {#if invalid}<p id="{id}-hint" class="text-sm text-muted-foreground">{invalid}</p>{/if}
+  {/if}
   {#if skipTo !== undefined}
     <Button
       type="button"
@@ -122,9 +141,11 @@
       Skip this artist
     </Button>
     <p class="text-sm text-muted-foreground">
-      {skipTo === null
-        ? "Everyone else skipped. If you skip too, nobody gets this artist and the next one comes up."
-        : `Don't want them? ${skipTo} opens instead.`}
+      {skipTo === null && alone
+        ? "Nobody else can take them. If you skip, nobody gets this artist and the next one comes up."
+        : skipTo === null
+          ? "Everyone else skipped. If you skip too, nobody gets this artist and the next one comes up."
+          : `Don't want them? ${skipTo} opens instead.`}
     </p>
   {/if}
   {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
