@@ -1,8 +1,19 @@
-import type { ArtistSuggestionRequest, CatalogArtist, ErrorCode } from "@draft/api";
+import type {
+  ArtistSuggestionKind,
+  ArtistSuggestionRequest,
+  ArtistSuggestionStatus,
+  ArtistSuggestionView,
+  CatalogArtist,
+  ErrorCode,
+} from "@draft/api";
 import type { CatalogSource } from "@draft/catalog";
 import { splitTiers } from "@draft/game";
 import type { Pool } from "../db/pool.ts";
-import { insertArtistSuggestion } from "../db/queries/artists.queries.ts";
+import {
+  insertArtistSuggestion,
+  listArtistSuggestions,
+  setArtistSuggestionStatus,
+} from "../db/queries/artists.queries.ts";
 import type { Result } from "../rooms/service.ts";
 
 /** Why a suggestion was turned away. */
@@ -25,7 +36,14 @@ export interface ArtistService {
     playerId: string,
     request: ArtistSuggestionRequest,
   ): Promise<Result<{ id: string }, SuggestionError>>;
+  /** One status's suggestions, newest first, for an admin to review. */
+  listSuggestions(status: ArtistSuggestionStatus): Promise<ArtistSuggestionView[]>;
+  /** Marks a suggestion accepted or declined, or reopens it. False if there's none with that id. */
+  setSuggestionStatus(id: string, status: ArtistSuggestionStatus): Promise<boolean>;
 }
+
+/** How many suggestions a review page lists at once. */
+export const SUGGESTION_LIST_LIMIT = 200;
 
 export function createArtistService({
   db,
@@ -104,6 +122,27 @@ export function createArtistService({
         db,
       );
       return { ok: true, value: { id: inserted!.id } };
+    },
+
+    async listSuggestions(status) {
+      const rows = await listArtistSuggestions.run({ status, limit: SUGGESTION_LIST_LIMIT }, db);
+      return rows.map((row) => ({
+        id: row.id,
+        kind: row.kind as ArtistSuggestionKind,
+        artistId: row.artist_id,
+        artistName: row.artist_name,
+        currentTier: row.current_tier,
+        suggestedTier: row.suggested_tier,
+        note: row.note,
+        status: row.status as ArtistSuggestionStatus,
+        createdAt: row.created_at.toISOString(),
+        submittedBy: row.username,
+      }));
+    },
+
+    async setSuggestionStatus(id, status) {
+      const rows = await setArtistSuggestionStatus.run({ id, status }, db);
+      return rows.length > 0;
     },
   };
 }

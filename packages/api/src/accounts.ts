@@ -31,6 +31,8 @@ export interface AccountView {
   email: string;
   /** Pre-fills the name when creating or joining a room. */
   displayName: string | null;
+  /** Can review players' submissions. */
+  isAdmin: boolean;
 }
 
 export interface MeResponse {

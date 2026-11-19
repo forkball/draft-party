@@ -12,6 +12,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   bad_request: "Something in the form isn't right. Check it and try again.",
   invalid_credentials: "That username, email or password isn't right.",
   not_signed_in: "Sign in to do that.",
+  not_admin: "Only admins can do that.",
+  suggestion_not_found: "That submission doesn't exist anymore. Reload the page.",
   username_taken: "That username is taken. Pick another one.",
   email_taken: "There's already an account with that email. Sign in instead.",
   unauthorized: "We couldn't confirm who you are. Reload the page and try again.",

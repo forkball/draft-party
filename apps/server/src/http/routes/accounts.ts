@@ -16,10 +16,11 @@ function sendAccountError(reply: FastifyReply, error: AccountError) {
   return sendError(reply, error, ACCOUNT_ERROR_MESSAGES[error]);
 }
 
-const accountView = ({ username, email, displayName }: Account) => ({
+const accountView = ({ username, email, displayName, isAdmin }: Account) => ({
   username,
   email,
   displayName,
+  isAdmin,
 });
 
 /** Who's calling, signing up and signing in. */
