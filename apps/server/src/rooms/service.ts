@@ -261,14 +261,16 @@ export function createRoomService({
     },
 
     /**
-     * Deletes a room and everything in it. Owner only, and only in the lobby: a
-     * running draft lives on the room server, and finished ones have lineups and votes.
-     * Players still in the lobby are told through `roomChanged`, as the room is then gone.
+     * Deletes a room and everything in it, which cancels its draft if it has
+     * started. Owner only, and only until the draft finishes: finished ones have
+     * lineups and votes. A running draft must stop first, so call this through
+     * `deleteRoom` in `live/registry.ts`. Players in the room are told through
+     * `roomChanged`, as the room is then gone.
      */
     async deleteRoom(code: string, playerId: string): Promise<Result<void>> {
       const result = await withLockedRoom(code, async (client, room) => {
         if (room.owner_player_id !== playerId) return fail("not_owner");
-        if (room.status !== "lobby") return fail("room_locked");
+        if (room.status !== "lobby" && room.status !== "drafting") return fail("draft_finished");
         await deleteRoom.run({ id: room.id }, client);
         return ok(undefined);
       });

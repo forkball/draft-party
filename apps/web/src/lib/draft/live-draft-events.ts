@@ -22,6 +22,8 @@ export interface DraftActions {
   pass(): Promise<DraftActionResult>;
   /** Sit out the rest of this lot. */
   fold(): Promise<DraftActionResult>;
+  /** As the opener, let the next player open instead. */
+  skip(): Promise<DraftActionResult>;
 }
 
 /** How long to wait for an acknowledgement before giving up on it. */
@@ -42,7 +44,7 @@ export function socketDraftActions(socket: RoomSocket, code: string): DraftActio
     const payload: DraftActionPayload = { code, amount };
     return answer(socket.timeout(ACTION_TIMEOUT_MS).emitWithAck(event, payload));
   };
-  const sit = (event: "draft:pass" | "draft:fold") => {
+  const sit = (event: "draft:pass" | "draft:fold" | "draft:skip") => {
     const payload: DraftPassPayload = { code };
     return answer(socket.timeout(ACTION_TIMEOUT_MS).emitWithAck(event, payload));
   };
@@ -52,5 +54,6 @@ export function socketDraftActions(socket: RoomSocket, code: string): DraftActio
     bid: (amount) => send("draft:bid", amount),
     pass: () => sit("draft:pass"),
     fold: () => sit("draft:fold"),
+    skip: () => sit("draft:skip"),
   };
 }

@@ -1,18 +1,12 @@
 import { LINEUP_SIZE } from "./rules.ts";
-import type {
-  Action,
-  ApplyResult,
-  GameEvent,
-  GameState,
-  Lot,
-  Player,
-  PlayerAction,
-  PlayerId,
-} from "./types.ts";
+import type { Action, ApplyResult, GameEvent, GameState, Lot, Player, PlayerId } from "./types.ts";
 
 // The rules for auctioning one lot. They're generic over the state, so a draft
 // keeps its own fields through every step. `draft.ts` wraps them to run a whole
 // draft, and `index.ts` exports only the draft's versions.
+
+/** The actions one lot's auction handles on its own: all but `skip`. */
+export type LotAction = Exclude<Action, { type: "skip" }>;
 
 /** Puts an artist up for auction and starts the open countdown at `at`. */
 export function startLot<S extends GameState>(
@@ -28,6 +22,7 @@ export function startLot<S extends GameState>(
       offerField: 0,
       passed: [],
       folded: [],
+      skipped: [],
       deadline: at + state.settings.openTimeoutMs,
     },
   };
@@ -40,7 +35,11 @@ export function startLot<S extends GameState>(
  * A rejection returns no state: the caller keeps the state it had, and the
  * next `tick` resolves any deadline that had passed.
  */
-export function apply<S extends GameState>(state: S, action: Action, now: number): ApplyResult<S> {
+export function apply<S extends GameState>(
+  state: S,
+  action: LotAction,
+  now: number,
+): ApplyResult<S> {
   const events: GameEvent[] = [];
   state = resolveDeadlines(state, now, events);
   if (action.type === "tick") return { ok: true, state, events };
@@ -49,12 +48,13 @@ export function apply<S extends GameState>(state: S, action: Action, now: number
 
 /**
  * Applies a player's action to a state whose deadlines are already resolved up
- * to `now`. A pass or fold that leaves nobody to outbid the high bidder awards
+ * to `now`. Skips aren't here: where the opening goes next depends on the draft
+ * order and the pool, so `draft.ts` handles them. A pass or fold that leaves nobody to outbid the high bidder awards
  * the lot at `now`, so the state comes back with no lot.
  */
 export function act<S extends GameState>(
   state: S,
-  action: PlayerAction,
+  action: Exclude<LotAction, { type: "tick" }>,
   now: number,
   events: GameEvent[],
 ): ApplyResult<S> {
@@ -217,6 +217,20 @@ export function passRejection(state: GameState, playerId: PlayerId, type: "pass"
   if (playerId === lot.highBid.playerId) return "already_high_bidder";
   if (lot.folded.includes(playerId)) return "folded";
   if (type === "pass" && lot.passed.includes(playerId)) return "passed";
+  return undefined;
+}
+
+/**
+ * Why this player can't skip opening now. Only the opener can, before they
+ * open. The draft adds its own check, since skipping depends on the pool.
+ */
+export function skipRejection(state: GameState, playerId: PlayerId) {
+  const { lot } = state;
+  const player = getPlayer(state, playerId);
+  if (!lot) return "lot_closed";
+  if (!player) return "unknown_player";
+  if (playerId !== lot.openerId) return "not_opener";
+  if (lot.phase !== "opening") return "wrong_phase";
   return undefined;
 }
 

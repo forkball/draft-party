@@ -12,7 +12,7 @@ Every player starts with the same budget. Each round, the game puts a new artist
 
 ### 1. Create a room
 
-One player creates a room and becomes the **room owner**. A player can't create a room while they're in another open one (in the lobby or drafting), whether they own it or joined it, so to create another they delete or leave that room, or wait for its draft to finish. They share a link or code, and friends join the lobby. A room holds **2–4 players**, and the room owner picks the limit. The lobby **locks when the draft starts**, so nobody can join partway through. Until then, the room owner can **delete the room**: everyone in the lobby is sent out and the code stops working.
+One player creates a room and becomes the **room owner**. A player can't create a room while they're in another open one (in the lobby or drafting), whether they own it or joined it, so to create another they delete or leave that room, or wait for its draft to finish. They share a link or code, and friends join the lobby. A room holds **2–4 players**, and the room owner picks the limit. The lobby **locks when the draft starts**, so nobody can join partway through. Until the draft finishes, the room owner can **delete the room**: everyone is sent out and the code stops working. During the draft, this is **Cancel draft**: the draft stops for everyone, and the room goes with every lineup so far, so nothing is voted on.
 
 The home page lists **your rooms** (ones you created or joined on this device) and **open lobbies** (public rooms still waiting for players).
 
@@ -36,11 +36,12 @@ Each round:
 
 1. The **system picks** the next artist from the pool and puts them up for auction (see [How artists are picked](#how-artists-are-picked)).
 2. The next player in the draft order is the **auction opener**. They **make the opening offer**, which can be any amount from $0 up to their whole remaining budget.
-3. **The countdown doesn't start until the opening offer is made.** The auction opener has a time limit to open (default 15 seconds). If it runs out, **whatever amount is in their offer field is submitted as the opening offer**. If the field was never changed, that's $0.
-4. Then bidding is **live and open**: any player can bid at any time, as long as their bid is higher than the current high bid.
-5. Every new bid **resets the countdown** (default 10 seconds).
-6. When the countdown reaches zero, the highest bidder wins the artist, and the price comes out of their budget. If nobody beats the opening offer, the auction opener wins the artist at that price. The lot can also end sooner, when everyone else passes or folds (see below).
-7. After a **5-second break**, the next artist comes up.
+3. **The auction opener can skip** instead, if they don't want the artist (see Skipping, below).
+4. **The countdown doesn't start until the opening offer is made.** The auction opener has a time limit to open (default 15 seconds). If it runs out, **whatever amount is in their offer field is submitted as the opening offer**. If the field was never changed, that's $0.
+5. Then bidding is **live and open**: any player can bid at any time, as long as their bid is higher than the current high bid.
+6. Every new bid **resets the countdown** (default 10 seconds).
+7. When the countdown reaches zero, the highest bidder wins the artist, and the price comes out of their budget. If nobody beats the opening offer, the auction opener wins the artist at that price. The lot can also end sooner, when everyone else passes or folds (see below).
+8. After a **5-second break**, the next artist comes up.
 
 Bidding rules:
 
@@ -56,6 +57,14 @@ Passing and folding:
 - **Fold** sits out the rest of this artist, whatever anyone bids next. It's only offered when more than 2 players are still in the lot: with 2, a pass already ends it.
 - The high bidder can't pass or fold, and neither can anyone during the opening offer.
 - As soon as **nobody but the high bidder can still bid** (everyone else has passed, folded, can't afford more than the high bid, or has a full lineup), the high bidder wins at once, without waiting for the countdown. With 2 players, that means a pass ends the lot.
+
+Skipping:
+
+- The auction opener can **Skip** instead of opening. The next player in draft order (skipping full lineups) becomes the auction opener for the same artist, with a fresh opening time limit. They can open or skip too.
+- If **everyone skips**, nobody wants the artist. They're dropped from the draft for good, and after the break a different artist comes up. The draft order moves on as usual: the player after the artist's first auction opener opens the next one.
+- Skipping only gives up the opening. A player who skipped can still bid once someone opens.
+- If the time limit runs out, the offer field is submitted as usual, so a player who's away still opens.
+- The last player who could open can't skip if no other artist is left anywhere in the pool.
 
 ### Draft order
 
@@ -76,7 +85,7 @@ If a player disconnects, the draft **keeps going without pausing**:
 
 ### 3. Finish the draft
 
-The draft **continues until every lineup has 5 artists**. Every artist that comes up goes to someone, because the auction opener always makes an opening offer. Each player ends up with a festival lineup, and the price they paid for each artist is recorded.
+The draft **continues until every lineup has 5 artists**. Every artist that comes up goes to someone, unless every player skips it. Each player ends up with a festival lineup, and the price they paid for each artist is recorded.
 
 Unused money only matters as a **tie-breaker** in voting (see [Results](#results)).
 
@@ -437,7 +446,7 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `POST /api/rooms/:code/players`      | Required | Joins the lobby (`{ displayName }`). Joining a room you're already in changes nothing                            |
 | `DELETE /api/rooms/:code/players/me` | Required | Leaves the lobby. The owner can't leave                                                                          |
 | `PATCH /api/rooms/:code/settings`    | Required | Changes some settings. Owner only, lobby only                                                                    |
-| `DELETE /api/rooms/:code`            | Required | Deletes the room and its players. Owner only, lobby only                                                         |
+| `DELETE /api/rooms/:code`            | Required | Deletes the room and its players, cancelling the draft if it has started. Owner only, until the draft finishes   |
 | `GET /api/artists`                   | None     | The catalog as `{ id, name, tier }`, headliners first                                                            |
 | `POST /api/artist-suggestions`       | Required | Saves a suggestion (see [Suggestions](#suggestions)). 10 per guest per hour                                      |
 | `GET /api/me`                        | Required | `{ playerId, account }`. `account` is null for a guest                                                           |
@@ -460,6 +469,7 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `too_many_players`    | 409    | The owner set the player limit below how many have joined                                               |
 | `name_taken`          | 409    | Someone in the room has that name, ignoring case                                                        |
 | `owner_cannot_leave`  | 409    | The owner tried to leave                                                                                |
+| `draft_finished`      | 409    | The owner tried to delete a room whose draft has finished                                               |
 | `artist_exists`       | 409    | A suggestion to add an artist who's already in the catalog                                              |
 | `already_in_tier`     | 409    | A suggestion to move an artist to the tier they're already in                                           |
 | `username_taken`      | 409    | Signing up with a username someone has, ignoring case                                                   |
@@ -523,6 +533,7 @@ Everything live goes over [Socket.IO](https://socket.io), on the API's own port:
 | `draft:bid { code, amount }`      | Players    | `{}`. A bid on the current lot                                                                  |
 | `draft:pass { code }`             | Players    | `{}`. Sits out the current high bid until someone else bids                                     |
 | `draft:fold { code }`             | Players    | `{}`. Sits out the rest of the current lot                                                      |
+| `draft:skip { code }`             | Players    | `{}`. The opener passes on opening, so the next player opens instead                            |
 
 `room:join` subscribes the socket to the room's events. Clients call it again after reconnecting.
 
@@ -531,7 +542,7 @@ Everything live goes over [Socket.IO](https://socket.io), on the API's own port:
 | Event                                               | When                                                                         |
 | --------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `room:updated { room }`                             | A join, leave or settings change (the service's `roomChanged`)               |
-| `room:deleted { code }`                             | The owner deleted the room. Nothing more comes from it                       |
+| `room:deleted { code }`                             | The owner deleted the room, or cancelled its draft. Nothing more comes       |
 | `presence { code, connectedPlayerIds }`             | A player's first socket joins the room, or their last one disconnects        |
 | `draft:started { room, draft }`                     | The draft started. `draft` is each player's own `DraftSnapshot`              |
 | `draft:update { version, view, events, serverNow }` | After every saved change to the draft: an action, or a countdown running out |
@@ -570,6 +581,8 @@ Each room has **one timer**, aimed at `nextDeadline(state)`: the end of the open
 
 **The end of the draft:** once the change that completes it is saved and sent, the room leaves `services.liveRooms` and the room server sends `room:updated` with `status: voting`. Later actions get `draft_not_running`.
 
+**Cancelling the draft:** the owner deletes the room over HTTP. `deleteRoom` in `src/live/registry.ts` runs the delete through the live room's queue (`LiveRoom.endWith`), behind the actions already queued, so nothing is saved for a room that's gone. If the delete succeeds, the live room stops for good and leaves `services.liveRooms`, later actions get `draft_not_running`, and everyone gets `room:deleted`. If it fails, as it does for anyone but the owner, the draft carries on. A room the server lost track of (see below) is deleted the same way.
+
 **Shutdown:** on `SIGTERM`, the room server stops the live rooms taking new actions (they get `server_error`), waits up to 10 seconds for what they've queued to be saved and sent, then disconnects the sockets.
 
 Live rooms are in memory, which is why the API runs on one machine. They're lost on restart for now: `room:join` then returns `draft: null` for a room that's drafting.
@@ -593,15 +606,18 @@ After that, the draft goes through `apply(state, action, now)`, which returns `{
 | `bid { playerId, amount }`      | A bid. It must beat the high bid by $1 and fit the bidder's budget |
 | `pass { playerId }`             | Sits out the high bid. The next bid clears it                      |
 | `fold { playerId }`             | Sits out the rest of the lot                                       |
+| `skip { playerId }`             | The opener passes on opening, so the next player opens instead     |
 | `tick`                          | Tells the rules what time it is, so a countdown that ran out ends  |
 
 Players send offers and bids. Only the server sends `tick`: it sets a timer for `nextDeadline(state)` and calls `apply` with a `tick` when it fires. When the open countdown runs out, the offer field is submitted. When the bid countdown runs out, the high bidder wins. The next lot starts 5 seconds after that, so `nextDeadline` is the end of the break until then, and `undefined` once the draft is complete. Actions during the break are rejected with `lot_closed`.
 
 Every call checks the time first, so a bid after the deadline is rejected with `lot_closed` even if the timer hasn't fired yet. A rejection returns no state, so the lot is still awarded by the server's `tick`. A countdown ends at its deadline, not at `now`, and the break is counted from the moment the lot was won, so a late timer gives the same result.
 
+A skip hands the opening to the next player in draft order who has room and hasn't skipped this lot, with a fresh open countdown (`skipped { playerId, openerId, deadline }`). The lot keeps who skipped (`skipped`). When nobody's left, the artist is dropped (`lotDiscarded`) and the break starts then. `state.openerIndex` stays on the lot's first opener, so the rotation doesn't change. A skip that would drop the last artist in the pool is rejected with `last_artist`. `openerAfterSkip(state)` says who'd open next, or `undefined` if a skip drops the artist.
+
 A pass or fold that leaves nobody able to outbid the high bidder awards the lot at `now`, and the break starts then. The lot keeps who passed (`passed`, emptied by every bid) and who folded (`folded`).
 
-The events (`lotStarted`, `offerChanged`, `opened`, `bidAccepted`, `passed`, `folded`, `lotWon`, `draftCompleted`) are what the server broadcasts. `canBid(state, playerId, amount, now)` returns `"ok"` or the reason `apply` would reject the bid, for the web app's bid button, and `canPass(state, playerId, "pass" | "fold", now)` does the same for passing and folding. `lineupFor(state, playerId)` returns a lineup as it's billed, by tier and then by price paid, and `isComplete(state)` says whether the draft is over. The reasons for both `apply` and `startDraft` are in `src/reasons.ts`.
+The events (`lotStarted`, `offerChanged`, `opened`, `skipped`, `lotDiscarded`, `bidAccepted`, `passed`, `folded`, `lotWon`, `draftCompleted`) are what the server broadcasts. `canBid(state, playerId, amount, now)` returns `"ok"` or the reason `apply` would reject the bid, for the web app's bid button, `canPass(state, playerId, "pass" | "fold", now)` does the same for passing and folding, and `canSkip(state, playerId, now)` for skipping. `lineupFor(state, playerId)` returns a lineup as it's billed, by tier and then by price paid, and `isComplete(state)` says whether the draft is over. The reasons for both `apply` and `startDraft` are in `src/reasons.ts`.
 
 **Voting** is in `src/voting.ts`. `ballotFormat(lineupCount)` is `head_to_head` for 2 lineups and `ranked` for more. `checkBallot(lineupIds, voterId, ranking)` returns `"ok"`, `own_lineup` or `incomplete_ranking`: players (`voterId`) rank everyone but themselves, and the crowd (`null`) ranks everyone; a head-to-head ballot has one entry. `tallyVotes(lineups, ballots)` counts the ballots into the players' pick and the crowd pick, from each lineup's spend and each ballot's `voterKind` and `ranking`.
 
@@ -633,15 +649,16 @@ The draft screen (`src/lib/components/draft/`) shows a `DraftView` from the room
 
 | Component     | What it shows                                                                                          |
 | ------------- | ------------------------------------------------------------------------------------------------------ |
-| `LotCard`     | The artist, their tier, the opener and the high bid                                                    |
+| `LotCard`     | The artist, their tier, the opener, the high bid and who skipped                                       |
 | `Countdown`   | The time left until a server-time deadline, corrected by the clock offset. Urgent under 3s             |
-| `OpenPanel`   | The opener's offer field, sent as they type (debounced 300 ms), and the Open button                    |
+| `OpenPanel`   | The opener's offer field, sent as they type (debounced 300 ms), the Open button, and Skip by `canSkip` |
 | `BidPanel`    | +$1, +$5 and a custom amount, each on or off by `canBid`, with the reason. Pass and Fold, by `canPass` |
 | `PlayerStrip` | Budgets, lineup counts, presence, the opener and the high bidder, in draft order                       |
 | `MyLineup`    | Your lineup, billed by tier, then price                                                                |
 | `DraftScreen` | All of the above, plus "Outbid!", the `aria-live` announcements, and the break and the end             |
 
 - **Clock:** deadlines are in server time. Every snapshot and update carries `serverNow`, and the offset from the device's clock (`#lib/draft/clock.ts`) corrects every countdown.
+- **Cancelling:** below the draft screen, the owner gets **Cancel draft** (`DeleteRoomButton`, the same confirm-and-delete as the lobby's Delete room). Everyone else then sees that the owner cancelled the draft.
 - **Feedback:** `describeUpdate` (`#lib/draft/feedback.ts`) turns an update's `GameEvent`s into sentences for the `aria-live` region, and says whether you were outbid.
 - **Fixtures:** `#lib/draft/fixtures.ts` plays a 3-player draft with the real rules to each state the screen has to show. Component tests use them, and so does `/dev/draft`, which runs them in the browser against a pretend server with bots (`#lib/draft/sandbox.svelte.ts`). Vercel previews can't reach a live draft, so that's how to try the screen there. `vite.config.ts` builds it only when `VERCEL_ENV` is `preview`, and in development.
 

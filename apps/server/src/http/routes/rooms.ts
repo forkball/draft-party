@@ -7,6 +7,7 @@ import {
   type RoomView,
 } from "@draft/api";
 import type { FastifyInstance, FastifyReply } from "fastify";
+import { deleteRoom } from "../../live/registry.ts";
 import { ROOM_ERROR_MESSAGES, type RoomError } from "../../rooms/errors.ts";
 import { requirePlayer } from "../auth.ts";
 import { sendError } from "../errors.ts";
@@ -23,13 +24,14 @@ interface CodeParams {
 
 /**
  * Everything before the draft starts: creating rooms, looking them up, joining
- * and leaving the lobby, and the owner changing settings.
+ * and leaving the lobby, and the owner changing settings. Deleting a room also
+ * works during the draft, and cancels it.
  */
 export async function roomRoutes(
   app: FastifyInstance,
   { services, auth, optionalAuth, rateLimit }: RouteDeps,
 ) {
-  const { rooms } = services;
+  const { rooms, liveRooms } = services;
 
   /** The room code from the URL, normalized. Unknown formats are just rooms that don't exist. */
   function codeFrom(params: CodeParams): string | null {
@@ -105,7 +107,7 @@ export async function roomRoutes(
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendRoomError(reply, "room_not_found");
-      const result = await rooms.deleteRoom(code, requirePlayer(request));
+      const result = await deleteRoom(rooms, liveRooms, code, requirePlayer(request));
       return result.ok ? reply.code(204).send() : sendRoomError(reply, result.error);
     },
   );

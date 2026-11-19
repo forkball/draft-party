@@ -1,29 +1,30 @@
 // Helpers shared by the tests. Not exported from the package.
-import type { Action } from "./types.ts";
+import type { LotAction } from "./auction.ts";
+import type { PlayerId } from "./types.ts";
 
 export const T0 = 1_000_000;
 export const OPEN_MS = 15_000;
 export const BID_MS = 10_000;
 
-export const tick: Action = { type: "tick" };
-export const setOffer = (playerId: string, amount: number): Action => ({
+export const tick: LotAction = { type: "tick" };
+export const setOffer = (playerId: string, amount: number): LotAction => ({
   type: "setOffer",
   playerId,
   amount,
 });
-export const open = (playerId: string, amount: number): Action => ({
+export const open = (playerId: string, amount: number): LotAction => ({
   type: "open",
   playerId,
   amount,
 });
-export const bid = (playerId: string, amount: number): Action => ({
+export const bid = (playerId: string, amount: number): LotAction => ({
   type: "bid",
   playerId,
   amount,
 });
 
-export const pass = (playerId: string): Action => ({ type: "pass", playerId });
-export const fold = (playerId: string): Action => ({ type: "fold", playerId });
+export const pass = (playerId: string): LotAction => ({ type: "pass", playerId });
+export const fold = (playerId: string): LotAction => ({ type: "fold", playerId });
 
 /** A deep copy through JSON, which also checks that the value is plain JSON. */
 export const jsonCopy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -36,3 +37,4 @@ export function deepFreeze<T>(value: T): T {
   }
   return value;
 }
+export const skip = (playerId: PlayerId) => ({ type: "skip", playerId }) as const;

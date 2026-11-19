@@ -78,6 +78,9 @@ export type DraftActionPayload = z.input<typeof DraftActionPayloadSchema>;
  * `draft:pass` and `draft:fold`: sit out the current high bid until someone else
  * bids, or sit out the rest of the lot. When nobody else could still outbid the
  * high bidder, they win the lot at once.
+ *
+ * `draft:skip`: the opener passes on opening, and the next player opens instead.
+ * When everyone has skipped, the artist is dropped.
  */
 export const DraftPassPayloadSchema = z.strictObject({ code: RoomCodeSchema });
 export type DraftPassPayload = z.input<typeof DraftPassPayloadSchema>;
@@ -112,6 +115,7 @@ export interface ClientToServerEvents {
   "draft:bid": DraftActionEvent;
   "draft:pass": DraftPassEvent;
   "draft:fold": DraftPassEvent;
+  "draft:skip": DraftPassEvent;
 }
 
 // --- Server → client ---
