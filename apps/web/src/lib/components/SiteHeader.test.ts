@@ -34,16 +34,11 @@ test("links a signed-in player to their account", () => {
   expect(screen.getByRole("link", { name: "Account" }).getAttribute("href")).toBe("/account");
 });
 
-test("links an admin to the review page, and nobody else", () => {
-  const account = { username: "ana", email: "ana@example.com", displayName: null };
-  const { rerender } = render(SiteHeader, {
+test("shows admins the same links as everyone: review is on the Feedback page", () => {
+  render(SiteHeader, {
     accountLoaded: true,
-    account: { ...account, isAdmin: false },
+    account: { username: "ana", email: "ana@example.com", displayName: null, isAdmin: true },
   });
   expect(screen.queryByRole("link", { name: "Review" })).toBeNull();
-
-  rerender({ accountLoaded: true, account: { ...account, isAdmin: true } });
-  expect(screen.getByRole("link", { name: "Review" }).getAttribute("href")).toBe(
-    "/admin/submissions",
-  );
+  expect(screen.getByRole("link", { name: "Feedback" })).toBeTruthy();
 });
