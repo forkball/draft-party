@@ -3,6 +3,7 @@
   import { untrack } from "svelte";
   import { errorMessage } from "#lib/errors.ts";
   import { changedSettings } from "#lib/settings.ts";
+  import DraftRundown from "./DraftRundown.svelte";
   import DeleteRoomButton from "./DeleteRoomButton.svelte";
   import ErrorAlert from "./ErrorAlert.svelte";
   import PlayerList from "./PlayerList.svelte";
@@ -101,6 +102,9 @@
     <PlayerList players={room.players} maxPlayers={room.maxPlayers} {online} />
   </Card.Content>
 </Card.Root>
+
+<!-- The saved settings, not the owner's unsaved edits: that's the draft everyone else will play. -->
+<DraftRundown settings={room.settings} />
 
 <Card.Root>
   <Card.Header>

@@ -1,0 +1,32 @@
+<script lang="ts">
+  import type { RoomSettings } from "@draft/api";
+  import { LINEUP_SIZE } from "@draft/game";
+  import { tierLabel } from "#lib/draft/tiers.ts";
+  import * as Card from "./ui/card/index.ts";
+
+  // The room's own numbers, so the rundown matches the draft about to start.
+  let { settings }: { settings: RoomSettings } = $props();
+
+  const steps = $derived([
+    `Artists go up for auction one at a time, ${tierLabel(1).toLowerCase()}s first.`,
+    `Players take turns opening, with ${settings.openTimeoutSec}s to name a starting price.`,
+    `Each bid resets the ${settings.bidTimeoutSec}s countdown. The highest bid wins.`,
+    "Then everyone votes on the lineups. Leftover money breaks ties.",
+  ]);
+</script>
+
+<Card.Root>
+  <Card.Header>
+    <Card.Title><h2>How the draft works</h2></Card.Title>
+    <Card.Description>
+      Build a {LINEUP_SIZE}-artist festival lineup with ${settings.budget}.
+    </Card.Description>
+  </Card.Header>
+  <Card.Content class="text-sm">
+    <ol class="flex list-decimal flex-col gap-1 pl-5 marker:text-muted-foreground">
+      {#each steps as step (step)}
+        <li>{step}</li>
+      {/each}
+    </ol>
+  </Card.Content>
+</Card.Root>

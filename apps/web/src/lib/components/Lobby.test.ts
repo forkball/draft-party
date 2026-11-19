@@ -149,3 +149,20 @@ test("other players see read-only settings, no Start button, and can leave", asy
   expect(props.leave).toHaveBeenCalledOnce();
   expect(props.onleft).toHaveBeenCalledOnce();
 });
+
+test("explains how the draft works, with the room's own numbers", () => {
+  const room = roomView({ you: { joined: true, isOwner: false } });
+  renderLobby({
+    ...room,
+    settings: { ...room.settings, budget: 50, openTimeoutSec: 20, bidTimeoutSec: 8 },
+  });
+
+  const rundown = screen
+    .getByRole("heading", { name: "How the draft works" })
+    .closest("[data-slot=card]");
+  expect(rundown).toBeTruthy();
+  const text = rundown!.textContent!.replace(/\s+/g, " ");
+  expect(text).toMatch(/Build a 5-artist festival lineup with \$50/);
+  expect(text).toMatch(/20s to name a starting price/);
+  expect(text).toMatch(/resets the 8s countdown/);
+});
