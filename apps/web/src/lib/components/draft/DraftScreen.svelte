@@ -82,11 +82,11 @@
 {#if outbidBy !== undefined}
   <!-- A toast over the page, so it never moves the bid buttons. The live region says it too. -->
   <div
-    class="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-50 flex justify-center px-4"
+    class="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex justify-center px-4"
     aria-hidden="true"
   >
     <div
-      class="animate-in rounded-full bg-destructive px-5 py-2.5 text-lg font-bold text-white shadow-lg slide-in-from-top-4 fade-in dark:text-black"
+      class="animate-in rounded-full bg-destructive px-5 py-2.5 text-lg font-bold text-white shadow-lg slide-in-from-bottom-4 fade-in dark:text-black"
     >
       Outbid!
     </div>
