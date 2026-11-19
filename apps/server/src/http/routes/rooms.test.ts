@@ -79,7 +79,7 @@ describeWithDatabase("room routes", () => {
       const response = await call(app, guest, "POST", "/api/rooms", { displayName: "Ana" });
       expect(response.statusCode).toBe(409);
       expect(response.json()).toEqual({
-        error: { code: "already_own_room", message: ROOM_ERROR_MESSAGES.already_own_room },
+        error: { code: "already_in_room", message: ROOM_ERROR_MESSAGES.already_in_room },
       });
     });
 

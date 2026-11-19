@@ -26,7 +26,7 @@ import { deletePlayer, insertPlayer, listPlayers } from "../db/queries/players.q
 import {
   findRoomByCode,
   deleteRoom,
-  findOpenRoomOwnedBy,
+  findOpenRoomOf,
   insertRoom,
   listOpenLobbies,
   listRoomsForPlayer,
@@ -141,21 +141,21 @@ export function createRoomService({
   return {
     /**
      * Creates a room. The creator becomes its owner and first player. A player
-     * owns one open room at a time: in the lobby or drafting.
+     * is in one open room at a time, as owner or guest: in the lobby or drafting.
      */
     async createRoom(
       playerId: string,
       displayName: string,
       settings: RoomSettingsPatch = {},
-    ): Promise<Result<RoomView, "already_own_room">> {
+    ): Promise<Result<RoomView, "already_in_room">> {
       const fullSettings = RoomSettingsSchema.parse({ ...DEFAULT_ROOM_SETTINGS, ...settings });
       for (let attempt = 1; ; attempt++) {
         try {
           return await withTransaction(db, async (client) => {
-            // Without the lock, two creates at once would both find no open room.
+            // Without the lock, two creates at once would both find no open room. (Joins don't take it, so a join racing a create can still leave a player in two.)
             await lockOwner.run({ player_id: playerId }, client);
-            const [open] = await findOpenRoomOwnedBy.run({ player_id: playerId }, client);
-            if (open) return fail("already_own_room");
+            const [open] = await findOpenRoomOf.run({ player_id: playerId }, client);
+            if (open) return fail("already_in_room");
             const [room] = await insertRoom.run(
               { code: generateCode(), owner_player_id: playerId, settings: fullSettings },
               client,

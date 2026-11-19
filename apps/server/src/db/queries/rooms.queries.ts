@@ -110,23 +110,23 @@ const lockOwnerIR: any = {"usedParamSet":{"player_id":true},"params":[{"name":"p
 export const lockOwner = new PreparedQuery<ILockOwnerParams,ILockOwnerResult>(lockOwnerIR);
 
 
-/** 'FindOpenRoomOwnedBy' parameters type */
-export interface IFindOpenRoomOwnedByParams {
+/** 'FindOpenRoomOf' parameters type */
+export interface IFindOpenRoomOfParams {
   player_id: string;
 }
 
-/** 'FindOpenRoomOwnedBy' return type */
-export interface IFindOpenRoomOwnedByResult {
+/** 'FindOpenRoomOf' return type */
+export interface IFindOpenRoomOfResult {
   code: string;
 }
 
-/** 'FindOpenRoomOwnedBy' query type */
-export interface IFindOpenRoomOwnedByQuery {
-  params: IFindOpenRoomOwnedByParams;
-  result: IFindOpenRoomOwnedByResult;
+/** 'FindOpenRoomOf' query type */
+export interface IFindOpenRoomOfQuery {
+  params: IFindOpenRoomOfParams;
+  result: IFindOpenRoomOfResult;
 }
 
-const findOpenRoomOwnedByIR: any = {"usedParamSet":{"player_id":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":112,"b":122}]}],"statement":"-- A room the player owns that's still in the lobby or drafting.\nSELECT code\nFROM rooms\nWHERE owner_player_id = :player_id! AND status IN ('lobby', 'drafting')\nLIMIT 1"};
+const findOpenRoomOfIR: any = {"usedParamSet":{"player_id":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":173,"b":183}]}],"statement":"-- A room the player is in, as owner or guest, that's still in the lobby or drafting.\nSELECT r.code\nFROM room_players p\nJOIN rooms r ON r.id = p.room_id\nWHERE p.player_id = :player_id! AND r.status IN ('lobby', 'drafting')\nLIMIT 1"};
 
 /**
  * Query generated from SQL:
@@ -138,7 +138,7 @@ const findOpenRoomOwnedByIR: any = {"usedParamSet":{"player_id":true},"params":[
  * LIMIT 1
  * ```
  */
-export const findOpenRoomOwnedBy = new PreparedQuery<IFindOpenRoomOwnedByParams,IFindOpenRoomOwnedByResult>(findOpenRoomOwnedByIR);
+export const findOpenRoomOf = new PreparedQuery<IFindOpenRoomOfParams,IFindOpenRoomOfResult>(findOpenRoomOfIR);
 
 
 /** 'InsertRoom' parameters type */

@@ -6,7 +6,7 @@ export type RoomError = Extract<
   | "room_not_found"
   | "room_locked"
   | "room_full"
-  | "already_own_room"
+  | "already_in_room"
   | "too_many_players"
   | "name_taken"
   | "not_owner"
@@ -18,7 +18,7 @@ export const ROOM_ERROR_MESSAGES: Record<RoomError, string> = {
   room_not_found: "There's no room with that code",
   room_locked: "The draft has started, so the lobby is closed",
   room_full: "The room is full",
-  already_own_room: "You already own a room that's in the lobby or drafting",
+  already_in_room: "You're already in a room that's in the lobby or drafting",
   too_many_players: "More players have already joined than that",
   name_taken: "Someone in the room already has that name",
   not_owner: "Only the room owner can do that",
