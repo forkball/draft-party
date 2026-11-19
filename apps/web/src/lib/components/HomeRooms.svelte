@@ -23,7 +23,7 @@
     <span class="sr-only">Loading rooms…</span>
   </div>
 {:then [mine, lobbies]}
-  <RoomsSection title="Your rooms" empty="You haven't joined any rooms yet." result={mine} />
+  <RoomsSection title="Your rooms" empty="You're not in any rooms right now." result={mine} />
   <RoomsSection
     title="Open lobbies"
     empty="No public rooms are waiting for players right now."

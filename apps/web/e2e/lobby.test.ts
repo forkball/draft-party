@@ -16,7 +16,7 @@ test("create a room, a friend joins, both see each other, and the owner controls
 
   // The owner's first visit gets a guest token, and the lists show their empty states.
   await owner.goto("/");
-  await expect(owner.getByText("You haven't joined any rooms yet.")).toBeVisible();
+  await expect(owner.getByText("You're not in any rooms right now.")).toBeVisible();
 
   await owner.getByRole("button", { name: "Create a room" }).click();
   await owner.getByLabel("Your name").fill("Ana");
