@@ -50,7 +50,8 @@ export interface LiveRoomDeps {
   log: Logger;
 }
 
-export type ActionResult = { ok: true } | { ok: false; code: RejectionReason | "server_error" };
+export type ActionResult =
+  { ok: true } | { ok: false; code: RejectionReason | "server_error" | "draft_not_running" };
 
 /**
  * A draft that's running, held in memory by the one API machine. It takes
@@ -68,6 +69,8 @@ export class LiveRoom {
   #queue: Promise<unknown> = Promise.resolve();
   #timer: unknown;
   #closed = false;
+  /** Ended early: what was queued behind the end is refused rather than saved. */
+  #ended = false;
 
   constructor(
     readonly code: string,
@@ -113,6 +116,7 @@ export class LiveRoom {
 
   /** Queues a player's action. Resolves once it's saved and broadcast, or refused. */
   act(action: PlayerAction): Promise<ActionResult> {
+    if (this.#ended) return Promise.resolve({ ok: false, code: "draft_not_running" });
     // Shutting down: what's queued gets saved, but nothing new is taken.
     if (this.#closed) return Promise.resolve({ ok: false, code: "server_error" });
     return this.#enqueue(action);
@@ -125,6 +129,26 @@ export class LiveRoom {
     await this.#queue;
   }
 
+  /**
+   * Ends the draft before it completes. `end` runs in the queue, after what's
+   * already queued is saved, and does whatever ending means, like deleting the
+   * room. If it succeeds, the room stops for good, and what queued behind it is
+   * refused with `draft_not_running`. If it fails, the draft carries on.
+   */
+  endWith<R extends { ok: boolean }>(end: () => Promise<R>): Promise<R> {
+    const step = this.#queue.then(async () => {
+      const result = await end();
+      if (result.ok) {
+        this.#ended = true;
+        this.#closed = true;
+        this.#disarm();
+      }
+      return result;
+    });
+    this.#queue = step.catch(() => {});
+    return step;
+  }
+
   #enqueue(action: Action): Promise<ActionResult> {
     const step = this.#queue.then(() => this.#step(action));
     // A step never rejects, but the queue must keep going even if one did.
@@ -134,6 +158,7 @@ export class LiveRoom {
 
   async #step(action: Action): Promise<ActionResult> {
     const { clock, store, broadcast, onComplete, log } = this.deps;
+    if (this.#ended) return { ok: false, code: "draft_not_running" };
     const now = clock();
     const result = apply(this.#state, action, now);
     if (!result.ok) return { ok: false, code: result.reason };

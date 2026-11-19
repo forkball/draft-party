@@ -11,6 +11,7 @@ export type RoomError = Extract<
   | "name_taken"
   | "not_owner"
   | "owner_cannot_leave"
+  | "draft_finished"
 >;
 
 /** What players are told, the same over HTTP and the socket. */
@@ -23,6 +24,7 @@ export const ROOM_ERROR_MESSAGES: Record<RoomError, string> = {
   name_taken: "Someone in the room already has that name",
   not_owner: "Only the room owner can do that",
   owner_cannot_leave: "The room owner can't leave the room",
+  draft_finished: "The draft has finished, so the room can't be deleted",
 };
 
 /** Why the draft couldn't start. Only the room server starts drafts, so these are socket codes. */

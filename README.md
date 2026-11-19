@@ -12,7 +12,7 @@ Every player starts with the same budget. Each round, the game puts a new artist
 
 ### 1. Create a room
 
-One player creates a room and becomes the **room owner**. A player owns **one open room at a time** (in the lobby or drafting), so to create another they delete it or finish its draft. Joining other people's rooms doesn't count. They share a link or code, and friends join the lobby. A room holds **2–4 players**, and the room owner picks the limit. The lobby **locks when the draft starts**, so nobody can join partway through. Until then, the room owner can **delete the room**: everyone in the lobby is sent out and the code stops working.
+One player creates a room and becomes the **room owner**. A player owns **one open room at a time** (in the lobby or drafting), so to create another they delete it or finish its draft. Joining other people's rooms doesn't count. They share a link or code, and friends join the lobby. A room holds **2–4 players**, and the room owner picks the limit. The lobby **locks when the draft starts**, so nobody can join partway through. Until the draft finishes, the room owner can **delete the room**: everyone is sent out and the code stops working. During the draft, this is **Cancel draft**: the draft stops for everyone, and the room goes with every lineup so far, so nothing is voted on.
 
 The home page lists **your rooms** (ones you created or joined on this device) and **open lobbies** (public rooms still waiting for players).
 
@@ -437,7 +437,7 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `POST /api/rooms/:code/players`      | Required | Joins the lobby (`{ displayName }`). Joining a room you're already in changes nothing                            |
 | `DELETE /api/rooms/:code/players/me` | Required | Leaves the lobby. The owner can't leave                                                                          |
 | `PATCH /api/rooms/:code/settings`    | Required | Changes some settings. Owner only, lobby only                                                                    |
-| `DELETE /api/rooms/:code`            | Required | Deletes the room and its players. Owner only, lobby only                                                         |
+| `DELETE /api/rooms/:code`            | Required | Deletes the room and its players, cancelling the draft if it has started. Owner only, until the draft finishes   |
 | `GET /api/artists`                   | None     | The catalog as `{ id, name, tier }`, headliners first                                                            |
 | `POST /api/artist-suggestions`       | Required | Saves a suggestion (see [Suggestions](#suggestions)). 10 per guest per hour                                      |
 | `GET /api/me`                        | Required | `{ playerId, account }`. `account` is null for a guest                                                           |
@@ -460,6 +460,7 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `too_many_players`    | 409    | The owner set the player limit below how many have joined                                               |
 | `name_taken`          | 409    | Someone in the room has that name, ignoring case                                                        |
 | `owner_cannot_leave`  | 409    | The owner tried to leave                                                                                |
+| `draft_finished`      | 409    | The owner tried to delete a room whose draft has finished                                               |
 | `artist_exists`       | 409    | A suggestion to add an artist who's already in the catalog                                              |
 | `already_in_tier`     | 409    | A suggestion to move an artist to the tier they're already in                                           |
 | `username_taken`      | 409    | Signing up with a username someone has, ignoring case                                                   |
@@ -531,7 +532,7 @@ Everything live goes over [Socket.IO](https://socket.io), on the API's own port:
 | Event                                               | When                                                                         |
 | --------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `room:updated { room }`                             | A join, leave or settings change (the service's `roomChanged`)               |
-| `room:deleted { code }`                             | The owner deleted the room. Nothing more comes from it                       |
+| `room:deleted { code }`                             | The owner deleted the room, or cancelled its draft. Nothing more comes       |
 | `presence { code, connectedPlayerIds }`             | A player's first socket joins the room, or their last one disconnects        |
 | `draft:started { room, draft }`                     | The draft started. `draft` is each player's own `DraftSnapshot`              |
 | `draft:update { version, view, events, serverNow }` | After every saved change to the draft: an action, or a countdown running out |
@@ -569,6 +570,8 @@ Each room has **one timer**, aimed at `nextDeadline(state)`: the end of the open
 **Updates are per player:** every `draft:update` carries the whole view (with at most 4 players it's small, and clients can't drift), the events that drive feedback like "Outbid!", and `serverNow`. The opener's view and events include their offer field, and nobody else's do, so each socket gets its own.
 
 **The end of the draft:** once the change that completes it is saved and sent, the room leaves `services.liveRooms` and the room server sends `room:updated` with `status: voting`. Later actions get `draft_not_running`.
+
+**Cancelling the draft:** the owner deletes the room over HTTP. `deleteRoom` in `src/live/registry.ts` runs the delete through the live room's queue (`LiveRoom.endWith`), behind the actions already queued, so nothing is saved for a room that's gone. If the delete succeeds, the live room stops for good and leaves `services.liveRooms`, later actions get `draft_not_running`, and everyone gets `room:deleted`. If it fails, as it does for anyone but the owner, the draft carries on. A room the server lost track of (see below) is deleted the same way.
 
 **Shutdown:** on `SIGTERM`, the room server stops the live rooms taking new actions (they get `server_error`), waits up to 10 seconds for what they've queued to be saved and sent, then disconnects the sockets.
 
@@ -642,6 +645,7 @@ The draft screen (`src/lib/components/draft/`) shows a `DraftView` from the room
 | `DraftScreen` | All of the above, plus "Outbid!", the `aria-live` announcements, and the break and the end             |
 
 - **Clock:** deadlines are in server time. Every snapshot and update carries `serverNow`, and the offset from the device's clock (`#lib/draft/clock.ts`) corrects every countdown.
+- **Cancelling:** below the draft screen, the owner gets **Cancel draft** (`DeleteRoomButton`, the same confirm-and-delete as the lobby's Delete room). Everyone else then sees that the owner cancelled the draft.
 - **Feedback:** `describeUpdate` (`#lib/draft/feedback.ts`) turns an update's `GameEvent`s into sentences for the `aria-live` region, and says whether you were outbid.
 - **Fixtures:** `#lib/draft/fixtures.ts` plays a 3-player draft with the real rules to each state the screen has to show. Component tests use them, and so does `/dev/draft`, which runs them in the browser against a pretend server with bots (`#lib/draft/sandbox.svelte.ts`). Vercel previews can't reach a live draft, so that's how to try the screen there. `vite.config.ts` builds it only when `VERCEL_ENV` is `preview`, and in development.
 

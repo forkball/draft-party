@@ -26,6 +26,7 @@ export const ERROR_STATUS = {
   not_eligible: 403,
   voting_not_open: 409,
   draft_not_finished: 409,
+  draft_finished: 409,
   already_voted: 409,
   voting_closed: 409,
   rate_limited: 429,
