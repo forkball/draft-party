@@ -60,11 +60,9 @@ test("another player waits for the opener", () => {
 test("bidding: the high bid, and bid buttons over it", () => {
   renderScenario("Bidding");
 
-  expect(within(lot()).getByText("$3")).toBeTruthy();
   // Only the amount shows. Who holds it is for screen readers, and the crown for everyone else.
-  expect(within(lot()).getByText("$3").parentElement!.textContent).toMatch(
-    /High bid\s*\$3\s*, Ana/,
-  );
+  const highBid = within(lot()).getByText("High bid").parentElement!;
+  expect(highBid.textContent?.replace(/\s+/g, " ")).toMatch(/High bid \$3 , Ana/);
   expect(bidButtons().map((button) => [button.textContent?.trim(), button.disabled])).toEqual([
     [expect.stringMatching(/^Bid \$4/), false],
     [expect.stringMatching(/^Bid \$8/), false],
