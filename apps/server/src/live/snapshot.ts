@@ -1,4 +1,12 @@
-import { apply, LOT_BREAK_MS, nextDeadline, type DraftState, type GameSettings } from "@draft/game";
+import {
+  apply,
+  LOT_BREAK_MS,
+  nextDeadline,
+  SKIPS_PER_PLAYER,
+  type DraftPlayer,
+  type DraftState,
+  type GameSettings,
+} from "@draft/game";
 import { toDraftArtists, toDraftView } from "./view.ts";
 
 /**
@@ -11,13 +19,18 @@ export function readSnapshot(saved: unknown, now: number): DraftState {
   if (typeof snapshot !== "object" || snapshot === null || snapshot.phase !== "drafting") {
     throw new Error("the snapshot isn't a running draft");
   }
-  // Snapshots saved before the break was a setting, or before the limit on
-  // discards in a row, don't have them.
+  // Snapshots saved before the break was a setting don't have it, and ones saved
+  // before skips were limited don't have each player's skips left.
   const savedSettings: Partial<GameSettings> = snapshot.settings;
-  const savedState: Partial<DraftState> = snapshot;
+  const players = Object.fromEntries(
+    Object.entries(snapshot.players).map(([id, player]) => {
+      const saved: Partial<DraftPlayer> = player;
+      return [id, { ...player, skipsLeft: saved.skipsLeft ?? SKIPS_PER_PLAYER }];
+    }),
+  );
   const state: DraftState = {
     ...snapshot,
-    discardsInARow: savedState.discardsInARow ?? 0,
+    players,
     settings: { ...snapshot.settings, lotBreakMs: savedSettings.lotBreakMs ?? LOT_BREAK_MS },
   };
   toDraftArtists(state);

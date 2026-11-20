@@ -17,18 +17,18 @@ export function toDraftView(code: string, state: DraftState, viewerId: PlayerId)
       lotBreakMs: state.settings.lotBreakMs,
     },
     players: Object.fromEntries(
-      Object.entries(state.players).map(([id, { name, budget, lineup }]) => [
+      Object.entries(state.players).map(([id, { name, budget, lineup, skipsLeft }]) => [
         id,
         {
           name,
           budget,
+          skipsLeft,
           lineup: lineup.map(({ artistId, tier, price }) => ({ artistId, tier, price })),
         },
       ]),
     ),
     order: [...state.order],
     openerIndex: state.openerIndex,
-    discardsInARow: state.discardsInARow,
     lot: state.lot && toLotView(state.lot, viewerId),
     nextLotAt: state.nextLotAt,
     artistsLeftByTier: state.pool.map((tier) => tier.length),

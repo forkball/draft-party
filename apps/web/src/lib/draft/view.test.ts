@@ -17,7 +17,7 @@ describe("bidCheck", () => {
   test("the table covers every reason canBid can give", () => {
     const covered = new Set(BID_CASES.map((c) => c.expected));
     const reasons = REJECTION_REASONS.filter(
-      (reason) => !["not_opener", "last_artist", "skip_limit"].includes(reason),
+      (reason) => !["not_opener", "last_artist", "no_skips_left"].includes(reason),
     );
     expect([...covered].sort()).toEqual(["ok", ...reasons].sort());
   });
@@ -60,8 +60,9 @@ describe("skipCheck", () => {
     expect(skipCheck(noneLeft, CAL, now)).toBe("last_artist");
   });
 
-  test("nobody can skip after two artists in a row were dropped", () => {
+  test("a player with no skips left can't skip", () => {
     const { state, now } = opening();
-    expect(skipCheck(viewOf({ ...state, discardsInARow: 2 }, ANA), ANA, now)).toBe("skip_limit");
+    const players = { ...state.players, [ANA]: { ...state.players[ANA]!, skipsLeft: 0 } };
+    expect(skipCheck(viewOf({ ...state, players }, ANA), ANA, now)).toBe("no_skips_left");
   });
 });

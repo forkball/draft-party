@@ -159,16 +159,15 @@ export const foldedOn = (t0 = FIXTURE_T0): Moment =>
 export const skipped = (t0 = FIXTURE_T0): Moment =>
   act(opening(t0), { type: "skip", playerId: ANA }, t0 + 4000);
 
-/** Everyone skipped the current lot, and the break ran out: the next lot is up. */
-function dropLot(moment: Moment): Moment {
-  for (let i = 0; i < PLAYERS.length; i++) {
-    moment = act(moment, { type: "skip", playerId: moment.state.lot!.openerId }, moment.now + 1000);
-  }
-  return act(moment, tick, moment.state.nextLotAt!);
+/** Lot 1, with Ana's skips used up in earlier lots: she has to open. */
+export function outOfSkips(t0 = FIXTURE_T0): Moment {
+  const moment = opening(t0);
+  const players = {
+    ...moment.state.players,
+    [ANA]: { ...moment.state.players[ANA]!, skipsLeft: 0 },
+  };
+  return { ...moment, state: { ...moment.state, players } };
 }
-
-/** Everyone skipped lots 1 and 2, so nobody can skip lot 3: Cal has to open it. */
-export const skipLimit = (t0 = FIXTURE_T0): Moment => dropLot(dropLot(start(t0)));
 
 /** Lot 1 went to Ben for $6, and it's the break before lot 2. */
 export function lotBreak(t0 = FIXTURE_T0): Moment {
@@ -212,7 +211,7 @@ export const SCENARIOS = {
   "Opener during opening": { build: opening, viewer: ANA },
   "Waiting for the opener": { build: opening, viewer: BEN },
   "Opener after a skip": { build: skipped, viewer: BEN },
-  "Can't skip a third artist": { build: skipLimit, viewer: CAL },
+  "Out of skips": { build: outOfSkips, viewer: ANA },
   "Holding the high bid": { build: holding, viewer: ANA },
   Bidding: { build: holding, viewer: CAL },
   Outbid: { build: outbid, viewer: ANA },

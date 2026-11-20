@@ -14,6 +14,7 @@ function renderPanel(overrides: Record<string, unknown> = {}) {
     open: vi.fn(async () => ({ ok: true as const })),
     skip: vi.fn(async () => ({ ok: true as const })),
     skipTo: "Ben" as string | null | undefined,
+    skipsLeft: 5,
     ...overrides,
   };
   render(OpenPanel, props);
@@ -99,4 +100,15 @@ test("with nobody else able to bid, there's no offer: claim for free or skip", a
   await user().click(screen.getByRole("button", { name: "Claim for free" }));
   expect(props.open).toHaveBeenCalledWith(0);
   expect(screen.getByRole("button", { name: "Skip this artist" })).toBeTruthy();
+});
+
+test("says how many skips are left", () => {
+  renderPanel({ skipsLeft: 3 });
+  expect(screen.getByText("You have 3 skips left.")).toBeTruthy();
+});
+
+test("with no skips left, there's no Skip and it says why", () => {
+  renderPanel({ skipTo: undefined, skipsLeft: 0 });
+  expect(screen.queryByRole("button", { name: "Skip this artist" })).toBeNull();
+  expect(screen.getByText("You've used all your skips, so you have to open.")).toBeTruthy();
 });

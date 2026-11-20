@@ -11,6 +11,7 @@ import {
   LOT_BREAK_MS,
   nextDeadline,
   openerAfterSkip,
+  SKIPS_PER_PLAYER,
   splitTiers,
   startDraft,
   type Action,
@@ -122,7 +123,12 @@ describe("startDraft", () => {
 
   test("gives everyone the default budget and an empty lineup", () => {
     const { state } = start();
-    expect(state.players.ana).toEqual({ name: "Ana", budget: 30, lineup: [] });
+    expect(state.players.ana).toEqual({
+      name: "Ana",
+      budget: 30,
+      lineup: [],
+      skipsLeft: SKIPS_PER_PLAYER,
+    });
     expect(state.settings).toEqual({
       openTimeoutMs: 15_000,
       bidTimeoutMs: 10_000,
@@ -644,32 +650,26 @@ describe("skipping the opening", () => {
     expect(apply(state, skip("cal"), T0 + 2_000)).toEqual({ ok: false, reason: "last_artist" });
   });
 
-  test("after two artists in a row are dropped, nobody can skip the next one", () => {
-    // Every player skips the current lot's opening, then the break ends.
-    const dropLot = (state: DraftState) => {
-      let at = state.lot!.deadline - OPEN_MS;
-      for (let i = 0; i < 3; i++)
-        state = must(state, skip(state.lot!.openerId), (at += 1_000)).state;
-      return state;
+  test("each skip uses one of the player's skips, and with none left they have to open", () => {
+    const after = must(opening, skip("ana"), T0 + 1_000).state;
+    expect(after.players.ana!.skipsLeft).toBe(SKIPS_PER_PLAYER - 1);
+    expect(after.players.ben!.skipsLeft).toBe(SKIPS_PER_PLAYER);
+
+    const out: DraftState = {
+      ...opening,
+      players: { ...opening.players, ana: { ...opening.players.ana!, skipsLeft: 0 } },
     };
-    const nextLot = (state: DraftState) => must(state, tick, state.nextLotAt!).state;
+    expect(canSkip(out, "ana", T0 + 1_000)).toBe("no_skips_left");
+    expect(apply(out, skip("ana"), T0 + 1_000)).toEqual({ ok: false, reason: "no_skips_left" });
+  });
 
-    let state = dropLot(opening);
-    expect(state.discardsInARow).toBe(1);
-    state = dropLot(nextLot(state));
-    expect(state.discardsInARow).toBe(2);
-
-    state = nextLot(state);
-    const opener = state.lot!.openerId;
-    const at = state.lot!.deadline - OPEN_MS + 1_000;
-    expect(canSkip(state, opener, at)).toBe("skip_limit");
-    expect(apply(state, skip(opener), at)).toEqual({ ok: false, reason: "skip_limit" });
-
-    // Once someone wins an artist, the count starts over.
-    state = must(state, open(opener, 0), at).state;
-    state = must(state, tick, state.lot!.deadline).state;
-    expect(state.discardsInARow).toBe(0);
-    expect(dropLot(nextLot(state)).discardsInARow).toBe(1);
+  test("dropping an artist uses the last skipper's skip too", () => {
+    let state = must(opening, skip("ana"), T0 + 1_000).state;
+    state = must(state, skip("ben"), T0 + 2_000).state;
+    state = must(state, skip("cal"), T0 + 3_000).state;
+    expect(Object.values(state.players).map((p) => p.skipsLeft)).toEqual(
+      Array(3).fill(SKIPS_PER_PLAYER - 1),
+    );
   });
 
   test("a draft where every artist is skipped once before opening completes", () => {
@@ -747,6 +747,7 @@ describe("tiers and openers over a draft", () => {
         ana: {
           name: "Ana",
           budget: 0,
+          skipsLeft: 0,
           lineup: [
             { artistId: "w", tier: 2, price: 3 },
             { artistId: "x", tier: 1, price: 5 },

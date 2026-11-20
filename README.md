@@ -70,7 +70,7 @@ Skipping:
 - Skipping only gives up the opening. A player who skipped can still bid once someone opens.
 - If the time limit runs out, the offer field is submitted as usual, so a player who's away still opens.
 - The last player who could open can't skip if no other artist is left anywhere in the pool.
-- **At most 2 artists in a row can be dropped.** After two artists in a row were skipped by everyone, nobody can skip the next one: its auction opener has to open it. Once someone wins an artist, the count starts over.
+- **Each player has 5 skips for the whole draft.** Every skip uses one, including the last one that drops an artist. With none left, a player has to open when it's their turn. The opening panel shows how many they have left.
 
 ### Draft order
 

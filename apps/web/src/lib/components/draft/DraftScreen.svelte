@@ -154,6 +154,7 @@
         open={actions.open}
         skip={actions.skip}
         {skipTo}
+        skipsLeft={me.skipsLeft}
         alone={aloneInLot(view, you)}
       />
     {/key}
