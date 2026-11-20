@@ -106,6 +106,10 @@
   name: Daft Punk
   popularity: 6504105
   genres: [electronic]
+- id: jay-z
+  name: JAY-Z
+  popularity: 6500000
+  genres: [hip-hop]
 - id: taylor-swift
   name: Taylor Swift
   popularity: 6171792
@@ -774,10 +778,6 @@
   name: Fontaines D.C.
   popularity: 1329229
   genres: [rock, indie]
-- id: jay-z
-  name: JAY-Z
-  popularity: 1305446
-  genres: [hip-hop]
 - id: ashe
   name: Ashe
   popularity: 1299119
