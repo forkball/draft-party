@@ -66,20 +66,26 @@
           {player.name}{#if playerId === you}<span class="sr-only"> (you)</span>{/if}
         </span>
         {#if away}<span class="shrink-0 text-muted-foreground" aria-hidden="true">Away</span>{/if}
+        {#if playerId === opener}
+          <Badge variant="outline" class="shrink-0 px-1.5 py-0 text-[10px]">Opener</Badge>
+        {/if}
         {#if playerId === highBidder}
           <CrownIcon class="ml-auto size-3.5 shrink-0 text-primary" aria-hidden="true" />
           <span class="sr-only">, high bid</span>
         {/if}
       </div>
       <!-- A fixed height, so the card is the same size whatever its second line holds. -->
-      <div class="flex h-5 items-center gap-2">
+      <div class="flex h-5 min-w-0 items-center gap-1.5">
         {#key player.budget}
           <span
             class="inline-block font-mono font-semibold tabular-nums"
             in:scale={{ start: 1.5, duration: reduceMotion ? 0 : 400 }}>${player.budget}</span
           >
         {/key}
-        <span class="flex gap-0.5" aria-hidden="true">
+        {#if out}
+          <span class="min-w-0 truncate text-[11px] text-muted-foreground">{out}</span>
+        {/if}
+        <span class="ml-auto flex shrink-0 gap-0.5" aria-hidden="true">
           {#each { length: LINEUP_SIZE }, i (i)}
             <span
               class={cn(
@@ -90,11 +96,6 @@
           {/each}
         </span>
         <span class="sr-only">{player.lineup.length}/{LINEUP_SIZE} artists</span>
-        {#if playerId === opener}
-          <Badge variant="outline" class="ml-auto px-1.5 py-0 text-[10px]">Opener</Badge>
-        {:else if out}
-          <span class="ml-auto truncate text-[11px] text-muted-foreground">{out}</span>
-        {/if}
       </div>
     </li>
   {/each}
