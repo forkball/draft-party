@@ -267,47 +267,61 @@ export interface CatalogBuild {
 }
 
 /**
- * Turns chart entries into catalog entries, popularity = listeners. An artist already in
- * `existing` (same name, ignoring case) keeps its id, because lineups and votes refer to it.
+ * Spellings Last.fm keeps as a separate artist, and the name to show instead. Only needed
+ * when the odd spelling is the one that tops the chart: otherwise merging keeps the other.
+ */
+const NAME_FIXES: Record<string, string> = {
+  "JAŸ-Z": "JAY-Z",
+};
+
+/**
+ * Turns chart entries into catalog entries, popularity = listeners.
+ *
+ * Names with the same slug are one artist under different spellings (`JAY-Z` and `JAŸ-Z`,
+ * `Beyonce` and `Beyoncé`): the one with the most listeners stays. Their listeners overlap,
+ * so they aren't added up. An artist already in `existing` under a name with the same slug
+ * keeps its id, because lineups and votes refer to it.
  */
 export function buildCatalog(chart: ChartArtist[], existing: Artist[] = []): CatalogBuild {
-  const existingIds = new Map(existing.map((a) => [a.name.toLowerCase(), a.id]));
-  // Ids of artists staying in the catalog, so a new artist's slug can't take one first.
-  const reserved = new Set(
-    chart.flatMap(({ name }) => existingIds.get(name.trim().toLowerCase()) ?? []),
-  );
-  const usedIds = new Set<string>();
-  const usedNames = new Set<string>();
-  const artists: Artist[] = [];
+  const existingIds = new Map(existing.map((a) => [slugify(a.name), a.id]));
   const skipped: string[] = [];
 
-  for (const { name, listeners } of chart) {
-    const key = name.trim().toLowerCase();
-    if (usedNames.has(key)) {
-      skipped.push(`${name}: duplicate name`);
-      continue;
-    }
-    if (!(listeners > 0)) {
+  // Chart order decides who makes the cut, so each artist keeps its first place.
+  const bySlug = new Map<string, ChartArtist>();
+  for (const entry of chart) {
+    const name = entry.name.trim();
+    if (!(entry.listeners > 0)) {
       skipped.push(`${name}: no listener count`);
       continue;
     }
-
-    let id = existingIds.get(key);
-    if (id === undefined) {
-      const slug = slugify(name);
-      if (!slug) {
-        skipped.push(`${name}: no Latin letters to make an id from`);
-        continue;
-      }
-      // Two names can share a slug ("Sia" and "SIA!"), so number the later one.
-      const taken = (candidate: string) => usedIds.has(candidate) || reserved.has(candidate);
-      id = slug;
-      for (let n = 2; taken(id); n++) id = `${slug}-${n}`;
+    const slug = slugify(name);
+    if (!slug) {
+      skipped.push(`${name}: no Latin letters to make an id from`);
+      continue;
     }
+    const seen = bySlug.get(slug);
+    if (!seen) {
+      bySlug.set(slug, { name, listeners: entry.listeners });
+    } else if (entry.listeners > seen.listeners) {
+      skipped.push(`${seen.name}: same artist as ${name}`);
+      bySlug.set(slug, { name, listeners: entry.listeners });
+    } else {
+      skipped.push(`${name}: same artist as ${seen.name}`);
+    }
+  }
 
+  // Ids of artists staying in the catalog, so a new artist's id can't take one first.
+  const reserved = new Set([...bySlug.keys()].flatMap((slug) => existingIds.get(slug) ?? []));
+  const usedIds = new Set<string>();
+  const artists: Artist[] = [];
+  for (const [slug, { name, listeners }] of bySlug) {
+    let id = existingIds.get(slug);
+    if (id === undefined) {
+      id = slug;
+      for (let n = 2; usedIds.has(id) || reserved.has(id); n++) id = `${slug}-${n}`;
+    }
     usedIds.add(id);
-    usedNames.add(key);
-    artists.push({ id, name: name.trim(), popularity: listeners, genres: [] });
+    artists.push({ id, name: NAME_FIXES[name] ?? name, popularity: listeners, genres: [] });
   }
 
   return { artists, skipped };

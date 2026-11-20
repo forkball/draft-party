@@ -79,28 +79,55 @@ describe("buildCatalog", () => {
   it("skips duplicates, missing counts and names with no slug", () => {
     const { artists, skipped } = buildCatalog([
       { name: "Sia", listeners: 5 },
-      { name: "SIA", listeners: 4 },
       { name: "Nobody", listeners: 0 },
       { name: "米津玄師", listeners: 3 },
     ]);
     expect(artists.map((a) => a.id)).toEqual(["sia"]);
     expect(skipped).toEqual([
-      "SIA: duplicate name",
       "Nobody: no listener count",
       "米津玄師: no Latin letters to make an id from",
     ]);
   });
 
-  it("numbers a clashing slug without taking an existing artist's id", () => {
+  it("merges spellings of the same artist, keeping the most listeners", () => {
+    const { artists, skipped } = buildCatalog([
+      { name: "Beyonce", listeners: 9 },
+      { name: "SIA", listeners: 8 },
+      { name: "Beyoncé", listeners: 10 },
+      { name: "Sia!", listeners: 7 },
+    ]);
+    expect(artists).toEqual([
+      { id: "beyonce", name: "Beyoncé", popularity: 10, genres: [] },
+      { id: "sia", name: "SIA", popularity: 8, genres: [] },
+    ]);
+    expect(skipped).toEqual(["Beyonce: same artist as Beyoncé", "Sia!: same artist as SIA"]);
+  });
+
+  it("shows JAŸ-Z as JAY-Z", () => {
+    const { artists } = buildCatalog([
+      { name: "JAŸ-Z", listeners: 9 },
+      { name: "JAY-Z", listeners: 5 },
+    ]);
+    expect(artists).toEqual([{ id: "jay-z", name: "JAY-Z", popularity: 9, genres: [] }]);
+  });
+
+  it("keeps an existing id when the spelling changes", () => {
+    const { artists } = buildCatalog(
+      [{ name: "JAY-Z", listeners: 9 }],
+      [{ id: "jay-z-old", name: "JAŸ-Z", popularity: 1, genres: [] }],
+    );
+    expect(artists.map((a) => a.id)).toEqual(["jay-z-old"]);
+  });
+
+  it("numbers a new artist whose slug is an existing artist's id", () => {
     const { artists } = buildCatalog(
       [
-        { name: "Sia!", listeners: 9 },
-        { name: "Sia?", listeners: 8 },
-        { name: "Sia", listeners: 7 },
+        { name: "Moby", listeners: 9 },
+        { name: "The Moby", listeners: 8 },
       ],
-      [{ id: "sia", name: "Sia", popularity: 1, genres: [] }],
+      [{ id: "moby", name: "The Moby", popularity: 1, genres: [] }],
     );
-    expect(artists.map((a) => a.id)).toEqual(["sia-2", "sia-3", "sia"]);
+    expect(artists.map((a) => a.id)).toEqual(["moby-2", "moby"]);
   });
 });
 
