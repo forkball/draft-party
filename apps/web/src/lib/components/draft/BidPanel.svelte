@@ -81,26 +81,6 @@
     {/each}
   </div>
 
-  {#if canPass || canFold}
-    <div class="grid gap-2" class:grid-cols-2={canPass && canFold}>
-      {#if canPass}
-        <Button variant="outline" class="h-11" disabled={pending} onclick={() => send(pass)}>
-          Pass
-        </Button>
-      {/if}
-      {#if canFold}
-        <Button
-          variant="outline"
-          class="h-11 text-muted-foreground"
-          disabled={pending}
-          onclick={() => send(fold)}
-        >
-          Fold
-        </Button>
-      {/if}
-    </div>
-  {/if}
-
   <form class="flex items-end gap-2" onsubmit={submitCustom}>
     <div class="flex flex-1 flex-col gap-1.5">
       <Label for={id}>Your own amount</Label>
@@ -142,5 +122,25 @@
       +$5: {BID_REASONS[plusFive]}
     {/if}
   </p>
+  {#if canPass || canFold}
+    <div class="grid gap-2" class:grid-cols-2={canPass && canFold}>
+      {#if canPass}
+        <Button variant="outline" class="h-11" disabled={pending} onclick={() => send(pass)}>
+          Pass
+        </Button>
+      {/if}
+      {#if canFold}
+        <Button
+          variant="outline"
+          class="h-11 text-muted-foreground"
+          disabled={pending}
+          onclick={() => send(fold)}
+        >
+          Fold
+        </Button>
+      {/if}
+    </div>
+  {/if}
+
   {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
 </section>
