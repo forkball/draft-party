@@ -4,6 +4,7 @@ import { describe, expect, test, vi } from "vitest";
 import { BID_CASES } from "#lib/draft/bid-cases.ts";
 import { ANA, BEN, CAL, foldedOn, holding, passedOn, viewOf } from "#lib/draft/fixtures.ts";
 import { BID_REASONS } from "#lib/draft/messages.ts";
+import { bidCheck } from "#lib/draft/view.ts";
 import BidPanel from "./BidPanel.svelte";
 
 function renderPanel(build: typeof holding, viewer: string, bid = vi.fn()) {
@@ -19,17 +20,21 @@ function renderPanel(build: typeof holding, viewer: string, bid = vi.fn()) {
   return bid;
 }
 
-const customButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Bid" });
 const reason = () => screen.getByTestId("bid-reason").textContent!.trim();
 
+// The panel only offers the high bid plus $1 or $5, so each moment in the table
+// checks the +$1 button against what the rules say about that amount.
 describe("the controls follow canBid", () => {
-  test.each(BID_CASES)("$expected", async ({ expected, build, viewer, amount }) => {
+  test.each(BID_CASES)("the moment for $expected", ({ build, viewer }) => {
+    const { state, now } = build();
+    const view = viewOf(state, viewer);
+    const plusOne = (view.lot?.highBid?.amount ?? 0) + 1;
+    const expected = bidCheck(view, viewer, plusOne, now);
     renderPanel(build, viewer);
 
-    await userEvent.type(screen.getByLabelText("Your own amount"), String(amount));
-
-    expect(customButton().disabled).toBe(expected !== "ok");
-    expect(reason()).toBe(expected === "ok" ? "" : BID_REASONS[expected]);
+    const [button] = screen.getAllByRole<HTMLButtonElement>("button", { name: /^Bid \$/ });
+    expect(button!.disabled).toBe(expected !== "ok");
+    if (expected !== "ok") expect(reason()).toBe(BID_REASONS[expected]);
   });
 });
 

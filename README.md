@@ -683,15 +683,15 @@ The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the dra
 
 The draft screen (`src/lib/components/draft/`) shows a `DraftView` from the room server, and never offers a bid the server would reject: the bid controls ask `@draft/game`'s `canBid`, through `bidCheck` in `#lib/draft/view.ts`, which adapts the view. Actions wait for the server's acknowledgement, with no optimistic updates.
 
-| Component     | What it shows                                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------------ |
-| `LotCard`     | The artist, their tier, the opener, the high bid and who skipped                                       |
-| `Countdown`   | The time left until a server-time deadline, corrected by the clock offset. Urgent under 3s             |
-| `OpenPanel`   | The opener's offer field, sent as they type (debounced 300 ms), the Open button, and Skip by `canSkip` |
-| `BidPanel`    | +$1, +$5 and a custom amount, each on or off by `canBid`, with the reason. Pass and Fold, by `canPass` |
-| `PlayerStrip` | Budgets, lineup counts, presence, the opener and the high bidder, in draft order                       |
-| `MyLineup`    | Your lineup, billed by tier, then price                                                                |
-| `DraftScreen` | All of the above, plus "Outbid!", the `aria-live` announcements, and the break and the end             |
+| Component     | What it shows                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------- |
+| `LotCard`     | The artist, their tier, the opener, the high bid and who skipped                                        |
+| `Countdown`   | The time left until a server-time deadline, corrected by the clock offset. Urgent under 3s              |
+| `OpenPanel`   | The opener's offer field, sent as they type (debounced 300 ms), the Open button, and Skip by `canSkip`  |
+| `BidPanel`    | +$1 and +$5 over the high bid, each on or off by `canBid`, with the reason. Pass and Fold, by `canPass` |
+| `PlayerStrip` | Budgets, lineup counts, presence, the opener and the high bidder, in draft order                        |
+| `MyLineup`    | Your lineup, billed by tier, then price                                                                 |
+| `DraftScreen` | All of the above, plus "Outbid!", the `aria-live` announcements, and the break and the end              |
 
 - **Clock:** deadlines are in server time. Every snapshot and update carries `serverNow`, and the offset from the device's clock (`#lib/draft/clock.ts`) corrects every countdown.
 - **The end:** when the draft completes in front of a player, the screen shows "The draft is over" for 3 seconds, then the room page takes them to the voting page (`/vote/[code]`). The card keeps a **Go to voting** link. A player who opens the room after the draft finished gets the same link.
