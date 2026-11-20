@@ -184,7 +184,7 @@ pnpm --filter @draft/catalog import:lastfm [count]
 
 This replaces `artists.yml` with the top `count` artists (default 100, at least 60) of Last.fm's global chart, with `popularity` set to listener count and `genres` from each artist's Last.fm tags. It needs a Last.fm API key (free, from last.fm/api/account/create) in `LASTFM_API_KEY`, set in `.env` or the environment. It runs by hand, not in CI: the chart moves every week, so review the diff before committing. The catalog currently holds the top 200.
 
-- Names with the same slug are one artist under different spellings, like `JAY-Z` and `JAŸ-Z`: the one with the most listeners stays (listeners overlap, so they aren't added up). A short list in `lastfm.ts` corrects Last.fm spellings that would otherwise show, such as `JAŸ-Z`.
+- Names with the same slug are one artist under different spellings, like `JAY-Z` and `JAŸ-Z`: the one with the most listeners stays (listeners overlap, so they aren't added up). A short list in `lastfm.ts` corrects Last.fm spellings that would otherwise show, such as `JAŸ-Z`, and the import looks up the corrected name's own listener count, because the chart only counted the misspelling's.
 - An artist already in the catalog under a name with the same slug keeps its `id`. New artists get a slug of their name, numbered if it's already an existing artist's id.
 - It skips entries without a listener count, and names with no Latin letters to make an id from, and prints what it skipped and which artists left the catalog.
 - Removing an artist is safe: a room copies its pool when the draft starts, so finished lineups keep their names.

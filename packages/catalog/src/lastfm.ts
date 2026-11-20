@@ -85,6 +85,26 @@ export async function fetchTopArtists(
   return artists.slice(0, count);
 }
 
+const ArtistInfoSchema = z.object({
+  artist: z.object({ stats: z.object({ listeners: z.coerce.number() }) }),
+});
+
+/** An artist's listener count under exactly this name, or 0 if Last.fm doesn't know it. */
+export async function fetchListeners(
+  apiKey: string,
+  artist: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<number> {
+  try {
+    // No autocorrect: it could send the name back to the spelling being fixed.
+    const body = await request(apiKey, { method: "artist.getinfo", artist }, fetchFn);
+    return ArtistInfoSchema.parse(body).artist.stats.listeners;
+  } catch (error) {
+    if (error instanceof LastfmError && error.code === ARTIST_NOT_FOUND) return 0;
+    throw error;
+  }
+}
+
 const TopTagsSchema = z.object({
   toptags: z.object({
     // An artist with no tags gets an empty list, or no `tag` at all.
@@ -273,6 +293,9 @@ export interface CatalogBuild {
 const NAME_FIXES: Record<string, string> = {
   "JAŸ-Z": "JAY-Z",
 };
+
+/** Corrected names, whose listener count the import looks up, because the chart has another spelling's. */
+export const FIXED_NAMES: ReadonlySet<string> = new Set(Object.values(NAME_FIXES));
 
 /**
  * Turns chart entries into catalog entries, popularity = listeners.

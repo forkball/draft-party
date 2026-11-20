@@ -3,6 +3,7 @@ import { parse } from "yaml";
 import {
   buildCatalog,
   catalogToYaml,
+  fetchListeners,
   fetchTopArtists,
   fetchTopTags,
   genresFromTags,
@@ -46,6 +47,27 @@ describe("fetchTopArtists", () => {
     await expect(fetchTopArtists("bad", 10, fetchFn)).rejects.toThrow(
       "Last.fm error 10: Invalid API key",
     );
+  });
+});
+
+describe("fetchListeners", () => {
+  it("reads the artist's listener count", async () => {
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(Response.json({ artist: { stats: { listeners: "4200000" } } }));
+    expect(await fetchListeners("key", "JAY-Z", fetchFn)).toBe(4200000);
+    const url = new URL(String(fetchFn.mock.calls[0]![0]));
+    expect(url.searchParams.get("method")).toBe("artist.getinfo");
+    expect(url.searchParams.get("artist")).toBe("JAY-Z");
+  });
+
+  it("is 0 for an artist Last.fm doesn't know", async () => {
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        Response.json({ error: 6, message: "The artist you supplied could not be found" }),
+      );
+    expect(await fetchListeners("key", "Nobody", fetchFn)).toBe(0);
   });
 });
 
