@@ -68,7 +68,7 @@
         {#if playerId === opener}
           <!-- First to go on this artist. -->
           <span
-            class="ml-auto grid size-4 shrink-0 place-items-center rounded-full border border-muted-foreground/60 text-[10px] leading-none font-bold text-muted-foreground"
+            class="ml-auto grid size-4 shrink-0 place-items-center rounded-full border border-primary text-[10px] leading-none font-bold text-primary"
             aria-hidden="true">1</span
           >
           <span class="sr-only">, opener</span>
