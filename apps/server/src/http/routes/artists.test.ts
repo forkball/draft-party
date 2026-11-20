@@ -80,6 +80,24 @@ describeWithDatabase("artist routes", () => {
       });
     });
 
+    test("saves a removal with the artist's tier at the time", async () => {
+      const response = await call(app, await newGuest(app), "POST", "/api/artist-suggestions", {
+        kind: "remove",
+        artistId: "artist-40",
+        note: "A duplicate",
+      });
+
+      expect(response.statusCode).toBe(201);
+      expect(await saved(response.json().id)).toMatchObject({
+        kind: "remove",
+        artist_id: "artist-40",
+        artist_name: "Artist 40",
+        current_tier: 5,
+        suggested_tier: null,
+        note: "A duplicate",
+      });
+    });
+
     test("saves anything else as a note, about an artist or not", async () => {
       const guest = await newGuest(app);
       const about = await call(app, guest, "POST", "/api/artist-suggestions", {
@@ -111,6 +129,8 @@ describeWithDatabase("artist routes", () => {
       { body: { kind: "tier", artistId: "artist-1", tier: 6 }, field: "tier" },
       { body: { kind: "add", name: "  " }, field: "name" },
       { body: { kind: "add", name: "x".repeat(101) }, field: "name" },
+      { body: { kind: "remove" }, field: "artistId" },
+      { body: { kind: "remove", artistId: "artist-1", tier: 2 }, field: "tier" },
       { body: { kind: "other" }, field: "note" },
       { body: { kind: "other", note: "x".repeat(501) }, field: "note" },
       { body: { kind: "other", note: "a\u0000b" }, field: "note" },
@@ -131,6 +151,11 @@ describeWithDatabase("artist routes", () => {
     test.each([
       {
         body: { kind: "tier", artistId: "nobody", tier: 1 },
+        code: "artist_not_found",
+        status: 404,
+      },
+      {
+        body: { kind: "remove", artistId: "nobody" },
         code: "artist_not_found",
         status: 404,
       },

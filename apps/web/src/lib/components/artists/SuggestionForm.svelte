@@ -32,6 +32,7 @@
   const KIND_LABELS: Record<ArtistSuggestionKind, string> = {
     tier: "Move an artist to another tier",
     add: "Add an artist",
+    remove: "Remove an artist",
     other: "Something else",
   };
   const groupTitle = "mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase";
@@ -66,7 +67,9 @@
       ? !!artist && tier !== ""
       : kind === "add"
         ? name.trim() !== ""
-        : note.trim() !== "",
+        : kind === "remove"
+          ? !!artist
+          : note.trim() !== "",
   );
 
   function body(): ArtistSuggestionRequest {
@@ -77,6 +80,8 @@
         return { kind, artistId, tier: Number(tier), ...withNote };
       case "add":
         return { kind, name: name.trim(), ...(tier && { tier: Number(tier) }), ...withNote };
+      case "remove":
+        return { kind, artistId, ...withNote };
       case "other":
         return { kind, ...(artistId && { artistId }), note: trimmed };
     }
@@ -125,7 +130,7 @@
   {#if kind !== "add"}
     <div class="flex min-w-0 flex-col gap-1.5">
       <Label for="{uid}-artist">
-        {kind === "tier" ? "Artist" : "Artist (optional)"}
+        {kind === "other" ? "Artist (optional)" : "Artist"}
       </Label>
       <Select.Root type="single" disabled={locked} bind:value={artistId}>
         <Select.Trigger id="{uid}-artist" class="w-full data-[size=default]:h-10">
@@ -163,7 +168,7 @@
     </div>
   {/if}
 
-  {#if kind !== "other"}
+  {#if kind === "tier" || kind === "add"}
     <fieldset class="min-w-0" disabled={locked}>
       <legend id="{uid}-tier" class={groupTitle}>
         {kind === "tier" ? "Where they belong" : "Where they'd fit (optional)"}
@@ -200,8 +205,10 @@
       required={kind === "other"}
       maxlength={500}
       placeholder={kind === "other"
-        ? "A wrong name, a duplicate, an artist to remove…"
-        : "They just sold out a stadium tour…"}></textarea>
+        ? "A wrong name, a duplicate…"
+        : kind === "remove"
+          ? "Not really a music act, a duplicate…"
+          : "They just sold out a stadium tour…"}></textarea>
   </div>
 
   {#if error}<ErrorAlert message={error} />{/if}

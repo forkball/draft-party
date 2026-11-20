@@ -173,9 +173,19 @@ Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity` and `
 - **Genres** come from a fixed list in `packages/catalog/src/genres.ts`: pop, rock, indie, hip-hop, rnb, electronic, metal, punk, folk, country, jazz, latin and k-pop. An artist can have up to three, or none. Nothing in the game uses them yet: they're the data genre filters need (see [Planned](#planned)).
 - **Rules:** ids and names are unique (names ignoring case), popularity is greater than 0, and genres are from the list, without repeats. Loading fails if the file breaks one, with an error naming each bad entry.
 - **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A 4-player room needs 40.
-- **Editing:** never change an `id`: lineups and votes refer to it. Hand edits are lost the next time the import runs. `pnpm --filter @draft/catalog test` checks the file.
+- **Editing:** never change an `id`: lineups and votes refer to it. Hand edits to the file are lost the next time the import runs, so change the catalog by accepting suggestions instead (see [Reviewing](#reviewing)). `pnpm --filter @draft/catalog test` checks the file.
 
 Code reads the catalog through the `CatalogSource` interface in `@draft/catalog`, so another source can replace the YAML file without touching game code. `YamlCatalogSource` reads the file from `CATALOG_PATH`, or the package's own `artists.yml` by default, validates it once and keeps it in memory. The API loads it on boot and refuses to start if it's invalid, rather than failing when the first draft starts.
+
+### Catalog edits
+
+The catalog the game uses is `artists.yml` with the **edits** admins made by accepting suggestions applied on top, oldest first. Each edit is a row in `catalog_edits`, tied to the suggestion that made it:
+
+- **Tier:** the artist goes in that tier. Tiers come from popularity, so the artist gets the popularity of the artist in the middle of that tier, and keeps landing there as imports change the numbers. Game code still reads tiers from popularity alone.
+- **Add:** a new artist, with an `id` made from their name the way the import makes one, no genres, and a tier like a tier edit. If an import later brings the artist in under the same `id`, the edit keeps the name and tier.
+- **Remove:** the artist is left out.
+
+Edits to an artist who isn't there anymore (an import dropped them, or they were removed) are skipped. `createCatalog` in `apps/server/src/artists/catalog.ts` builds the edited catalog on first use and keeps it in memory until the next review. A draft copies its pool when it starts, so edits never change a draft that's running or finished.
 
 ### Importing from Last.fm
 
@@ -201,19 +211,28 @@ When a draft starts:
 
 ### Suggestions
 
-Players send suggestions from **Submissions** (`/submissions`), a theme-neutral page linked as **Feedback** from the header and the home page. It has a section per theme, and each theme adds its own. The festival section links to the catalog at `/festival/artists`, which lists every artist in the tier a draft would put them in, and to the form at `/festival/artists/suggest` (`/festival/artists/suggest/other` opens it on "something else"). There are three kinds:
+Players send suggestions from **Submissions** (`/submissions`), a theme-neutral page linked as **Feedback** from the header and the home page. It has a section per theme, and each theme adds its own. The festival section links to the catalog at `/festival/artists`, which lists every artist in the tier a draft would put them in, and to the form at `/festival/artists/suggest` (`/festival/artists/suggest/other` opens it on "something else"). There are four kinds:
 
 - **Move an artist to another tier:** they think someone's bigger or smaller than they're listed.
 - **Add an artist:** someone missing, optionally with the tier they'd fit in. Names already in the catalog (ignoring case) are turned away.
-- **Something else:** a free-text note, optionally about one artist: a wrong name, a duplicate, an artist to remove.
+- **Remove an artist:** someone who shouldn't be in the catalog, with an optional note.
+- **Something else:** a free-text note, optionally about one artist: a wrong name, a duplicate.
 
 The header and home page link only to Submissions, never to one theme's pages. During a draft, the lot card also has a **Wrong tier?** link that opens the form for that artist in a new tab, so the draft keeps running.
 
 #### Reviewing
 
-Suggestions don't change anything by themselves. Each is a row in `artist_suggestions`, with the artist's tier when it was made (the catalog moves on), and a `status` of `open`, `accepted` or `declined`.
+Suggestions don't change anything until an admin accepts them. Each is a row in `artist_suggestions`, with the artist's tier when it was made (the catalog moves on), and a `status` of `open`, `accepted` or `declined`.
 
-Admins review them at `/admin/submissions`, reached from a **Review submissions** entry at the top of the Feedback page that only admins see, so the nav bar is the same for everyone. It has a tab per status, newest first. Each submission says what it asks for, the note, and who sent it (a username, or "a guest"), with **Accept** and **Decline**, or **Reopen** once it's handled. Accepting only marks it handled: make the change in `artists.yml` by hand.
+Admins review them at `/admin/submissions`, reached from a **Review submissions** entry at the top of the Feedback page that only admins see, so the nav bar is the same for everyone. It has a tab per status, newest first. Each submission says what it asks for, the note, and who sent it (a username, or "a guest"), with **Accept** and **Decline**, or **Reopen** once it's handled.
+
+Accepting a tier change, an addition or a removal changes the catalog at once (see [Catalog edits](#catalog-edits)). Tier changes and additions have a tier picker, set to the suggested tier: the admin can pick another, and must pick one for an addition suggested without a tier. Reopening or declining an accepted suggestion undoes its change. Accepting "something else" only marks it handled. Accepting is refused when:
+
+- the artist isn't in the catalog anymore,
+- an addition's artist already is (by `id`, so `Big  Thief` matches `Big Thief`), or
+- a removal, or undoing an addition, would leave a tier with fewer artists than a full room needs (8). Add artists to that tier first.
+
+Reviews run one at a time, so two removals can't both pass that check. Suggestions accepted before catalog edits existed have no edit, so reopening them changes nothing.
 
 Admins are accounts with `is_admin` set. There's no UI to grant it, so it's set in the database, and every admin request checks it again, so unsetting it takes effect at once:
 
@@ -315,7 +334,7 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 - Budget enforcement, and continuing the draft until every lineup has 5 artists
 - End-of-draft lineup results
 - Shareable lineup page and voting
-- Browsing the artist catalog, and suggesting tier changes and new artists
+- Browsing the artist catalog, suggesting tier changes, new artists and removals, and applying accepted ones
 - Opening voting beyond the group, if the room owner chooses (set before the draft, can change after)
 - Playing as a guest, or creating an account (username, email and password) to be the same player on any device
 
@@ -463,24 +482,24 @@ Every error response has the same shape: `{ "error": { "code": "unauthorized", "
 
 Everything before the draft starts is plain HTTP, and so are the artist catalog and signing in. The request schemas, response types and error codes live in `packages/api` (`@draft/api`): the API validates requests with the schemas, and the web app imports the types.
 
-| Endpoint                                  | Token    | What it does                                                                                                     |
-| ----------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
-| `POST /api/rooms`                         | Required | Creates a room (`{ displayName, settings? }`). The creator is owner and first player                             |
-| `GET /api/rooms/:code`                    | Optional | The room. With a token, `you` says whether you've joined and whether you're the owner                            |
-| `GET /api/me/rooms`                       | Required | The rooms you're in that aren't closed, most recent first, at most 20                                            |
-| `GET /api/lobbies`                        | None     | Public rooms in the lobby with a free seat, newest first, at most 20                                             |
-| `POST /api/rooms/:code/players`           | Required | Joins the lobby (`{ displayName }`). Joining a room you're already in changes nothing                            |
-| `DELETE /api/rooms/:code/players/me`      | Required | Leaves the lobby. The owner can't leave                                                                          |
-| `PATCH /api/rooms/:code/settings`         | Required | Changes some settings. Owner only, lobby only                                                                    |
-| `DELETE /api/rooms/:code`                 | Required | Deletes the room and its players, cancelling the draft if it has started. Owner only, until the draft finishes   |
-| `GET /api/artists`                        | None     | The catalog as `{ id, name, tier }`, headliners first                                                            |
-| `POST /api/artist-suggestions`            | Required | Saves a suggestion (see [Suggestions](#suggestions)). 10 per guest per hour                                      |
-| `GET /api/admin/artist-suggestions`       | Admin    | `?status=open` (the default), `accepted` or `declined`: that status's suggestions, newest first, at most 200     |
-| `PATCH /api/admin/artist-suggestions/:id` | Admin    | Sets a suggestion's status (`{ status }`)                                                                        |
-| `GET /api/me`                             | Required | `{ playerId, account }`. `account` is null for a guest                                                           |
-| `PATCH /api/me`                           | Account  | Sets the display name (`{ displayName }`, or `null` to clear it)                                                 |
-| `POST /api/auth/sign-up`                  | Required | Turns the guest into an account (`{ username, email, password }`). 5 per guest per hour                          |
-| `POST /api/auth/sign-in`                  | None     | `{ login, password }`, where `login` is the username or email. 10 tries per account and 20 per IP per 15 minutes |
+| Endpoint                                  | Token    | What it does                                                                                                         |
+| ----------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/rooms`                         | Required | Creates a room (`{ displayName, settings? }`). The creator is owner and first player                                 |
+| `GET /api/rooms/:code`                    | Optional | The room. With a token, `you` says whether you've joined and whether you're the owner                                |
+| `GET /api/me/rooms`                       | Required | The rooms you're in that aren't closed, most recent first, at most 20                                                |
+| `GET /api/lobbies`                        | None     | Public rooms in the lobby with a free seat, newest first, at most 20                                                 |
+| `POST /api/rooms/:code/players`           | Required | Joins the lobby (`{ displayName }`). Joining a room you're already in changes nothing                                |
+| `DELETE /api/rooms/:code/players/me`      | Required | Leaves the lobby. The owner can't leave                                                                              |
+| `PATCH /api/rooms/:code/settings`         | Required | Changes some settings. Owner only, lobby only                                                                        |
+| `DELETE /api/rooms/:code`                 | Required | Deletes the room and its players, cancelling the draft if it has started. Owner only, until the draft finishes       |
+| `GET /api/artists`                        | None     | The catalog as `{ id, name, tier }`, headliners first                                                                |
+| `POST /api/artist-suggestions`            | Required | Saves a suggestion (see [Suggestions](#suggestions)). 10 per guest per hour                                          |
+| `GET /api/admin/artist-suggestions`       | Admin    | `?status=open` (the default), `accepted` or `declined`: that status's suggestions, newest first, at most 200         |
+| `PATCH /api/admin/artist-suggestions/:id` | Admin    | Sets a suggestion's status (`{ status, tier? }`), applying or undoing its catalog edit (see [Reviewing](#reviewing)) |
+| `GET /api/me`                             | Required | `{ playerId, account }`. `account` is null for a guest                                                               |
+| `PATCH /api/me`                           | Account  | Sets the display name (`{ displayName }`, or `null` to clear it)                                                     |
+| `POST /api/auth/sign-up`                  | Required | Turns the guest into an account (`{ username, email, password }`). 5 per guest per hour                              |
+| `POST /api/auth/sign-in`                  | None     | `{ login, password }`, where `login` is the username or email. 10 tries per account and 20 per IP per 15 minutes     |
 
 | Error                  | Status | When                                                                                                    |
 | ---------------------- | ------ | ------------------------------------------------------------------------------------------------------- |
@@ -502,6 +521,7 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `draft_finished`       | 409    | The owner tried to delete a room whose draft has finished                                               |
 | `artist_exists`        | 409    | A suggestion to add an artist who's already in the catalog                                              |
 | `already_in_tier`      | 409    | A suggestion to move an artist to the tier they're already in                                           |
+| `catalog_too_small`    | 409    | An admin's review would leave a catalog tier with too few artists for a full room                       |
 | `username_taken`       | 409    | Signing up with a username someone has, ignoring case                                                   |
 | `email_taken`          | 409    | Signing up with an email that already has an account                                                    |
 | `rate_limited`         | 429    | Too many requests: creating rooms, guest tokens, lobby lists, suggestions, sign-ups or sign-in attempts |
@@ -685,15 +705,15 @@ The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the dra
 
 The draft screen (`src/lib/components/draft/`) shows a `DraftView` from the room server, and never offers a bid the server would reject: the bid controls ask `@draft/game`'s `canBid`, through `bidCheck` in `#lib/draft/view.ts`, which adapts the view. Actions wait for the server's acknowledgement, with no optimistic updates.
 
-| Component     | What it shows                                                                                                          |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `LotCard`     | The artist, their tier, the opener, the high bid and who skipped                                                       |
-| `Countdown`   | The time left until a server-time deadline, corrected by the clock offset. Urgent under 3s                             |
-| `OpenPanel`   | The opener's offer field, sent as they type (debounced 300 ms), the Open button, and Skip by `canSkip`                 |
-| `BidPanel`    | +$1 and +$5 over the high bid, each on or off by `canBid`, with the reason as its tooltip. Pass and Fold, by `canPass` |
-| `PlayerStrip` | Budgets, lineup counts, presence, the opener and the high bidder, in draft order                                       |
-| `MyLineup`    | Your lineup, billed by tier, then price                                                                                |
-| `DraftScreen` | All of the above, plus "Outbid!", the `aria-live` announcements, and the break and the end                             |
+| Component     | What it shows                                                                                                                                                                                                                                             |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LotCard`     | The artist, their tier, the opener, the high bid and who skipped                                                                                                                                                                                          |
+| `Countdown`   | The time left until a server-time deadline, corrected by the clock offset. Urgent under 3s                                                                                                                                                                |
+| `OpenPanel`   | The opener's offer field, sent as they type (debounced 300 ms), the Open button, and Skip by `canSkip`                                                                                                                                                    |
+| `BidPanel`    | +$1 and +$5 over the high bid, each on or off by `canBid`, with the reason as its tooltip. Pass and Fold, by `canPass`                                                                                                                                    |
+| `PlayerStrip` | Each player's budget (which pops when it changes) and lineup as dots, in draft order. The crown on the high bidder, the opener while the opening offer is due, who's out of the lot and why (passed, folded, skipped, can't afford, full), and who's away |
+| `MyLineup`    | Your lineup, billed by tier, then price                                                                                                                                                                                                                   |
+| `DraftScreen` | All of the above, plus how much you have left (on the countdown's row), "Outbid!", the `aria-live` announcements, and the break and the end                                                                                                               |
 
 - **Clock:** deadlines are in server time. Every snapshot and update carries `serverNow`, and the offset from the device's clock (`#lib/draft/clock.ts`) corrects every countdown.
 - **The end:** when the draft completes in front of a player, the screen shows "The draft is over" for 3 seconds, then the room page takes them to the voting page (`/vote/[code]`). The card keeps a **Go to voting** link. A player who opens the room after the draft finished gets the same link.

@@ -16,11 +16,12 @@
   <p class="text-muted-foreground">Loading…</p>
 {:else if accountState.account?.isAdmin}
   <p class="text-muted-foreground">
-    Accepting a submission only marks it handled: make the change in the catalog by hand.
+    Accepting a tier change, an addition or a removal changes the catalog right away. Drafts already
+    running keep the artists they started with. Reopening or declining it undoes the change.
   </p>
   <SubmissionReview
     load={(status) => admin().suggestions(status)}
-    setStatus={(id, status) => admin().setStatus(id, status)}
+    setStatus={(id, status, tier) => admin().setStatus(id, status, tier)}
   />
 {:else}
   <p>Only admins can review submissions.</p>

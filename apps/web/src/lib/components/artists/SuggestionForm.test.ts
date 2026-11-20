@@ -1,4 +1,4 @@
-import type { CatalogArtist } from "@draft/api";
+import type { ArtistSuggestionKind, CatalogArtist } from "@draft/api";
 import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
@@ -12,7 +12,7 @@ const artists: CatalogArtist[] = [
 
 const send = () => screen.getByRole<HTMLButtonElement>("button", { name: "Send suggestion" });
 
-function setup(props: Partial<{ kind: "tier" | "add" | "other"; artistId: string }> = {}) {
+function setup(props: Partial<{ kind: ArtistSuggestionKind; artistId: string }> = {}) {
   const submit = vi.fn(async () => ({ id: "s1" }));
   const onsubmitted = vi.fn();
   render(SuggestionForm, { artists, submit, onsubmitted, ...props });
@@ -58,6 +58,26 @@ test("adds an artist with the tier they'd fit in", async () => {
   await userEvent.click(send());
 
   expect(submit).toHaveBeenCalledWith({ kind: "add", name: "Phoebe Bridgers", tier: 2 });
+});
+
+test("asks to remove the artist the player came from, without a tier", async () => {
+  const { submit } = setup({ kind: "tier", artistId: "big-thief" });
+
+  await userEvent.click(screen.getByLabelText("Remove an artist"));
+  expect(screen.queryByLabelText("2. Sub-headliner")).toBeNull();
+  await userEvent.type(screen.getByLabelText("Why? (optional)"), "A duplicate");
+  await userEvent.click(send());
+
+  expect(submit).toHaveBeenCalledWith({
+    kind: "remove",
+    artistId: "big-thief",
+    note: "A duplicate",
+  });
+});
+
+test("can't ask to remove nobody", async () => {
+  setup({ kind: "remove" });
+  expect(send().disabled).toBe(true);
 });
 
 test("sends anything else as a note, about the artist the player came from", async () => {

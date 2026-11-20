@@ -31,6 +31,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   artist_exists:
     "That artist is already in the catalog. Find them in the list to suggest a different tier.",
   already_in_tier: "That artist is already in that tier. Pick a different one.",
+  catalog_too_small:
+    "That would leave a tier with too few artists for a full room. Add artists to it first.",
   own_lineup: "You can't vote for your own lineup.",
   incomplete_ranking: "Rank every lineup on the ballot, each once.",
   not_eligible: "Only the players in this room can vote.",

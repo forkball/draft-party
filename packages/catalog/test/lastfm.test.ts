@@ -7,9 +7,9 @@ import {
   fetchTopArtists,
   fetchTopTags,
   genresFromTags,
-  slugify,
 } from "../src/lastfm.ts";
 import { parseCatalog } from "../src/schema.ts";
+import { slugify } from "../src/slug.ts";
 
 function chartPage(names: string[]) {
   return Response.json({

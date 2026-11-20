@@ -19,3 +19,23 @@ UPDATE artist_suggestions
 SET status = :status!
 WHERE id = :id!
 RETURNING id;
+
+/* @name GetArtistSuggestionForUpdate */
+SELECT id, kind, artist_id, artist_name, suggested_tier, status
+FROM artist_suggestions
+WHERE id = :id!
+FOR UPDATE;
+
+/* @name ListCatalogEdits */
+SELECT suggestion_id, kind, artist_id, name, tier
+FROM catalog_edits
+ORDER BY id;
+
+/* @name InsertCatalogEdit */
+INSERT INTO catalog_edits (suggestion_id, kind, artist_id, name, tier)
+VALUES (:suggestion_id!, :kind!, :artist_id!, :name, :tier);
+
+/* @name DeleteCatalogEdit */
+DELETE FROM catalog_edits
+WHERE suggestion_id = :suggestion_id!
+RETURNING id;

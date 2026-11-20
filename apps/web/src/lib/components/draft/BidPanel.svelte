@@ -57,13 +57,13 @@
       {@const reason = check(amount)}
       <Button
         size="lg"
-        class="h-14 flex-col gap-0 text-base"
+        class="h-12 gap-2 text-base"
         disabled={pending || reason !== "ok"}
         title={reason === "ok" ? undefined : BID_REASONS[reason]}
         onclick={() => place(amount)}
       >
         <span class="font-mono text-lg font-bold tabular-nums">Bid ${amount}</span>
-        <span class="text-xs opacity-80">+${step}</span>
+        <span class="text-xs font-normal opacity-80">+${step}</span>
       </Button>
     {/each}
   </div>
