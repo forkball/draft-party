@@ -83,6 +83,11 @@ export interface DraftState extends GameState {
   artists: Record<string, PoolArtist>;
   /** The current lot's opener, or the last one's, as an index into `order`. */
   openerIndex: number;
+  /**
+   * How many lots in a row ended with everyone skipping, up to the last one.
+   * A won lot sets it back to 0. See `MAX_DISCARDS_IN_A_ROW`.
+   */
+  discardsInARow: number;
   /** When the next lot starts, during the break after a lot is won. */
   nextLotAt: number | null;
   /** The seeded random generator's state. The draft order and every pick come from it. */

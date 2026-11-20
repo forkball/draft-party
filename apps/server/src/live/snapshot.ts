@@ -11,10 +11,13 @@ export function readSnapshot(saved: unknown, now: number): DraftState {
   if (typeof snapshot !== "object" || snapshot === null || snapshot.phase !== "drafting") {
     throw new Error("the snapshot isn't a running draft");
   }
-  // Snapshots saved before the break was a setting don't have it.
+  // Snapshots saved before the break was a setting, or before the limit on
+  // discards in a row, don't have them.
   const savedSettings: Partial<GameSettings> = snapshot.settings;
+  const savedState: Partial<DraftState> = snapshot;
   const state: DraftState = {
     ...snapshot,
+    discardsInARow: savedState.discardsInARow ?? 0,
     settings: { ...snapshot.settings, lotBreakMs: savedSettings.lotBreakMs ?? LOT_BREAK_MS },
   };
   toDraftArtists(state);

@@ -18,6 +18,12 @@ export const AUCTION_SETTINGS = {
   bidTimeoutSec: { min: 5, max: 60, default: 10 },
 } as const;
 
+/**
+ * How many artists in a row can be dropped because everyone skipped them. After
+ * that many, the last player who could open the next one can't skip it.
+ */
+export const MAX_DISCARDS_IN_A_ROW = 2;
+
 /** The pool splits into this many popularity tiers, one per lineup slot. Tier 1 is the headliners. */
 export const TIER_COUNT = 5;
 

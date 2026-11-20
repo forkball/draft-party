@@ -28,6 +28,7 @@ export function toDraftView(code: string, state: DraftState, viewerId: PlayerId)
     ),
     order: [...state.order],
     openerIndex: state.openerIndex,
+    discardsInARow: state.discardsInARow,
     lot: state.lot && toLotView(state.lot, viewerId),
     nextLotAt: state.nextLotAt,
     artistsLeftByTier: state.pool.map((tier) => tier.length),

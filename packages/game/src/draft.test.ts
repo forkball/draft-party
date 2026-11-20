@@ -644,6 +644,37 @@ describe("skipping the opening", () => {
     expect(apply(state, skip("cal"), T0 + 2_000)).toEqual({ ok: false, reason: "last_artist" });
   });
 
+  test("after two artists in a row are dropped, the last opener of the next can't skip", () => {
+    // Every player skips the current lot's opening, then the break ends.
+    const dropLot = (state: DraftState) => {
+      let at = state.lot!.deadline - OPEN_MS;
+      for (let i = 0; i < 3; i++)
+        state = must(state, skip(state.lot!.openerId), (at += 1_000)).state;
+      return state;
+    };
+    const nextLot = (state: DraftState) => must(state, tick, state.nextLotAt!).state;
+
+    let state = dropLot(opening);
+    expect(state.discardsInARow).toBe(1);
+    state = dropLot(nextLot(state));
+    expect(state.discardsInARow).toBe(2);
+
+    state = nextLot(state);
+    let at = state.lot!.deadline - OPEN_MS;
+    // The other openers can still skip: only dropping a third artist is refused.
+    state = must(state, skip(state.lot!.openerId), (at += 1_000)).state;
+    state = must(state, skip(state.lot!.openerId), (at += 1_000)).state;
+    const last = state.lot!.openerId;
+    expect(canSkip(state, last, at)).toBe("skip_limit");
+    expect(apply(state, skip(last), at)).toEqual({ ok: false, reason: "skip_limit" });
+
+    // Once someone wins an artist, the count starts over.
+    state = must(state, open(last, 0), at + 1_000).state;
+    state = must(state, tick, state.lot!.deadline).state;
+    expect(state.discardsInARow).toBe(0);
+    expect(dropLot(nextLot(state)).discardsInARow).toBe(1);
+  });
+
   test("a draft where every artist is skipped once before opening completes", () => {
     let { state } = start({ players: [ana, ben], pool: makePool(30) });
     let at = T0;

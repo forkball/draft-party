@@ -5,6 +5,7 @@ import {
   AUCTION_SETTINGS,
   LINEUP_SIZE,
   LOT_BREAK_MS,
+  MAX_DISCARDS_IN_A_ROW,
   MAX_LOT_BREAK_MS,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -67,6 +68,7 @@ export function startDraft(options: DraftOptions): StartResult {
     pool: tiers,
     artists: Object.fromEntries(pool.map((artist) => [artist.id, { ...artist }])),
     openerIndex: 0,
+    discardsInARow: 0,
     nextLotAt: null,
     rngState,
   };
@@ -202,6 +204,10 @@ function skipRejection(state: DraftState, playerId: PlayerId): RejectionReason |
   if (!openerAfterSkip(state) && state.pool.every((tier) => tier.length === 0)) {
     return "last_artist";
   }
+  // So a table that skips everything still drafts: someone has to open eventually.
+  if (!openerAfterSkip(state) && state.discardsInARow >= MAX_DISCARDS_IN_A_ROW) {
+    return "skip_limit";
+  }
   return undefined;
 }
 
@@ -223,7 +229,7 @@ function skip(
   const openerId = openerAfterSkip(state);
   if (!openerId) {
     events.push({ type: "lotDiscarded", playerId, artistId: lot.artistId });
-    return { ok: true, state: afterLot({ ...state, lot: null }, now, events), events };
+    return { ok: true, state: afterLot({ ...state, lot: null }, now, events, true), events };
   }
   const deadline = now + state.settings.openTimeoutMs;
   events.push({ type: "skipped", playerId, openerId, deadline });
@@ -280,7 +286,13 @@ function advance(state: DraftState, now: number, events: GameEvent[]): DraftStat
 }
 
 /** After a lot is won or discarded at `at`: the draft ends, or the break before the next lot starts. */
-function afterLot(state: DraftState, at: number, events: GameEvent[]): DraftState {
+function afterLot(
+  state: DraftState,
+  at: number,
+  events: GameEvent[],
+  discarded = false,
+): DraftState {
+  state = { ...state, discardsInARow: discarded ? state.discardsInARow + 1 : 0 };
   if (Object.values(state.players).every((p) => p.lineup.length >= LINEUP_SIZE)) {
     events.push({ type: "draftCompleted" });
     return { ...state, phase: "complete", nextLotAt: null };

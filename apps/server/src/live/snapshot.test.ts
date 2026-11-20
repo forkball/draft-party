@@ -29,3 +29,12 @@ test("a snapshot saved before the break was a setting gets the default break", (
   const old = saved({ ...started(500), settings } as DraftState);
   expect(readSnapshot(old, NOW).settings).toEqual({ ...settings, lotBreakMs: LOT_BREAK_MS });
 });
+
+test("a snapshot keeps how many artists in a row were dropped", () => {
+  expect(readSnapshot(saved({ ...started(), discardsInARow: 2 }), NOW).discardsInARow).toBe(2);
+});
+
+test("a snapshot saved before the limit on dropped artists starts the count at 0", () => {
+  const { discardsInARow: _, ...old } = started();
+  expect(readSnapshot(saved(old as DraftState), NOW).discardsInARow).toBe(0);
+});

@@ -45,6 +45,7 @@ describe("toDraftView", () => {
       players: state.players,
       order: [ANA, BEN, CAL],
       openerIndex: 1,
+      discardsInARow: 0,
       lot: {
         artistId: state.lot!.artistId,
         tier: 1,

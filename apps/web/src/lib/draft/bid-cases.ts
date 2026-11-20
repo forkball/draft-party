@@ -21,7 +21,8 @@ export interface BidCase {
   amount: number;
 }
 
-// `not_opener` is only for offers and skips, and `last_artist` only for skips:
+// `not_opener` is only for offers and skips, and `last_artist` and `skip_limit`
+// only for skips:
 // `canBid` never gives them.
 export const BID_CASES: BidCase[] = [
   { expected: "ok", build: holding, viewer: BEN, amount: 4 },
