@@ -30,12 +30,12 @@ export const SuggestionNoteSchema = z
   .max(500, "must be at most 500 characters")
   .regex(/^(?:[^\p{Cc}]|[\t\n\r])*$/u, "can't contain control characters");
 
-export const ARTIST_SUGGESTION_KINDS = ["tier", "add", "other"] as const;
+export const ARTIST_SUGGESTION_KINDS = ["tier", "add", "remove", "other"] as const;
 export type ArtistSuggestionKind = (typeof ARTIST_SUGGESTION_KINDS)[number];
 
 /**
  * A player's suggestion for the catalog: move an artist to another tier, add an
- * artist, or anything else (a wrong name, a duplicate, an artist to remove).
+ * artist, remove one, or anything else (a wrong name, a duplicate).
  */
 export const ArtistSuggestionRequestSchema = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -50,6 +50,11 @@ export const ArtistSuggestionRequestSchema = z.discriminatedUnion("kind", [
     name: ArtistNameSchema,
     /** The tier the player thinks they'd land in, if they have a view. */
     tier: TierSchema.optional(),
+    note: SuggestionNoteSchema.optional(),
+  }),
+  z.strictObject({
+    kind: z.literal("remove"),
+    artistId: ArtistIdSchema,
     note: SuggestionNoteSchema.optional(),
   }),
   z.strictObject({
@@ -91,7 +96,16 @@ export const ListArtistSuggestionsQuerySchema = z.strictObject({
   status: ArtistSuggestionStatusSchema.default("open"),
 });
 
+/**
+ * Accepting a tier change, an addition or a removal applies it to the catalog, and moving
+ * it out of accepted undoes that.
+ */
 export const UpdateArtistSuggestionRequestSchema = z.strictObject({
   status: ArtistSuggestionStatusSchema,
+  /**
+   * When accepting a tier change or an addition: the tier to put the artist in, if not the
+   * suggested one. An addition suggested without a tier needs it.
+   */
+  tier: TierSchema.optional(),
 });
 export type UpdateArtistSuggestionRequest = z.input<typeof UpdateArtistSuggestionRequestSchema>;

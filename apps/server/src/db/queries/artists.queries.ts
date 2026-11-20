@@ -112,3 +112,128 @@ const setArtistSuggestionStatusIR: any = {"usedParamSet":{"status":true,"id":tru
 export const setArtistSuggestionStatus = new PreparedQuery<ISetArtistSuggestionStatusParams,ISetArtistSuggestionStatusResult>(setArtistSuggestionStatusIR);
 
 
+/** 'GetArtistSuggestionForUpdate' parameters type */
+export interface IGetArtistSuggestionForUpdateParams {
+  id: string;
+}
+
+/** 'GetArtistSuggestionForUpdate' return type */
+export interface IGetArtistSuggestionForUpdateResult {
+  artist_id: string | null;
+  artist_name: string | null;
+  id: string;
+  kind: string;
+  status: string;
+  suggested_tier: number | null;
+}
+
+/** 'GetArtistSuggestionForUpdate' query type */
+export interface IGetArtistSuggestionForUpdateQuery {
+  params: IGetArtistSuggestionForUpdateParams;
+  result: IGetArtistSuggestionForUpdateResult;
+}
+
+const getArtistSuggestionForUpdateIR: any = {"usedParamSet":{"id":true},"params":[{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":99,"b":102}]}],"statement":"SELECT id, kind, artist_id, artist_name, suggested_tier, status\nFROM artist_suggestions\nWHERE id = :id!\nFOR UPDATE"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * SELECT id, kind, artist_id, artist_name, suggested_tier, status
+ * FROM artist_suggestions
+ * WHERE id = :id!
+ * FOR UPDATE
+ * ```
+ */
+export const getArtistSuggestionForUpdate = new PreparedQuery<IGetArtistSuggestionForUpdateParams,IGetArtistSuggestionForUpdateResult>(getArtistSuggestionForUpdateIR);
+
+
+/** 'ListCatalogEdits' parameters type */
+export type IListCatalogEditsParams = void;
+
+/** 'ListCatalogEdits' return type */
+export interface IListCatalogEditsResult {
+  artist_id: string;
+  kind: string;
+  name: string | null;
+  suggestion_id: string;
+  tier: number | null;
+}
+
+/** 'ListCatalogEdits' query type */
+export interface IListCatalogEditsQuery {
+  params: IListCatalogEditsParams;
+  result: IListCatalogEditsResult;
+}
+
+const listCatalogEditsIR: any = {"usedParamSet":{},"params":[],"statement":"SELECT suggestion_id, kind, artist_id, name, tier\nFROM catalog_edits\nORDER BY id"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * SELECT suggestion_id, kind, artist_id, name, tier
+ * FROM catalog_edits
+ * ORDER BY id
+ * ```
+ */
+export const listCatalogEdits = new PreparedQuery<IListCatalogEditsParams,IListCatalogEditsResult>(listCatalogEditsIR);
+
+
+/** 'InsertCatalogEdit' parameters type */
+export interface IInsertCatalogEditParams {
+  artist_id: string;
+  kind: string;
+  name?: string | null | void;
+  suggestion_id: string;
+  tier?: number | null | void;
+}
+
+/** 'InsertCatalogEdit' return type */
+export type IInsertCatalogEditResult = void;
+
+/** 'InsertCatalogEdit' query type */
+export interface IInsertCatalogEditQuery {
+  params: IInsertCatalogEditParams;
+  result: IInsertCatalogEditResult;
+}
+
+const insertCatalogEditIR: any = {"usedParamSet":{"suggestion_id":true,"kind":true,"artist_id":true,"name":true,"tier":true},"params":[{"name":"suggestion_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":79,"b":93}]},{"name":"kind","required":true,"transform":{"type":"scalar"},"locs":[{"a":96,"b":101}]},{"name":"artist_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":104,"b":114}]},{"name":"name","required":false,"transform":{"type":"scalar"},"locs":[{"a":117,"b":121}]},{"name":"tier","required":false,"transform":{"type":"scalar"},"locs":[{"a":124,"b":128}]}],"statement":"INSERT INTO catalog_edits (suggestion_id, kind, artist_id, name, tier)\nVALUES (:suggestion_id!, :kind!, :artist_id!, :name, :tier)"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * INSERT INTO catalog_edits (suggestion_id, kind, artist_id, name, tier)
+ * VALUES (:suggestion_id!, :kind!, :artist_id!, :name, :tier)
+ * ```
+ */
+export const insertCatalogEdit = new PreparedQuery<IInsertCatalogEditParams,IInsertCatalogEditResult>(insertCatalogEditIR);
+
+
+/** 'DeleteCatalogEdit' parameters type */
+export interface IDeleteCatalogEditParams {
+  suggestion_id: string;
+}
+
+/** 'DeleteCatalogEdit' return type */
+export interface IDeleteCatalogEditResult {
+  id: number;
+}
+
+/** 'DeleteCatalogEdit' query type */
+export interface IDeleteCatalogEditQuery {
+  params: IDeleteCatalogEditParams;
+  result: IDeleteCatalogEditResult;
+}
+
+const deleteCatalogEditIR: any = {"usedParamSet":{"suggestion_id":true},"params":[{"name":"suggestion_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":48,"b":62}]}],"statement":"DELETE FROM catalog_edits\nWHERE suggestion_id = :suggestion_id!\nRETURNING id"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * DELETE FROM catalog_edits
+ * WHERE suggestion_id = :suggestion_id!
+ * RETURNING id
+ * ```
+ */
+export const deleteCatalogEdit = new PreparedQuery<IDeleteCatalogEditParams,IDeleteCatalogEditResult>(deleteCatalogEditIR);
+
+

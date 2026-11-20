@@ -2,6 +2,7 @@ import { Document, isPair, visit } from "yaml";
 import { z } from "zod";
 import type { Genre } from "./genres.ts";
 import type { Artist } from "./schema.ts";
+import { slugify } from "./slug.ts";
 
 /**
  * Builds the catalog from Last.fm's global top-artists chart, ranked by listener count, with
@@ -267,17 +268,6 @@ export function genresFromTags(tags: Tag[]): TagMapping {
     }
   }
   return { genres, unmapped };
-}
-
-/** `Fred again..` → `fred-again`, `Björk` → `bjork`. Empty when nothing Latin is left. */
-export function slugify(name: string): string {
-  return name
-    .normalize("NFKD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
 }
 
 export interface CatalogBuild {

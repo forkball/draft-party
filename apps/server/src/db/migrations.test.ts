@@ -7,6 +7,7 @@ const TABLES = [
   "accounts",
   "artist_suggestions",
   "ballots",
+  "catalog_edits",
   "lineup_picks",
   "pgmigrations",
   "room_artists",

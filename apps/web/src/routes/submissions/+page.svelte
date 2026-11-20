@@ -14,8 +14,8 @@
 <header class="flex flex-col gap-2">
   <h1 class="text-2xl font-bold tracking-tight">Submissions</h1>
   <p class="text-muted-foreground">
-    Help keep each theme's catalog right. Pick what you'd like to send: every submission is read,
-    and the catalogs are updated by hand.
+    Help keep each theme's catalog right. Pick what you'd like to send: an admin reads every
+    submission, and the ones they accept change the catalog.
   </p>
 </header>
 

@@ -5,6 +5,7 @@ import {
 } from "@draft/api";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { REVIEW_ERROR_MESSAGES } from "../../artists/service.ts";
 import { requirePlayer } from "../auth.ts";
 import { sendError } from "../errors.ts";
 import type { RouteDeps } from "../route-deps.ts";
@@ -45,9 +46,17 @@ export async function adminRoutes(app: FastifyInstance, { services, auth }: Rout
       if (!body.ok) return sendError(reply, "validation_failed", body.message);
       // A malformed id is just a suggestion that doesn't exist.
       const id = z.uuid().safeParse(request.params.id);
-      const updated = id.success && (await artists.setSuggestionStatus(id.data, body.data.status));
-      if (!updated) {
-        return sendError(reply, "suggestion_not_found", "There's no submission with that id");
+      if (!id.success) {
+        return sendError(reply, "suggestion_not_found", REVIEW_ERROR_MESSAGES.suggestion_not_found);
+      }
+      const result = await artists.setSuggestionStatus(id.data, body.data.status, body.data.tier);
+      if (!result.ok) {
+        // The admin page always sends a tier and a usable name, so these are only for API callers.
+        const code =
+          result.error === "tier_required" || result.error === "unusable_name"
+            ? "validation_failed"
+            : result.error;
+        return sendError(reply, code, REVIEW_ERROR_MESSAGES[result.error]);
       }
       return reply.code(204).send();
     },

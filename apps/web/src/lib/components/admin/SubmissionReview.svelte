@@ -1,18 +1,21 @@
 <script lang="ts">
   import type { ArtistSuggestionStatus, ArtistSuggestionView } from "@draft/api";
+  import { TIER_COUNT } from "@draft/game";
   import { tierLabel } from "#lib/draft/tiers.ts";
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
   import { Badge } from "../ui/badge/index.ts";
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
+  import { Label } from "../ui/label/index.ts";
 
   let {
     load,
     setStatus,
   }: {
     load: (status: ArtistSuggestionStatus) => Promise<ArtistSuggestionView[]>;
-    setStatus: (id: string, status: ArtistSuggestionStatus) => Promise<void>;
+    /** `tier` places the artist when accepting a tier change or an addition. */
+    setStatus: (id: string, status: ArtistSuggestionStatus, tier?: number) => Promise<void>;
   } = $props();
 
   const TABS: { status: ArtistSuggestionStatus; label: string }[] = [
@@ -26,6 +29,16 @@
   let error = $state("");
   // Which submission an action is running on, so only its buttons wait.
   let busy = $state<string>();
+  // The tier each open tier change or addition goes in on Accept, by submission id. Unset
+  // means the suggested one.
+  let tierChoice = $state<Record<string, string>>({});
+  const tiers = Array.from({ length: TIER_COUNT }, (_, i) => i + 1);
+
+  const placesArtist = (item: ArtistSuggestionView) => item.kind === "tier" || item.kind === "add";
+  const chosenTier = (item: ArtistSuggestionView): number | undefined => {
+    const chosen = tierChoice[item.id];
+    return chosen ? Number(chosen) : (item.suggestedTier ?? undefined);
+  };
 
   $effect(() => {
     const status = tab;
@@ -45,7 +58,8 @@
     busy = item.id;
     error = "";
     try {
-      await setStatus(item.id, status);
+      const tier = status === "accepted" && placesArtist(item) ? chosenTier(item) : undefined;
+      await setStatus(item.id, status, tier);
       // It now belongs to another tab.
       items = items?.filter((other) => other.id !== item.id);
     } catch (e) {
@@ -64,8 +78,26 @@
         return item.suggestedTier
           ? `Add ${name} (${tierLabel(item.suggestedTier)})`
           : `Add ${name}`;
+      case "remove":
+        return item.currentTier
+          ? `Remove ${name} (${tierLabel(item.currentTier)})`
+          : `Remove ${name}`;
       case "other":
         return item.artistName ? `About ${item.artistName}` : "General";
+    }
+  }
+
+  // What Accept does, so the admin knows before they press it.
+  function acceptEffect(item: ArtistSuggestionView): string {
+    switch (item.kind) {
+      case "tier":
+        return "Accepting moves them in the catalog.";
+      case "add":
+        return "Accepting adds them to the catalog.";
+      case "remove":
+        return "Accepting takes them out of the catalog.";
+      case "other":
+        return "Accepting only marks it handled: make the change by hand.";
     }
   }
 
@@ -114,11 +146,31 @@
             <p class="text-xs text-muted-foreground">
               From {item.submittedBy ?? "a guest"}
             </p>
+            {#if tab === "open"}
+              <p class="text-xs text-muted-foreground">{acceptEffect(item)}</p>
+              {#if placesArtist(item)}
+                {@const tier = chosenTier(item)}
+                <div class="flex min-w-0 flex-col gap-1.5">
+                  <Label for="tier-{item.id}">Tier</Label>
+                  <select
+                    id="tier-{item.id}"
+                    class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-64"
+                    disabled={busy === item.id}
+                    bind:value={() => (tier ? String(tier) : ""), (v) => (tierChoice[item.id] = v)}
+                  >
+                    {#if !tier}<option value="" disabled>Pick a tier</option>{/if}
+                    {#each tiers as t (t)}
+                      <option value={String(t)}>{t}. {tierLabel(t)}</option>
+                    {/each}
+                  </select>
+                </div>
+              {/if}
+            {/if}
             <div class="flex flex-wrap gap-2 pt-1">
               {#if tab === "open"}
                 <Button
                   size="sm"
-                  disabled={busy === item.id}
+                  disabled={busy === item.id || (placesArtist(item) && !chosenTier(item))}
                   onclick={() => move(item, "accepted")}
                 >
                   Accept
