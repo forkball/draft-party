@@ -4,8 +4,6 @@
   import { actionFailureMessage, BID_REASONS } from "#lib/draft/messages.ts";
   import { bidCheck, passCheck, playersInLot } from "#lib/draft/view.ts";
   import { Button } from "../ui/button/index.ts";
-  import { Input } from "../ui/input/index.ts";
-  import { Label } from "../ui/label/index.ts";
 
   let {
     view,
@@ -24,8 +22,6 @@
     fold: () => Promise<DraftActionResult>;
   } = $props();
 
-  const id = $props.id();
-  let custom = $state<number | null>(null);
   let pending = $state(false);
   let error = $state("");
 
@@ -35,10 +31,6 @@
     { step: 5, amount: high + 5 },
   ]);
   const check = (amount: number) => bidCheck(view, you, amount, now);
-  // Why the smallest bid isn't allowed, which is usually why nothing is.
-  const blocked = $derived(check(high + 1));
-  const plusFive = $derived(check(high + 5));
-  const customCheck = $derived(custom === null ? undefined : check(custom));
 
   const canPass = $derived(passCheck(view, you, "pass", now) === "ok");
   // Folding only differs from passing when someone besides the high bidder could bid after you.
@@ -55,12 +47,7 @@
 
   async function place(amount: number) {
     if (pending || check(amount) !== "ok") return;
-    if (await send(() => bid(amount))) custom = null;
-  }
-
-  function submitCustom(event: SubmitEvent) {
-    event.preventDefault();
-    if (custom !== null) void place(custom);
+    await send(() => bid(amount));
   }
 </script>
 
@@ -101,46 +88,5 @@
     </div>
   {/if}
 
-  <form class="flex items-end gap-2" onsubmit={submitCustom}>
-    <div class="flex flex-1 flex-col gap-1.5">
-      <Label for={id}>Your own amount</Label>
-      <div class="relative flex items-center">
-        <span class="pointer-events-none absolute left-3 text-muted-foreground" aria-hidden="true"
-          >$</span
-        >
-        <Input
-          {id}
-          type="number"
-          inputmode="numeric"
-          min={high + 1}
-          step={1}
-          bind:value={custom}
-          aria-invalid={customCheck && customCheck !== "ok" ? true : undefined}
-          aria-describedby="{id}-reason"
-          class="h-11 pl-7 font-mono [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-        />
-      </div>
-    </div>
-    <Button
-      type="submit"
-      variant="outline"
-      class="h-11 px-5"
-      disabled={pending || customCheck !== "ok"}
-    >
-      {pending ? "Bidding…" : "Bid"}
-    </Button>
-  </form>
-
-  <p id="{id}-reason" class="min-h-5 text-sm text-muted-foreground" data-testid="bid-reason">
-    {#if pending}
-      Waiting for the server…
-    {:else if blocked !== "ok"}
-      {BID_REASONS[blocked]}
-    {:else if customCheck && customCheck !== "ok"}
-      {BID_REASONS[customCheck]}
-    {:else if plusFive !== "ok"}
-      +$5: {BID_REASONS[plusFive]}
-    {/if}
-  </p>
   {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
 </section>

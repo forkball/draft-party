@@ -1,6 +1,6 @@
 // The shared test table for bid checks: one case for every answer `canBid` can
 // give. `view.test.ts` checks that a view gives the same answer as the full
-// state, and `BidPanel.test.ts` that the controls follow it.
+// state, and `BidPanel.test.ts` that the +$1 button follows it.
 import type { PlayerId, RejectionReason } from "@draft/game";
 import {
   ANA,
