@@ -210,7 +210,7 @@ When a draft starts:
 
 ### Suggestions
 
-Players send suggestions from **Submissions** (`/submissions`), a theme-neutral page linked as **Feedback** from the header and the home page. It has a section per theme, and each theme adds its own. The festival section links to the catalog at `/festival/artists`, which lists every artist in the tier a draft would put them in, and to the form at `/festival/artists/suggest` (`/festival/artists/suggest/other` opens it on "something else"). There are four kinds:
+Players send suggestions from **Submissions** (`/submissions`), a theme-neutral page linked as **Feedback** from the header and the home page. It has a section per theme, and each theme adds its own. The festival section links to the catalog at `/festival/artists`, which lists every artist in the tier a draft would put them in, and to the form at `/festival/artists/suggest` (`/festival/artists/suggest/remove` and `/festival/artists/suggest/other` open it on "remove an artist" and "something else"). There are four kinds:
 
 - **Move an artist to another tier:** they think someone's bigger or smaller than they're listed.
 - **Add an artist:** someone missing, optionally with the tier they'd fit in. Names already in the catalog (ignoring case) are turned away.
