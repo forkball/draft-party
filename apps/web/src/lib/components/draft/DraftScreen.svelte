@@ -28,7 +28,7 @@
     online,
     actions,
     feedback,
-    resultsHref,
+    votingHref,
   }: {
     view: DraftView;
     artists: DraftArtists;
@@ -39,8 +39,8 @@
     actions: DraftActions;
     /** What the latest update meant for this player. `id` changes with every update. */
     feedback?: UpdateFeedback & { id: number };
-    /** Where the results are, for when the draft is over. */
-    resultsHref: string;
+    /** Where voting is, for when the draft is over. */
+    votingHref: string;
   } = $props();
 
   // The site links are a tap away from leaving mid-auction, and no use here.
@@ -104,10 +104,12 @@
   <Card.Root>
     <Card.Header>
       <Card.Title><h2>The draft is over</h2></Card.Title>
-      <Card.Description>Every lineup has {LINEUP_SIZE} artists.</Card.Description>
+      <Card.Description
+        >Every lineup has {LINEUP_SIZE} artists. Taking you to voting…</Card.Description
+      >
     </Card.Header>
     <Card.Content class="flex flex-col gap-3">
-      <Button href={resultsHref} size="lg" class="h-12 w-full text-base">See the lineups</Button>
+      <Button href={votingHref} size="lg" class="h-12 w-full text-base">Go to voting</Button>
       <PlayerStrip {view} {you} {online} />
     </Card.Content>
   </Card.Root>

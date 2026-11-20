@@ -29,7 +29,7 @@ function renderScenario(name: ScenarioName) {
     serverOffset: 0,
     actions,
     feedback: { id: 1, ...describeUpdate(viewOf(before, viewer), events, viewer, ARTISTS) },
-    resultsHref: "/r/K7MPQ2/results",
+    votingHref: "/vote/K7MPQ2",
   });
   return { state, actions, rerender: rendered.rerender };
 }
@@ -60,9 +60,9 @@ test("another player waits for the opener", () => {
 test("bidding: the high bid, and bid buttons over it", () => {
   renderScenario("Bidding");
 
-  expect(within(lot()).getByText("$3")).toBeTruthy();
-  // The players are in the lot card too, so look at the high bid's own line.
-  expect(within(within(lot()).getByText("$3").parentElement!).getByText("Ana")).toBeTruthy();
+  // Only the amount shows. Who holds it is for screen readers, and the crown for everyone else.
+  const highBid = within(lot()).getByText("High bid").parentElement!;
+  expect(highBid.textContent?.replace(/\s+/g, " ")).toMatch(/High bid \$3 , Ana/);
   expect(bidButtons().map((button) => [button.textContent?.trim(), button.disabled])).toEqual([
     [expect.stringMatching(/^Bid \$4/), false],
     [expect.stringMatching(/^Bid \$8/), false],
@@ -129,12 +129,12 @@ test("full lineup: watching, with no bid controls", () => {
   expect(screen.queryByText("Open slot")).toBeNull();
 });
 
-test("draft complete: a link to the results and the billed lineup", () => {
+test("draft complete: a link to voting and the billed lineup", () => {
   const { state } = renderScenario("Draft complete");
 
   expect(screen.getByRole("heading", { name: "The draft is over" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: "See the lineups" }).getAttribute("href")).toBe(
-    "/r/K7MPQ2/results",
+  expect(screen.getByRole("link", { name: "Go to voting" }).getAttribute("href")).toBe(
+    "/vote/K7MPQ2",
   );
   // Each player won one artist per tier, billed headliner first.
   const items = within(screen.getByRole("list", { name: "Your lineup" })).getAllByRole("listitem");

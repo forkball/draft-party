@@ -69,7 +69,7 @@
       {online}
       actions={sandbox.actions}
       feedback={sandbox.feedback}
-      resultsHref={resolve("/dev/draft")}
+      votingHref={resolve("/dev/draft")}
     />
   {/key}
 {/if}

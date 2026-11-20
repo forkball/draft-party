@@ -663,13 +663,13 @@ The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the dra
 
 `apps/web` is a SvelteKit app with Svelte 5 runes.
 
-| Route               | Rendering                                      | What's there                                                                                                                                       |
-| ------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                 | Prerendered, served by the CDN                 | Create a room, join one by code, and the lists of your rooms and open lobbies                                                                      |
-| `/r/[code]`         | In the browser only                            | The join form, the lobby (code and share link, players, a rundown of how the draft works, settings, the owner's Start button), or the draft screen |
-| `/r/[code]/results` | On the server                                  | Every finished lineup, for sharing. In players-only rooms, a shell that loads the lineups in the browser                                           |
-| `/vote/[code]`      | Lineups on the server, the vote in the browser | The ballot, then your vote and the standings you may see, then the results. The owner's voting controls                                            |
-| `/dev/draft`        | In the browser only                            | The draft screen's fixtures. Only in development and Vercel preview builds: a 404 in production                                                    |
+| Route               | Rendering                                      | What's there                                                                                                                                                       |
+| ------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/`                 | Prerendered, served by the CDN                 | Create a room, join one by code, and the lists of your rooms and open lobbies                                                                                      |
+| `/r/[code]`         | In the browser only                            | The join form, the lobby (code and share link, players with the Ready or Start button under them, a rundown of how the draft works, settings), or the draft screen |
+| `/r/[code]/results` | On the server                                  | Every finished lineup, for sharing. In players-only rooms, a shell that loads the lineups in the browser                                                           |
+| `/vote/[code]`      | Lineups on the server, the vote in the browser | The ballot, then your vote and the standings you may see, then the results. The owner's voting controls                                                            |
+| `/dev/draft`        | In the browser only                            | The draft screen's fixtures. Only in development and Vercel preview builds: a 404 in production                                                                    |
 
 - **Calling the API:** `#lib/api.ts` has a typed function for each endpoint, like `rooms().get(code)`, which returns a `RoomView`. It's built on `#lib/api-client.ts`, which sends requests, adds the guest token, and throws an `ApiError` whose `code` is an `ErrorCode` from `@draft/api`. Per-user data, such as your rooms, loads in the browser, because the server side has no guest token.
 - **Error messages:** `#lib/errors.ts` turns any API error into a sentence for players. It maps every `ErrorCode`, so a new code fails the typecheck until it has a message. The room server's codes (`SocketErrorCode`, and `unauthorized` on connect) get theirs from `socketErrorMessage` in `#lib/draft/messages.ts`, and `errorMessage` uses it for a `RoomSocketError`. A test checks that every code of both kinds has its own sentence.
@@ -694,6 +694,7 @@ The draft screen (`src/lib/components/draft/`) shows a `DraftView` from the room
 | `DraftScreen` | All of the above, plus "Outbid!", the `aria-live` announcements, and the break and the end             |
 
 - **Clock:** deadlines are in server time. Every snapshot and update carries `serverNow`, and the offset from the device's clock (`#lib/draft/clock.ts`) corrects every countdown.
+- **The end:** when the draft completes in front of a player, the screen shows "The draft is over" for 3 seconds, then the room page takes them to the voting page (`/vote/[code]`). The card keeps a **Go to voting** link. A player who opens the room after the draft finished gets the same link.
 - **Cancelling:** below the draft screen, the owner gets **Cancel draft** (`DeleteRoomButton`, the same confirm-and-delete as the lobby's Delete room). Everyone else then sees that the owner cancelled the draft.
 - **Feedback:** `describeUpdate` (`#lib/draft/feedback.ts`) turns an update's `GameEvent`s into sentences for the `aria-live` region, and says whether you were outbid.
 - **Fixtures:** `#lib/draft/fixtures.ts` plays a 3-player draft with the real rules to each state the screen has to show. Component tests use them, and so does `/dev/draft`, which runs them in the browser against a pretend server with bots (`#lib/draft/sandbox.svelte.ts`). Vercel previews can't reach a live draft, so that's how to try the screen there. `vite.config.ts` builds it only when `VERCEL_ENV` is `preview`, and in development.
