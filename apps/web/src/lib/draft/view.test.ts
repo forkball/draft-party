@@ -60,10 +60,8 @@ describe("skipCheck", () => {
     expect(skipCheck(noneLeft, CAL, now)).toBe("last_artist");
   });
 
-  test("the last opener can't skip after two artists in a row were dropped", () => {
-    const moment = skipped();
-    const { state, now } = act(moment, { type: "skip", playerId: BEN }, moment.now + 1000);
-    const view = viewOf({ ...state, discardsInARow: 2 }, CAL);
-    expect(skipCheck(view, CAL, now)).toBe("skip_limit");
+  test("nobody can skip after two artists in a row were dropped", () => {
+    const { state, now } = opening();
+    expect(skipCheck(viewOf({ ...state, discardsInARow: 2 }, ANA), ANA, now)).toBe("skip_limit");
   });
 });

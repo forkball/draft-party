@@ -205,7 +205,7 @@ function skipRejection(state: DraftState, playerId: PlayerId): RejectionReason |
     return "last_artist";
   }
   // So a table that skips everything still drafts: someone has to open eventually.
-  if (!openerAfterSkip(state) && state.discardsInARow >= MAX_DISCARDS_IN_A_ROW) {
+  if (state.discardsInARow >= MAX_DISCARDS_IN_A_ROW) {
     return "skip_limit";
   }
   return undefined;

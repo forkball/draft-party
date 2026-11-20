@@ -167,17 +167,8 @@ function dropLot(moment: Moment): Moment {
   return act(moment, tick, moment.state.nextLotAt!);
 }
 
-/**
- * Everyone skipped lots 1 and 2, then Cal and Ana skipped lot 3, so Ben opens
- * it. Nobody can drop a third artist in a row, so he can't skip.
- */
-export function skipLimit(t0 = FIXTURE_T0): Moment {
-  let moment = dropLot(dropLot(start(t0)));
-  for (let i = 0; i < 2; i++) {
-    moment = act(moment, { type: "skip", playerId: moment.state.lot!.openerId }, moment.now + 1000);
-  }
-  return moment;
-}
+/** Everyone skipped lots 1 and 2, so nobody can skip lot 3: Cal has to open it. */
+export const skipLimit = (t0 = FIXTURE_T0): Moment => dropLot(dropLot(start(t0)));
 
 /** Lot 1 went to Ben for $6, and it's the break before lot 2. */
 export function lotBreak(t0 = FIXTURE_T0): Moment {
@@ -221,7 +212,7 @@ export const SCENARIOS = {
   "Opener during opening": { build: opening, viewer: ANA },
   "Waiting for the opener": { build: opening, viewer: BEN },
   "Opener after a skip": { build: skipped, viewer: BEN },
-  "Can't skip a third artist": { build: skipLimit, viewer: BEN },
+  "Can't skip a third artist": { build: skipLimit, viewer: CAL },
   "Holding the high bid": { build: holding, viewer: ANA },
   Bidding: { build: holding, viewer: CAL },
   Outbid: { build: outbid, viewer: ANA },

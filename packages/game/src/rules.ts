@@ -20,7 +20,7 @@ export const AUCTION_SETTINGS = {
 
 /**
  * How many artists in a row can be dropped because everyone skipped them. After
- * that many, the last player who could open the next one can't skip it.
+ * that many, nobody can skip the next one: its first opener has to open it.
  */
 export const MAX_DISCARDS_IN_A_ROW = 2;
 
