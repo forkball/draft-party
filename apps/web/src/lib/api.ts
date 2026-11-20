@@ -132,6 +132,10 @@ export const admin = (api: ApiClient = apiClient()) => ({
     api.get<ArtistSuggestionView[]>(
       `/api/admin/artist-suggestions?${new URLSearchParams({ status })}`,
     ),
-  setStatus: (id: string, status: ArtistSuggestionStatus) =>
-    api.patch<void>(`/api/admin/artist-suggestions/${encodeURIComponent(id)}`, { status }),
+  /** `tier` places the artist when accepting a tier change or an addition. */
+  setStatus: (id: string, status: ArtistSuggestionStatus, tier?: number) =>
+    api.patch<void>(`/api/admin/artist-suggestions/${encodeURIComponent(id)}`, {
+      status,
+      ...(tier !== undefined && { tier }),
+    }),
 });

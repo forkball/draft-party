@@ -1,4 +1,5 @@
 import { createAccountService, type AccountService } from "./accounts/service.ts";
+import { createCatalog, type Catalog } from "./artists/catalog.ts";
 import { createArtistService, type ArtistService } from "./artists/service.ts";
 import { YamlCatalogSource, type CatalogSource } from "@draft/catalog";
 import { createGuestTokens, type GuestTokens } from "./auth/guest-token.ts";
@@ -30,8 +31,8 @@ export interface Services {
   accounts: AccountService;
   /** Whether a browser on this origin may call the API: CORS, and the socket handshake. */
   isAllowedOrigin: (origin: string | undefined) => boolean;
-  /** The artists drafts start from. */
-  catalog: CatalogSource;
+  /** The artists drafts start from: the YAML catalog, with admins' edits applied. */
+  catalog: Catalog;
   /** The catalog as players browse it, and their suggestions for it. */
   artists: ArtistService;
   rooms: RoomService;
@@ -52,7 +53,7 @@ export interface Services {
 export interface ServiceOptions {
   clock?: () => number;
   scheduler?: Scheduler;
-  /** Tests pass a small catalog. */
+  /** The catalog before admins' edits. Tests pass a small one. */
   catalog?: CatalogSource;
 }
 
@@ -61,11 +62,12 @@ export function createServices(
   {
     clock = Date.now,
     scheduler = realScheduler,
-    catalog = new YamlCatalogSource(config.catalogPath),
+    catalog: base = new YamlCatalogSource(config.catalogPath),
   }: ServiceOptions = {},
 ): Services {
   // The pool connects lazily, so the API starts even while the database is down.
   const db = createPool(config.databaseUrl);
+  const catalog = createCatalog({ base, db });
   const roomEvents = new RoomEvents();
   return {
     config,

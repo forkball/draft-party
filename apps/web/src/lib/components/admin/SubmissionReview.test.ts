@@ -33,6 +33,14 @@ const add: ArtistSuggestionView = {
   artistName: "Wednesday",
   suggestedTier: 4,
 };
+const remove: ArtistSuggestionView = {
+  ...base,
+  id: "s4",
+  kind: "remove",
+  artistId: "big-thief",
+  artistName: "Big Thief",
+  currentTier: 3,
+};
 const other: ArtistSuggestionView = {
   ...base,
   id: "s3",
@@ -48,7 +56,7 @@ function setup(byStatus: Partial<Record<ArtistSuggestionStatus, ArtistSuggestion
 }
 
 test("says what each open submission asks for, and who sent it", async () => {
-  const { load } = setup({ open: [tier, add, other] });
+  const { load } = setup({ open: [tier, add, remove, other] });
 
   const list = await screen.findByRole("list", { name: "Open submissions" });
   expect(load).toHaveBeenCalledWith("open");
@@ -58,8 +66,10 @@ test("says what each open submission asks for, and who sent it", async () => {
   expect(items[0]!.textContent).toMatch(/From ana/);
   expect(items[1]!.textContent).toMatch(/Add Wednesday \(Undercard\)/);
   expect(items[1]!.textContent).toMatch(/From a guest/);
-  expect(items[2]!.textContent).toMatch(/General/);
-  expect(items[2]!.textContent).toMatch(/More jazz, please\./);
+  expect(items[2]!.textContent).toMatch(/Remove Big Thief \(Mid-card\)/);
+  expect(items[2]!.textContent).toMatch(/takes them out of the catalog/);
+  expect(items[3]!.textContent).toMatch(/General/);
+  expect(items[3]!.textContent).toMatch(/only marks it handled/);
 });
 
 test("accepting or declining moves a submission off the open list", async () => {
@@ -67,9 +77,10 @@ test("accepting or declining moves a submission off the open list", async () => 
   const list = await screen.findByRole("list", { name: "Open submissions" });
 
   await userEvent.click(within(list).getAllByRole("button", { name: "Accept" })[0]!);
-  expect(setStatus).toHaveBeenCalledWith("s1", "accepted");
+  // In the tier the player suggested.
+  expect(setStatus).toHaveBeenCalledWith("s1", "accepted", 2);
   await userEvent.click(within(list).getByRole("button", { name: "Decline" }));
-  expect(setStatus).toHaveBeenCalledWith("s2", "declined");
+  expect(setStatus).toHaveBeenCalledWith("s2", "declined", undefined);
 
   expect(await screen.findByText(/Nothing to review/)).toBeTruthy();
 });
@@ -82,10 +93,40 @@ test("the other tabs list their submissions, which can be reopened", async () =>
   expect(load).toHaveBeenLastCalledWith("accepted");
   const list = await screen.findByRole("list", { name: "Accepted submissions" });
   await userEvent.click(within(list).getByRole("button", { name: "Reopen" }));
-  expect(setStatus).toHaveBeenCalledWith("s1", "open");
+  expect(setStatus).toHaveBeenCalledWith("s1", "open", undefined);
 
   await userEvent.click(screen.getByRole("button", { name: "Declined" }));
   expect(await screen.findByText("No declined submissions.")).toBeTruthy();
+});
+
+test("an addition without a tier can't be accepted until the admin picks one", async () => {
+  const { setStatus } = setup({ open: [{ ...add, suggestedTier: null }] });
+  const accept = await screen.findByRole<HTMLButtonElement>("button", { name: "Accept" });
+  expect(accept.disabled).toBe(true);
+
+  await userEvent.selectOptions(screen.getByLabelText("Tier"), "2. Sub-headliner");
+  await userEvent.click(accept);
+
+  expect(setStatus).toHaveBeenCalledWith("s2", "accepted", 2);
+});
+
+test("the admin can put the artist in another tier than the one suggested", async () => {
+  const { setStatus } = setup({ open: [tier] });
+  const picker = await screen.findByLabelText<HTMLSelectElement>("Tier");
+  expect(picker.value).toBe("2");
+
+  await userEvent.selectOptions(picker, "1. Headliner");
+  await userEvent.click(screen.getByRole("button", { name: "Accept" }));
+
+  expect(setStatus).toHaveBeenCalledWith("s1", "accepted", 1);
+});
+
+test("a removal is accepted without a tier", async () => {
+  const { setStatus } = setup({ open: [remove] });
+  expect(screen.queryByLabelText("Tier")).toBeNull();
+
+  await userEvent.click(await screen.findByRole("button", { name: "Accept" }));
+  expect(setStatus).toHaveBeenCalledWith("s4", "accepted", undefined);
 });
 
 test("explains a failed action, and keeps the submission", async () => {

@@ -1,4 +1,4 @@
-import type { ArtistSuggestionView, AuthResponse } from "@draft/api";
+import type { ArtistSuggestionView, AuthResponse, CatalogArtist } from "@draft/api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { testCatalog } from "../../test/catalog.ts";
@@ -157,5 +157,120 @@ describeWithDatabase("admin routes", () => {
         expect(response.statusCode).toBe(400);
       },
     );
+  });
+});
+
+describeWithDatabase("admin routes: changing the catalog", () => {
+  const db = useTestDatabase();
+  let app: FastifyInstance;
+  let admin: TestGuest;
+
+  beforeAll(async () => {
+    // 41 artists: one removal leaves 8 per tier, the least a full room needs.
+    app = buildTestApp(db.url, {}, { catalog: testCatalog(41) });
+    const guest = await newGuest(app);
+    const response = await call(app, guest, "POST", "/api/auth/sign-up", {
+      username: "catalog-admin",
+      email: "catalog-admin@example.com",
+      password: "a test password",
+    });
+    admin = { ...guest, token: response.json<AuthResponse>().token };
+    await db.pool.query("update accounts set is_admin = true where player_id = $1", [
+      guest.playerId,
+    ]);
+  });
+  afterAll(() => app.close());
+
+  const suggest = async (body: object) =>
+    (await call(app, await newGuest(app), "POST", "/api/artist-suggestions", body)).json<{
+      id: string;
+    }>().id;
+  const review = (id: string, body: object) =>
+    call(app, admin, "PATCH", `/api/admin/artist-suggestions/${id}`, body);
+  const catalog = async () =>
+    (await call(app, null, "GET", "/api/artists")).json<CatalogArtist[]>();
+  const tierOf = async (artistId: string) =>
+    (await catalog()).find((artist) => artist.id === artistId)?.tier;
+
+  test("accepting a tier change moves the artist, and reopening it moves them back", async () => {
+    const id = await suggest({ kind: "tier", artistId: "artist-41", tier: 1 });
+
+    expect((await review(id, { status: "accepted" })).statusCode).toBe(204);
+    expect(await tierOf("artist-41")).toBe(1);
+    expect(await catalog()).toHaveLength(41);
+
+    expect((await review(id, { status: "open" })).statusCode).toBe(204);
+    expect(await tierOf("artist-41")).toBe(5);
+  });
+
+  test("the admin can pick another tier than the one suggested", async () => {
+    const id = await suggest({ kind: "tier", artistId: "artist-1", tier: 3 });
+
+    await review(id, { status: "accepted", tier: 4 });
+    expect(await tierOf("artist-1")).toBe(4);
+
+    await review(id, { status: "declined" });
+    expect(await tierOf("artist-1")).toBe(1);
+  });
+
+  test("accepting an addition adds the artist, in the tier the admin picks", async () => {
+    const id = await suggest({ kind: "add", name: "Big Thief" });
+
+    const untiered = await review(id, { status: "accepted" });
+    expect(untiered.statusCode).toBe(400);
+    expect(untiered.json().error.message).toMatch(/Pick a tier/);
+
+    expect((await review(id, { status: "accepted", tier: 2 })).statusCode).toBe(204);
+    expect((await catalog()).find((artist) => artist.name === "Big Thief")).toEqual({
+      id: "big-thief",
+      name: "Big Thief",
+      tier: 2,
+    });
+
+    // Someone else suggested the same artist before the first was accepted.
+    const again = await suggest({ kind: "add", name: "Big  Thief", tier: 1 });
+    expect(again).toBeTruthy();
+    const duplicate = await review(again, { status: "accepted" });
+    expect(duplicate.statusCode).toBe(409);
+    expect(duplicate.json().error.code).toBe("artist_exists");
+
+    await review(id, { status: "open" });
+    expect(await tierOf("big-thief")).toBeUndefined();
+  });
+
+  test("accepting a removal takes the artist out, unless a tier would be too small", async () => {
+    const first = await suggest({ kind: "remove", artistId: "artist-20" });
+    const second = await suggest({ kind: "remove", artistId: "artist-21" });
+
+    expect((await review(first, { status: "accepted" })).statusCode).toBe(204);
+    expect(await tierOf("artist-20")).toBeUndefined();
+    expect(await catalog()).toHaveLength(40);
+
+    const tooSmall = await review(second, { status: "accepted" });
+    expect(tooSmall.statusCode).toBe(409);
+    expect(tooSmall.json().error.code).toBe("catalog_too_small");
+    expect(await tierOf("artist-21")).toBeDefined();
+    const { rows } = await db.pool.query("select status from artist_suggestions where id = $1", [
+      second,
+    ]);
+    expect(rows[0].status).toBe("open");
+
+    // Undoing the first makes room for the second.
+    await review(first, { status: "open" });
+    expect(await tierOf("artist-20")).toBeDefined();
+    expect((await review(second, { status: "accepted" })).statusCode).toBe(204);
+    expect(await tierOf("artist-21")).toBeUndefined();
+    await review(second, { status: "open" });
+  });
+
+  test("an artist removed since the suggestion can't be moved", async () => {
+    const remove = await suggest({ kind: "remove", artistId: "artist-30" });
+    const move = await suggest({ kind: "tier", artistId: "artist-30", tier: 1 });
+    await review(remove, { status: "accepted" });
+
+    const response = await review(move, { status: "accepted" });
+    expect(response.statusCode).toBe(404);
+    expect(response.json().error.code).toBe("artist_not_found");
+    await review(remove, { status: "open" });
   });
 });

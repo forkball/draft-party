@@ -29,7 +29,7 @@
 
 {#if sent}
   <div class="flex flex-col gap-4" role="status">
-    <p>Thanks! We read every suggestion, and the catalog gets updated by hand.</p>
+    <p>Thanks! An admin reviews every suggestion, and the ones they accept change the catalog.</p>
     <div class="flex flex-wrap gap-3">
       <button
         type="button"

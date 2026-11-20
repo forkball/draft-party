@@ -23,6 +23,7 @@ export const ERROR_STATUS = {
   email_taken: 409,
   artist_exists: 409,
   already_in_tier: 409,
+  catalog_too_small: 409,
   own_lineup: 400,
   incomplete_ranking: 400,
   not_eligible: 403,
