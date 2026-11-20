@@ -74,7 +74,7 @@ test("holding the high bid: no bidding against yourself", () => {
   renderScenario("Holding the high bid");
 
   expect(bidButtons().every((button) => button.disabled)).toBe(true);
-  expect(screen.getByText(BID_REASONS.already_high_bidder)).toBeTruthy();
+  expect(bidButtons()[0]!.title).toBe(BID_REASONS.already_high_bidder);
   const strip = screen.getByRole("list", { name: "Players, in draft order" });
   expect(within(strip).getAllByRole("listitem")[0]!.textContent).toMatch(
     /Ana\s*\(you\).*high bid/i,
@@ -117,7 +117,7 @@ test("broke: every bid is over budget, and it says how you can still win", () =>
 
   expect(screen.getByText(/You're out of money/)).toBeTruthy();
   expect(bidButtons().every((button) => button.disabled)).toBe(true);
-  expect(screen.getByText(BID_REASONS.over_budget)).toBeTruthy();
+  expect(bidButtons()[0]!.title).toBe(BID_REASONS.over_budget);
 });
 
 test("full lineup: watching, with no bid controls", () => {

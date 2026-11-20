@@ -22,7 +22,6 @@
     fold: () => Promise<DraftActionResult>;
   } = $props();
 
-  const id = $props.id();
   let pending = $state(false);
   let error = $state("");
 
@@ -32,9 +31,6 @@
     { step: 5, amount: high + 5 },
   ]);
   const check = (amount: number) => bidCheck(view, you, amount, now);
-  // Why the smallest bid isn't allowed, which is usually why nothing is.
-  const blocked = $derived(check(high + 1));
-  const plusFive = $derived(check(high + 5));
 
   const canPass = $derived(passCheck(view, you, "pass", now) === "ok");
   // Folding only differs from passing when someone besides the high bidder could bid after you.
@@ -64,7 +60,6 @@
         class="h-14 flex-col gap-0 text-base"
         disabled={pending || reason !== "ok"}
         title={reason === "ok" ? undefined : BID_REASONS[reason]}
-        aria-describedby="{id}-reason"
         onclick={() => place(amount)}
       >
         <span class="font-mono text-lg font-bold tabular-nums">Bid ${amount}</span>
@@ -73,15 +68,6 @@
     {/each}
   </div>
 
-  <p id="{id}-reason" class="min-h-5 text-sm text-muted-foreground" data-testid="bid-reason">
-    {#if pending}
-      Waiting for the server…
-    {:else if blocked !== "ok"}
-      {BID_REASONS[blocked]}
-    {:else if plusFive !== "ok"}
-      +$5: {BID_REASONS[plusFive]}
-    {/if}
-  </p>
   {#if canPass || canFold}
     <div class="grid gap-2" class:grid-cols-2={canPass && canFold}>
       {#if canPass}

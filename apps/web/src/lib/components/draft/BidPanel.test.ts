@@ -20,7 +20,8 @@ function renderPanel(build: typeof holding, viewer: string, bid = vi.fn()) {
   return bid;
 }
 
-const reason = () => screen.getByTestId("bid-reason").textContent!.trim();
+// Why a quick bid is off is in its tooltip.
+const why = (name: RegExp) => screen.getByRole<HTMLButtonElement>("button", { name }).title;
 
 // The panel only offers the high bid plus $1 or $5, so each moment in the table
 // checks the +$1 button against what the rules say about that amount.
@@ -34,7 +35,7 @@ describe("the controls follow canBid", () => {
 
     const [button] = screen.getAllByRole<HTMLButtonElement>("button", { name: /^Bid \$/ });
     expect(button!.disabled).toBe(expected !== "ok");
-    if (expected !== "ok") expect(reason()).toBe(BID_REASONS[expected]);
+    expect(button!.title).toBe(expected === "ok" ? "" : BID_REASONS[expected]);
   });
 });
 
@@ -51,7 +52,7 @@ test("the quick buttons bid $1 and $5 over the high bid", async () => {
   expect(bid.mock.calls).toEqual([[4], [8]]);
 });
 
-test("a quick button the player can't afford is off, and says why", () => {
+test("a quick button the player can't afford is off, and its tooltip says why", () => {
   const { state, now } = holding();
   const view = viewOf(state, BEN);
   view.players[BEN] = { ...view.players[BEN]!, budget: 5 };
@@ -59,7 +60,7 @@ test("a quick button the player can't afford is off, and says why", () => {
 
   expect(screen.getByRole<HTMLButtonElement>("button", { name: /Bid \$4/ }).disabled).toBe(false);
   expect(screen.getByRole<HTMLButtonElement>("button", { name: /Bid \$8/ }).disabled).toBe(true);
-  expect(reason()).toBe(`+$5: ${BID_REASONS.over_budget}`);
+  expect(why(/Bid \$8/)).toBe(BID_REASONS.over_budget);
 });
 
 test("a bid waits for the server, and a refusal shows the reason", async () => {
@@ -69,7 +70,6 @@ test("a bid waits for the server, and a refusal shows the reason", async () => {
 
   await userEvent.click(screen.getByRole("button", { name: /Bid \$4/ }));
   expect(screen.getByRole<HTMLButtonElement>("button", { name: /Bid \$4/ }).disabled).toBe(true);
-  expect(reason()).toBe("Waiting for the server…");
 
   answer({ ok: false, code: "too_low" });
   expect((await screen.findByRole("alert")).textContent).toMatch(/Someone got there first/);
@@ -114,12 +114,12 @@ describe("pass and fold", () => {
     expect(button("Fold")).toBeNull();
   });
 
-  test("after passing, a player can still fold, and the bids say why they're off", () => {
+  test("after passing, a player can still fold, and the bids' tooltips say why they're off", () => {
     const { state, now } = passedOn();
     renderWith(viewOf(state, BEN), BEN, now);
     expect(button("Pass")).toBeNull();
     expect(button("Fold")).not.toBeNull();
-    expect(reason()).toBe(BID_REASONS.passed);
+    expect(why(/Bid \$4/)).toBe(BID_REASONS.passed);
   });
 
   test("after folding, there's nothing left to do on this lot", () => {
@@ -127,7 +127,7 @@ describe("pass and fold", () => {
     renderWith(viewOf(state, BEN), BEN, now);
     expect(button("Pass")).toBeNull();
     expect(button("Fold")).toBeNull();
-    expect(reason()).toBe(BID_REASONS.folded);
+    expect(why(/Bid \$4/)).toBe(BID_REASONS.folded);
   });
 
   test("a refused pass shows the reason", async () => {
