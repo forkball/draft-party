@@ -84,14 +84,42 @@ test("two players play a lot, and both screens show the same winner, price and b
   await bidder.getByRole("button", { name: /Bid \$3/ }).click();
   for (const page of [ana, ben]) await expect(lot(page)).toContainText("$3");
 
-  // Nobody bids again, so the countdown runs out and the bidder wins for $3.
-  for (const page of [ana, ben]) {
-    const brk = page.getByRole("region", { name: "Between artists" });
-    await expect(brk).toContainText(new RegExp(`(${bidderName}|You) won .* for \\$3`), {
-      timeout: 15_000,
-    });
-    const strip = page.getByRole("list", { name: "Players, in draft order" });
-    await expect(strip.getByRole("listitem").filter({ hasText: bidderName })).toContainText("$27");
-    await expect(strip.getByRole("listitem").filter({ hasText: bidderName })).toContainText("1/5");
+  // Nobody bids again, so the countdown runs out and the bidder wins for $3. Both
+  // screens are checked at once: the break the config sets is short.
+  await Promise.all(
+    [ana, ben].map(async (page) => {
+      const brk = page.getByRole("region", { name: "Between artists" });
+      await expect(brk).toContainText(new RegExp(`(${bidderName}|You) won .* for \\$3`), {
+        timeout: 15_000,
+      });
+      const strip = page.getByRole("list", { name: "Players, in draft order" });
+      const winner = strip.getByRole("listitem").filter({ hasText: bidderName });
+      await expect(winner).toContainText("$27");
+      await expect(winner).toContainText("1/5");
+    }),
+  );
+});
+
+test("when the draft finishes, both players are taken to the voting page", async ({ browser }) => {
+  // 10 lots, each ending when the other player passes, plus a 5s break between lots.
+  test.setTimeout(180_000);
+  const ana = await player(browser);
+  const ben = await player(browser);
+  await startDraft(ana, ben, 5);
+
+  // Whoever opens opens at $0, and the other player passes, which ends the lot.
+  const play = async (page: Page) => {
+    for (const name of [/^Open at/, /^Pass$/]) {
+      const button = page.getByRole("button", { name });
+      if ((await button.count()) > 0) await button.click({ timeout: 1000 }).catch(() => {});
+    }
+  };
+  const voting = /\/vote\/[A-Z0-9]{6}$/;
+  const deadline = Date.now() + 150_000;
+  while (Date.now() < deadline && !(voting.test(ana.url()) && voting.test(ben.url()))) {
+    await Promise.all([play(ana), play(ben)]);
+    await ana.waitForTimeout(300);
   }
+
+  for (const page of [ana, ben]) await expect(page).toHaveURL(voting);
 });

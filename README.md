@@ -403,7 +403,7 @@ A lint rule keeps `fastify` imports inside `http/` (and test helpers). Route plu
 
 For one app or package, filter by name: `pnpm --filter server test`.
 
-`pnpm --filter web test:e2e` runs the end-to-end tests (`apps/web/e2e/`) in Chromium with Playwright. It starts the API and the web app against the database in `DATABASE_URL` (or `.env`), or reuses ones already running. Every browser a test opens is a new guest, so the API it starts allows 100 new guests per IP per minute (`GUEST_RATE_LIMIT`) instead of the usual 10. An API that's already running keeps its own limit, so running the tests several times in a row against `pnpm dev`'s API gets rate limited. Restarting the API resets the limits. To add a dependency: `pnpm --filter server add <pkg>` (with `-D` if it's only needed in development).
+`pnpm --filter web test:e2e` runs the end-to-end tests (`apps/web/e2e/`) in Chromium with Playwright. It starts the API and the web app against the database in `DATABASE_URL` (or `.env`), or reuses ones already running. The API it starts differs from the usual in two ways. Every browser a test opens is a new guest, so it allows 100 new guests per IP per minute (`GUEST_RATE_LIMIT`) instead of 10. And the break between lots is 2 seconds (`LOT_BREAK_MS`) instead of 5, so a whole draft takes seconds. An API that's already running keeps its own settings: running the tests several times in a row against `pnpm dev`'s API gets rate limited. Restarting the API resets the limits. To add a dependency: `pnpm --filter server add <pkg>` (with `-D` if it's only needed in development).
 
 ### Database
 
@@ -644,7 +644,7 @@ After that, the draft goes through `apply(state, action, now)`, which returns `{
 | `tick`                          | Tells the rules what time it is, so a countdown that ran out ends      |
 | `resume { graceMs }`            | After a restart: the current deadline becomes at least `now + graceMs` |
 
-Players send offers and bids. Only the server sends `tick`: it sets a timer for `nextDeadline(state)` and calls `apply` with a `tick` when it fires. When the open countdown runs out, the offer field is submitted. When the bid countdown runs out, the high bidder wins. The next lot starts 5 seconds after that, so `nextDeadline` is the end of the break until then, and `undefined` once the draft is complete. Actions during the break are rejected with `lot_closed`.
+Players send offers and bids. Only the server sends `tick`: it sets a timer for `nextDeadline(state)` and calls `apply` with a `tick` when it fires. When the open countdown runs out, the offer field is submitted. When the bid countdown runs out, the high bidder wins. The next lot starts after the break, `settings.lotBreakMs` (5 seconds unless the server's `LOT_BREAK_MS` says otherwise), so `nextDeadline` is the end of the break until then, and `undefined` once the draft is complete. Actions during the break are rejected with `lot_closed`.
 
 Only the server sends `resume`, once, when it picks a draft back up after a restart. It moves the lot's deadline, or the end of the break, to at least `now + graceMs`, leaves a later one alone, and emits `resumed { deadline }`. Unlike every other action, it doesn't resolve what was due first, so it never awards a lot.
 
@@ -664,13 +664,13 @@ The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the dra
 
 `apps/web` is a SvelteKit app with Svelte 5 runes.
 
-| Route               | Rendering                                      | What's there                                                                                                                                       |
-| ------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                 | Prerendered, served by the CDN                 | Create a room, join one by code, and the lists of your rooms and open lobbies                                                                      |
-| `/r/[code]`         | In the browser only                            | The join form, the lobby (code and share link, players, a rundown of how the draft works, settings, the owner's Start button), or the draft screen |
-| `/r/[code]/results` | On the server                                  | Every finished lineup, for sharing. In players-only rooms, a shell that loads the lineups in the browser                                           |
-| `/vote/[code]`      | Lineups on the server, the vote in the browser | The ballot, then your vote and the standings you may see, then the results. The owner's voting controls                                            |
-| `/dev/draft`        | In the browser only                            | The draft screen's fixtures. Only in development and Vercel preview builds: a 404 in production                                                    |
+| Route               | Rendering                                      | What's there                                                                                                                                                       |
+| ------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/`                 | Prerendered, served by the CDN                 | Create a room, join one by code, and the lists of your rooms and open lobbies                                                                                      |
+| `/r/[code]`         | In the browser only                            | The join form, the lobby (code and share link, players with the Ready or Start button under them, a rundown of how the draft works, settings), or the draft screen |
+| `/r/[code]/results` | On the server                                  | Every finished lineup, for sharing. In players-only rooms, a shell that loads the lineups in the browser                                                           |
+| `/vote/[code]`      | Lineups on the server, the vote in the browser | The ballot, then your vote and the standings you may see, then the results. The owner's voting controls                                                            |
+| `/dev/draft`        | In the browser only                            | The draft screen's fixtures. Only in development and Vercel preview builds: a 404 in production                                                                    |
 
 - **Calling the API:** `#lib/api.ts` has a typed function for each endpoint, like `rooms().get(code)`, which returns a `RoomView`. It's built on `#lib/api-client.ts`, which sends requests, adds the guest token, and throws an `ApiError` whose `code` is an `ErrorCode` from `@draft/api`. Per-user data, such as your rooms, loads in the browser, because the server side has no guest token.
 - **Error messages:** `#lib/errors.ts` turns any API error into a sentence for players. It maps every `ErrorCode`, so a new code fails the typecheck until it has a message. The room server's codes (`SocketErrorCode`, and `unauthorized` on connect) get theirs from `socketErrorMessage` in `#lib/draft/messages.ts`, and `errorMessage` uses it for a `RoomSocketError`. A test checks that every code of both kinds has its own sentence.
@@ -695,6 +695,7 @@ The draft screen (`src/lib/components/draft/`) shows a `DraftView` from the room
 | `DraftScreen` | All of the above, plus "Outbid!", the `aria-live` announcements, and the break and the end             |
 
 - **Clock:** deadlines are in server time. Every snapshot and update carries `serverNow`, and the offset from the device's clock (`#lib/draft/clock.ts`) corrects every countdown.
+- **The end:** when the draft completes in front of a player, the screen shows "The draft is over" for 3 seconds, then the room page takes them to the voting page (`/vote/[code]`). The card keeps a **Go to voting** link. A player who opens the room after the draft finished gets the same link.
 - **Cancelling:** below the draft screen, the owner gets **Cancel draft** (`DeleteRoomButton`, the same confirm-and-delete as the lobby's Delete room). Everyone else then sees that the owner cancelled the draft.
 - **Feedback:** `describeUpdate` (`#lib/draft/feedback.ts`) turns an update's `GameEvent`s into sentences for the `aria-live` region, and says whether you were outbid.
 - **Fixtures:** `#lib/draft/fixtures.ts` plays a 3-player draft with the real rules to each state the screen has to show. Component tests use them, and so does `/dev/draft`, which runs them in the browser against a pretend server with bots (`#lib/draft/sandbox.svelte.ts`). Vercel previews can't reach a live draft, so that's how to try the screen there. `vite.config.ts` builds it only when `VERCEL_ENV` is `preview`, and in development.
@@ -742,6 +743,7 @@ It runs `shadcn-svelte add`, which downloads the component and adds its dependen
 | `GUEST_RATE_LIMIT`       | API            | `10`                        | New guest tokens one IP can get a minute. The end-to-end tests raise it                                               |
 | `ALLOWED_ORIGIN_PATTERN` | API            | None                        | A regex for more allowed origins (the web app's preview deployments). Must be anchored with `^` and `$`               |
 | `RESUME_GRACE_MS`        | API            | `5000`                      | After a restart, how long a countdown that ran out while the API was down gets. `0`–`60000`                           |
+| `LOT_BREAK_MS`           | API            | `5000`                      | The break between lots, for drafts that start after it changes. `0`–`60000`. The end-to-end tests shorten it          |
 | `LASTFM_API_KEY`         | Catalog import | None                        | A Last.fm API key, only for `import:lastfm`. Never needed by the apps                                                 |
 
 Both apps refuse to start with an invalid value, naming the variable.

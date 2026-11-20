@@ -1,4 +1,4 @@
-import { apply, nextDeadline, type DraftState } from "@draft/game";
+import { apply, LOT_BREAK_MS, nextDeadline, type DraftState, type GameSettings } from "@draft/game";
 import { toDraftArtists, toDraftView } from "./view.ts";
 
 /**
@@ -7,10 +7,16 @@ import { toDraftArtists, toDraftView } from "./view.ts";
  * corrupt snapshot fails here, where it can be skipped, rather than in the room.
  */
 export function readSnapshot(saved: unknown, now: number): DraftState {
-  const state = saved as DraftState;
-  if (typeof state !== "object" || state === null || state.phase !== "drafting") {
+  const snapshot = saved as DraftState;
+  if (typeof snapshot !== "object" || snapshot === null || snapshot.phase !== "drafting") {
     throw new Error("the snapshot isn't a running draft");
   }
+  // Snapshots saved before the break was a setting don't have it.
+  const savedSettings: Partial<GameSettings> = snapshot.settings;
+  const state: DraftState = {
+    ...snapshot,
+    settings: { ...snapshot.settings, lotBreakMs: savedSettings.lotBreakMs ?? LOT_BREAK_MS },
+  };
   toDraftArtists(state);
   for (const playerId of state.order) {
     if (!state.players[playerId]) throw new Error(`the snapshot has no player ${playerId}`);

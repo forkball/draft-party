@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { DEFAULT_ROOM_SETTINGS, type RoomStatus, type RoomView } from "@draft/api";
-import { MAX_PLAYERS, type DraftState } from "@draft/game";
+import { LOT_BREAK_MS, MAX_PLAYERS, type DraftState } from "@draft/game";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { testCatalog } from "../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
@@ -571,7 +571,11 @@ describeWithDatabase("room service", () => {
       expect(room).not.toHaveProperty("you");
       expect(state.order).toHaveLength(3);
       expect(state.order).toEqual(expect.arrayContaining([owner, player]));
-      expect(state.settings).toEqual({ openTimeoutMs: 20_000, bidTimeoutMs: 10_000 });
+      expect(state.settings).toEqual({
+        openTimeoutMs: 20_000,
+        bidTimeoutMs: 10_000,
+        lotBreakMs: LOT_BREAK_MS,
+      });
       expect(Object.values(state.players).map((p) => p.budget)).toEqual([50, 50, 50]);
       expect(state.lot).toMatchObject({ openerId: state.order[0], phase: "opening", tier: 1 });
       expect(state.lot!.deadline).toBe(NOW + 20_000);
@@ -603,7 +607,12 @@ describeWithDatabase("room service", () => {
           payload: {
             options: {
               players: expect.any(Array),
-              settings: { budget: 50, openTimeoutMs: 20_000, bidTimeoutMs: 10_000 },
+              settings: {
+                budget: 50,
+                openTimeoutMs: 20_000,
+                bidTimeoutMs: 10_000,
+                lotBreakMs: LOT_BREAK_MS,
+              },
               seed: expect.any(Number),
               now: NOW,
             },

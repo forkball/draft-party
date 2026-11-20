@@ -37,10 +37,18 @@
         {artist?.name ?? "Unknown artist"}
       </h2>
       {#if lot.highBid}
-        <p class="flex items-baseline gap-2">
-          <span class="text-sm text-muted-foreground">High bid</span>
-          <span class="font-mono text-2xl font-bold tabular-nums">${lot.highBid.amount}</span>
-          <span class="font-medium [overflow-wrap:anywhere]">{name(lot.highBid.playerId)}</span>
+        <!-- Just the amount: the crown on the player cards shows who holds it. -->
+        <p>
+          <span class="sr-only">High bid</span>
+          <!-- Keyed by the amount, so it pops with every new bid. -->
+          {#key lot.highBid.amount}
+            <span
+              class="inline-flex items-start text-6xl leading-none font-black tracking-tighter text-primary tabular-nums motion-safe:animate-in motion-safe:duration-300 motion-safe:zoom-in-110"
+              ><span class="mt-1.5 mr-0.5 text-3xl font-extrabold">$</span>{lot.highBid
+                .amount}</span
+            >
+          {/key}
+          <span class="sr-only">, {name(lot.highBid.playerId)}</span>
         </p>
       {:else}
         <p class="text-muted-foreground">

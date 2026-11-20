@@ -13,10 +13,20 @@ concurrency:
   # Only PR runs are cancelled, so a new push to main can't interrupt a deploy.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The checks run as separate jobs, in parallel, so a run takes as long as the
+# slowest one rather than all of them added up.
 jobs:
-  check:
+  lint:
     runs-on: ubuntu-latest
-    services:
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm lint
+      - run: pnpm typecheck
+
+  test:
+    runs-on: ubuntu-latest
+    services: &postgres
       postgres:
         image: postgres:17 # matches Supabase
         env:
@@ -30,26 +40,42 @@ jobs:
           --health-interval 2s
           --health-timeout 5s
           --health-retries 15
-    env:
+    env: &database
       DATABASE_URL: postgres://postgres@localhost:5432/draft_party
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4 # reads the version from packageManager
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm typecheck
+      - uses: ./.github/actions/setup
       - run: pnpm db:migrate
       - name: Check that generated query types match the schema
         run: |
           pnpm db:types
           git diff --exit-code
       - run: pnpm test
+
+  e2e:
+    runs-on: ubuntu-latest
+    services: *postgres
+    env: *database
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm db:migrate
+      - name: Find the Playwright version
+        id: playwright
+        run: echo "version=$(pnpm --filter web exec playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      # The browser download is the same for every run with this Playwright version.
+      - uses: actions/cache@v4
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - name: Install the browser for end-to-end tests
+        if: steps.browsers.outputs.cache-hit != 'true'
         run: pnpm --filter web exec playwright install --with-deps chromium
+      # The cache holds the browser, but not the system libraries it needs.
+      - name: Install the browser's system dependencies
+        if: steps.browsers.outputs.cache-hit == 'true'
+        run: pnpm --filter web exec playwright install-deps chromium
       # Starts the API and the web app against the job's Postgres.
       - run: pnpm --filter web test:e2e
       - uses: actions/upload-artifact@v4
@@ -60,7 +86,7 @@ jobs:
           retention-days: 7
 
   deploy:
-    needs: check
+    needs: [lint, test, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
