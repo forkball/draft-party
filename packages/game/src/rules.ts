@@ -26,3 +26,9 @@ export const POOL_DEPTH_PER_PLAYER = 2;
 
 /** The break between a lot being won and the next lot starting. */
 export const LOT_BREAK_MS = 5_000;
+
+/**
+ * The longest break a server can set instead. Only the server sets it, not room
+ * owners: the end-to-end tests shorten it so a whole draft runs in seconds.
+ */
+export const MAX_LOT_BREAK_MS = 60_000;

@@ -33,6 +33,9 @@ export default defineConfig({
         LOG_LEVEL: "warn",
         // Every browser the tests open is a new guest, more than the default 10 a minute.
         GUEST_RATE_LIMIT: "100",
+        // Shorter than the real 5 seconds, so a whole draft takes seconds, but long
+        // enough for the tests to see the break screen between lots.
+        LOT_BREAK_MS: "2000",
       },
     },
     {

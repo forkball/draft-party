@@ -132,8 +132,8 @@ test("three players and an outsider vote, the owner closes voting, and both pick
   browser,
   request,
 }) => {
-  // 15 lots, each followed by the 5-second break.
-  test.setTimeout(180_000);
+  // 15 lots, each followed by the break, which the config shortens to 2 seconds.
+  test.setTimeout(90_000);
 
   const [ana, ben, cal] = await Promise.all(
     ["Ana", "Ben", "Cal"].map((name) => guest(request, name)),

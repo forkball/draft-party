@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { DraftArtists, DraftView } from "@draft/api";
-  import { LINEUP_SIZE, LOT_BREAK_MS, openerAfterSkip } from "@draft/game";
+  import { LINEUP_SIZE, openerAfterSkip } from "@draft/game";
   import { serverTime } from "#lib/draft/clock.ts";
   import type { UpdateFeedback } from "#lib/draft/feedback.ts";
   import type { DraftActions } from "#lib/draft/live-draft-events.ts";
@@ -119,7 +119,7 @@
         <Countdown
           deadline={view.nextLotAt}
           {serverOffset}
-          durationMs={LOT_BREAK_MS}
+          durationMs={view.settings.lotBreakMs}
           label="Next artist in"
         />
       {/if}

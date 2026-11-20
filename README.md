@@ -402,7 +402,7 @@ A lint rule keeps `fastify` imports inside `http/` (and test helpers). Route plu
 
 For one app or package, filter by name: `pnpm --filter server test`.
 
-`pnpm --filter web test:e2e` runs the end-to-end tests (`apps/web/e2e/`) in Chromium with Playwright. It starts the API and the web app against the database in `DATABASE_URL` (or `.env`), or reuses ones already running. Every browser a test opens is a new guest, so the API it starts allows 100 new guests per IP per minute (`GUEST_RATE_LIMIT`) instead of the usual 10. An API that's already running keeps its own limit, so running the tests several times in a row against `pnpm dev`'s API gets rate limited. Restarting the API resets the limits. To add a dependency: `pnpm --filter server add <pkg>` (with `-D` if it's only needed in development).
+`pnpm --filter web test:e2e` runs the end-to-end tests (`apps/web/e2e/`) in Chromium with Playwright. It starts the API and the web app against the database in `DATABASE_URL` (or `.env`), or reuses ones already running. The API it starts differs from the usual in two ways. Every browser a test opens is a new guest, so it allows 100 new guests per IP per minute (`GUEST_RATE_LIMIT`) instead of 10. And the break between lots is 2 seconds (`LOT_BREAK_MS`) instead of 5, so a whole draft takes seconds. An API that's already running keeps its own settings: running the tests several times in a row against `pnpm dev`'s API gets rate limited. Restarting the API resets the limits. To add a dependency: `pnpm --filter server add <pkg>` (with `-D` if it's only needed in development).
 
 ### Database
 
@@ -643,7 +643,7 @@ After that, the draft goes through `apply(state, action, now)`, which returns `{
 | `tick`                          | Tells the rules what time it is, so a countdown that ran out ends      |
 | `resume { graceMs }`            | After a restart: the current deadline becomes at least `now + graceMs` |
 
-Players send offers and bids. Only the server sends `tick`: it sets a timer for `nextDeadline(state)` and calls `apply` with a `tick` when it fires. When the open countdown runs out, the offer field is submitted. When the bid countdown runs out, the high bidder wins. The next lot starts 5 seconds after that, so `nextDeadline` is the end of the break until then, and `undefined` once the draft is complete. Actions during the break are rejected with `lot_closed`.
+Players send offers and bids. Only the server sends `tick`: it sets a timer for `nextDeadline(state)` and calls `apply` with a `tick` when it fires. When the open countdown runs out, the offer field is submitted. When the bid countdown runs out, the high bidder wins. The next lot starts after the break, `settings.lotBreakMs` (5 seconds unless the server's `LOT_BREAK_MS` says otherwise), so `nextDeadline` is the end of the break until then, and `undefined` once the draft is complete. Actions during the break are rejected with `lot_closed`.
 
 Only the server sends `resume`, once, when it picks a draft back up after a restart. It moves the lot's deadline, or the end of the break, to at least `now + graceMs`, leaves a later one alone, and emits `resumed { deadline }`. Unlike every other action, it doesn't resolve what was due first, so it never awards a lot.
 
@@ -741,6 +741,7 @@ It runs `shadcn-svelte add`, which downloads the component and adds its dependen
 | `GUEST_RATE_LIMIT`       | API            | `10`                        | New guest tokens one IP can get a minute. The end-to-end tests raise it                                               |
 | `ALLOWED_ORIGIN_PATTERN` | API            | None                        | A regex for more allowed origins (the web app's preview deployments). Must be anchored with `^` and `$`               |
 | `RESUME_GRACE_MS`        | API            | `5000`                      | After a restart, how long a countdown that ran out while the API was down gets. `0`–`60000`                           |
+| `LOT_BREAK_MS`           | API            | `5000`                      | The break between lots, for drafts that start after it changes. `0`–`60000`. The end-to-end tests shorten it          |
 | `LASTFM_API_KEY`         | Catalog import | None                        | A Last.fm API key, only for `import:lastfm`. Never needed by the apps                                                 |
 
 Both apps refuse to start with an invalid value, naming the variable.

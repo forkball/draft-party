@@ -84,14 +84,18 @@ test("two players play a lot, and both screens show the same winner, price and b
   await bidder.getByRole("button", { name: /Bid \$3/ }).click();
   for (const page of [ana, ben]) await expect(lot(page)).toContainText("$3");
 
-  // Nobody bids again, so the countdown runs out and the bidder wins for $3.
-  for (const page of [ana, ben]) {
-    const brk = page.getByRole("region", { name: "Between artists" });
-    await expect(brk).toContainText(new RegExp(`(${bidderName}|You) won .* for \\$3`), {
-      timeout: 15_000,
-    });
-    const strip = page.getByRole("list", { name: "Players, in draft order" });
-    await expect(strip.getByRole("listitem").filter({ hasText: bidderName })).toContainText("$27");
-    await expect(strip.getByRole("listitem").filter({ hasText: bidderName })).toContainText("1/5");
-  }
+  // Nobody bids again, so the countdown runs out and the bidder wins for $3. Both
+  // screens are checked at once: the break the config sets is short.
+  await Promise.all(
+    [ana, ben].map(async (page) => {
+      const brk = page.getByRole("region", { name: "Between artists" });
+      await expect(brk).toContainText(new RegExp(`(${bidderName}|You) won .* for \\$3`), {
+        timeout: 15_000,
+      });
+      const strip = page.getByRole("list", { name: "Players, in draft order" });
+      const winner = strip.getByRole("listitem").filter({ hasText: bidderName });
+      await expect(winner).toContainText("$27");
+      await expect(winner).toContainText("1/5");
+    }),
+  );
 });

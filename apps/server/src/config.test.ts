@@ -20,6 +20,7 @@ describe("loadConfig", () => {
       catalogPath: undefined,
       guestRateLimit: 10,
       resumeGraceMs: 5_000,
+      lotBreakMs: 5_000,
     });
   });
 
@@ -37,6 +38,7 @@ describe("loadConfig", () => {
         CATALOG_PATH: "/app/artists.yml",
         GUEST_RATE_LIMIT: "100",
         RESUME_GRACE_MS: "0",
+        LOT_BREAK_MS: "500",
       }),
     ).toEqual({
       nodeEnv: "production",
@@ -50,6 +52,7 @@ describe("loadConfig", () => {
       catalogPath: "/app/artists.yml",
       guestRateLimit: 100,
       resumeGraceMs: 0,
+      lotBreakMs: 500,
     });
   });
 
@@ -65,6 +68,8 @@ describe("loadConfig", () => {
     { env: { GUEST_RATE_LIMIT: "0" }, variable: "GUEST_RATE_LIMIT" },
     { env: { RESUME_GRACE_MS: "-1" }, variable: "RESUME_GRACE_MS" },
     { env: { RESUME_GRACE_MS: "60001" }, variable: "RESUME_GRACE_MS" },
+    { env: { LOT_BREAK_MS: "-1" }, variable: "LOT_BREAK_MS" },
+    { env: { LOT_BREAK_MS: "60001" }, variable: "LOT_BREAK_MS" },
     { env: { PORT: "80.5" }, variable: "PORT" },
     { env: { PORT: "-1" }, variable: "PORT" },
     { env: { PORT: "65536" }, variable: "PORT" },
