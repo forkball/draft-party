@@ -67,7 +67,7 @@
         </span>
         {#if away}<span class="shrink-0 text-muted-foreground" aria-hidden="true">Away</span>{/if}
         {#if playerId === opener}
-          <Badge variant="outline" class="shrink-0 px-1.5 py-0 text-[10px]">Opener</Badge>
+          <Badge variant="outline" class="ml-auto shrink-0 px-1.5 py-0 text-[10px]">Opener</Badge>
         {/if}
         {#if playerId === highBidder}
           <CrownIcon class="ml-auto size-3.5 shrink-0 text-primary" aria-hidden="true" />
