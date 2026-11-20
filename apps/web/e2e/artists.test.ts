@@ -20,8 +20,11 @@ test("browse the artists, suggest a tier change, and can't add one who's there",
   await page.getByRole("button", { name: "Send suggestion" }).click();
   await expect(page.getByRole("status")).toContainText("Thanks!");
 
-  // "Something else" opens on its own kind.
+  // "Remove" and "Something else" open on their own kinds.
   await page.getByRole("link", { name: "All submissions" }).click();
+  await page.getByRole("link", { name: /An artist shouldn't be here/ }).click();
+  await expect(page.getByRole("radio", { name: "Remove an artist" })).toBeChecked();
+  await page.goBack();
   await page.getByRole("link", { name: /Something else/ }).click();
   await expect(page.getByRole("radio", { name: "Something else" })).toBeChecked();
 

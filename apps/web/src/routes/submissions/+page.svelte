@@ -44,11 +44,15 @@
         </a>
       </li>
       <li class="py-3 first:pt-0 last:pb-0">
+        <a href={resolve("/festival/artists/suggest/remove")} class={itemClass}>
+          <span class="title font-medium">An artist shouldn't be here</span>
+          <span class="text-sm text-muted-foreground">Suggest someone to remove.</span>
+        </a>
+      </li>
+      <li class="py-3 first:pt-0 last:pb-0">
         <a href={resolve("/festival/artists/suggest/other")} class={itemClass}>
           <span class="title font-medium">Something else</span>
-          <span class="text-sm text-muted-foreground">
-            A wrong name, a duplicate, an artist to remove.
-          </span>
+          <span class="text-sm text-muted-foreground">A wrong name, a duplicate.</span>
         </a>
       </li>
     </ul>
