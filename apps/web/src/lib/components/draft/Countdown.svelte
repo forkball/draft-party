@@ -1,5 +1,6 @@
 <script lang="ts">
   import { serverTime } from "#lib/draft/clock.ts";
+  import type { Snippet } from "svelte";
   import { cn } from "#lib/utils.ts";
 
   /** Under this, the countdown turns urgent. */
@@ -10,6 +11,7 @@
     serverOffset,
     durationMs,
     label,
+    children,
   }: {
     /** When it ends, in server time (epoch ms). */
     deadline: number;
@@ -19,6 +21,8 @@
     durationMs: number;
     /** What's counting down, like "Bidding ends in". */
     label: string;
+    /** Shown instead of the label, which the timer still reads out. */
+    children?: Snippet;
   } = $props();
 
   let remaining = $state(0);
@@ -44,7 +48,11 @@
 
 <div class="flex flex-col gap-1.5" data-urgent={urgent}>
   <div class="flex items-baseline justify-between gap-2">
-    <span class="text-sm text-muted-foreground">{label}</span>
+    {#if children}
+      {@render children()}
+    {:else}
+      <span class="text-sm text-muted-foreground">{label}</span>
+    {/if}
     <!-- Keyed by the deadline, so the number pulses whenever the countdown resets. -->
     {#key deadline}
       <span

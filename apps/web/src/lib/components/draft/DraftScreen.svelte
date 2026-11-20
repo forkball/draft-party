@@ -143,7 +143,21 @@
     {serverOffset}
     durationMs={lot.phase === "opening" ? view.settings.openTimeoutMs : view.settings.bidTimeoutMs}
     label={lot.phase === "opening" ? "Opening offer due in" : "Bidding ends in"}
-  />
+  >
+    <!-- What you can spend sits on the countdown's row, right above the controls that spend it. -->
+    {#if me && !full}
+      <p class="flex items-baseline gap-2" data-testid="your-budget">
+        <span class="text-sm text-muted-foreground">You have</span>
+        <span class="text-3xl leading-none font-black tracking-tight tabular-nums"
+          >${me.budget}</span
+        >
+      </p>
+    {:else}
+      <span class="text-sm text-muted-foreground">
+        {lot.phase === "opening" ? "Opening offer due in" : "Bidding ends in"}
+      </span>
+    {/if}
+  </Countdown>
 
   {#if lot.phase === "opening" && lot.openerId === you && me}
     {#key lot.artistId}

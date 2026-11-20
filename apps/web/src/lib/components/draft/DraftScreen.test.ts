@@ -120,6 +120,16 @@ test("broke: every bid is over budget, and it says how you can still win", () =>
   expect(bidButtons()[0]!.title).toBe(BID_REASONS.over_budget);
 });
 
+test("your budget shows above the controls", () => {
+  renderScenario("Broke");
+  expect(screen.getByTestId("your-budget").textContent).toMatch(/You have\s*\$0/);
+});
+
+test("your budget isn't shown once your lineup is full", () => {
+  renderScenario("Full lineup");
+  expect(screen.queryByTestId("your-budget")).toBeNull();
+});
+
 test("full lineup: watching, with no bid controls", () => {
   renderScenario("Full lineup");
 

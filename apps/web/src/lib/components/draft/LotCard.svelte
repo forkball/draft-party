@@ -28,7 +28,7 @@
 </script>
 
 <section aria-label="Up for auction">
-  <Card.Root>
+  <Card.Root size="sm">
     <Card.Content class="flex flex-col gap-3">
       <div>
         <Badge variant="secondary">{tierLabel(lot.tier)}</Badge>
