@@ -108,7 +108,10 @@ export interface RoomView {
   you?: { playerId: string; joined: boolean; isOwner: boolean };
 }
 
-/** A room as it appears in a list: `GET /api/me/rooms` and `GET /api/lobbies`. */
+/**
+ * A room as it appears in a list: `GET /api/me/rooms` (your active rooms, so
+ * never `closed`) and `GET /api/lobbies`.
+ */
 export interface RoomSummary {
   code: string;
   status: RoomStatus;

@@ -32,7 +32,7 @@ function ballotResponse(
   return {
     voting: votingView(voting),
     lineups: players,
-    you: { voterKind: "player", candidates: [], ballot: null, ...you },
+    you: { voterKind: "player", candidates: [], ballot: null, opponentConceded: false, ...you },
   };
 }
 
@@ -75,8 +75,9 @@ function fakeApi(overrides: Partial<VoteApi> = {}): VoteApi {
   };
 }
 
-function show(api: VoteApi) {
+function show(api: VoteApi, pollMs?: number) {
   return render(VoteView, {
+    ...(pollMs !== undefined && { pollMs }),
     code: "K7MPQ2",
     access: "public",
     results: null,
@@ -124,6 +125,79 @@ test("head-to-head: a player concedes, confirms, and then sees the live standing
   expect(screen.queryByRole("button", { name: /Concede|Confirm vote|^Vote$/ })).toBeNull();
   const standings = screen.getByRole("list", { name: "Players' pick standings" });
   expect(standings.textContent).toMatch(/Ben.*1 vote/);
+});
+
+test("head-to-head: once the opponent concedes, the other player has nothing to vote on", async () => {
+  const api = fakeApi({
+    ballot: async () =>
+      ballotResponse(
+        { voterKind: "player", candidates: ["ana"], opponentConceded: true },
+        { format: "head_to_head", audience: "players" },
+        lineups.slice(0, 2),
+      ),
+    votes: async () => ({
+      final: false,
+      ballots: { players: 1, crowd: 0 },
+      tallies: { players: pick({ ben: 1, ana: 0 }, { ballots: 1 }), crowd: null },
+    }),
+  });
+  show(api);
+
+  expect(await screen.findByText(/Ana conceded to you/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Concede|Vote/ })).toBeNull();
+  expect(screen.queryByText("Vote to unlock the live standings.")).toBeNull();
+  expect(screen.getByRole("heading", { name: "Live: voting still open" })).toBeTruthy();
+  const standings = screen.getByRole("list", { name: "Players' pick standings" });
+  expect(standings.textContent).toMatch(/Ben.*1 vote/);
+});
+
+const headToHead = (you: Partial<BallotResponse["you"]>) =>
+  ballotResponse(
+    { voterKind: "player", candidates: ["ana"], ...you },
+    { format: "head_to_head", audience: "players" },
+    lineups.slice(0, 2),
+  );
+const conceded: VotesResponse = {
+  final: false,
+  ballots: { players: 1, crowd: 0 },
+  tallies: { players: pick({ ben: 1, ana: 0 }, { ballots: 1 }), crowd: null },
+};
+
+test("head-to-head: the page picks up the opponent's concession while it's open", async () => {
+  let ana = "thinking";
+  const api = fakeApi({
+    ballot: async () => headToHead({ opponentConceded: ana === "conceded" }),
+    votes: async () => (ana === "conceded" ? conceded : counts(0)),
+  });
+  show(api, 20);
+
+  expect(await screen.findByRole("button", { name: "Concede to Ana?" })).toBeTruthy();
+  ana = "conceded";
+  expect(await screen.findByText(/Ana conceded to you/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Concede to Ana?" })).toBeNull();
+  expect(screen.getByRole("heading", { name: "Live: voting still open" })).toBeTruthy();
+});
+
+test("head-to-head: conceding after the opponent already did shows their concession", async () => {
+  const user = userEvent.setup();
+  const ballot = vi
+    .fn<VoteApi["ballot"]>()
+    .mockResolvedValueOnce(headToHead({}))
+    .mockResolvedValue(headToHead({ opponentConceded: true }));
+  const api = fakeApi({
+    ballot,
+    votes: vi.fn<VoteApi["votes"]>().mockResolvedValueOnce(counts(0)).mockResolvedValue(conceded),
+    submit: async () => {
+      throw apiError(409, "opponent_conceded");
+    },
+  });
+  show(api);
+
+  await user.click(await screen.findByRole("button", { name: "Concede to Ana?" }));
+  await user.click(screen.getByRole("button", { name: "Confirm vote" }));
+
+  expect(await screen.findByText(/Ana conceded to you/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Concede|Confirm vote/ })).toBeNull();
 });
 
 test("head-to-head: a crowd voter picks a lineup, and can go back before confirming", async () => {

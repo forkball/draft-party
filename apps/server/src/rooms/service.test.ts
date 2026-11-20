@@ -180,6 +180,23 @@ describeWithDatabase("room service", () => {
       ]);
     });
 
+    test("leaves out closed rooms", async () => {
+      const me = randomUUID();
+      const codes: Partial<Record<RoomStatus, string>> = {};
+      // In this order, because a player can't create a room while in one that's open.
+      for (const status of ["closed", "voting", "drafting"] as const) {
+        const { code } = value(await rooms.createRoom(me, "Me"));
+        await setStatus(code, status);
+        codes[status] = code;
+      }
+
+      const listed = await rooms.listRoomsForPlayer(me);
+      expect(listed.map(({ code, status }) => ({ code, status }))).toEqual([
+        { code: codes.drafting, status: "drafting" },
+        { code: codes.voting, status: "voting" },
+      ]);
+    });
+
     test("is empty for a player in no rooms", async () => {
       expect(await rooms.listRoomsForPlayer(randomUUID())).toEqual([]);
     });

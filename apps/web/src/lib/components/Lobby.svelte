@@ -63,18 +63,16 @@
   });
 
   let busy = $state(false);
-  let error = $state("");
-  // Shown next to the control that failed, since they're spread down the page.
-  let errorAt = $state<"players" | "settings" | "end">("players");
+  // Shown next to the controls that failed, as they're far apart on a phone.
+  let error = $state<{ at: "start" | "settings" | "leave"; message: string }>();
 
-  async function run(action: () => Promise<void>, at: typeof errorAt = "players") {
+  async function run(at: "start" | "settings" | "leave", action: () => Promise<void>) {
     busy = true;
-    error = "";
-    errorAt = at;
+    error = undefined;
     try {
       await action();
     } catch (e) {
-      error = errorMessage(e);
+      error = { at, message: errorMessage(e) };
     } finally {
       busy = false;
     }
@@ -82,12 +80,12 @@
 
   function save(event: SubmitEvent) {
     event.preventDefault();
-    return run(async () => {
+    return run("settings", async () => {
       const updated = await updateSettings(patch);
       saved = updated.settings;
       draft = { ...updated.settings };
       onchange(updated);
-    }, "settings");
+    });
   }
 </script>
 
@@ -110,45 +108,46 @@
   <Card.Content>
     <PlayerList players={room.players} maxPlayers={room.maxPlayers} {online} showReady />
   </Card.Content>
-  <Card.Footer class="flex flex-col items-stretch gap-2">
-    {#if isOwner}
-      <Button
-        size="lg"
-        class="h-12 text-base"
-        disabled={busy || !enoughPlayers || notReady.length > 0 || !start}
-        onclick={() => start && run(start)}
-      >
-        Start the draft
-      </Button>
-      <p class="text-center text-sm text-muted-foreground">
-        {#if !enoughPlayers}
-          You need at least {MIN_PLAYERS} players to start.
-        {:else if notReady.length > 0}
-          Waiting for {names.format(notReady)} to be ready.
-        {:else if !start}
-          Connecting to the room…
-        {/if}
-      </p>
-    {:else}
-      <Button
-        size="lg"
-        class="h-12 text-base"
-        variant={ready ? "outline" : "default"}
-        aria-pressed={ready}
-        disabled={busy}
-        onclick={() => run(async () => onchange(await setReady(!ready)))}
-      >
-        {ready ? "Not ready" : "I'm ready"}
-      </Button>
-      <p class="text-center text-sm text-muted-foreground">
-        {ready
-          ? "Waiting for the owner to start the draft."
-          : "The owner can start once everyone is ready."}
-      </p>
-    {/if}
-    {#if error && errorAt === "players"}<ErrorAlert message={error} />{/if}
-  </Card.Footer>
 </Card.Root>
+
+<div class="flex flex-col gap-2">
+  {#if isOwner}
+    <Button
+      size="lg"
+      class="h-12 text-base"
+      disabled={busy || !enoughPlayers || notReady.length > 0 || !start}
+      onclick={() => start && run("start", start)}
+    >
+      Start the draft
+    </Button>
+    <p class="text-center text-sm text-muted-foreground">
+      {#if !enoughPlayers}
+        You need at least {MIN_PLAYERS} players to start.
+      {:else if notReady.length > 0}
+        Waiting for {names.format(notReady)} to be ready.
+      {:else if !start}
+        Connecting to the room…
+      {/if}
+    </p>
+  {:else}
+    <Button
+      size="lg"
+      class="h-12 text-base"
+      variant={ready ? "outline" : "default"}
+      aria-pressed={ready}
+      disabled={busy}
+      onclick={() => run("start", async () => onchange(await setReady(!ready)))}
+    >
+      {ready ? "Not ready" : "I'm ready"}
+    </Button>
+    <p class="text-center text-sm text-muted-foreground">
+      {ready
+        ? "Waiting for the owner to start the draft."
+        : "The owner can start once everyone is ready."}
+    </p>
+  {/if}
+  {#if error?.at === "start"}<ErrorAlert message={error.message} />{/if}
+</div>
 
 <!-- The saved settings, not the owner's unsaved edits: that's the draft everyone else will play. -->
 <DraftRundown settings={room.settings} />
@@ -165,7 +164,7 @@
       <form class="flex flex-col gap-4" onsubmit={save}>
         <SettingsFields bind:settings={draft} disabled={busy} joined={room.players.length} />
         <Button type="submit" variant="outline" disabled={busy || !dirty}>Save settings</Button>
-        {#if error && errorAt === "settings"}<ErrorAlert message={error} />{/if}
+        {#if error?.at === "settings"}<ErrorAlert message={error.message} />{/if}
       </form>
     {:else}
       <SettingsSummary settings={room.settings} />
@@ -173,7 +172,6 @@
   </Card.Content>
 </Card.Root>
 
-{#if error && errorAt === "end"}<ErrorAlert message={error} />{/if}
 {#if isOwner}
   <DeleteRoomButton code={room.code} disabled={busy} {deleteRoom} {ondeleted} />
 {:else}
@@ -182,11 +180,12 @@
     class="self-center text-muted-foreground"
     disabled={busy}
     onclick={() =>
-      run(async () => {
+      run("leave", async () => {
         await leave();
         onleft();
-      }, "end")}
+      })}
   >
     Leave room
   </Button>
+  {#if error?.at === "leave"}<ErrorAlert message={error.message} />{/if}
 {/if}

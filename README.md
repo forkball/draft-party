@@ -14,7 +14,7 @@ Every player starts with the same budget. Each round, the game puts a new artist
 
 One player creates a room and becomes the **room owner**. A player can't create a room while they're in another open one (in the lobby or drafting), whether they own it or joined it, so to create another they delete or leave that room, or wait for its draft to finish. They share a link or code, and friends join the lobby. A room holds **2–4 players**, and the room owner picks the limit. The lobby **locks when the draft starts**, so nobody can join partway through. Until the draft finishes, the room owner can **delete the room**: everyone is sent out and the code stops working. During the draft, this is **Cancel draft**: the draft stops for everyone, and the room goes with every lineup so far, so nothing is voted on.
 
-The home page lists **your rooms** (ones you created or joined on this device) and **open lobbies** (public rooms still waiting for players).
+The home page lists **your rooms** (ones you created or joined on this device, until they close) and **open lobbies** (public rooms still waiting for players).
 
 Before the draft starts, the room owner configures:
 
@@ -149,30 +149,46 @@ Each tier must hold enough artists to cover every player. In practice, a tier ne
 
 ### Room settings
 
-There are no pool parameters for now: every room drafts from the whole catalog. Genre filters, such as hip-hop, indie or electronic, are planned for when the catalog has genres (see [Planned](#planned)).
+There are no pool parameters for now: every room drafts from the whole catalog. The catalog has genres, and genre filters, such as hip-hop, indie or electronic, are planned (see [Planned](#planned)).
 
 ---
 
 ## Artist data
 
-Artists come from **our own catalog**, a hand-curated list in `packages/catalog/artists.yml`. The game never calls an API in the middle of a draft, so rate limits, slow responses and bad data can't break a game, and every game and test is reproducible.
+Artists come from **our own catalog**, `packages/catalog/artists.yml`, generated from Last.fm's global top-artists chart (see [Importing from Last.fm](#importing-from-lastfm)). The game reads only the committed file and never calls an API in the middle of a draft, so rate limits, slow responses and bad data can't break a game, and every game and test is reproducible.
 
 ### The catalog
 
-Each artist has a stable `id` (a lowercase slug), a `name` and a `popularity`:
+Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity` and `genres`:
 
 ```yaml
 - id: radiohead
   name: Radiohead
-  popularity: 92 # bigger = more popular; only the order matters
+  popularity: 8522662 # Last.fm listeners; bigger = more popular, only the order matters
+  genres: [rock, indie] # most fitting first; optional
 ```
 
-- **Popularity is a ranking, not a tier.** The numbers are hand-made, and only their order matters.
-- **Rules:** ids and names are unique (names ignoring case), and popularity is greater than 0. Loading fails if the file breaks one, with an error naming each bad entry.
+- **Popularity is a ranking, not a tier.** It's the artist's Last.fm listener count, and only the order matters.
+- **Genres** come from a fixed list in `packages/catalog/src/genres.ts`: pop, rock, indie, hip-hop, rnb, electronic, metal, punk, folk, country, jazz, latin and k-pop. An artist can have up to three, or none. Nothing in the game uses them yet: they're the data genre filters need (see [Planned](#planned)).
+- **Rules:** ids and names are unique (names ignoring case), popularity is greater than 0, and genres are from the list, without repeats. Loading fails if the file breaks one, with an error naming each bad entry.
 - **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A 4-player room needs 40.
-- **Editing:** add or reorder entries freely, but never change an `id`: lineups and votes refer to it. `pnpm --filter @draft/catalog test` checks the file.
+- **Editing:** never change an `id`: lineups and votes refer to it. Hand edits are lost the next time the import runs. `pnpm --filter @draft/catalog test` checks the file.
 
 Code reads the catalog through the `CatalogSource` interface in `@draft/catalog`, so another source can replace the YAML file without touching game code. `YamlCatalogSource` reads the file from `CATALOG_PATH`, or the package's own `artists.yml` by default, validates it once and keeps it in memory. The API loads it on boot and refuses to start if it's invalid, rather than failing when the first draft starts.
+
+### Importing from Last.fm
+
+```sh
+pnpm --filter @draft/catalog import:lastfm [count]
+```
+
+This replaces `artists.yml` with the top `count` artists (default 100, at least 60) of Last.fm's global chart, with `popularity` set to listener count and `genres` from each artist's Last.fm tags. It needs a Last.fm API key (free, from last.fm/api/account/create) in `LASTFM_API_KEY`, set in `.env` or the environment. It runs by hand, not in CI: the chart moves every week, so review the diff before committing. The catalog currently holds the top 200.
+
+- An artist already in the catalog under the same name (ignoring case) keeps its `id`. New artists get a slug of their name, numbered if two names share one.
+- It skips duplicate names, entries without a listener count, and names with no Latin letters to make an id from, and prints what it skipped and which artists left the catalog.
+- Removing an artist is safe: a room copies its pool when the draft starts, so finished lineups keep their names.
+- **Genres:** it fetches each artist's top tags (one request each, paced to stay under Last.fm's limit of 5 a second, so 200 artists take about a minute). Tags map to genres through `TAG_GENRES` in `packages/catalog/src/lastfm.ts`, and tags that aren't genres, like "seen live" or "female vocalists", are ignored. Only tags used at least 20 on Last.fm's 0–100 scale count, and an artist keeps at most three genres, in tag order.
+- It prints the artists that got no genres and the most common tags that didn't map to one, so you can add a mapping when a real genre is missing.
 
 ### Assigning tiers
 
@@ -203,12 +219,12 @@ Admins are accounts with `is_admin` set. There's no UI to grant it, so it's set 
 update accounts set is_admin = true where lower(username) = lower('…');
 ```
 
-Tiers come from a ranking, so to move an artist, change their `popularity` until they sort into the right slice.
+Tiers come from a ranking, so to move an artist, change their `popularity` until they sort into the right slice. Until manual overrides exist (see [Planned](#planned)), the next import undoes that.
 
 ### Planned
 
-- **Last.fm import:** a scheduled job that builds a catalog of a few thousand artists from Last.fm's listener counts and genre tags, and refreshes it weekly or monthly.
-- **Genre filters:** tiers assigned within the room's genres, so a "jazz" room gets the biggest jazz acts as its headliners even though they'd rank below today's pop stars across the whole catalog.
+- **Bigger Last.fm import:** a scheduled job that builds a catalog of a few thousand artists with genre tags, and refreshes it weekly or monthly, instead of the hand-run import of the top chart.
+- **Genre filters:** tiers assigned within the room's genres, so a "jazz" room gets the biggest jazz acts as its headliners even though they'd rank below today's pop stars across the whole catalog. A genre needs 40 artists for a 4-player room: in the current catalog, only pop, rock, indie, electronic and hip-hop have that many.
 - **Manual overrides:** a small hand-edited list that can **promote, demote or exclude** artists when the imported numbers get it wrong, such as duplicate names, side projects and joke entries.
 
 ---
@@ -251,7 +267,7 @@ When voting is open to people outside the group, there are **two separate result
 
 That way, a player who brings in lots of friends can't drown out the group. When only the players vote, there's just the players' pick.
 
-**Live standings:** while voting is open, players who have voted can see the standings so far, in both picks. Everyone else, including players who haven't voted yet, only sees how many ballots are in. Once voting closes, everyone sees the results.
+**Live standings:** while voting is open, players who have voted can see the standings so far, in both picks, and so can a player whose head-to-head opponent conceded to them. Everyone else, including players who haven't voted yet, only sees how many ballots are in. Once voting closes, everyone sees the results.
 
 **Ties:** if two lineups finish with the same number of votes or points, the lineup that **spent less** in the draft wins. If they spent exactly the same, they share the win. For example, if a 2-player head-to-head ends 3 votes to 3, the lineup that spent less wins.
 
@@ -263,7 +279,7 @@ In every voting mode:
 - **Voting is optional for players.** If you think an opponent's lineup is better than yours, you can give them your vote. Otherwise, you can skip voting.
 - **Head-to-head (2 players):** you can vote for your opponent, or skip.
 
-In a 2-player room where only the players vote, the only possible vote is for your opponent. Voting for them means conceding that their lineup is better. If neither player votes, it's a tie.
+In a 2-player room, the only possible vote for a player is for their opponent. Voting for them means conceding that their lineup is better. Once one player concedes, the other has nothing left to vote on, so they don't vote. If neither player votes, it's a tie.
 
 ---
 
@@ -307,7 +323,7 @@ In a 2-player room where only the players vote, the only possible vote is for yo
 - Player nomination of artists
 - Resetting a forgotten password (it needs a way to send email), and signing in with Google or other providers
 - Leagues, seasons and stats over time
-- Genre filters and the Last.fm catalog (see [Planned](#planned))
+- Genre filters and a scheduled Last.fm import (see [Planned](#planned))
 - Era or decade filters. Last.fm measures today's listening, so it can't rank how big an artist was in past decades.
 
 ---
@@ -449,7 +465,7 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | ----------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
 | `POST /api/rooms`                         | Required | Creates a room (`{ displayName, settings? }`). The creator is owner and first player                             |
 | `GET /api/rooms/:code`                    | Optional | The room. With a token, `you` says whether you've joined and whether you're the owner                            |
-| `GET /api/me/rooms`                       | Required | The rooms you're in, most recent first, at most 20                                                               |
+| `GET /api/me/rooms`                       | Required | The rooms you're in that aren't closed, most recent first, at most 20                                            |
 | `GET /api/lobbies`                        | None     | Public rooms in the lobby with a free seat, newest first, at most 20                                             |
 | `POST /api/rooms/:code/players`           | Required | Joins the lobby (`{ displayName }`). Joining a room you're already in changes nothing                            |
 | `DELETE /api/rooms/:code/players/me`      | Required | Leaves the lobby. The owner can't leave                                                                          |
@@ -504,15 +520,15 @@ Once a draft finishes, `GET /api/rooms/:code/results` returns every lineup (a `R
 
 Once a draft finishes, the room moves to `voting`, and voting is plain HTTP too. The schemas and types are in `@draft/api` (`src/voting.ts`). The ballot checks and the tally are in `@draft/game` (see [Game rules](#game-rules)). The voting service (`apps/server/src/voting/service.ts`) decides who may vote and who sees what, and stores the ballots.
 
-| Endpoint                             | Token    | What it does                                                                                                               |
-| ------------------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/rooms/:code/ballot`        | Optional | The format, the window, the lineups, and for you: how you'd vote (`player`, `crowd` or `null`), what you rank, your ballot |
-| `POST /api/rooms/:code/ballot`       | Required | Casts your ballot (`{ ranking }`: player IDs, best first; one for head-to-head). Final                                     |
-| `GET /api/rooms/:code/votes`         | Optional | The ballot counts, and the tallies for those who may see them, with `final`                                                |
-| `PATCH /api/rooms/:code/voting`      | Required | Changes `{ audience?, windowHours? }`. Owner only, while voting is open                                                    |
-| `POST /api/rooms/:code/voting/close` | Required | Ends voting now. Owner only, while voting is open                                                                          |
+| Endpoint                             | Token    | What it does                                                                                                                                               |
+| ------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/rooms/:code/ballot`        | Optional | The format, the window, the lineups, and for you: how you'd vote (`player`, `crowd` or `null`), what you rank, your ballot, whether your opponent conceded |
+| `POST /api/rooms/:code/ballot`       | Required | Casts your ballot (`{ ranking }`: player IDs, best first; one for head-to-head). Final                                                                     |
+| `GET /api/rooms/:code/votes`         | Optional | The ballot counts, and the tallies for those who may see them, with `final`                                                                                |
+| `PATCH /api/rooms/:code/voting`      | Required | Changes `{ audience?, windowHours? }`. Owner only, while voting is open                                                                                    |
+| `POST /api/rooms/:code/voting/close` | Required | Ends voting now. Owner only, while voting is open                                                                                                          |
 
-`GET /votes` returns `tallies` (the players' pick, and the crowd pick unless only the players vote) to players who have voted while voting is open, and to everyone once it closes. Everyone else gets `tallies: null` and the counts. Each pick has the `standings` (score and spend per lineup, best first), the `winners` and the `tiebreak` (`none`, `spend` or `shared`).
+`GET /votes` returns `tallies` (the players' pick, and the crowd pick unless only the players vote) to players who have voted, or whose head-to-head opponent conceded, while voting is open, and to everyone once it closes. Everyone else gets `tallies: null` and the counts. Each pick has the `standings` (score and spend per lineup, best first), the `winners` and the `tiebreak` (`none`, `spend` or `shared`).
 
 **Closed** means the owner closed voting early, or the window ran out. The API works this out whenever it checks, so nothing runs when the window ends: a room whose window has run out reads as `closed` everywhere, even though its row still says `voting`. The window is stored as `rooms.voting_closes_at`, set when the draft completes and moved when the owner changes the window, which always counts from the end of the draft. A shorter window that has already run out ends voting at once.
 
@@ -526,6 +542,7 @@ Ballots are stored in `ballots`, whose primary key is `(room_id, voter_player_id
 | `not_owner`          | 403    | Someone other than the owner changed or closed voting       |
 | `voting_not_open`    | 409    | The room is still in the lobby or drafting                  |
 | `already_voted`      | 409    | A second ballot from the same voter                         |
+| `opponent_conceded`  | 409    | A head-to-head player voting after their opponent conceded  |
 | `voting_closed`      | 409    | Voting, or changing it, after it closed                     |
 
 ### Room server
@@ -659,7 +676,7 @@ The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the dra
 - **The display name** the player last used is remembered in `localStorage`.
 - **Live connection:** a player's room page connects to the room server with Socket.IO (`#lib/draft/connect.ts`) and keeps the room, the draft, presence and the clock offset in a `LiveRoom` (`#lib/draft/live-room.svelte.ts`). It calls `room:join` on every connect, so a reconnect picks up the current snapshot, and it skips stale versions: a snapshot older than the draft it has, or an update that isn't newer, so a late message can't roll the draft back. `#lib/draft/live-draft-events.ts` sends the draft actions and waits up to 10 seconds for each acknowledgement. Until the connection is up, the page asks for the room over HTTP every 3 seconds while the tab is visible.
 - **Results page:** `/r/[code]/results` is rendered on the server, so a shared link previews in chat apps: `og:title`, and an `og:description` built from each player's headliner (`#lib/results.ts`). The server has no guest token, so for a players-only room the API answers `not_a_player`, and the page renders a shell whose `ResultsView` loads the lineups in the browser with the player's token. Every room but a `public` one gets `noindex`.
-- **Vote page:** `/vote/[code]` renders the lineups and meta tags on the server, the same way as the results page (both use `loadResults` in `#lib/load-results.ts`). `VoteView` (`#lib/components/voting/`) then loads the ballot, the votes and the room in the browser with the guest token. It shows the ballot, with a "Votes are final" confirmation before submitting. After you vote, your ballot is read-only: players see the live standings, and everyone else sees the ballot count. Once voting closes, everyone sees the players' pick and the crowd pick, and how any tie was broken. The owner also gets `OwnerVotingPanel`: who can vote, the window, sharing, and closing voting early. A ranked ballot (`RankedBallot`) reorders by dragging a row's handle, using pointer events, so touch works, or with each row's up and down buttons, and announces each move to screen readers. Its API calls come in as a `VoteApi` (`#lib/voting.ts`), so tests pass fakes.
+- **Vote page:** `/vote/[code]` renders the lineups and meta tags on the server, the same way as the results page (both use `loadResults` in `#lib/load-results.ts`). `VoteView` (`#lib/components/voting/`) then loads the ballot, the votes and the room in the browser with the guest token. It shows the ballot, with a "Votes are final" confirmation before submitting. After you vote, your ballot is read-only: players see the live standings, and everyone else sees the ballot count. A head-to-head player whose opponent conceded gets no ballot, only the live standings. While voting is open, the page checks the ballot and the votes every 15 seconds, and when the tab comes back into view, so other people's ballots and the owner's changes show up without a reload. A ballot that turns out to be stale, like conceding after your opponent did, refreshes the page's view at once. Once voting closes, everyone sees the players' pick and the crowd pick, and how any tie was broken. The owner also gets `OwnerVotingPanel`: who can vote, the window, sharing, and closing voting early. A ranked ballot (`RankedBallot`) reorders by dragging a row's handle, using pointer events, so touch works, or with each row's up and down buttons, and announces each move to screen readers. Its API calls come in as a `VoteApi` (`#lib/voting.ts`), so tests pass fakes.
 - **Mobile first:** pages work from 320px wide, in light and dark mode (dark follows the system setting).
 
 #### Draft screen
@@ -711,20 +728,21 @@ It runs `shadcn-svelte add`, which downloads the component and adds its dependen
 
 ### Configuration
 
-| Variable                 | Used by | Default                     | Values                                                                                                                |
-| ------------------------ | ------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_API_URL`         | Web app | Required                    | The API's base URL, like `http://localhost:8080`                                                                      |
-| `NODE_ENV`               | API     | `development`               | `development` (pretty logs), `production`, `test`                                                                     |
-| `HOST`                   | API     | `0.0.0.0`                   | Interface to listen on                                                                                                |
-| `PORT`                   | API     | `8080`                      | `0`–`65535` (`0` picks a free port)                                                                                   |
-| `LOG_LEVEL`              | API     | `info`                      | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`                                                          |
-| `DATABASE_URL`           | API     | Required                    | A `postgres://` URL. In production, a secret on Fly                                                                   |
-| `GUEST_TOKEN_SECRET`     | API     | Required                    | Signs guest tokens. At least 32 characters: `openssl rand -base64 32`. In production, a secret on Fly                 |
-| `ALLOWED_ORIGINS`        | API     | None                        | Comma-separated web origins that may call the API, like `http://localhost:5173`                                       |
-| `CATALOG_PATH`           | API     | The package's `artists.yml` | Path to the artist catalog. The server's bundle doesn't include it, so the Docker image copies the file and sets this |
-| `GUEST_RATE_LIMIT`       | API     | `10`                        | New guest tokens one IP can get a minute. The end-to-end tests raise it                                               |
-| `ALLOWED_ORIGIN_PATTERN` | API     | None                        | A regex for more allowed origins (the web app's preview deployments). Must be anchored with `^` and `$`               |
-| `RESUME_GRACE_MS`        | API     | `5000`                      | After a restart, how long a countdown that ran out while the API was down gets. `0`–`60000`                           |
+| Variable                 | Used by        | Default                     | Values                                                                                                                |
+| ------------------------ | -------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_API_URL`         | Web app        | Required                    | The API's base URL, like `http://localhost:8080`                                                                      |
+| `NODE_ENV`               | API            | `development`               | `development` (pretty logs), `production`, `test`                                                                     |
+| `HOST`                   | API            | `0.0.0.0`                   | Interface to listen on                                                                                                |
+| `PORT`                   | API            | `8080`                      | `0`–`65535` (`0` picks a free port)                                                                                   |
+| `LOG_LEVEL`              | API            | `info`                      | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`                                                          |
+| `DATABASE_URL`           | API            | Required                    | A `postgres://` URL. In production, a secret on Fly                                                                   |
+| `GUEST_TOKEN_SECRET`     | API            | Required                    | Signs guest tokens. At least 32 characters: `openssl rand -base64 32`. In production, a secret on Fly                 |
+| `ALLOWED_ORIGINS`        | API            | None                        | Comma-separated web origins that may call the API, like `http://localhost:5173`                                       |
+| `CATALOG_PATH`           | API            | The package's `artists.yml` | Path to the artist catalog. The server's bundle doesn't include it, so the Docker image copies the file and sets this |
+| `GUEST_RATE_LIMIT`       | API            | `10`                        | New guest tokens one IP can get a minute. The end-to-end tests raise it                                               |
+| `ALLOWED_ORIGIN_PATTERN` | API            | None                        | A regex for more allowed origins (the web app's preview deployments). Must be anchored with `^` and `$`               |
+| `RESUME_GRACE_MS`        | API            | `5000`                      | After a restart, how long a countdown that ran out while the API was down gets. `0`–`60000`                           |
+| `LASTFM_API_KEY`         | Catalog import | None                        | A Last.fm API key, only for `import:lastfm`. Never needed by the apps                                                 |
 
 Both apps refuse to start with an invalid value, naming the variable.
 

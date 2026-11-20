@@ -32,6 +32,7 @@ describe("YamlCatalogSource", () => {
         id: expect.any(String),
         name: expect.any(String),
         popularity: expect.any(Number),
+        genres: expect.any(Array),
       });
     }
   });
@@ -39,8 +40,8 @@ describe("YamlCatalogSource", () => {
   it("reads an explicit path", async () => {
     const artists = await new YamlCatalogSource(fixture("valid.yml")).getArtists();
     expect(artists).toEqual([
-      { id: "fixture-headliner", name: "Fixture Headliner", popularity: 90 },
-      { id: "fixture-opener", name: "Fixture Opener", popularity: 10.5 },
+      { id: "fixture-headliner", name: "Fixture Headliner", popularity: 90, genres: ["rock"] },
+      { id: "fixture-opener", name: "Fixture Opener", popularity: 10.5, genres: [] },
     ]);
   });
 
@@ -94,6 +95,19 @@ describe("validation", () => {
     const error = await new YamlCatalogSource(fixture(file)).getArtists().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(CatalogError);
     expect((error as CatalogError).message).toContain(message);
+  });
+
+  it("defaults genres to none", () => {
+    const [artist] = parseCatalog([{ id: "act", name: "Act", popularity: 1 }], "inline");
+    expect(artist!.genres).toEqual([]);
+  });
+
+  it.each([
+    [["polka"], "genres.0:"],
+    [["pop", "pop"], "genres: lists a genre twice"],
+  ])("rejects genres %j", (genres, message) => {
+    const data = [{ id: "act", name: "Act", popularity: 1, genres }];
+    expect(() => parseCatalog(data, "inline")).toThrow(message);
   });
 
   it("reports every bad entry, not just the first", () => {

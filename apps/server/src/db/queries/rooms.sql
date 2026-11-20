@@ -35,12 +35,18 @@ SET settings = :settings!
 WHERE id = :id!;
 
 /* @name ListRoomsForPlayer */
--- The rooms a player is in, most recently joined first.
-SELECT r.code, r.status, r.owner_player_id, r.settings, r.voting_closes_at,
+-- The active rooms a player is in, most recently joined first. A room whose
+-- vote has ended, by the owner closing it or the window running out, is left
+-- out (the same rule as isVotingClosed), here rather than after the LIMIT so
+-- old rooms can't crowd out active ones.
+SELECT r.code, r.status, r.owner_player_id, r.settings,
   (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS "player_count!"
 FROM room_players me
 JOIN rooms r ON r.id = me.room_id
 WHERE me.player_id = :player_id!
+  AND r.status <> 'closed'
+  AND r.voting_closed_at IS NULL
+  AND (r.voting_closes_at IS NULL OR r.voting_closes_at > :now!)
 ORDER BY me.joined_at DESC, r.id
 LIMIT :limit!;
 

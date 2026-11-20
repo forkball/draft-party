@@ -90,7 +90,7 @@ describeWithDatabase("voting service", () => {
           { playerId: expect.any(String), displayName: expect.any(String) },
           { playerId: expect.any(String), displayName: expect.any(String) },
         ],
-        you: { voterKind: "player", candidates: [ben], ballot: null },
+        you: { voterKind: "player", candidates: [ben], ballot: null, opponentConceded: false },
       });
     });
 
@@ -118,6 +118,7 @@ describeWithDatabase("voting service", () => {
         voterKind: null,
         candidates: [],
         ballot: null,
+        opponentConceded: false,
       });
       expect(value(await voting.getBallot(code, null)).you.voterKind).toBeNull();
     });
@@ -142,6 +143,26 @@ describeWithDatabase("voting service", () => {
         createdAt: new Date(now).toISOString(),
       });
       expect(value(await voting.getBallot(code, ben)).you.ballot).toBeNull();
+    });
+
+    test("once a player concedes, their opponent has nothing left to vote on", async () => {
+      const { code, ana, ben } = await voted(2);
+      value(await voting.submitBallot(code, ana, [ben]));
+      expect(value(await voting.getBallot(code, ben)).you).toEqual({
+        voterKind: "player",
+        candidates: [ana],
+        ballot: null,
+        opponentConceded: true,
+      });
+      expect(value(await voting.getBallot(code, ana)).you.opponentConceded).toBe(false);
+    });
+
+    test("a concession only settles head-to-head rooms", async () => {
+      const { code, ana, ben, cal } = await voted(3);
+      value(await voting.submitBallot(code, ana, [ben, cal]));
+      const { you } = value(await voting.getBallot(code, ben));
+      expect(you.opponentConceded).toBe(false);
+      expect([...you.candidates].sort()).toEqual([ana, cal].sort());
     });
 
     test("says when voting has closed", async () => {
@@ -194,6 +215,19 @@ describeWithDatabase("voting service", () => {
       const ids = await voted(3);
       expect(await voting.submitBallot(ids.code, ids.ana, ranking(ids))).toEqual(failure(error));
       expect(await ballotCount(ids.code)).toBe(0);
+    });
+
+    test("a player can't vote once their opponent has conceded", async () => {
+      const { code, ana, ben } = await voted(2);
+      value(await voting.submitBallot(code, ana, [ben]));
+      expect(await voting.submitBallot(code, ben, [ana])).toEqual(failure("opponent_conceded"));
+      expect(await ballotCount(code)).toBe(1);
+    });
+
+    test("the crowd still votes after a concession", async () => {
+      const { code, ana, ben, outsider } = await voted(2, { votingAudience: "link" });
+      value(await voting.submitBallot(code, ana, [ben]));
+      expect((await voting.submitBallot(code, outsider, [ana])).ok).toBe(true);
     });
 
     test("an outsider can't vote when only the players do", async () => {
@@ -255,13 +289,20 @@ describeWithDatabase("voting service", () => {
 
   describe("getVotes", () => {
     test("while voting is open, a player who hasn't voted only gets the ballot count", async () => {
-      const { code, ana, ben } = await voted(2);
-      value(await voting.submitBallot(code, ana, [ben]));
+      const { code, ana, ben, cal } = await voted(3);
+      value(await voting.submitBallot(code, ana, [ben, cal]));
       expect(value(await voting.getVotes(code, ben))).toEqual({
         final: false,
         ballots: { players: 1, crowd: 0 },
         tallies: null,
       });
+    });
+
+    test("while voting is open, a player whose opponent conceded gets the live tallies", async () => {
+      const { code, ana, ben } = await voted(2);
+      value(await voting.submitBallot(code, ana, [ben]));
+      const votes = value(await voting.getVotes(code, ben));
+      expect(votes.tallies?.players.winners).toEqual([ben]);
     });
 
     test("while voting is open, a player who has voted gets the live tallies", async () => {
@@ -412,13 +453,22 @@ describeWithDatabase("voting service", () => {
     });
   });
 
-  test("once the window runs out, the room reads as closed", async () => {
+  test("once the window runs out, the room reads as closed and leaves the player's rooms", async () => {
     const { code, ana } = await voted(2);
     expect(value(await rooms.getRoom(code)).status).toBe("voting");
+    expect(await rooms.listRoomsForPlayer(ana)).toEqual([
+      expect.objectContaining({ code, status: "voting" }),
+    ]);
     now = DONE + 24 * HOUR;
     expect(value(await rooms.getRoom(code)).status).toBe("closed");
-    const [listed] = await rooms.listRoomsForPlayer(ana);
-    expect(listed).toMatchObject({ code, status: "closed" });
+    expect(await rooms.listRoomsForPlayer(ana)).toEqual([]);
+  });
+
+  test("a room the owner closed leaves the player's rooms", async () => {
+    const { code, ana, ben } = await voted(2);
+    value(await voting.closeVoting(code, ana));
+    expect(await rooms.listRoomsForPlayer(ana)).toEqual([]);
+    expect(await rooms.listRoomsForPlayer(ben)).toEqual([]);
   });
 });
 

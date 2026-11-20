@@ -1,12 +1,14 @@
 <script lang="ts">
   import type {
     Ballot,
+    BallotFormat,
     BallotResponse,
     ResultsResponse,
     VotesResponse,
     VotingView,
   } from "@draft/api";
   import { resolve } from "$app/paths";
+  import { ApiError } from "#lib/api-client.ts";
   import { errorMessage } from "#lib/errors.ts";
   import { AUDIENCE_LABELS } from "#lib/settings.ts";
   import { timeLeft, type VoteApi } from "#lib/voting.ts";
@@ -24,6 +26,7 @@
     shareUrl,
     api,
     clock = Date.now,
+    pollMs = 15_000,
   }: {
     code: string;
     access: "public" | "players_only" | "not_finished";
@@ -32,6 +35,8 @@
     shareUrl: string;
     api: VoteApi;
     clock?: () => number;
+    /** How often the page checks for other people's votes and the owner's changes. */
+    pollMs?: number;
   } = $props();
 
   let ballot = $state<BallotResponse | null>(null);
@@ -96,17 +101,74 @@
     }
   });
 
+  // Other people's ballots and the owner's changes don't reach this page any
+  // other way: a head-to-head opponent conceding, say, or the owner closing voting.
+  // Bumped by this page's own changes, so a poll that started before one can't undo it.
+  let revision = 0;
+  async function poll() {
+    const started = revision;
+    try {
+      const [b, v] = await Promise.all([api.ballot(), api.votes()]);
+      if (revision !== started) return;
+      ballot = b;
+      votes = v;
+      now = clock();
+    } catch {
+      // Keep showing what's there: the next poll tries again.
+    }
+  }
+
+  const polling = $derived(!!ballot && !closed);
+  $effect(() => {
+    if (!polling) return;
+    const timer = setInterval(poll, pollMs);
+    const onVisible = () => document.visibilityState === "visible" && void poll();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  });
+
+  async function submit(ranking: string[]) {
+    try {
+      return await api.submit(ranking);
+    } catch (error) {
+      // The ballot was out of date: show what happened instead.
+      if (error instanceof ApiError && error.code === "opponent_conceded") void poll();
+      throw error;
+    }
+  }
+
   function voted(cast: Ballot) {
+    revision++;
     if (ballot) ballot = { ...ballot, you: { ...ballot.you, ballot: cast } };
     void refreshVotes();
   }
 
   function votingChanged(next: VotingView) {
+    revision++;
     if (ballot) ballot = { ...ballot, voting: next };
     now = clock();
     void refreshVotes();
   }
 </script>
+
+{#snippet live(tallies: NonNullable<VotesResponse["tallies"]>, format: BallotFormat)}
+  <section class="flex flex-col gap-3" aria-labelledby="live-heading">
+    <h2 id="live-heading" class="text-xl font-semibold">Live: voting still open</h2>
+    <Standings title="Players' pick" pick={tallies.players} {format} {nameOf} />
+    {#if tallies.crowd}
+      <Standings
+        title="Crowd pick"
+        empty="No votes from outside the group yet."
+        pick={tallies.crowd}
+        {format}
+        {nameOf}
+      />
+    {/if}
+  </section>
+{/snippet}
 
 <h1 class="text-2xl font-bold tracking-tight">Vote on room {code}</h1>
 
@@ -173,31 +235,22 @@
     </Card.Root>
 
     {#if you.voterKind === "player" && votes.tallies}
-      <section class="flex flex-col gap-3" aria-labelledby="live-heading">
-        <h2 id="live-heading" class="text-xl font-semibold">Live: voting still open</h2>
-        <Standings
-          title="Players' pick"
-          pick={votes.tallies.players}
-          format={voting.format}
-          {nameOf}
-        />
-        {#if votes.tallies.crowd}
-          <Standings
-            title="Crowd pick"
-            empty={closed
-              ? "Nobody outside the group voted."
-              : "No votes from outside the group yet."}
-            pick={votes.tallies.crowd}
-            format={voting.format}
-            {nameOf}
-          />
-        {/if}
-      </section>
+      {@render live(votes.tallies, voting.format)}
     {:else}
       <p>
         {ballotCount} ballot{ballotCount === 1 ? "" : "s"} in. The results show here when voting closes.
       </p>
     {/if}
+  {:else if you.opponentConceded}
+    <Card.Root>
+      <Card.Header>
+        <Card.Title><h2>Your vote</h2></Card.Title>
+        <Card.Description>
+          {nameOf(you.candidates[0] ?? "")} conceded to you, so there's nothing left for you to vote on.
+        </Card.Description>
+      </Card.Header>
+    </Card.Root>
+    {#if votes.tallies}{@render live(votes.tallies, voting.format)}{/if}
   {:else if you.voterKind}
     {#if you.voterKind === "player"}
       <p class="text-sm text-muted-foreground">Vote to unlock the live standings.</p>
@@ -206,7 +259,7 @@
       format={voting.format}
       voterKind={you.voterKind}
       {candidates}
-      submit={api.submit}
+      {submit}
       onvoted={voted}
     />
   {:else}

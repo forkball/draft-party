@@ -1,6 +1,8 @@
 - id: fixture-headliner
   name: Fixture Headliner
   popularity: 90
+  genres: [rock]
+# No genres: the field is optional.
 - id: fixture-opener
   name: Fixture Opener
   popularity: 10.5

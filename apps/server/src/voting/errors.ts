@@ -8,6 +8,7 @@ export type VotingError = Extract<
   | "voting_closed"
   | "not_eligible"
   | "already_voted"
+  | "opponent_conceded"
   | "own_lineup"
   | "incomplete_ranking"
   | "not_owner"
@@ -20,6 +21,7 @@ export const VOTING_ERROR_MESSAGES: Record<VotingError, string> = {
   voting_closed: "Voting has closed",
   not_eligible: "Only the players in this room can vote",
   already_voted: "You've already voted, and ballots are final",
+  opponent_conceded: "Your opponent conceded, so there's nothing left to vote on",
   own_lineup: "You can't vote for your own lineup",
   incomplete_ranking: "Rank every lineup on the ballot, each once",
   not_owner: "Only the room owner can do that",
