@@ -1,0 +1,31 @@
+import { LOT_BREAK_MS, startDraft, type DraftState } from "@draft/game";
+import { expect, test } from "vitest";
+import { testCatalog } from "../test/catalog.ts";
+import { readSnapshot } from "./snapshot.ts";
+
+const NOW = 1_000_000;
+
+function started(lotBreakMs?: number): DraftState {
+  const result = startDraft({
+    players: ["ana", "ben"].map((id) => ({ id, name: id })),
+    pool: testCatalog().artists,
+    settings: { lotBreakMs },
+    seed: 42,
+    now: NOW,
+  });
+  if (!result.ok) throw new Error(result.reason);
+  return result.state;
+}
+
+/** As the database returns it. */
+const saved = (state: DraftState): unknown => JSON.parse(JSON.stringify(state));
+
+test("a snapshot keeps the break its draft started with", () => {
+  expect(readSnapshot(saved(started(500)), NOW).settings.lotBreakMs).toBe(500);
+});
+
+test("a snapshot saved before the break was a setting gets the default break", () => {
+  const { lotBreakMs: _, ...settings } = started(500).settings;
+  const old = saved({ ...started(500), settings } as DraftState);
+  expect(readSnapshot(old, NOW).settings).toEqual({ ...settings, lotBreakMs: LOT_BREAK_MS });
+});

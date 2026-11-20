@@ -5,6 +5,7 @@ import {
   AUCTION_SETTINGS,
   LINEUP_SIZE,
   LOT_BREAK_MS,
+  MAX_LOT_BREAK_MS,
   MAX_PLAYERS,
   MIN_PLAYERS,
   POOL_DEPTH_PER_PLAYER,
@@ -284,7 +285,7 @@ function afterLot(state: DraftState, at: number, events: GameEvent[]): DraftStat
     events.push({ type: "draftCompleted" });
     return { ...state, phase: "complete", nextLotAt: null };
   }
-  return { ...state, nextLotAt: at + LOT_BREAK_MS };
+  return { ...state, nextLotAt: at + state.settings.lotBreakMs };
 }
 
 /** Picks the next artist at random from the right tier and puts them up at `at`. */
@@ -350,8 +351,20 @@ function readSettings(input: NonNullable<DraftOptions["settings"]>) {
   const budget = read(input.budget, AUCTION_SETTINGS.budget);
   const openTimeoutMs = read(input.openTimeoutMs, ms(AUCTION_SETTINGS.openTimeoutSec));
   const bidTimeoutMs = read(input.bidTimeoutMs, ms(AUCTION_SETTINGS.bidTimeoutSec));
-  if (budget === undefined || openTimeoutMs === undefined || bidTimeoutMs === undefined) return;
-  return { budget, openTimeoutMs, bidTimeoutMs };
+  const lotBreakMs = read(input.lotBreakMs, {
+    min: 0,
+    max: MAX_LOT_BREAK_MS,
+    default: LOT_BREAK_MS,
+  });
+  if (
+    budget === undefined ||
+    openTimeoutMs === undefined ||
+    bidTimeoutMs === undefined ||
+    lotBreakMs === undefined
+  ) {
+    return;
+  }
+  return { budget, openTimeoutMs, bidTimeoutMs, lotBreakMs };
 }
 
 type Range = { min: number; max: number; default: number };

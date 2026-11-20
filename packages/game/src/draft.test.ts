@@ -123,15 +123,23 @@ describe("startDraft", () => {
   test("gives everyone the default budget and an empty lineup", () => {
     const { state } = start();
     expect(state.players.ana).toEqual({ name: "Ana", budget: 30, lineup: [] });
-    expect(state.settings).toEqual({ openTimeoutMs: 15_000, bidTimeoutMs: 10_000 });
+    expect(state.settings).toEqual({
+      openTimeoutMs: 15_000,
+      bidTimeoutMs: 10_000,
+      lotBreakMs: LOT_BREAK_MS,
+    });
   });
 
   test("uses the settings it's given", () => {
     const { state } = start({
-      settings: { budget: 500, openTimeoutMs: 5_000, bidTimeoutMs: 60_000 },
+      settings: { budget: 500, openTimeoutMs: 5_000, bidTimeoutMs: 60_000, lotBreakMs: 0 },
     });
     expect(state.players.ben?.budget).toBe(500);
-    expect(state.settings).toEqual({ openTimeoutMs: 5_000, bidTimeoutMs: 60_000 });
+    expect(state.settings).toEqual({
+      openTimeoutMs: 5_000,
+      bidTimeoutMs: 60_000,
+      lotBreakMs: 0,
+    });
     expect(state.lot?.deadline).toBe(T0 + 5_000);
   });
 
@@ -162,6 +170,8 @@ describe("startDraft", () => {
     ["an open timeout too short", { settings: { openTimeoutMs: 4_999 } }, "invalid_settings"],
     ["an open timeout too long", { settings: { openTimeoutMs: 60_001 } }, "invalid_settings"],
     ["a NaN bid timeout", { settings: { bidTimeoutMs: NaN } }, "invalid_settings"],
+    ["a negative lot break", { settings: { lotBreakMs: -1 } }, "invalid_settings"],
+    ["a lot break too long", { settings: { lotBreakMs: 60_001 } }, "invalid_settings"],
     [
       "a duplicate artist ID",
       { pool: [...makePool(30), { id: "a000", name: "Again", popularity: 1 }] },
@@ -367,6 +377,13 @@ describe("the break between lots", () => {
   test("an opening offer just after the break, before any tick, is accepted", () => {
     const { events } = must(inBreak, open("ben", 2), breakEnds + 1);
     expect(events.map((e) => e.type)).toEqual(["lotStarted", "opened"]);
+  });
+
+  test("a draft started with a shorter break waits that long instead", () => {
+    const { state: quick } = start({ order: ["ana", "ben", "cal"], settings: { lotBreakMs: 500 } });
+    const { state } = must(must(quick, open("ana", 3), T0 + 1_000).state, tick, awardAt);
+    expect(state.nextLotAt).toBe(awardAt + 500);
+    expect(must(state, tick, awardAt + 500).state.lot).toMatchObject({ openerId: "ben" });
   });
 
   test("canBid agrees with apply about a lot that started without a tick", () => {

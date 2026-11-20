@@ -10,7 +10,13 @@ import {
   type RoomView,
 } from "@draft/api";
 import type { CatalogSource } from "@draft/catalog";
-import { splitTiers, startDraft, type DraftOptions, type DraftState } from "@draft/game";
+import {
+  LOT_BREAK_MS,
+  splitTiers,
+  startDraft,
+  type DraftOptions,
+  type DraftState,
+} from "@draft/game";
 import { randomInt } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { PoolClient } from "pg";
@@ -89,6 +95,8 @@ export interface RoomServiceOptions {
   catalog: CatalogSource;
   /** Epoch milliseconds. */
   clock: () => number;
+  /** The break between lots. Defaults to the game's. */
+  lotBreakMs?: number;
   /** Picks room codes. Tests replace it to force a collision. */
   generateCode?: () => string;
 }
@@ -103,6 +111,7 @@ export function createRoomService({
   events,
   catalog,
   clock,
+  lotBreakMs = LOT_BREAK_MS,
   generateCode = generateRoomCode,
 }: RoomServiceOptions) {
   async function view(
@@ -367,6 +376,7 @@ export function createRoomService({
               budget: settings.budget,
               openTimeoutMs: settings.openTimeoutSec * 1000,
               bidTimeoutMs: settings.bidTimeoutSec * 1000,
+              lotBreakMs,
             },
             // A 32-bit seed: the draft order and every pick follow from it.
             seed: randomInt(2 ** 32),

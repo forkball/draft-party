@@ -1,3 +1,4 @@
+import { LOT_BREAK_MS, MAX_LOT_BREAK_MS } from "@draft/game";
 import { z } from "zod";
 
 const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
@@ -55,6 +56,8 @@ const EnvSchema = z.object({
   GUEST_RATE_LIMIT: z.coerce.number().int().min(1).default(10),
   // After a restart, a countdown that ran out while the server was down gets this long.
   RESUME_GRACE_MS: z.coerce.number().int().min(0).max(60_000).default(5_000),
+  // The break between lots in new drafts. The end-to-end tests shorten it.
+  LOT_BREAK_MS: z.coerce.number().int().min(0).max(MAX_LOT_BREAK_MS).default(LOT_BREAK_MS),
 });
 
 /** Variables whose values never appear in error messages, because they hold secrets. */
@@ -78,6 +81,8 @@ export interface Config {
   guestRateLimit: number;
   /** After a restart, how long players get before a countdown that ran out ends. */
   resumeGraceMs: number;
+  /** The break between lots in drafts that start from now on. */
+  lotBreakMs: number;
 }
 
 export class ConfigError extends Error {
@@ -115,5 +120,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     catalogPath: data.CATALOG_PATH,
     guestRateLimit: data.GUEST_RATE_LIMIT,
     resumeGraceMs: data.RESUME_GRACE_MS,
+    lotBreakMs: data.LOT_BREAK_MS,
   };
 }

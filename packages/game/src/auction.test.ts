@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { apply, canBid, nextDeadline, passRejection, startLot, type LotAction } from "./auction.ts";
 import {
   LINEUP_SIZE,
+  LOT_BREAK_MS,
   type GameEvent,
   type GameState,
   type LineupEntry,
@@ -28,7 +29,7 @@ const entry = (n: number): LineupEntry => ({ artistId: `old-${n}`, tier: 1, pric
 
 /** Ana opens. Broke has $0 left; Full already has 5 artists. */
 const initial: GameState = {
-  settings: { openTimeoutMs: OPEN_MS, bidTimeoutMs: BID_MS },
+  settings: { openTimeoutMs: OPEN_MS, bidTimeoutMs: BID_MS, lotBreakMs: LOT_BREAK_MS },
   players: {
     ana: { budget: 30, lineup: [] },
     ben: { budget: 30, lineup: [] },

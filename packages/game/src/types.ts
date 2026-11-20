@@ -7,6 +7,8 @@ export interface GameSettings {
   openTimeoutMs: number;
   /** The countdown that the opening offer and every bid reset. */
   bidTimeoutMs: number;
+  /** The break between a lot ending and the next one starting. */
+  lotBreakMs: number;
 }
 
 export interface LineupEntry {
@@ -90,8 +92,13 @@ export interface DraftState extends GameState {
 export interface DraftOptions {
   players: { id: PlayerId; name: string }[];
   pool: PoolArtist[];
-  /** Each one defaults to `AUCTION_SETTINGS`. */
-  settings?: { budget?: number; openTimeoutMs?: number; bidTimeoutMs?: number };
+  /** Each one defaults to `AUCTION_SETTINGS`, and the break to `LOT_BREAK_MS`. */
+  settings?: {
+    budget?: number;
+    openTimeoutMs?: number;
+    bidTimeoutMs?: number;
+    lotBreakMs?: number;
+  };
   /** Seeds the random generator, as a 32-bit unsigned integer. */
   seed: number;
   now: number;
