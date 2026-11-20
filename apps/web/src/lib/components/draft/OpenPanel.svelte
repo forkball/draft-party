@@ -147,13 +147,13 @@
         >{skipsLeft} left</span
       >
     </Button>
-    <p class="text-sm text-muted-foreground">
-      {skipTo === null && alone
-        ? "Nobody else can take them. If you skip, nobody gets this artist and the next one comes up."
-        : skipTo === null
-          ? "Everyone else skipped. If you skip too, nobody gets this artist and the next one comes up."
-          : `Don't want them? ${skipTo} opens instead.`}
-    </p>
+    {#if skipTo === null}
+      <p class="text-sm text-muted-foreground">
+        {alone
+          ? "Nobody else can take them. If you skip, nobody gets this artist and the next one comes up."
+          : "Everyone else skipped. If you skip too, nobody gets this artist and the next one comes up."}
+      </p>
+    {/if}
   {:else if skipsLeft === 0}
     <p class="text-sm text-muted-foreground">{BID_REASONS.no_skips_left}</p>
   {/if}

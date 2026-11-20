@@ -75,9 +75,9 @@ test("a refused opening shows the reason", async () => {
   expect((await screen.findByRole("alert")).textContent).toMatch(/countdown already ran out/);
 });
 
-test("Skip says who opens instead, and sends the skip", async () => {
+test("Skip sends the skip", async () => {
   const props = renderPanel();
-  expect(screen.getByText("Don't want them? Ben opens instead.")).toBeTruthy();
+  expect(screen.queryByText(/nobody gets this artist/)).toBeNull();
 
   await user().click(screen.getByRole("button", { name: /^Skip this artist/ }));
   expect(props.skip).toHaveBeenCalledOnce();
