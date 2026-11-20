@@ -1,4 +1,4 @@
-import { LOT_BREAK_MS, startDraft, type DraftState } from "@draft/game";
+import { LOT_BREAK_MS, SKIPS_PER_PLAYER, startDraft, type DraftState } from "@draft/game";
 import { expect, test } from "vitest";
 import { testCatalog } from "../test/catalog.ts";
 import { readSnapshot } from "./snapshot.ts";
@@ -28,4 +28,22 @@ test("a snapshot saved before the break was a setting gets the default break", (
   const { lotBreakMs: _, ...settings } = started(500).settings;
   const old = saved({ ...started(500), settings } as DraftState);
   expect(readSnapshot(old, NOW).settings).toEqual({ ...settings, lotBreakMs: LOT_BREAK_MS });
+});
+
+test("a snapshot keeps each player's skips left", () => {
+  const state = started();
+  const players = { ...state.players, ana: { ...state.players.ana!, skipsLeft: 2 } };
+  expect(readSnapshot(saved({ ...state, players }), NOW).players.ana!.skipsLeft).toBe(2);
+});
+
+test("a snapshot saved before skips were limited gives every player all their skips", () => {
+  const state = started();
+  const players = Object.fromEntries(
+    Object.entries(state.players).map(([id, { skipsLeft: _, ...player }]) => [id, player]),
+  );
+  const read = readSnapshot(saved({ ...state, players } as unknown as DraftState), NOW);
+  expect(Object.values(read.players).map((p) => p.skipsLeft)).toEqual([
+    SKIPS_PER_PLAYER,
+    SKIPS_PER_PLAYER,
+  ]);
 });

@@ -11,6 +11,7 @@ import {
   LOT_BREAK_MS,
   nextDeadline,
   openerAfterSkip,
+  SKIPS_PER_PLAYER,
   splitTiers,
   startDraft,
   type Action,
@@ -122,7 +123,12 @@ describe("startDraft", () => {
 
   test("gives everyone the default budget and an empty lineup", () => {
     const { state } = start();
-    expect(state.players.ana).toEqual({ name: "Ana", budget: 30, lineup: [] });
+    expect(state.players.ana).toEqual({
+      name: "Ana",
+      budget: 30,
+      lineup: [],
+      skipsLeft: SKIPS_PER_PLAYER,
+    });
     expect(state.settings).toEqual({
       openTimeoutMs: 15_000,
       bidTimeoutMs: 10_000,
@@ -644,6 +650,28 @@ describe("skipping the opening", () => {
     expect(apply(state, skip("cal"), T0 + 2_000)).toEqual({ ok: false, reason: "last_artist" });
   });
 
+  test("each skip uses one of the player's skips, and with none left they have to open", () => {
+    const after = must(opening, skip("ana"), T0 + 1_000).state;
+    expect(after.players.ana!.skipsLeft).toBe(SKIPS_PER_PLAYER - 1);
+    expect(after.players.ben!.skipsLeft).toBe(SKIPS_PER_PLAYER);
+
+    const out: DraftState = {
+      ...opening,
+      players: { ...opening.players, ana: { ...opening.players.ana!, skipsLeft: 0 } },
+    };
+    expect(canSkip(out, "ana", T0 + 1_000)).toBe("no_skips_left");
+    expect(apply(out, skip("ana"), T0 + 1_000)).toEqual({ ok: false, reason: "no_skips_left" });
+  });
+
+  test("dropping an artist uses the last skipper's skip too", () => {
+    let state = must(opening, skip("ana"), T0 + 1_000).state;
+    state = must(state, skip("ben"), T0 + 2_000).state;
+    state = must(state, skip("cal"), T0 + 3_000).state;
+    expect(Object.values(state.players).map((p) => p.skipsLeft)).toEqual(
+      Array(3).fill(SKIPS_PER_PLAYER - 1),
+    );
+  });
+
   test("a draft where every artist is skipped once before opening completes", () => {
     let { state } = start({ players: [ana, ben], pool: makePool(30) });
     let at = T0;
@@ -719,6 +747,7 @@ describe("tiers and openers over a draft", () => {
         ana: {
           name: "Ana",
           budget: 0,
+          skipsLeft: 0,
           lineup: [
             { artistId: "w", tier: 2, price: 3 },
             { artistId: "x", tier: 1, price: 5 },

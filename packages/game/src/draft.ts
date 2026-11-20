@@ -9,6 +9,7 @@ import {
   MAX_PLAYERS,
   MIN_PLAYERS,
   POOL_DEPTH_PER_PLAYER,
+  SKIPS_PER_PLAYER,
   TIER_COUNT,
 } from "./rules.ts";
 import type {
@@ -60,7 +61,12 @@ export function startDraft(options: DraftOptions): StartResult {
   const state: DraftState = {
     settings: timeouts,
     // `Object.fromEntries` makes an ID like "__proto__" an ordinary key.
-    players: Object.fromEntries(players.map(({ id, name }) => [id, { name, budget, lineup: [] }])),
+    players: Object.fromEntries(
+      players.map(({ id, name }) => [
+        id,
+        { name, budget, lineup: [], skipsLeft: SKIPS_PER_PLAYER },
+      ]),
+    ),
     lot: null,
     phase: "drafting",
     order: [...order],
@@ -202,6 +208,7 @@ function skipRejection(state: DraftState, playerId: PlayerId): RejectionReason |
   if (!openerAfterSkip(state) && state.pool.every((tier) => tier.length === 0)) {
     return "last_artist";
   }
+  if (state.players[playerId]!.skipsLeft <= 0) return "no_skips_left";
   return undefined;
 }
 
@@ -220,6 +227,9 @@ function skip(
   const reason = skipRejection(state, playerId);
   if (reason) return { ok: false, reason };
   const lot = state.lot!; // the checks reject when there's no lot
+  const player = state.players[playerId]!;
+  const players = { ...state.players, [playerId]: { ...player, skipsLeft: player.skipsLeft - 1 } };
+  state = { ...state, players };
   const openerId = openerAfterSkip(state);
   if (!openerId) {
     events.push({ type: "lotDiscarded", playerId, artistId: lot.artistId });

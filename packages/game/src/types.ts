@@ -64,6 +64,8 @@ export interface PoolArtist {
 
 export interface DraftPlayer extends Player {
   name: string;
+  /** How many more times they can skip opening. Starts at `SKIPS_PER_PLAYER`. */
+  skipsLeft: number;
 }
 
 export type DraftPhase = "drafting" | "complete";

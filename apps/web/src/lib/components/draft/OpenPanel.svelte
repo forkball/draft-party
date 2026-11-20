@@ -18,6 +18,7 @@
     open,
     skip,
     skipTo,
+    skipsLeft,
     alone = false,
   }: {
     /** The offer field as the server has it, so a reload picks up where it was. */
@@ -31,6 +32,8 @@
      * dropped, or `undefined` if you can't skip.
      */
     skipTo: string | null | undefined;
+    /** How many more times you can skip this draft. */
+    skipsLeft: number;
     /** Nobody else can bid, so there's no offer to make: claim the artist for free, or skip. */
     alone?: boolean;
   } = $props();
@@ -139,14 +142,20 @@
       onclick={onskip}
     >
       Skip this artist
+      <span
+        class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums"
+        >{skipsLeft} left</span
+      >
     </Button>
-    <p class="text-sm text-muted-foreground">
-      {skipTo === null && alone
-        ? "Nobody else can take them. If you skip, nobody gets this artist and the next one comes up."
-        : skipTo === null
-          ? "Everyone else skipped. If you skip too, nobody gets this artist and the next one comes up."
-          : `Don't want them? ${skipTo} opens instead.`}
-    </p>
+    {#if skipTo === null}
+      <p class="text-sm text-muted-foreground">
+        {alone
+          ? "Nobody else can take them. If you skip, nobody gets this artist and the next one comes up."
+          : "Everyone else skipped. If you skip too, nobody gets this artist and the next one comes up."}
+      </p>
+    {/if}
+  {:else if skipsLeft === 0}
+    <p class="text-sm text-muted-foreground">{BID_REASONS.no_skips_left}</p>
   {/if}
   {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
 </form>

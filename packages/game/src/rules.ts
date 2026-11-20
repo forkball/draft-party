@@ -18,6 +18,9 @@ export const AUCTION_SETTINGS = {
   bidTimeoutSec: { min: 5, max: 60, default: 10 },
 } as const;
 
+/** How many times each player can skip opening over a whole draft. */
+export const SKIPS_PER_PLAYER = 5;
+
 /** The pool splits into this many popularity tiers, one per lineup slot. Tier 1 is the headliners. */
 export const TIER_COUNT = 5;
 

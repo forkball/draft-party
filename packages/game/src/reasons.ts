@@ -14,6 +14,8 @@ export const REJECTION_REASONS = [
   // Everyone else skipped this artist and no other artist is left, so the last
   // opener can't skip too.
   "last_artist",
+  // The player has used all SKIPS_PER_PLAYER of their skips.
+  "no_skips_left",
   // Input the rules can't trust, even if the caller validated it.
   "unknown_player",
   "invalid_amount",
