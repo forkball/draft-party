@@ -142,6 +142,10 @@
       onclick={onskip}
     >
       Skip this artist
+      <span
+        class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums"
+        >{skipsLeft} left</span
+      >
     </Button>
     <p class="text-sm text-muted-foreground">
       {skipTo === null && alone
@@ -149,9 +153,6 @@
         : skipTo === null
           ? "Everyone else skipped. If you skip too, nobody gets this artist and the next one comes up."
           : `Don't want them? ${skipTo} opens instead.`}
-    </p>
-    <p class="text-sm text-muted-foreground">
-      {skipsLeft === 1 ? "This is your last skip." : `You have ${skipsLeft} skips left.`}
     </p>
   {:else if skipsLeft === 0}
     <p class="text-sm text-muted-foreground">{BID_REASONS.no_skips_left}</p>
