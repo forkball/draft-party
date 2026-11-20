@@ -12,6 +12,8 @@ import { DEFAULT_CATALOG_PATH, YamlCatalogSource } from "../src/yaml-source.ts";
 import {
   buildCatalog,
   catalogToYaml,
+  FIXED_NAMES,
+  fetchListeners,
   fetchTopArtists,
   fetchTopTags,
   genresFromTags,
@@ -39,6 +41,15 @@ const existing = await new YamlCatalogSource(DEFAULT_CATALOG_PATH).getArtists();
 const chart = await fetchTopArtists(apiKey, count + 20);
 const { artists, skipped } = buildCatalog(chart, existing);
 const kept = artists.slice(0, count);
+
+// The chart counted a misspelling's listeners; the corrected name can have more.
+for (const artist of kept) {
+  if (!FIXED_NAMES.has(artist.name)) continue;
+  const listeners = await fetchListeners(apiKey, artist.name);
+  console.log(`${artist.name}: ${artist.popularity} listeners on the chart, ${listeners} by name`);
+  artist.popularity = Math.max(artist.popularity, listeners);
+  await sleep(REQUEST_GAP_MS);
+}
 
 const unmapped = new Map<string, number>();
 const noGenres: string[] = [];
