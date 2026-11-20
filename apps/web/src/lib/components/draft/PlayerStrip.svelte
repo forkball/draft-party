@@ -2,7 +2,6 @@
   import type { DraftView } from "@draft/api";
   import { LINEUP_SIZE } from "@draft/game";
   import CrownIcon from "@lucide/svelte/icons/crown";
-  import HandIcon from "@lucide/svelte/icons/hand";
   import { scale } from "svelte/transition";
   import { cn } from "#lib/utils.ts";
 
@@ -67,7 +66,11 @@
         </span>
         {#if away}<span class="shrink-0 text-muted-foreground" aria-hidden="true">Away</span>{/if}
         {#if playerId === opener}
-          <HandIcon class="ml-auto size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <!-- First to go on this artist. -->
+          <span
+            class="ml-auto grid size-4 shrink-0 place-items-center rounded-full border border-muted-foreground/60 text-[10px] leading-none font-bold text-muted-foreground"
+            aria-hidden="true">1</span
+          >
           <span class="sr-only">, opener</span>
         {/if}
         {#if playerId === highBidder}
