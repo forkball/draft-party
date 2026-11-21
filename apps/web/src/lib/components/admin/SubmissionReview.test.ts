@@ -14,6 +14,7 @@ const base = {
   status: "open" as const,
   createdAt: "2026-11-19T12:00:00.000Z",
   submittedBy: null,
+  effect: null,
 };
 const tier: ArtistSuggestionView = {
   ...base,
@@ -97,6 +98,26 @@ test("the other tabs list their submissions, which can be reopened", async () =>
 
   await userEvent.click(screen.getByRole("button", { name: "Declined" }));
   expect(await screen.findByText("No declined submissions.")).toBeTruthy();
+});
+
+test("accepted changes say whether they still stand, and where the artist is now", async () => {
+  setup({
+    accepted: [
+      { ...tier, status: "accepted", effect: { inEffect: true, tier: 2 } },
+      { ...remove, status: "accepted", effect: { inEffect: true, tier: null } },
+      { ...tier, id: "s5", status: "accepted", effect: { inEffect: false, tier: 4 } },
+      { ...other, status: "accepted" },
+    ],
+  });
+  await screen.findByText(/Nothing to review/);
+  await userEvent.click(screen.getByRole("button", { name: "Accepted" }));
+
+  const list = await screen.findByRole("list", { name: "Accepted submissions" });
+  const items = within(list).getAllByRole("listitem");
+  expect(items[0]!.textContent).toMatch(/In effect: Sub-headliner now/);
+  expect(items[1]!.textContent).toMatch(/In effect: not in the catalog/);
+  expect(items[2]!.textContent).toMatch(/No longer in effect: Undercard now/);
+  expect(items[3]!.textContent).not.toMatch(/effect/);
 });
 
 test("an addition without a tier can't be accepted until the admin picks one", async () => {

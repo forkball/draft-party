@@ -30,6 +30,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   artist_not_found: "That artist isn't in the catalog anymore. Reload the page and try again.",
   artist_exists:
     "That artist is already in the catalog. Find them in the list to suggest a different tier.",
+  artist_changed:
+    "That artist has been changed again since. Undo the later change first, then try again.",
   already_in_tier: "That artist is already in that tier. Pick a different one.",
   catalog_too_small:
     "That would leave a tier with too few artists for a full room. Add artists to it first.",

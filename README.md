@@ -156,11 +156,11 @@ There are no pool parameters for now: every room drafts from the whole catalog. 
 
 ## Artist data
 
-Artists come from **our own catalog**, `packages/catalog/artists.yml`, generated from what a group of players listen to on Last.fm (see [Importing from Last.fm](#importing-from-lastfm)). The game reads only the committed file and never calls an API in the middle of a draft, so rate limits, slow responses and bad data can't break a game, and every game and test is reproducible.
+Artists come from **our own catalog**, the `artists` table in the database. An import of what a group of players listen to on Last.fm fills it (see [Importing from Last.fm](#importing-from-lastfm)), and admins change it by accepting suggestions (see [Reviewing](#reviewing)). The game never calls an API in the middle of a draft, so rate limits, slow responses and bad data can't break a game, and a draft copies its pool when it starts, so nothing changes under it.
 
 ### The catalog
 
-Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity` and `genres`:
+Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity` and `genres`. The import writes them to `packages/catalog/artists.yml`:
 
 ```yaml
 - id: radiohead
@@ -175,17 +175,28 @@ Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity` and `
 - **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A 4-player room needs 40.
 - **Editing:** never change an `id`: lineups and votes refer to it. Hand edits to the file are lost the next time the import runs, so change the catalog by accepting suggestions instead (see [Reviewing](#reviewing)). `pnpm --filter @draft/catalog test` checks the file.
 
-Code reads the catalog through the `CatalogSource` interface in `@draft/catalog`, so another source can replace the YAML file without touching game code. `YamlCatalogSource` reads the file from `CATALOG_PATH`, or the package's own `artists.yml` by default, validates it once and keeps it in memory. The API loads it on boot and refuses to start if it's invalid, rather than failing when the first draft starts.
+Code reads the catalog through the `CatalogSource` interface in `@draft/catalog`. `YamlCatalogSource` reads the import file from `CATALOG_PATH`, or the package's own `artists.yml` by default, validates it once and keeps it in memory. The API checks it on boot and refuses to start if it's invalid. Drafts and the catalog page read the database through the server's `Catalog` (`apps/server/src/artists/catalog.ts`), which is a `CatalogSource` too.
 
 ### Catalog edits
 
-The catalog the game uses is `artists.yml` with the **edits** admins made by accepting suggestions applied on top, oldest first. Each edit is a row in `catalog_edits`, tied to the suggestion that made it:
+The catalog is the `artists` table. Each row has two kinds of columns:
 
-- **Tier:** the artist goes in that tier. Tiers come from popularity, so the artist gets the popularity of the artist in the middle of that tier, and keeps landing there as imports change the numbers. Game code still reads tiers from popularity alone.
-- **Add:** a new artist, with an `id` made from their name the way the import makes one, no genres, and a tier like a tier edit. If an import later brings the artist in under the same `id`, the edit keeps the name and tier.
-- **Remove:** the artist is left out.
+- **What the import says:** `lastfm_name`, `listeners`, `lastfm_genres`, and `imported`, whether the latest import has the artist.
+- **What admins decided:** `name` and `genres` when they differ from the import's, a pinned `tier`, `added` (in the catalog even when no import has them) and `removed` (out of it even when the import has them).
 
-Edits to an artist who isn't there anymore (an import dropped them, or they were removed) are skipped. `createCatalog` in `apps/server/src/artists/catalog.ts` builds the edited catalog on first use and keeps it in memory until the next review. A draft copies its pool when it starts, so edits never change a draft that's running or finished.
+An artist is in the catalog when they're imported or added, and not removed. Their name and genres are the admins' if set, or else the import's. Tiers come from popularity (listeners), so an artist pinned to a tier gets the popularity of the artist in the middle of it, and keeps landing there as imports change the numbers. Game code still reads tiers from popularity alone. Rows are never deleted, because lineups and votes refer to artists by `id`.
+
+**Applying the import.** The first time the server reads the catalog after starting, it applies `artists.yml` to the table if the file differs from the last one applied (`catalog_imports` keeps a hash of each). It writes only the import's columns, so it never undoes an admin's change, and an artist the file no longer has stays in the table with `imported` off. So a new import reaches production by merging it: the deploy restarts the server, which applies it. The first import also brought over the edits admins made while the catalog was only the file (the `catalog_edits` table).
+
+**Edits.** Every change an admin makes is a row in `artist_edits`: the artist, the admin, the suggestion it accepted, and each field it changed, before and after. Accepting a suggestion makes one:
+
+- **Tier:** pins the artist to that tier.
+- **Add:** adds the artist, with an `id` made from their name the way the import makes one, in the tier the admin picks. An artist the table already has, because an import dropped them or an admin removed them, comes back with the import's data. Anyone else is new, with no genres.
+- **Remove:** removes the artist.
+
+Undoing an edit is another edit, which puts back what each field was before. It's refused while one of those fields has been changed again since, because that later change would be lost: undo the later one first. Imports don't count, since they don't write these fields.
+
+`createCatalog` in `apps/server/src/artists/catalog.ts` reads the table on first use and keeps the catalog in memory until the next edit. Edits and imports take the same advisory lock, so they run one at a time.
 
 ### Importing from Last.fm
 
@@ -193,7 +204,7 @@ Edits to an artist who isn't there anymore (an import dropped them, or they were
 pnpm --filter @draft/catalog import:lastfm [count] [--chart]
 ```
 
-This replaces `artists.yml` with the artists a group of players listen to: the Last.fm users in `USERS` at the top of `packages/catalog/scripts/import-lastfm.ts`. `popularity` is each artist's global listener count and `genres` come from their Last.fm tags. It needs a Last.fm API key (free, from last.fm/api/account/create) in `LASTFM_API_KEY`, set in `.env` or the environment. It runs by hand, not in CI: libraries keep growing, so review the diff before committing. The catalog currently holds 328 artists: the group's top 200, and 128 more that fill out the genres.
+This replaces `artists.yml` with the artists a group of players listen to: the Last.fm users in `USERS` at the top of `packages/catalog/scripts/import-lastfm.ts`. `popularity` is each artist's global listener count and `genres` come from their Last.fm tags. It needs a Last.fm API key (free, from last.fm/api/account/create) in `LASTFM_API_KEY`, set in `.env` or the environment. It runs by hand, not in CI: libraries keep growing, so review the diff before committing. The server applies the file to the database when it next starts, so merging it deploys it (see [Catalog edits](#catalog-edits)). The catalog currently holds 328 artists: the group's top 200, and 128 more that fill out the genres.
 
 - **Who's in:** it fetches every artist each user has ever played, all time rather than recent listening, and ranks them by the share of each user's plays they got, added up. Each user counts equally, so one heavy listener can't outweigh the rest. It takes the top `count` (default 200, at least 60), then keeps going down the ranking for artists in any genre with fewer than 50, until every genre has 50 or it has looked up 1,500 artists. It prints how many artists each genre ended up with.
 - **Tiers** still come from global listeners, so they say how big an artist is, not how much the group plays them.
@@ -230,7 +241,7 @@ Suggestions don't change anything until an admin accepts them. Each is a row in 
 
 Admins review them at `/admin/submissions`, reached from a **Review submissions** entry at the top of the Feedback page that only admins see, so the nav bar is the same for everyone. It has a tab per status, newest first. Each submission says what it asks for, the note, and who sent it (a username, or "a guest"), with **Accept** and **Decline**, or **Reopen** once it's handled.
 
-Accepting a tier change, an addition or a removal changes the catalog at once (see [Catalog edits](#catalog-edits)). Tier changes and additions have a tier picker, set to the suggested tier: the admin can pick another, and must pick one for an addition suggested without a tier. Reopening or declining an accepted suggestion undoes its change. Accepting "something else" only marks it handled. Accepting is refused when:
+Accepting a tier change, an addition or a removal changes the catalog at once (see [Catalog edits](#catalog-edits)). Tier changes and additions have a tier picker, set to the suggested tier: the admin can pick another, and must pick one for an addition suggested without a tier. Reopening or declining an accepted suggestion undoes its change, unless the artist has been changed again since: undo the later change first. Accepting "something else" only marks it handled. Accepting is refused when:
 
 - the artist isn't in the catalog anymore,
 - an addition's artist already is (by `id`, so `Big  Thief` matches `Big Thief`), or
@@ -238,19 +249,21 @@ Accepting a tier change, an addition or a removal changes the catalog at once (s
 
 Reviews run one at a time, so two removals can't both pass that check. Suggestions accepted before catalog edits existed have no edit, so reopening them changes nothing.
 
+On the **Accepted** tab, each tier change, addition and removal says whether its change is still in effect, and where the artist is now: "In effect: Headliner now", or "No longer in effect: not in the catalog". A change stops being in effect when a later edit changes the same thing, or when an import drops the artist.
+
 Admins are accounts with `is_admin` set. There's no UI to grant it, so it's set in the database, and every admin request checks it again, so unsetting it takes effect at once:
 
 ```sql
 update accounts set is_admin = true where lower(username) = lower('…');
 ```
 
-Tiers come from a ranking, so to move an artist, change their `popularity` until they sort into the right slice. Until manual overrides exist (see [Planned](#planned)), the next import undoes that.
+To change an artist no player has asked about, send the suggestion yourself and accept it.
 
 ### Planned
 
 - **Bigger Last.fm import:** a scheduled job that builds a catalog of a few thousand artists with genre tags, and refreshes it weekly or monthly, instead of the hand-run import.
 - **Genre filters:** tiers assigned within the room's genres, so a "jazz" room gets the biggest jazz acts as its headliners even though they'd rank below today's pop stars across the whole catalog. A genre needs 40 artists for a 4-player room, and the import gives each at least 60.
-- **Manual overrides:** a small hand-edited list that can **promote, demote or exclude** artists when the imported numbers get it wrong, such as duplicate names, side projects and joke entries.
+- **Editing artists directly:** an admin page to change any artist's name, genres, tier or whether they're in the catalog, and to see each artist's history of edits.
 
 ---
 
@@ -488,24 +501,24 @@ Every error response has the same shape: `{ "error": { "code": "unauthorized", "
 
 Everything before the draft starts is plain HTTP, and so are the artist catalog and signing in. The request schemas, response types and error codes live in `packages/api` (`@draft/api`): the API validates requests with the schemas, and the web app imports the types.
 
-| Endpoint                                  | Token    | What it does                                                                                                         |
-| ----------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/rooms`                         | Required | Creates a room (`{ displayName, settings? }`). The creator is owner and first player                                 |
-| `GET /api/rooms/:code`                    | Optional | The room. With a token, `you` says whether you've joined and whether you're the owner                                |
-| `GET /api/me/rooms`                       | Required | The rooms you're in that aren't closed, most recent first, at most 20                                                |
-| `GET /api/lobbies`                        | None     | Public rooms in the lobby with a free seat, newest first, at most 20                                                 |
-| `POST /api/rooms/:code/players`           | Required | Joins the lobby (`{ displayName }`). Joining a room you're already in changes nothing                                |
-| `DELETE /api/rooms/:code/players/me`      | Required | Leaves the lobby. The owner can't leave                                                                              |
-| `PATCH /api/rooms/:code/settings`         | Required | Changes some settings. Owner only, lobby only                                                                        |
-| `DELETE /api/rooms/:code`                 | Required | Deletes the room and its players, cancelling the draft if it has started. Owner only, until the draft finishes       |
-| `GET /api/artists`                        | None     | The catalog as `{ id, name, tier }`, headliners first                                                                |
-| `POST /api/artist-suggestions`            | Required | Saves a suggestion (see [Suggestions](#suggestions)). 10 per guest per hour                                          |
-| `GET /api/admin/artist-suggestions`       | Admin    | `?status=open` (the default), `accepted` or `declined`: that status's suggestions, newest first, at most 200         |
-| `PATCH /api/admin/artist-suggestions/:id` | Admin    | Sets a suggestion's status (`{ status, tier? }`), applying or undoing its catalog edit (see [Reviewing](#reviewing)) |
-| `GET /api/me`                             | Required | `{ playerId, account }`. `account` is null for a guest                                                               |
-| `PATCH /api/me`                           | Account  | Sets the display name (`{ displayName }`, or `null` to clear it)                                                     |
-| `POST /api/auth/sign-up`                  | Required | Turns the guest into an account (`{ username, email, password }`). 5 per guest per hour                              |
-| `POST /api/auth/sign-in`                  | None     | `{ login, password }`, where `login` is the username or email. 10 tries per account and 20 per IP per 15 minutes     |
+| Endpoint                                  | Token    | What it does                                                                                                                                                            |
+| ----------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/rooms`                         | Required | Creates a room (`{ displayName, settings? }`). The creator is owner and first player                                                                                    |
+| `GET /api/rooms/:code`                    | Optional | The room. With a token, `you` says whether you've joined and whether you're the owner                                                                                   |
+| `GET /api/me/rooms`                       | Required | The rooms you're in that aren't closed, most recent first, at most 20                                                                                                   |
+| `GET /api/lobbies`                        | None     | Public rooms in the lobby with a free seat, newest first, at most 20                                                                                                    |
+| `POST /api/rooms/:code/players`           | Required | Joins the lobby (`{ displayName }`). Joining a room you're already in changes nothing                                                                                   |
+| `DELETE /api/rooms/:code/players/me`      | Required | Leaves the lobby. The owner can't leave                                                                                                                                 |
+| `PATCH /api/rooms/:code/settings`         | Required | Changes some settings. Owner only, lobby only                                                                                                                           |
+| `DELETE /api/rooms/:code`                 | Required | Deletes the room and its players, cancelling the draft if it has started. Owner only, until the draft finishes                                                          |
+| `GET /api/artists`                        | None     | The catalog as `{ id, name, tier }`, headliners first                                                                                                                   |
+| `POST /api/artist-suggestions`            | Required | Saves a suggestion (see [Suggestions](#suggestions)). 10 per guest per hour                                                                                             |
+| `GET /api/admin/artist-suggestions`       | Admin    | `?status=open` (the default), `accepted` or `declined`: that status's suggestions, newest first, at most 200. Accepted ones say whether their change is still in effect |
+| `PATCH /api/admin/artist-suggestions/:id` | Admin    | Sets a suggestion's status (`{ status, tier? }`), applying or undoing its catalog edit (see [Reviewing](#reviewing))                                                    |
+| `GET /api/me`                             | Required | `{ playerId, account }`. `account` is null for a guest                                                                                                                  |
+| `PATCH /api/me`                           | Account  | Sets the display name (`{ displayName }`, or `null` to clear it)                                                                                                        |
+| `POST /api/auth/sign-up`                  | Required | Turns the guest into an account (`{ username, email, password }`). 5 per guest per hour                                                                                 |
+| `POST /api/auth/sign-in`                  | None     | `{ login, password }`, where `login` is the username or email. 10 tries per account and 20 per IP per 15 minutes                                                        |
 
 | Error                  | Status | When                                                                                                    |
 | ---------------------- | ------ | ------------------------------------------------------------------------------------------------------- |
@@ -526,6 +539,7 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `owner_cannot_leave`   | 409    | The owner tried to leave                                                                                |
 | `draft_finished`       | 409    | The owner tried to delete a room whose draft has finished                                               |
 | `artist_exists`        | 409    | A suggestion to add an artist who's already in the catalog                                              |
+| `artist_changed`       | 409    | An admin's undo would lose a later change to the same artist                                            |
 | `already_in_tier`      | 409    | A suggestion to move an artist to the tier they're already in                                           |
 | `catalog_too_small`    | 409    | An admin's review would leave a catalog tier with too few artists for a full room                       |
 | `username_taken`       | 409    | Signing up with a username someone has, ignoring case                                                   |
@@ -757,22 +771,22 @@ It runs `shadcn-svelte add`, which downloads the component and adds its dependen
 
 ### Configuration
 
-| Variable                 | Used by        | Default                     | Values                                                                                                                |
-| ------------------------ | -------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_API_URL`         | Web app        | Required                    | The API's base URL, like `http://localhost:8080`                                                                      |
-| `NODE_ENV`               | API            | `development`               | `development` (pretty logs), `production`, `test`                                                                     |
-| `HOST`                   | API            | `0.0.0.0`                   | Interface to listen on                                                                                                |
-| `PORT`                   | API            | `8080`                      | `0`–`65535` (`0` picks a free port)                                                                                   |
-| `LOG_LEVEL`              | API            | `info`                      | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`                                                          |
-| `DATABASE_URL`           | API            | Required                    | A `postgres://` URL. In production, a secret on Fly                                                                   |
-| `GUEST_TOKEN_SECRET`     | API            | Required                    | Signs guest tokens. At least 32 characters: `openssl rand -base64 32`. In production, a secret on Fly                 |
-| `ALLOWED_ORIGINS`        | API            | None                        | Comma-separated web origins that may call the API, like `http://localhost:5173`                                       |
-| `CATALOG_PATH`           | API            | The package's `artists.yml` | Path to the artist catalog. The server's bundle doesn't include it, so the Docker image copies the file and sets this |
-| `GUEST_RATE_LIMIT`       | API            | `10`                        | New guest tokens one IP can get a minute. The end-to-end tests raise it                                               |
-| `ALLOWED_ORIGIN_PATTERN` | API            | None                        | A regex for more allowed origins (the web app's preview deployments). Must be anchored with `^` and `$`               |
-| `RESUME_GRACE_MS`        | API            | `5000`                      | After a restart, how long a countdown that ran out while the API was down gets. `0`–`60000`                           |
-| `LOT_BREAK_MS`           | API            | `5000`                      | The break between lots, for drafts that start after it changes. `0`–`60000`. The end-to-end tests shorten it          |
-| `LASTFM_API_KEY`         | Catalog import | None                        | A Last.fm API key, only for `import:lastfm`. Never needed by the apps                                                 |
+| Variable                 | Used by        | Default                     | Values                                                                                                                                                         |
+| ------------------------ | -------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_API_URL`         | Web app        | Required                    | The API's base URL, like `http://localhost:8080`                                                                                                               |
+| `NODE_ENV`               | API            | `development`               | `development` (pretty logs), `production`, `test`                                                                                                              |
+| `HOST`                   | API            | `0.0.0.0`                   | Interface to listen on                                                                                                                                         |
+| `PORT`                   | API            | `8080`                      | `0`–`65535` (`0` picks a free port)                                                                                                                            |
+| `LOG_LEVEL`              | API            | `info`                      | `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`                                                                                                   |
+| `DATABASE_URL`           | API            | Required                    | A `postgres://` URL. In production, a secret on Fly                                                                                                            |
+| `GUEST_TOKEN_SECRET`     | API            | Required                    | Signs guest tokens. At least 32 characters: `openssl rand -base64 32`. In production, a secret on Fly                                                          |
+| `ALLOWED_ORIGINS`        | API            | None                        | Comma-separated web origins that may call the API, like `http://localhost:5173`                                                                                |
+| `CATALOG_PATH`           | API            | The package's `artists.yml` | Path to the catalog import, applied to the database when it changes. The server's bundle doesn't include it, so the Docker image copies the file and sets this |
+| `GUEST_RATE_LIMIT`       | API            | `10`                        | New guest tokens one IP can get a minute. The end-to-end tests raise it                                                                                        |
+| `ALLOWED_ORIGIN_PATTERN` | API            | None                        | A regex for more allowed origins (the web app's preview deployments). Must be anchored with `^` and `$`                                                        |
+| `RESUME_GRACE_MS`        | API            | `5000`                      | After a restart, how long a countdown that ran out while the API was down gets. `0`–`60000`                                                                    |
+| `LOT_BREAK_MS`           | API            | `5000`                      | The break between lots, for drafts that start after it changes. `0`–`60000`. The end-to-end tests shorten it                                                   |
+| `LASTFM_API_KEY`         | Catalog import | None                        | A Last.fm API key, only for `import:lastfm`. Never needed by the apps                                                                                          |
 
 Both apps refuse to start with an invalid value, naming the variable.
 

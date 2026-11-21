@@ -31,7 +31,7 @@ export interface Services {
   accounts: AccountService;
   /** Whether a browser on this origin may call the API: CORS, and the socket handshake. */
   isAllowedOrigin: (origin: string | undefined) => boolean;
-  /** The artists drafts start from: the YAML catalog, with admins' edits applied. */
+  /** The artists drafts start from: the `artists` table, kept up to date with `artists.yml`. */
   catalog: Catalog;
   /** The catalog as players browse it, and their suggestions for it. */
   artists: ArtistService;
@@ -53,7 +53,7 @@ export interface Services {
 export interface ServiceOptions {
   clock?: () => number;
   scheduler?: Scheduler;
-  /** The catalog before admins' edits. Tests pass a small one. */
+  /** The import the catalog is kept up to date with. Tests pass a small one. */
   catalog?: CatalogSource;
 }
 
@@ -62,12 +62,12 @@ export function createServices(
   {
     clock = Date.now,
     scheduler = realScheduler,
-    catalog: base = new YamlCatalogSource(config.catalogPath),
+    catalog: source = new YamlCatalogSource(config.catalogPath),
   }: ServiceOptions = {},
 ): Services {
   // The pool connects lazily, so the API starts even while the database is down.
   const db = createPool(config.databaseUrl);
-  const catalog = createCatalog({ base, db });
+  const catalog = createCatalog({ source, db });
   const roomEvents = new RoomEvents();
   return {
     config,

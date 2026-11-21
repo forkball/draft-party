@@ -5,9 +5,12 @@ import { migrate, MIGRATIONS_DIR } from "../test/databases.ts";
 
 const TABLES = [
   "accounts",
+  "artist_edits",
   "artist_suggestions",
+  "artists",
   "ballots",
   "catalog_edits",
+  "catalog_imports",
   "lineup_picks",
   "pgmigrations",
   "room_artists",

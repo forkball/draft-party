@@ -5,27 +5,29 @@ import type {
   ArtistSuggestionView,
   CatalogArtist,
   ErrorCode,
+  SuggestionEffect,
 } from "@draft/api";
-import { slugify, type Artist } from "@draft/catalog";
+import type { Artist } from "@draft/catalog";
 import { splitTiers } from "@draft/game";
 import type { Pool } from "../db/pool.ts";
 import {
-  deleteCatalogEdit,
+  activeSuggestionEdits,
   getArtistSuggestionForUpdate,
   insertArtistSuggestion,
-  insertCatalogEdit,
+  listArtistRows,
   listArtistSuggestions,
   setArtistSuggestionStatus,
 } from "../db/queries/artists.queries.ts";
 import { withTransaction } from "../db/transaction.ts";
 import type { Result } from "../rooms/service.ts";
+import { catalogFromRows, isDeepEnough, lockCatalog, type Catalog } from "./catalog.ts";
 import {
-  applyCatalogEdits,
-  isDeepEnough,
-  loadCatalogEdits,
-  type Catalog,
-  type CatalogEdit,
-} from "./catalog.ts";
+  makePlannedEdit,
+  parseChanges,
+  planSuggestionEdit,
+  stillStands,
+  undoEdit,
+} from "./edits.ts";
 
 /** Why a suggestion was turned away. */
 export type SuggestionError = Extract<
@@ -44,6 +46,7 @@ export type ReviewError =
   | "suggestion_not_found"
   | "artist_not_found"
   | "artist_exists"
+  | "artist_changed"
   | "catalog_too_small"
   | "tier_required"
   | "unusable_name";
@@ -52,6 +55,7 @@ export const REVIEW_ERROR_MESSAGES: Record<ReviewError, string> = {
   suggestion_not_found: "There's no submission with that id",
   artist_not_found: "That artist isn't in the catalog anymore",
   artist_exists: "That artist is already in the catalog",
+  artist_changed: "That artist has been changed since. Undo the later change first",
   catalog_too_small: "That would leave a tier with too few artists for a full room",
   tier_required: "Pick a tier to add them in",
   unusable_name: "That name has no letters to make an id from",
@@ -69,13 +73,13 @@ export interface ArtistService {
   listSuggestions(status: ArtistSuggestionStatus): Promise<ArtistSuggestionView[]>;
   /**
    * Marks a suggestion accepted or declined, or reopens it. Accepting a tier change, an
-   * addition or a removal applies it to the catalog, in `tier` if given; moving it out of
-   * accepted undoes that.
+   * addition or a removal edits the artist, in `tier` if given; moving it out of accepted
+   * undoes that edit. `adminId` is who's reviewing, for the artist's history.
    */
   setSuggestionStatus(
     id: string,
     status: ArtistSuggestionStatus,
-    tier?: number,
+    options: { adminId: string; tier?: number },
   ): Promise<Result<void, ReviewError>>;
 }
 
@@ -84,6 +88,11 @@ export const SUGGESTION_LIST_LIMIT = 200;
 
 const ok = { ok: true, value: undefined } as const;
 const fail = <E extends string>(error: E) => ({ ok: false, error }) as const;
+
+/** Each artist's tier, as a draft would split the catalog. */
+function tierById(artists: readonly Artist[]): Map<string, number> {
+  return new Map(splitTiers(artists).flatMap((ids, i) => ids.map((id) => [id, i + 1] as const)));
+}
 
 /** The catalog as players browse it, tiered the way a draft would. */
 function tiered(artists: readonly Artist[]): CatalogArtist[] {
@@ -181,6 +190,7 @@ export function createArtistService({
 
     async listSuggestions(status) {
       const rows = await listArtistSuggestions.run({ status, limit: SUGGESTION_LIST_LIMIT }, db);
+      const effects = status === "accepted" ? await effectsOf(rows.map((row) => row.id)) : null;
       return rows.map((row) => ({
         id: row.id,
         kind: row.kind as ArtistSuggestionKind,
@@ -192,51 +202,38 @@ export function createArtistService({
         status: row.status as ArtistSuggestionStatus,
         createdAt: row.created_at.toISOString(),
         submittedBy: row.username,
+        effect: effects?.get(row.id) ?? null,
       }));
     },
 
-    async setSuggestionStatus(id, status, tier) {
+    async setSuggestionStatus(id, status, { adminId, tier }) {
+      // A fresh database gets its artists before the first review reads them.
+      await catalog.ready();
       const result = await withTransaction(
         db,
         async (client): Promise<Result<void, ReviewError>> => {
           // One review at a time, so two removals can't both pass the depth check.
-          await client.query("select pg_advisory_xact_lock(hashtext('catalog_edits'))");
+          await lockCatalog(client);
           const [suggestion] = await getArtistSuggestionForUpdate.run({ id }, client);
           if (!suggestion) return fail("suggestion_not_found");
           if (suggestion.status === status) return ok;
 
-          const base = await catalog.base.getArtists();
-          const edits = await loadCatalogEdits(client);
-          const before = applyCatalogEdits(base, edits);
-          let after = before;
+          const rows = await listArtistRows.run(undefined, client);
+          const before = catalogFromRows(rows);
+          const options = { playerId: adminId, suggestionId: id };
 
           if (suggestion.status === "accepted") {
-            // Undo: the catalog as if this suggestion's edit had never been made.
-            after = applyCatalogEdits(
-              base,
-              edits.filter((edit) => edit.suggestionId !== id),
-            );
-            await deleteCatalogEdit.run({ suggestion_id: id }, client);
+            // Suggestions accepted before edits were recorded have none to undo.
+            const [edit] = await activeSuggestionEdits.run({ suggestion_ids: [id] }, client);
+            if (edit && !(await undoEdit(client, edit, options))) return fail("artist_changed");
           } else if (status === "accepted") {
-            const edit = editFor(suggestion, before, tier);
-            if (!edit.ok) return edit;
-            if (edit.value) {
-              after = applyCatalogEdits(base, [...edits, edit.value]);
-              const { artistId, kind } = edit.value;
-              await insertCatalogEdit.run(
-                {
-                  suggestion_id: id,
-                  kind,
-                  artist_id: artistId,
-                  name: edit.value.kind === "add" ? edit.value.name : null,
-                  tier: edit.value.kind === "remove" ? null : edit.value.tier,
-                },
-                client,
-              );
-            }
+            const plan = planSuggestionEdit(suggestion, rows, tier);
+            if (!plan.ok) return plan;
+            if (plan.value) await makePlannedEdit(client, plan.value, options);
           }
 
           // Only a change that shrinks the catalog can leave a tier short.
+          const after = catalogFromRows(await listArtistRows.run(undefined, client));
           if (after.length < before.length && !isDeepEnough(after)) {
             throw new TooSmall();
           }
@@ -251,43 +248,33 @@ export function createArtistService({
       return result;
     },
   };
+
+  /**
+   * For accepted suggestions: whether each one's edit still stands, and where its artist is
+   * now. Suggestions without an edit (something else, or accepted before edits were
+   * recorded) aren't in the map.
+   */
+  async function effectsOf(ids: string[]): Promise<Map<string, SuggestionEffect>> {
+    if (ids.length === 0) return new Map();
+    await catalog.ready();
+    const [edits, rows] = await Promise.all([
+      activeSuggestionEdits.run({ suggestion_ids: ids }, db),
+      listArtistRows.run(undefined, db),
+    ]);
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const tiers = tierById(catalogFromRows(rows));
+    return new Map(
+      edits.map((edit) => {
+        const changes = parseChanges(edit.changes);
+        const tier = tiers.get(edit.artist_id) ?? null;
+        // A removal is in effect while the artist is out; anything else, while they're in.
+        const wanted = changes.removed?.[1] === true ? tier === null : tier !== null;
+        const inEffect = stillStands(byId.get(edit.artist_id)!, changes) && wanted;
+        return [edit.suggestion_id, { inEffect, tier }];
+      }),
+    );
+  }
 }
 
 /** Rolls the review's transaction back. */
 class TooSmall extends Error {}
-
-/** What accepting `suggestion` changes in the catalog, if anything. */
-function editFor(
-  suggestion: {
-    kind: string;
-    artist_id: string | null;
-    artist_name: string | null;
-    suggested_tier: number | null;
-  },
-  current: readonly Artist[],
-  tierOverride: number | undefined,
-): Result<CatalogEdit | undefined, ReviewError> {
-  const has = (artistId: string | null) => current.some((artist) => artist.id === artistId);
-  const tier = tierOverride ?? suggestion.suggested_tier;
-  switch (suggestion.kind) {
-    case "tier":
-      if (!has(suggestion.artist_id)) return fail("artist_not_found");
-      return { ok: true, value: { kind: "tier", artistId: suggestion.artist_id!, tier: tier! } };
-    case "add": {
-      if (tier === null) return fail("tier_required");
-      const name = suggestion.artist_name!;
-      const artistId = slugify(name);
-      if (!artistId) return fail("unusable_name");
-      // Names with the same slug are the same artist, as in the Last.fm import.
-      if (has(artistId) || current.some((a) => slugify(a.name) === artistId)) {
-        return fail("artist_exists");
-      }
-      return { ok: true, value: { kind: "add", artistId, name, tier } };
-    }
-    case "remove":
-      if (!has(suggestion.artist_id)) return fail("artist_not_found");
-      return { ok: true, value: { kind: "remove", artistId: suggestion.artist_id! } };
-    default:
-      return { ok: true, value: undefined };
-  }
-}

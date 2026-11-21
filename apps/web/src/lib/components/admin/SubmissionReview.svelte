@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ArtistSuggestionStatus, ArtistSuggestionView } from "@draft/api";
+  import type { ArtistSuggestionStatus, ArtistSuggestionView, SuggestionEffect } from "@draft/api";
   import { TIER_COUNT } from "@draft/game";
   import { tierLabel } from "#lib/draft/tiers.ts";
   import { errorMessage } from "#lib/errors.ts";
@@ -101,6 +101,12 @@
     }
   }
 
+  // Whether an accepted change still stands, and where the artist is now.
+  function effectText({ inEffect, tier }: SuggestionEffect): string {
+    const now = tier ? `${tierLabel(tier)} now` : "not in the catalog";
+    return `${inEffect ? "In effect" : "No longer in effect"}: ${now}`;
+  }
+
   const when = (iso: string) =>
     new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 </script>
@@ -146,6 +152,9 @@
             <p class="text-xs text-muted-foreground">
               From {item.submittedBy ?? "a guest"}
             </p>
+            {#if tab === "accepted" && item.effect}
+              <p class="text-xs text-muted-foreground">{effectText(item.effect)}</p>
+            {/if}
             {#if tab === "open"}
               <p class="text-xs text-muted-foreground">{acceptEffect(item)}</p>
               {#if placesArtist(item)}
