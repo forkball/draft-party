@@ -156,7 +156,7 @@ There are no pool parameters for now: every room drafts from the whole catalog. 
 
 ## Artist data
 
-Artists come from **our own catalog**, `packages/catalog/artists.yml`, generated from Last.fm's global top-artists chart (see [Importing from Last.fm](#importing-from-lastfm)). The game reads only the committed file and never calls an API in the middle of a draft, so rate limits, slow responses and bad data can't break a game, and every game and test is reproducible.
+Artists come from **our own catalog**, `packages/catalog/artists.yml`, generated from what a group of players listen to on Last.fm (see [Importing from Last.fm](#importing-from-lastfm)). The game reads only the committed file and never calls an API in the middle of a draft, so rate limits, slow responses and bad data can't break a game, and every game and test is reproducible.
 
 ### The catalog
 
@@ -170,7 +170,7 @@ Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity` and `
 ```
 
 - **Popularity is a ranking, not a tier.** It's the artist's Last.fm listener count, and only the order matters.
-- **Genres** come from a fixed list in `packages/catalog/src/genres.ts`: pop, rock, indie, hip-hop, rnb, electronic, metal, punk, folk, country, jazz, latin and k-pop. An artist can have up to three, or none. Nothing in the game uses them yet: they're the data genre filters need (see [Planned](#planned)).
+- **Genres** come from a fixed list in `packages/catalog/src/genres.ts`: pop, rock, indie, hip-hop, rnb, electronic, folk and jazz, the eight the import's Last.fm users listen to most. Tags for other genres map to the nearest of them: metal and punk to rock, country to folk, and K-pop and Latin pop to pop. An artist can have up to three, or none. Nothing in the game uses them yet: they're the data genre filters need (see [Planned](#planned)).
 - **Rules:** ids and names are unique (names ignoring case), popularity is greater than 0, and genres are from the list, without repeats. Loading fails if the file breaks one, with an error naming each bad entry.
 - **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A 4-player room needs 40.
 - **Editing:** never change an `id`: lineups and votes refer to it. Hand edits to the file are lost the next time the import runs, so change the catalog by accepting suggestions instead (see [Reviewing](#reviewing)). `pnpm --filter @draft/catalog test` checks the file.
@@ -190,16 +190,20 @@ Edits to an artist who isn't there anymore (an import dropped them, or they were
 ### Importing from Last.fm
 
 ```sh
-pnpm --filter @draft/catalog import:lastfm [count]
+pnpm --filter @draft/catalog import:lastfm [count] [--chart]
 ```
 
-This replaces `artists.yml` with the top `count` artists (default 100, at least 60) of Last.fm's global chart, with `popularity` set to listener count and `genres` from each artist's Last.fm tags. It needs a Last.fm API key (free, from last.fm/api/account/create) in `LASTFM_API_KEY`, set in `.env` or the environment. It runs by hand, not in CI: the chart moves every week, so review the diff before committing. The catalog currently holds the top 200.
+This replaces `artists.yml` with the artists a group of players listen to: the Last.fm users in `USERS` at the top of `packages/catalog/scripts/import-lastfm.ts`. `popularity` is each artist's global listener count and `genres` come from their Last.fm tags. It needs a Last.fm API key (free, from last.fm/api/account/create) in `LASTFM_API_KEY`, set in `.env` or the environment. It runs by hand, not in CI: libraries keep growing, so review the diff before committing. The catalog currently holds 328 artists: the group's top 200, and 128 more that fill out the genres.
 
-- Names with the same slug are one artist under different spellings, like `JAY-Z` and `JAŸ-Z`: the one with the most listeners stays (listeners overlap, so they aren't added up). A short list in `lastfm.ts` corrects Last.fm spellings that would otherwise show, such as `JAŸ-Z`, and the import looks up the corrected name's own listener count, because the chart only counted the misspelling's.
+- **Who's in:** it fetches every artist each user has ever played, all time rather than recent listening, and ranks them by the share of each user's plays they got, added up. Each user counts equally, so one heavy listener can't outweigh the rest. It takes the top `count` (default 200, at least 60), then keeps going down the ranking for artists in any genre with fewer than 50, until every genre has 50 or it has looked up 1,500 artists. It prints how many artists each genre ended up with.
+- **Tiers** still come from global listeners, so they say how big an artist is, not how much the group plays them.
+- `--chart` builds the catalog from the top `count` of Last.fm's global top-artists chart instead, with popularity from the chart's listener counts.
+- Names with the same slug are one artist under different spellings, like `JAY-Z` and `JAŸ-Z`: the one with the most listeners stays (listeners overlap, so they aren't added up). A short list in `lastfm.ts` corrects Last.fm spellings that would otherwise show, such as `JAŸ-Z`, and the listener count comes from the corrected name, because the chart only counts the misspelling's.
 - An artist already in the catalog under a name with the same slug keeps its `id`. New artists get a slug of their name, numbered if it's already an existing artist's id.
 - It skips entries without a listener count, and names with no Latin letters to make an id from, and prints what it skipped and which artists left the catalog.
 - Removing an artist is safe: a room copies its pool when the draft starts, so finished lineups keep their names.
-- **Genres:** it fetches each artist's top tags (one request each, paced to stay under Last.fm's limit of 5 a second, so 200 artists take about a minute). Tags map to genres through `TAG_GENRES` in `packages/catalog/src/lastfm.ts`, and tags that aren't genres, like "seen live" or "female vocalists", are ignored. Only tags used at least 20 on Last.fm's 0–100 scale count, and an artist keeps at most three genres, in tag order.
+- **Requests:** each artist it looks up takes two, for listeners and for tags. They start 250 ms apart, to stay under Last.fm's limit of 5 a second, without waiting for the answer to the one before. A request gives up after 10 seconds, because Last.fm now and then never answers, and a failed one is retried four times, waiting longer each time. A full run takes about 7 minutes. On a laptop, keep it awake for that long (on a Mac, prefix the command with `caffeinate -i`): if it sleeps, every request in flight fails and the import stops without writing anything.
+- **Genres:** tags map to genres through `TAG_GENRES` in `packages/catalog/src/lastfm.ts`, and tags that aren't genres, like "seen live" or "female vocalists", are ignored. Only tags used at least 20 on Last.fm's 0–100 scale count, and an artist keeps at most three genres, in tag order.
 - It prints the artists that got no genres and the most common tags that didn't map to one, so you can add a mapping when a real genre is missing.
 
 ### Assigning tiers
@@ -244,8 +248,8 @@ Tiers come from a ranking, so to move an artist, change their `popularity` until
 
 ### Planned
 
-- **Bigger Last.fm import:** a scheduled job that builds a catalog of a few thousand artists with genre tags, and refreshes it weekly or monthly, instead of the hand-run import of the top chart.
-- **Genre filters:** tiers assigned within the room's genres, so a "jazz" room gets the biggest jazz acts as its headliners even though they'd rank below today's pop stars across the whole catalog. A genre needs 40 artists for a 4-player room: in the current catalog, only pop, rock, indie, electronic and hip-hop have that many.
+- **Bigger Last.fm import:** a scheduled job that builds a catalog of a few thousand artists with genre tags, and refreshes it weekly or monthly, instead of the hand-run import.
+- **Genre filters:** tiers assigned within the room's genres, so a "jazz" room gets the biggest jazz acts as its headliners even though they'd rank below today's pop stars across the whole catalog. A genre needs 40 artists for a 4-player room, and the import gives each at least 60.
 - **Manual overrides:** a small hand-edited list that can **promote, demote or exclude** artists when the imported numbers get it wrong, such as duplicate names, side projects and joke entries.
 
 ---

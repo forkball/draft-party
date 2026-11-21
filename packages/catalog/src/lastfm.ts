@@ -1,19 +1,25 @@
 import { Document, isPair, visit } from "yaml";
 import { z } from "zod";
-import type { Genre } from "./genres.ts";
+import { GENRES, type Genre } from "./genres.ts";
 import type { Artist } from "./schema.ts";
 import { slugify } from "./slug.ts";
 
 /**
- * Builds the catalog from Last.fm's global top-artists chart, ranked by listener count, with
- * genres from each artist's top tags. Only `scripts/import-lastfm.ts` uses this: the game
- * itself never calls Last.fm.
+ * Builds the catalog from Last.fm: the artists a group of users listen to, or the global
+ * top-artists chart, ranked by listener count, with genres from each artist's top tags.
+ * Only `scripts/import-lastfm.ts` uses this: the game itself never calls Last.fm.
  */
 
 const API_URL = "https://ws.audioscrobbler.com/2.0/";
 
 /** Last.fm caps a chart page at this many artists. */
 const PAGE_SIZE = 500;
+
+/**
+ * Now and then Last.fm never answers, and `fetch` would wait for minutes. Giving up sooner
+ * lets the caller retry.
+ */
+const TIMEOUT_MS = 10_000;
 
 /** Last.fm's error code for an artist it doesn't know. */
 const ARTIST_NOT_FOUND = 6;
@@ -36,8 +42,13 @@ async function request(
   fetchFn: typeof fetch,
 ): Promise<unknown> {
   const url = new URL(API_URL);
-  url.search = new URLSearchParams({ ...params, api_key: apiKey, format: "json" }).toString();
-  const response = await fetchFn(url);
+  // Last.fm reads a "+" in a value as a space even when it comes as %2B, so "Florence + the
+  // Machine" would find an empty page of its own. Encoded twice, it gets through.
+  const values = Object.entries({ ...params, api_key: apiKey, format: "json" }).map(
+    ([key, value]) => [key, value.replaceAll("+", "%2B")],
+  );
+  url.search = new URLSearchParams(values).toString();
+  const response = await fetchFn(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   const body: unknown = await response.json().catch(() => undefined);
   const error = ErrorSchema.safeParse(body);
   if (error.success) throw new LastfmError(error.data.error, error.data.message);
@@ -84,6 +95,94 @@ export async function fetchTopArtists(
     artists.push(...batch);
   }
   return artists.slice(0, count);
+}
+
+const LibraryPageSchema = z.object({
+  topartists: z.object({
+    artist: z.array(z.object({ name: z.string(), playcount: z.coerce.number() })),
+    "@attr": z.object({ totalPages: z.coerce.number() }),
+  }),
+});
+
+export interface LibraryArtist {
+  name: string;
+  /** The user's scrobbles of this artist, all time. */
+  playcount: number;
+}
+
+/**
+ * Every artist a Last.fm user has played, all time, most played first. `pause` runs between
+ * pages, so the caller can pace requests.
+ */
+export async function fetchLibrary(
+  apiKey: string,
+  user: string,
+  fetchFn: typeof fetch = fetch,
+  pause: () => Promise<void> = () => Promise.resolve(),
+): Promise<LibraryArtist[]> {
+  const artists: LibraryArtist[] = [];
+  for (let page = 1, pages = 1; page <= pages; page++) {
+    if (page > 1) await pause();
+    const body = await request(
+      apiKey,
+      {
+        method: "user.gettopartists",
+        user,
+        period: "overall",
+        page: String(page),
+        limit: String(PAGE_SIZE),
+      },
+      fetchFn,
+    );
+    const { artist, "@attr": attr } = LibraryPageSchema.parse(body).topartists;
+    artists.push(...artist);
+    pages = attr.totalPages;
+  }
+  return artists;
+}
+
+export interface Candidate {
+  /** The spelling with the most plays across the libraries. */
+  name: string;
+  /** Each user's share of their own plays that went to this artist, added up. */
+  score: number;
+  /** How many of the users have played this artist. */
+  users: number;
+}
+
+/**
+ * Merges libraries into one ranking, highest score first. Each user counts equally, whatever
+ * the size of their library: an artist scores the share of each user's plays it got, so one
+ * heavy listener can't outweigh the rest. Spellings with the same slug are one artist.
+ */
+export function aggregateLibraries(libraries: LibraryArtist[][]): Candidate[] {
+  const bySlug = new Map<string, Candidate & { plays: Map<string, number> }>();
+  for (const library of libraries) {
+    const total = library.reduce((sum, a) => sum + Math.max(0, a.playcount), 0);
+    if (total === 0) continue;
+    const counted = new Set<string>();
+    for (const { name: raw, playcount } of library) {
+      const name = raw.trim();
+      const slug = slugify(name);
+      if (!slug || !(playcount > 0)) continue;
+      let entry = bySlug.get(slug);
+      if (!entry) {
+        entry = { name, score: 0, users: 0, plays: new Map() };
+        bySlug.set(slug, entry);
+      }
+      entry.score += playcount / total;
+      if (!counted.has(slug)) entry.users += 1;
+      counted.add(slug);
+      entry.plays.set(name, (entry.plays.get(name) ?? 0) + playcount);
+    }
+  }
+  return [...bySlug.values()]
+    .map(({ plays, score, users }) => {
+      const [name] = [...plays].reduce((best, next) => (next[1] > best[1] ? next : best));
+      // Fixed before the lookups, so they count the right spelling's listeners.
+      return { name: NAME_FIXES[name] ?? name, score, users };
+    })
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 }
 
 const ArtistInfoSchema = z.object({
@@ -202,24 +301,25 @@ const TAG_GENRES: Record<string, Genre[]> = {
   downtempo: ["electronic"],
   dubstep: ["electronic"],
   "drum and bass": ["electronic"],
-  metal: ["metal"],
-  "heavy metal": ["metal"],
-  "nu metal": ["metal"],
-  "alternative metal": ["metal"],
-  "thrash metal": ["metal"],
-  metalcore: ["metal"],
-  punk: ["punk"],
-  "punk rock": ["punk"],
-  "pop punk": ["punk"],
-  emo: ["punk"],
-  "post-hardcore": ["punk"],
+  // Metal and punk aren't genres of their own here: the group barely plays them.
+  metal: ["rock"],
+  "heavy metal": ["rock"],
+  "nu metal": ["rock"],
+  "alternative metal": ["rock"],
+  "thrash metal": ["rock"],
+  metalcore: ["rock"],
+  punk: ["rock"],
+  "punk rock": ["rock"],
+  "pop punk": ["rock", "pop"],
+  emo: ["rock"],
+  "post-hardcore": ["rock"],
   folk: ["folk"],
   "folk rock": ["folk", "rock"],
-  country: ["country"],
+  // Nor is country, so it goes with folk.
+  country: ["folk"],
   jazz: ["jazz"],
-  latin: ["latin"],
-  "latin pop": ["latin", "pop"],
-  reggaeton: ["latin"],
+  "latin pop": ["pop"],
+  reggaeton: ["pop"],
   "synth pop": ["pop", "electronic"],
   "j-pop": ["pop"],
   disco: ["pop"],
@@ -232,8 +332,118 @@ const TAG_GENRES: Record<string, Genre[]> = {
   digicore: ["electronic"],
   "2-step": ["electronic"],
   funk: ["rnb"],
-  "k-pop": ["k-pop", "pop"],
-  kpop: ["k-pop", "pop"],
+  "k-pop": ["pop"],
+  kpop: ["pop"],
+  "alt-pop": ["pop"],
+  "c-pop": ["pop"],
+  mandopop: ["pop"],
+  "city pop": ["pop"],
+  "sophisti-pop": ["pop"],
+  "adult contemporary": ["pop"],
+  "chamber pop": ["indie", "pop"],
+  "jangle pop": ["indie"],
+  "noise pop": ["indie"],
+  "power pop": ["rock", "pop"],
+  "soft rock": ["rock"],
+  "yacht rock": ["rock"],
+  "blues rock": ["rock"],
+  "rock n roll": ["rock"],
+  "rock and roll": ["rock"],
+  rockabilly: ["rock"],
+  surf: ["rock"],
+  "surf rock": ["rock"],
+  "art rock": ["rock"],
+  "math rock": ["rock"],
+  "noise rock": ["rock"],
+  krautrock: ["rock"],
+  "southern rock": ["rock"],
+  "stoner rock": ["rock"],
+  "experimental rock": ["rock"],
+  hardcore: ["rock"],
+  "gangsta rap": ["hip-hop"],
+  "jazz rap": ["hip-hop"],
+  "abstract hip hop": ["hip-hop"],
+  "experimental hip hop": ["hip-hop"],
+  "experimental hip-hop": ["hip-hop"],
+  "abstract hip-hop": ["hip-hop"],
+  "alternative hip hop": ["hip-hop"],
+  "alternative hip-hop": ["hip-hop"],
+  "alternative rap": ["hip-hop"],
+  "conscious hip hop": ["hip-hop"],
+  "underground hip hop": ["hip-hop"],
+  "underground rap": ["hip-hop"],
+  "west coast rap": ["hip-hop"],
+  "east coast rap": ["hip-hop"],
+  "southern rap": ["hip-hop"],
+  "dirty south": ["hip-hop"],
+  "boom bap": ["hip-hop"],
+  "g-funk": ["hip-hop"],
+  grime: ["hip-hop"],
+  drill: ["hip-hop"],
+  "uk hip hop": ["hip-hop"],
+  plugg: ["hip-hop"],
+  pluggnb: ["hip-hop", "rnb"],
+  "instrumental hip-hop": ["hip-hop", "electronic"],
+  "instrumental hip hop": ["hip-hop", "electronic"],
+  "lo-fi hip hop": ["hip-hop", "electronic"],
+  chillhop: ["hip-hop", "electronic"],
+  // R&B is short for rhythm and blues, and Motown and doo-wop are its roots.
+  blues: ["rnb"],
+  motown: ["rnb"],
+  "doo wop": ["rnb"],
+  "doo-wop": ["rnb"],
+  "quiet storm": ["rnb"],
+  "new jack swing": ["rnb"],
+  chillout: ["electronic"],
+  "uk garage": ["electronic"],
+  "future garage": ["electronic"],
+  synthwave: ["electronic"],
+  vaporwave: ["electronic"],
+  breakbeat: ["electronic"],
+  jungle: ["electronic"],
+  footwork: ["electronic"],
+  glitch: ["electronic"],
+  "big beat": ["electronic"],
+  "future bass": ["electronic"],
+  "deep house": ["electronic"],
+  "tech house": ["electronic"],
+  "electro house": ["electronic"],
+  "progressive house": ["electronic"],
+  trance: ["electronic"],
+  "nu disco": ["electronic"],
+  "italo disco": ["electronic"],
+  // Folk here takes in its neighbours, as "folk & acoustic" playlists do.
+  "singer-songwriter": ["folk"],
+  "singer songwriter": ["folk"],
+  acoustic: ["folk"],
+  americana: ["folk"],
+  "alt-country": ["folk"],
+  "alternative country": ["folk"],
+  bluegrass: ["folk"],
+  "folk pop": ["folk", "pop"],
+  "freak folk": ["folk"],
+  "chamber folk": ["folk"],
+  "vocal jazz": ["jazz"],
+  swing: ["jazz"],
+  "big band": ["jazz"],
+  "jazz fusion": ["jazz"],
+  fusion: ["jazz"],
+  "smooth jazz": ["jazz"],
+  "contemporary jazz": ["jazz"],
+  "nu jazz": ["jazz"],
+  "acid jazz": ["jazz"],
+  "jazz funk": ["jazz"],
+  "soul jazz": ["jazz"],
+  "spiritual jazz": ["jazz"],
+  "free jazz": ["jazz"],
+  "avant-garde jazz": ["jazz"],
+  bebop: ["jazz"],
+  "hard bop": ["jazz"],
+  "cool jazz": ["jazz"],
+  "modal jazz": ["jazz"],
+  "post-bop": ["jazz"],
+  "latin jazz": ["jazz"],
+  "bossa nova": ["jazz"],
 };
 
 /**
@@ -295,7 +505,10 @@ export const FIXED_NAMES: ReadonlySet<string> = new Set(Object.values(NAME_FIXES
  * so they aren't added up. An artist already in `existing` under a name with the same slug
  * keeps its id, because lineups and votes refer to it.
  */
-export function buildCatalog(chart: ChartArtist[], existing: Artist[] = []): CatalogBuild {
+export function buildCatalog(
+  chart: ChartArtist[],
+  existing: Pick<Artist, "id" | "name">[] = [],
+): CatalogBuild {
   const existingIds = new Map(existing.map((a) => [slugify(a.name), a.id]));
   const skipped: string[] = [];
 
@@ -340,7 +553,73 @@ export function buildCatalog(chart: ChartArtist[], existing: Artist[] = []): Cat
   return { artists, skipped };
 }
 
-const HEADER = `# The artist catalog: Last.fm's global top-artists chart, generated by
+export interface ArtistInfo {
+  listeners: number;
+  genres: Genre[];
+}
+
+export interface PickOptions {
+  /** How many to take in ranking order, whatever their genres. */
+  count: number;
+  /** Then keep going down the ranking, for genres with fewer artists than this. */
+  perGenre: number;
+  /** Give up on short genres after looking up this many candidates. */
+  maxLookups: number;
+  /** Looks up one candidate. The caller paces the requests. */
+  lookup: (name: string) => Promise<ArtistInfo>;
+  /**
+   * How many lookups to run at once. Waiting for each answer before the next request would
+   * use a fraction of Last.fm's rate limit. A few lookups past the last pick are wasted.
+   * Default 1.
+   */
+  readAhead?: number;
+}
+
+export interface LibraryPick extends ArtistInfo {
+  name: string;
+}
+
+export interface LibraryPicks {
+  picks: LibraryPick[];
+  /** Artists per genre among the picks. */
+  perGenre: Map<Genre, number>;
+}
+
+/**
+ * Picks the catalog from the aggregated ranking: the top `count`, then, further down, only
+ * artists in a genre that's still short, so a genre filter has enough to fill a room. Artists
+ * Last.fm has no listener count for are skipped.
+ */
+export async function pickFromLibraries(
+  candidates: Candidate[],
+  { count, perGenre: target, maxLookups, lookup, readAhead = 1 }: PickOptions,
+): Promise<LibraryPicks> {
+  const picks: LibraryPick[] = [];
+  const perGenre = new Map<Genre, number>(GENRES.map((genre) => [genre, 0]));
+  const short = (genre: Genre) => perGenre.get(genre)! < target;
+  const end = Math.min(candidates.length, maxLookups);
+  const pending = new Map<number, Promise<ArtistInfo>>();
+  for (const [i, { name }] of candidates.entries()) {
+    const filling = picks.length >= count;
+    if (i >= end || (filling && !GENRES.some(short))) break;
+    for (let j = i; j < Math.min(end, i + readAhead); j++) {
+      if (pending.has(j)) continue;
+      const result = lookup(candidates[j]!.name);
+      // Handled when its turn comes; until then, a failure mustn't count as unhandled.
+      result.catch(() => {});
+      pending.set(j, result);
+    }
+    const info = await pending.get(i)!;
+    pending.delete(i);
+    if (!(info.listeners > 0)) continue;
+    if (filling && !info.genres.some(short)) continue;
+    picks.push({ name, ...info });
+    for (const genre of info.genres) perGenre.set(genre, perGenre.get(genre)! + 1);
+  }
+  return { picks, perGenre };
+}
+
+const HEADER = `# The artist catalog, from Last.fm, generated by
 # \`pnpm --filter @draft/catalog import:lastfm\`. Rerunning it replaces this file.
 #
 # - id: a stable lowercase slug. Never change one: lineups and votes refer to it.
@@ -351,8 +630,11 @@ const HEADER = `# The artist catalog: Last.fm's global top-artists chart, genera
 # A 4-player room needs at least 40 artists (5 tiers x 2 x 4 players); a test enforces it.
 `;
 
-/** Most popular first, ties by id: the order tiers are cut in, so the file reads top-down. */
-export function catalogToYaml(artists: Artist[], date: string): string {
+/**
+ * Most popular first, ties by id: the order tiers are cut in, so the file reads top-down.
+ * `users` are the Last.fm users whose libraries it came from, or none for the global chart.
+ */
+export function catalogToYaml(artists: Artist[], date: string, users: string[] = []): string {
   const sorted = [...artists].sort(
     (a, b) => b.popularity - a.popularity || a.id.localeCompare(b.id),
   );
@@ -363,6 +645,10 @@ export function catalogToYaml(artists: Artist[], date: string): string {
       if (isPair(path.at(-1))) node.flow = true;
     },
   });
-  const body = doc.toString({ lineWidth: 0 });
-  return `${HEADER}#\n# Imported ${date}.\n\n${body}`;
+  const body = doc.toString({ lineWidth: 0, flowCollectionPadding: false });
+  const source =
+    users.length > 0
+      ? `from the all-time libraries of these Last.fm users:\n# ${users.join(", ")}`
+      : "from the global top-artists chart";
+  return `${HEADER}#\n# Imported ${date} ${source}.\n\n${body}`;
 }
