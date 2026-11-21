@@ -91,6 +91,7 @@ describeWithDatabase("admin routes", () => {
           status: "open",
           createdAt: expect.any(String),
           submittedBy: `admin${count}`,
+          effect: null,
         },
         {
           id: fromGuest.id,
@@ -103,6 +104,7 @@ describeWithDatabase("admin routes", () => {
           status: "open",
           createdAt: expect.any(String),
           submittedBy: null,
+          effect: null,
         },
       ]);
     });
@@ -272,5 +274,101 @@ describeWithDatabase("admin routes: changing the catalog", () => {
     expect(response.statusCode).toBe(404);
     expect(response.json().error.code).toBe("artist_not_found");
     await review(remove, { status: "open" });
+  });
+
+  test("reopening is refused while a later change to the same artist stands", async () => {
+    const first = await suggest({ kind: "tier", artistId: "artist-35", tier: 1 });
+    const second = await suggest({ kind: "tier", artistId: "artist-35", tier: 2 });
+    await review(first, { status: "accepted" });
+    await review(second, { status: "accepted" });
+    expect(await tierOf("artist-35")).toBe(2);
+
+    const refused = await review(first, { status: "open" });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error.code).toBe("artist_changed");
+    expect(await tierOf("artist-35")).toBe(2);
+
+    // Undoing the later one first puts back the earlier one's tier, then the original.
+    await review(second, { status: "open" });
+    expect(await tierOf("artist-35")).toBe(1);
+    expect((await review(first, { status: "open" })).statusCode).toBe(204);
+    expect(await tierOf("artist-35")).toBe(5);
+  });
+
+  test("records who made each change, and the undo as another change", async () => {
+    const id = await suggest({ kind: "tier", artistId: "artist-36", tier: 1 });
+    await review(id, { status: "accepted" });
+    await review(id, { status: "declined" });
+
+    const { rows } = await db.pool.query(
+      `select player_id, suggestion_id, undoes is not null as undo, changes
+       from artist_edits where artist_id = 'artist-36' order by id`,
+    );
+    expect(rows).toEqual([
+      { player_id: admin.playerId, suggestion_id: id, undo: false, changes: { tier: [null, 1] } },
+      { player_id: admin.playerId, suggestion_id: id, undo: true, changes: { tier: [1, null] } },
+    ]);
+  });
+
+  test("accepted suggestions say whether their change still stands", async () => {
+    const accepted = async () =>
+      (await call(app, admin, "GET", "/api/admin/artist-suggestions?status=accepted")).json<
+        ArtistSuggestionView[]
+      >();
+    const effectOf = async (id: string) => (await accepted()).find((s) => s.id === id)?.effect;
+
+    const move = await suggest({ kind: "tier", artistId: "artist-37", tier: 1 });
+    await review(move, { status: "accepted" });
+    expect(await effectOf(move)).toEqual({ inEffect: true, tier: 1 });
+
+    const remove = await suggest({ kind: "remove", artistId: "artist-38" });
+    await review(remove, { status: "accepted" });
+    expect(await effectOf(remove)).toEqual({ inEffect: true, tier: null });
+
+    const other = await suggest({ kind: "other", note: "A duplicate somewhere" });
+    await review(other, { status: "accepted" });
+    expect(await effectOf(other)).toBeNull();
+
+    // A later change to the same artist takes over.
+    const later = await suggest({ kind: "tier", artistId: "artist-37", tier: 3 });
+    await review(later, { status: "accepted" });
+    expect(await effectOf(move)).toEqual({ inEffect: false, tier: 3 });
+
+    for (const id of [later, move, remove, other]) await review(id, { status: "open" });
+  });
+});
+
+describeWithDatabase("admin routes: an import after a review", () => {
+  const db = useTestDatabase();
+
+  test("a change to an artist the next import drops is no longer in effect", async () => {
+    const before = buildTestApp(db.url, {}, { catalog: testCatalog(41) });
+    const guest = await newGuest(before);
+    const response = await call(before, guest, "POST", "/api/auth/sign-up", {
+      username: "import-admin",
+      email: "import-admin@example.com",
+      password: "a test password",
+    });
+    const admin = { ...guest, token: response.json<AuthResponse>().token };
+    await db.pool.query("update accounts set is_admin = true where player_id = $1", [
+      guest.playerId,
+    ]);
+    const { id } = (
+      await call(before, guest, "POST", "/api/artist-suggestions", {
+        kind: "tier",
+        artistId: "artist-41",
+        tier: 1,
+      })
+    ).json<{ id: string }>();
+    await call(before, admin, "PATCH", `/api/admin/artist-suggestions/${id}`, {
+      status: "accepted",
+    });
+    await before.close();
+
+    // The next deploy's artists.yml no longer has artist-41.
+    const after = buildTestApp(db.url, {}, { catalog: testCatalog(40) });
+    const list = await call(after, admin, "GET", "/api/admin/artist-suggestions?status=accepted");
+    expect(list.json<ArtistSuggestionView[]>()[0]!.effect).toEqual({ inEffect: false, tier: null });
+    await after.close();
   });
 });

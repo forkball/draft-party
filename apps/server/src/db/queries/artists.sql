@@ -26,16 +26,63 @@ FROM artist_suggestions
 WHERE id = :id!
 FOR UPDATE;
 
-/* @name ListCatalogEdits */
-SELECT suggestion_id, kind, artist_id, name, tier
-FROM catalog_edits
-ORDER BY id;
+/* @name ListCatalogEditsToCarryOver */
+SELECT e.suggestion_id, e.kind, e.artist_id, e.name, e.tier, s.artist_name AS "suggested_name?"
+FROM catalog_edits e
+JOIN artist_suggestions s ON s.id = e.suggestion_id
+ORDER BY e.id;
 
-/* @name InsertCatalogEdit */
-INSERT INTO catalog_edits (suggestion_id, kind, artist_id, name, tier)
-VALUES (:suggestion_id!, :kind!, :artist_id!, :name, :tier);
+/* @name LatestCatalogImport */
+SELECT hash FROM catalog_imports ORDER BY id DESC LIMIT 1;
 
-/* @name DeleteCatalogEdit */
-DELETE FROM catalog_edits
-WHERE suggestion_id = :suggestion_id!
+/* @name InsertCatalogImport */
+INSERT INTO catalog_imports (hash, artists) VALUES (:hash!, :artists!);
+
+/* @name UpsertImportedArtists */
+INSERT INTO artists (id, lastfm_name, listeners, lastfm_genres, imported)
+SELECT a.id, a.name, a.listeners, a.genres, true
+FROM jsonb_to_recordset(:artists!) AS a (id text, name text, listeners bigint, genres text[])
+ON CONFLICT (id) DO UPDATE SET
+  lastfm_name = excluded.lastfm_name,
+  listeners = excluded.listeners,
+  lastfm_genres = excluded.lastfm_genres,
+  imported = true;
+
+/* @name UnlistArtistsNotIn */
+UPDATE artists SET imported = false
+WHERE imported AND NOT (id = ANY (:ids!::text[]));
+
+/* @name ListArtistRows */
+SELECT id, lastfm_name, listeners, lastfm_genres, imported, name, genres, tier, added, removed
+FROM artists;
+
+/* @name GetArtistRowForUpdate */
+SELECT id, lastfm_name, listeners, lastfm_genres, imported, name, genres, tier, added, removed
+FROM artists
+WHERE id = :id!
+FOR UPDATE;
+
+/* @name InsertArtist */
+INSERT INTO artists (id, lastfm_name, name)
+VALUES (:id!, :lastfm_name, :name)
+ON CONFLICT (id) DO NOTHING;
+
+/* @name UpdateArtistFields */
+UPDATE artists
+SET name = :name, genres = :genres, tier = :tier, added = :added!, removed = :removed!
+WHERE id = :id!;
+
+/* @name InsertArtistEdit */
+INSERT INTO artist_edits (artist_id, player_id, suggestion_id, undoes, changes)
+VALUES (:artist_id!, :player_id, :suggestion_id, :undoes, :changes!)
 RETURNING id;
+
+/* @name ActiveSuggestionEdits */
+-- Each suggestion's edit that still stands: the latest that isn't an undo and hasn't been
+-- undone. A suggestion accepted, reopened and accepted again has one per acceptance.
+SELECT DISTINCT ON (e.suggestion_id) e.suggestion_id AS "suggestion_id!", e.id, e.artist_id, e.changes
+FROM artist_edits e
+WHERE e.suggestion_id = ANY (:suggestion_ids!::uuid[])
+  AND e.undoes IS NULL
+  AND NOT EXISTS (SELECT 1 FROM artist_edits u WHERE u.undoes = e.id)
+ORDER BY e.suggestion_id, e.id DESC;

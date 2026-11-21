@@ -73,6 +73,17 @@ export const ARTIST_SUGGESTION_STATUSES = ["open", "accepted", "declined"] as co
 export const ArtistSuggestionStatusSchema = z.enum(ARTIST_SUGGESTION_STATUSES);
 export type ArtistSuggestionStatus = z.infer<typeof ArtistSuggestionStatusSchema>;
 
+/** What an accepted suggestion's change to the catalog amounts to now. */
+export interface SuggestionEffect {
+  /**
+   * Whether the change still stands: no later edit undid it, and the artist is still in the
+   * catalog (or, for a removal, still out of it).
+   */
+  inEffect: boolean;
+  /** The artist's tier now, or null when they aren't in the catalog. */
+  tier: number | null;
+}
+
 /** A suggestion as an admin reviews it. */
 export interface ArtistSuggestionView {
   id: string;
@@ -89,6 +100,11 @@ export interface ArtistSuggestionView {
   createdAt: string;
   /** The username of the account that sent it, or null for a guest. */
   submittedBy: string | null;
+  /**
+   * For an accepted tier change, addition or removal: what its change amounts to now. Null
+   * otherwise, and for suggestions accepted before changes were recorded.
+   */
+  effect: SuggestionEffect | null;
 }
 
 /** `GET /api/admin/artist-suggestions?status=…`: one status, newest first. */

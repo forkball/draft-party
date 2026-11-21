@@ -1,18 +1,27 @@
-import type { Artist, CatalogSource } from "@draft/catalog";
+import { createHash } from "node:crypto";
+import { GENRES, type Artist, type CatalogSource, type Genre } from "@draft/catalog";
 import { MAX_PLAYERS, POOL_DEPTH_PER_PLAYER, splitTiers } from "@draft/game";
+import type { PoolClient } from "pg";
 import type { Pool } from "../db/pool.ts";
-import { listCatalogEdits } from "../db/queries/artists.queries.ts";
+import {
+  insertCatalogImport,
+  latestCatalogImport,
+  listArtistRows,
+  unlistArtistsNotIn,
+  upsertImportedArtists,
+} from "../db/queries/artists.queries.ts";
+import { withTransaction } from "../db/transaction.ts";
+import { carryOverCatalogEdits } from "./edits.ts";
+import { displayName, isListed, type ArtistRow } from "./rows.ts";
 
-/** A change an admin made by accepting a suggestion. */
-export type CatalogEdit =
-  | { kind: "tier"; artistId: string; tier: number }
-  | { kind: "add"; artistId: string; name: string; tier: number }
-  | { kind: "remove"; artistId: string };
+export { displayName, isListed, type ArtistRow } from "./rows.ts";
 
-/** The artists drafts start from: the YAML catalog with the admins' edits applied. */
+/** The artists drafts start from: the `artists` table, kept up to date with the import. */
 export interface Catalog extends CatalogSource {
-  /** The YAML catalog alone. The API checks it on boot, when the database may be down. */
-  readonly base: CatalogSource;
+  /** The import the server applies, `artists.yml`. The API checks it on boot. */
+  readonly source: CatalogSource;
+  /** Applies the import if it changed. Once per process, before the table is first read. */
+  ready(): Promise<void>;
   /** Forgets the cached catalog, after an edit. */
   invalidate(): void;
 }
@@ -20,49 +29,36 @@ export interface Catalog extends CatalogSource {
 /** How many artists each tier needs, for a full room to start a draft. */
 export const MIN_TIER_SIZE = POOL_DEPTH_PER_PLAYER * MAX_PLAYERS;
 
+/** Whether every tier has enough artists for a full room. */
+export function isDeepEnough(artists: readonly Artist[]): boolean {
+  return splitTiers(artists).every((tier) => tier.length >= MIN_TIER_SIZE);
+}
+
+const isGenre = (genre: string): genre is Genre => (GENRES as readonly string[]).includes(genre);
+
 /**
- * Applies `edits`, oldest first, to `base`. Edits to an artist who isn't there (an import
- * dropped them, or they were removed) are skipped.
+ * The catalog from the table's rows: the listed artists, with admins' names and genres over
+ * the import's, most popular first.
  *
- * Tiers come from popularity, so an artist placed in a tier gets the popularity of the
+ * Tiers come from popularity, so an artist pinned to a tier gets the popularity of the
  * artist in the middle of it. That keeps them there as imports move the numbers, and keeps
  * game code reading tiers from popularity alone.
  */
-export function applyCatalogEdits(
-  base: readonly Artist[],
-  edits: readonly CatalogEdit[],
-): Artist[] {
-  const original = new Map(base.map((artist) => [artist.id, artist]));
-  const artists = new Map(original);
-  const placed = new Map<string, number>();
+export function catalogFromRows(rows: readonly ArtistRow[]): Artist[] {
+  const listed = rows.filter(isListed);
+  const artist = (row: ArtistRow, popularity: number): Artist => ({
+    id: row.id,
+    name: displayName(row),
+    popularity,
+    // A genre dropped from the list since is left out.
+    genres: (row.genres ?? row.lastfm_genres).filter(isGenre),
+  });
 
-  for (const edit of edits) {
-    switch (edit.kind) {
-      case "add": {
-        // Re-adding a removed artist, or one an import has since brought in, keeps their data.
-        const existing = artists.get(edit.artistId) ?? original.get(edit.artistId);
-        artists.set(edit.artistId, {
-          id: edit.artistId,
-          name: edit.name,
-          popularity: existing?.popularity ?? 1,
-          genres: existing?.genres ?? [],
-        });
-        placed.set(edit.artistId, edit.tier);
-        break;
-      }
-      case "tier":
-        if (artists.has(edit.artistId)) placed.set(edit.artistId, edit.tier);
-        break;
-      case "remove":
-        artists.delete(edit.artistId);
-        placed.delete(edit.artistId);
-        break;
-    }
-  }
-  if (placed.size === 0) return [...artists.values()];
-
-  const rest = [...artists.values()].filter((artist) => !placed.has(artist.id));
-  const popularity = new Map(rest.map((artist) => [artist.id, artist.popularity]));
+  // An added artist always has a tier, so the 1 is only for rows edited by hand.
+  const rest = listed
+    .filter((row) => row.tier === null)
+    .map((row) => artist(row, row.listeners ?? 1));
+  const popularity = new Map(rest.map((a) => [a.id, a.popularity]));
   const tiers = splitTiers(rest);
   const middleOf = (tier: number): number => {
     // Searching up from an empty tier only happens in catalogs too small to draft from.
@@ -72,48 +68,86 @@ export function applyCatalogEdits(
     }
     return 1;
   };
-  return [...artists.values()].map((artist) => {
-    const tier = placed.get(artist.id);
-    return tier === undefined ? artist : { ...artist, popularity: middleOf(tier) };
-  });
+  const pinned = listed
+    .filter((row) => row.tier !== null)
+    .map((row) => artist(row, middleOf(row.tier!)));
+
+  return [...rest, ...pinned].sort(
+    (a, b) => b.popularity - a.popularity || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
 }
 
-/** Whether every tier has enough artists for a full room. */
-export function isDeepEnough(artists: readonly Artist[]): boolean {
-  return splitTiers(artists).every((tier) => tier.length >= MIN_TIER_SIZE);
+/** Serializes everything that edits the catalog: imports and admins' reviews. */
+export async function lockCatalog(client: PoolClient): Promise<void> {
+  await client.query("select pg_advisory_xact_lock(hashtext('catalog'))");
 }
 
-/** An edit as the database keeps it, with the suggestion that made it. */
-export type StoredCatalogEdit = CatalogEdit & { suggestionId: string };
-
-/** Reads the edits from the database, oldest first. */
-export async function loadCatalogEdits(db: Pick<Pool, "query">): Promise<StoredCatalogEdit[]> {
-  const rows = await listCatalogEdits.run(undefined, db);
-  return rows.map((row): StoredCatalogEdit => {
-    const common = { suggestionId: row.suggestion_id, artistId: row.artist_id };
-    switch (row.kind) {
-      case "add":
-        return { ...common, kind: "add", name: row.name!, tier: row.tier! };
-      case "tier":
-        return { ...common, kind: "tier", tier: row.tier! };
-      case "remove":
-        return { ...common, kind: "remove" };
-      default:
-        throw new Error(`unknown catalog edit kind ${row.kind}`);
-    }
-  });
+/** Identifies an import's artists, so the same one isn't applied twice. */
+export function importHash(artists: readonly Artist[]): string {
+  const sorted = [...artists]
+    .sort((a, b) => (a.id < b.id ? -1 : 1))
+    .map((a) => [a.id, a.name, a.popularity, a.genres]);
+  return createHash("sha256").update(JSON.stringify(sorted)).digest("hex");
 }
 
-/** The edited catalog, built on first use and kept until the next edit. */
-export function createCatalog({ base, db }: { base: CatalogSource; db: Pool }): Catalog {
+/**
+ * Writes an import into the table, unless it's the one applied last. It sets only the
+ * import's columns, so admins' decisions stand, and marks artists it no longer has as out of
+ * it, without deleting them. Returns whether it changed anything. Run it in a transaction.
+ */
+export async function applyImport(
+  client: PoolClient,
+  artists: readonly Artist[],
+): Promise<boolean> {
+  await lockCatalog(client);
+  const hash = importHash(artists);
+  const [latest] = await latestCatalogImport.run(undefined, client);
+  if (latest?.hash === hash) return false;
+
+  const rows = artists.map((a) => ({
+    id: a.id,
+    name: a.name,
+    listeners: Math.max(1, Math.round(a.popularity)),
+    genres: a.genres,
+  }));
+  // As a string: pg would send an array as a Postgres array, not JSON.
+  await upsertImportedArtists.run({ artists: JSON.stringify(rows) }, client);
+  await unlistArtistsNotIn.run({ ids: artists.map((a) => a.id) }, client);
+  // The first import also brings over what admins changed while the catalog was a file.
+  if (!latest) await carryOverCatalogEdits(client);
+  await insertCatalogImport.run({ hash, artists: artists.length }, client);
+  return true;
+}
+
+/** The catalog from the table, read on first use and kept until the next edit. */
+export function createCatalog({ source, db }: { source: CatalogSource; db: Pool }): Catalog {
+  let imported: Promise<void> | undefined;
   let cached: Promise<Artist[]> | undefined;
+
+  function ready(): Promise<void> {
+    if (!imported) {
+      const applying = (async () => {
+        const artists = await source.getArtists();
+        await withTransaction(db, (client) => applyImport(client, artists));
+      })();
+      // A failure isn't kept, so the next call tries the database again.
+      applying.catch(() => {
+        if (imported === applying) imported = undefined;
+      });
+      imported = applying;
+    }
+    return imported;
+  }
+
   return {
-    base,
+    source,
+    ready,
     getArtists() {
       if (!cached) {
-        const loading = (async () =>
-          applyCatalogEdits(await base.getArtists(), await loadCatalogEdits(db)))();
-        // A failure isn't cached, so the next call tries the database again.
+        const loading = (async () => {
+          await ready();
+          return catalogFromRows(await listArtistRows.run(undefined, db));
+        })();
         loading.catch(() => {
           if (cached === loading) cached = undefined;
         });

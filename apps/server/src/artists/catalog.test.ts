@@ -3,86 +3,81 @@ import { splitTiers } from "@draft/game";
 import { describe, expect, test } from "vitest";
 import { testCatalog } from "../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
-import { applyCatalogEdits, createCatalog, isDeepEnough, type CatalogEdit } from "./catalog.ts";
+import { withTransaction } from "../db/transaction.ts";
+import {
+  applyImport,
+  catalogFromRows,
+  createCatalog,
+  importHash,
+  isDeepEnough,
+  type ArtistRow,
+} from "./catalog.ts";
 
 const tierOf = (artists: Artist[], id: string) =>
   splitTiers(artists).findIndex((ids) => ids.includes(id)) + 1;
 
-describe("applyCatalogEdits", () => {
-  const base = testCatalog(200).artists;
+/** An imported artist's row, with no admin decisions. */
+function row(i: number, overrides: Partial<ArtistRow> = {}): ArtistRow {
+  return {
+    id: `artist-${i}`,
+    lastfm_name: `Artist ${i}`,
+    listeners: 1000 - i,
+    lastfm_genres: [],
+    imported: true,
+    name: null,
+    genres: null,
+    tier: null,
+    added: false,
+    removed: false,
+    ...overrides,
+  };
+}
 
-  test("without edits, is the catalog as it is", () => {
-    expect(applyCatalogEdits(base, [])).toEqual(base);
-  });
+const rows = (count: number) => Array.from({ length: count }, (_, i) => row(i + 1));
 
-  test("puts an artist in the tier they were placed in", () => {
-    const edited = applyCatalogEdits(base, [
-      { kind: "tier", artistId: "artist-200", tier: 1 },
-      { kind: "tier", artistId: "artist-1", tier: 3 },
+describe("catalogFromRows", () => {
+  test("lists imported artists, most popular first, with listeners as popularity", () => {
+    expect(catalogFromRows([row(2), row(1)])).toEqual([
+      { id: "artist-1", name: "Artist 1", popularity: 999, genres: [] },
+      { id: "artist-2", name: "Artist 2", popularity: 998, genres: [] },
     ]);
-    expect(tierOf(edited, "artist-200")).toBe(1);
-    expect(tierOf(edited, "artist-1")).toBe(3);
-    // Everyone else keeps their place in the ranking.
-    expect(edited.find((a) => a.id === "artist-2")).toEqual(base[1]);
   });
 
-  test("keeps many artists placed in one tier there", () => {
-    const edits = Array.from({ length: 15 }, (_, i): CatalogEdit => ({
-      kind: "tier",
-      artistId: `artist-${200 - i}`,
-      tier: 1,
-    }));
-    const edited = applyCatalogEdits(base, edits);
-    for (const edit of edits) expect(tierOf(edited, edit.artistId)).toBe(1);
+  test("leaves out removed artists, and ones the import dropped unless an admin added them", () => {
+    const listed = catalogFromRows([
+      row(1, { removed: true }),
+      row(2, { imported: false }),
+      row(3, { imported: false, added: true, tier: 1 }),
+      row(4, { added: true, removed: true, tier: 1 }),
+      row(5),
+    ]).map((a) => a.id);
+    expect(listed).toEqual(["artist-3", "artist-5"]);
   });
 
-  test("the latest placement wins", () => {
-    const edited = applyCatalogEdits(base, [
-      { kind: "tier", artistId: "artist-100", tier: 1 },
-      { kind: "tier", artistId: "artist-100", tier: 5 },
+  test("uses an admin's name and genres over the import's, without genres off the list", () => {
+    const [artist] = catalogFromRows([
+      row(1, { lastfm_genres: ["rock"], name: "Artist One", genres: ["jazz", "metal"] }),
     ]);
-    expect(tierOf(edited, "artist-100")).toBe(5);
-  });
-
-  test("adds an artist, without genres, in their tier", () => {
-    const edited = applyCatalogEdits(base, [
-      { kind: "add", artistId: "big-thief", name: "Big Thief", tier: 2 },
+    expect(artist).toMatchObject({ name: "Artist One", genres: ["jazz"] });
+    expect(catalogFromRows([row(1, { lastfm_genres: ["rock", "k-pop"] })])[0]!.genres).toEqual([
+      "rock",
     ]);
-    expect(edited).toHaveLength(201);
-    expect(edited.find((a) => a.id === "big-thief")).toMatchObject({
-      name: "Big Thief",
-      genres: [],
-    });
-    expect(tierOf(edited, "big-thief")).toBe(2);
   });
 
-  test("removes an artist, and skips later edits to them", () => {
-    const edited = applyCatalogEdits(base, [
-      { kind: "remove", artistId: "artist-5" },
-      { kind: "tier", artistId: "artist-5", tier: 5 },
-    ]);
-    expect(edited).toHaveLength(199);
-    expect(edited.some((a) => a.id === "artist-5")).toBe(false);
+  test("puts a pinned artist in their tier, and everyone else keeps their place", () => {
+    const all = rows(200);
+    all[199] = row(200, { tier: 1 });
+    all[0] = row(1, { tier: 3 });
+    const catalog = catalogFromRows(all);
+    expect(tierOf(catalog, "artist-200")).toBe(1);
+    expect(tierOf(catalog, "artist-1")).toBe(3);
+    expect(catalog.find((a) => a.id === "artist-2")!.popularity).toBe(998);
   });
 
-  test("re-adding a removed artist keeps their data, under the new name", () => {
-    const withGenres = base.map((a) =>
-      a.id === "artist-5" ? { ...a, genres: ["rock" as const] } : a,
-    );
-    const edited = applyCatalogEdits(withGenres, [
-      { kind: "remove", artistId: "artist-5" },
-      { kind: "add", artistId: "artist-5", name: "Artist Five", tier: 4 },
-    ]);
-    expect(edited.find((a) => a.id === "artist-5")).toMatchObject({
-      name: "Artist Five",
-      genres: ["rock"],
-    });
-    expect(tierOf(edited, "artist-5")).toBe(4);
-  });
-
-  test("skips edits to an artist the catalog no longer has", () => {
-    const edited = applyCatalogEdits(base, [{ kind: "tier", artistId: "gone", tier: 1 }]);
-    expect(edited).toEqual(base);
+  test("keeps many artists pinned to one tier there", () => {
+    const all = rows(200).map((r, i) => (i >= 185 ? { ...r, tier: 1 } : r));
+    const catalog = catalogFromRows(all);
+    for (const r of all.slice(185)) expect(tierOf(catalog, r.id)).toBe(1);
   });
 });
 
@@ -93,23 +88,129 @@ describe("isDeepEnough", () => {
   });
 });
 
+describe("importHash", () => {
+  test("is the same whatever the order, and changes with any field", () => {
+    const artists = testCatalog(3).artists;
+    expect(importHash([...artists].reverse())).toBe(importHash(artists));
+    const renamed = artists.map((a, i) => (i === 0 ? { ...a, name: "Someone" } : a));
+    expect(importHash(renamed)).not.toBe(importHash(artists));
+  });
+});
+
+describeWithDatabase("applyImport", () => {
+  const db = useTestDatabase();
+  const apply = (artists: Artist[]) =>
+    withTransaction(db.pool, (client) => applyImport(client, artists));
+  const table = async () =>
+    (await db.pool.query<ArtistRow>("select * from artists order by id")).rows;
+
+  test("writes the import, skips it the second time, and keeps admins' decisions", async () => {
+    const first = testCatalog(3).artists;
+    expect(await apply(first)).toBe(true);
+    expect(await apply(first)).toBe(false);
+    expect(await table()).toHaveLength(3);
+
+    await db.pool.query(
+      "update artists set name = 'Admin Name', tier = 1, removed = true where id = 'artist-2'",
+    );
+    // The next import: new numbers for artist-2, artist-3 gone, artist-4 new.
+    const next = [
+      first[0]!,
+      { ...first[1]!, name: "New Name", popularity: 50, genres: ["rock" as const] },
+      { id: "artist-4", name: "Artist 4", popularity: 1, genres: [] },
+    ];
+    expect(await apply(next)).toBe(true);
+
+    const byId = new Map((await table()).map((r) => [r.id, r]));
+    expect(byId.get("artist-2")).toMatchObject({
+      lastfm_name: "New Name",
+      listeners: 50,
+      lastfm_genres: ["rock"],
+      name: "Admin Name",
+      tier: 1,
+      removed: true,
+    });
+    // Out of the import, but never deleted.
+    expect(byId.get("artist-3")).toMatchObject({ imported: false });
+    expect(byId.get("artist-4")).toMatchObject({ imported: true });
+  });
+});
+
+describeWithDatabase("applyImport: the first one", () => {
+  const db = useTestDatabase();
+
+  test("carries over the edits admins made while the catalog was a file", async () => {
+    const suggest = async (kind: string, artistId: string | null, name: string | null) => {
+      const { rows } = await db.pool.query<{ id: string }>(
+        `insert into artist_suggestions (player_id, kind, artist_id, artist_name, suggested_tier, status)
+         values (gen_random_uuid(), $1, $2, $3, 1, 'accepted') returning id`,
+        [kind, artistId, name],
+      );
+      return rows[0]!.id;
+    };
+    const edit = (suggestionId: string, kind: string, artistId: string, name?: string) =>
+      db.pool.query(
+        `insert into catalog_edits (suggestion_id, kind, artist_id, name, tier)
+         values ($1, $2, $3, $4, $5)`,
+        [suggestionId, kind, artistId, name ?? null, kind === "remove" ? null : 1],
+      );
+    const moved = await suggest("tier", "artist-40", "Artist 40");
+    await edit(moved, "tier", "artist-40");
+    const removed = await suggest("remove", "artist-2", "Artist 2");
+    await edit(removed, "remove", "artist-2");
+    const added = await suggest("add", null, "Big Thief");
+    await edit(added, "add", "big-thief", "Big Thief");
+    // Moved while the catalog had them, and gone from the file since.
+    const gone = await suggest("tier", "gone", "Gone Artist");
+    await edit(gone, "tier", "gone");
+
+    const catalog = createCatalog({ source: testCatalog(40), db: db.pool });
+    const artists = await catalog.getArtists();
+    expect(tierOf(artists, "artist-40")).toBe(1);
+    expect(artists.some((a) => a.id === "artist-2")).toBe(false);
+    expect(artists.find((a) => a.id === "big-thief")).toMatchObject({ name: "Big Thief" });
+    expect(tierOf(artists, "big-thief")).toBe(1);
+    expect(artists.some((a) => a.id === "gone")).toBe(false);
+
+    const { rows: edits } = await db.pool.query(
+      "select artist_id, suggestion_id, player_id, changes from artist_edits order by id",
+    );
+    expect(edits).toEqual([
+      {
+        artist_id: "artist-40",
+        suggestion_id: moved,
+        player_id: null,
+        changes: { tier: [null, 1] },
+      },
+      {
+        artist_id: "artist-2",
+        suggestion_id: removed,
+        player_id: null,
+        changes: { removed: [false, true] },
+      },
+      {
+        artist_id: "big-thief",
+        suggestion_id: added,
+        player_id: null,
+        changes: { tier: [null, 1], added: [false, true] },
+      },
+      { artist_id: "gone", suggestion_id: gone, player_id: null, changes: { tier: [null, 1] } },
+    ]);
+    const { rows: goneRows } = await db.pool.query(
+      "select lastfm_name, imported from artists where id = 'gone'",
+    );
+    expect(goneRows).toEqual([{ lastfm_name: "Gone Artist", imported: false }]);
+  });
+});
+
 describeWithDatabase("createCatalog", () => {
   const db = useTestDatabase();
 
-  test("applies the edits in the database, and reloads them once invalidated", async () => {
-    const catalog = createCatalog({ base: testCatalog(41), db: db.pool });
+  test("reads the table, and reloads it once invalidated", async () => {
+    const catalog = createCatalog({ source: testCatalog(41), db: db.pool });
     expect(await catalog.getArtists()).toHaveLength(41);
 
-    const {
-      rows: [suggestion],
-    } = await db.pool.query<{ id: string }>(
-      `insert into artist_suggestions (player_id, kind, artist_id)
-       values (gen_random_uuid(), 'remove', 'artist-1') returning id`,
-    );
-    await db.pool.query(
-      "insert into catalog_edits (suggestion_id, kind, artist_id) values ($1, 'remove', 'artist-1')",
-      [suggestion!.id],
-    );
+    await db.pool.query("update artists set removed = true where id = 'artist-1'");
     // Cached until told otherwise.
     expect(await catalog.getArtists()).toHaveLength(41);
 
@@ -117,6 +218,6 @@ describeWithDatabase("createCatalog", () => {
     const artists = await catalog.getArtists();
     expect(artists).toHaveLength(40);
     expect(artists.some((a) => a.id === "artist-1")).toBe(false);
-    expect(await catalog.base.getArtists()).toHaveLength(41);
+    expect(await catalog.source.getArtists()).toHaveLength(41);
   });
 });

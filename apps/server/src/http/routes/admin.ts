@@ -49,7 +49,10 @@ export async function adminRoutes(app: FastifyInstance, { services, auth }: Rout
       if (!id.success) {
         return sendError(reply, "suggestion_not_found", REVIEW_ERROR_MESSAGES.suggestion_not_found);
       }
-      const result = await artists.setSuggestionStatus(id.data, body.data.status, body.data.tier);
+      const result = await artists.setSuggestionStatus(id.data, body.data.status, {
+        adminId: requirePlayer(request),
+        tier: body.data.tier,
+      });
       if (!result.ok) {
         // The admin page always sends a tier and a usable name, so these are only for API callers.
         const code =
