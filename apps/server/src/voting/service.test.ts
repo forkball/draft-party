@@ -7,7 +7,7 @@ import { testCatalog } from "../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
 import { finishDraft } from "../test/voting.ts";
 import type { VotingError } from "./errors.ts";
-import { createVotingService, type VotingService } from "./service.ts";
+import { createVotingService, FINISHED_ROOMS_LIMIT, type VotingService } from "./service.ts";
 
 /** The value of a Result that must have succeeded. */
 function value<T, E extends string>(result: Result<T, E>): T {
@@ -469,6 +469,68 @@ describeWithDatabase("voting service", () => {
     value(await voting.closeVoting(code, ana));
     expect(await rooms.listRoomsForPlayer(ana)).toEqual([]);
     expect(await rooms.listRoomsForPlayer(ben)).toEqual([]);
+  });
+
+  describe("listFinishedRoomsForPlayer", () => {
+    test("lists a room once its window runs out, with the players' pick winner", async () => {
+      const { code, ana, ben } = await voted(2);
+      value(await voting.submitBallot(code, ana, [ben]));
+      expect(await voting.listFinishedRoomsForPlayer(ana)).toEqual([]);
+      now = DONE + 24 * HOUR;
+      const finished = {
+        code,
+        players: 2,
+        votingEndedAt: new Date(DONE + 24 * HOUR).toISOString(),
+        winners: ["Ben"],
+      };
+      expect(await voting.listFinishedRoomsForPlayer(ana)).toEqual([
+        { ...finished, youWon: false },
+      ]);
+      expect(await voting.listFinishedRoomsForPlayer(ben)).toEqual([{ ...finished, youWon: true }]);
+    });
+
+    test("lists a room the owner closed, from when they closed it", async () => {
+      const { code, ana } = await voted(2);
+      value(await voting.closeVoting(code, ana));
+      expect(await voting.listFinishedRoomsForPlayer(ana)).toEqual([
+        expect.objectContaining({ code, votingEndedAt: new Date(DONE + HOUR).toISOString() }),
+      ]);
+    });
+
+    test("names every winner when they share the win", async () => {
+      // Nobody voted, so Ana and Ben tie on points and on what they spent.
+      const { code, ana, ben, cal } = await voted(3, {}, { ana: 10, ben: 10, cal: 25 });
+      value(await voting.closeVoting(code, ana));
+      const [room] = await voting.listFinishedRoomsForPlayer(cal);
+      expect([...room!.winners].sort()).toEqual(["Ana", "Ben"]);
+      expect(room!.youWon).toBe(false);
+      expect((await voting.listFinishedRoomsForPlayer(ben))[0]!.youWon).toBe(true);
+    });
+
+    test("leaves out rooms that ended over a week ago, and other players' rooms", async () => {
+      const { code, ana, outsider } = await voted(2);
+      value(await voting.closeVoting(code, ana));
+      expect(await voting.listFinishedRoomsForPlayer(outsider)).toEqual([]);
+      now = DONE + HOUR + 7 * 24 * HOUR;
+      expect(await voting.listFinishedRoomsForPlayer(ana)).toEqual([]);
+    });
+
+    test(`lists the ${FINISHED_ROOMS_LIMIT} that ended most recently`, async () => {
+      const ana = randomUUID();
+      const codes: string[] = [];
+      for (let i = 0; i <= FINISHED_ROOMS_LIMIT; i++) {
+        const { code } = value(await rooms.createRoom(ana, "Ana"));
+        value(await rooms.joinRoom(code, randomUUID(), "Ben"));
+        await finishDraft(db.pool, rooms, { code, ownerId: ana, spent: {}, completedAt: DONE });
+        now = DONE + (i + 1) * HOUR;
+        value(await voting.closeVoting(code, ana));
+        codes.push(code);
+      }
+      const listed = await voting.listFinishedRoomsForPlayer(ana);
+      expect(listed.map((room) => room.code)).toEqual(
+        codes.reverse().slice(0, FINISHED_ROOMS_LIMIT),
+      );
+    });
   });
 });
 

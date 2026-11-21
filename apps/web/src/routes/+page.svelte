@@ -3,7 +3,7 @@
   import { browser } from "$app/env";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import { rooms } from "#lib/api.ts";
+  import { rooms, voting } from "#lib/api.ts";
   import CreateRoomForm from "#lib/components/CreateRoomForm.svelte";
   import JoinByCodeForm from "#lib/components/JoinByCodeForm.svelte";
   import HomeRooms from "#lib/components/HomeRooms.svelte";
@@ -70,5 +70,9 @@
 
 <!-- Prerendered without the lists: they belong to this browser's guest, so they load here. -->
 {#if browser}
-  <HomeRooms loadMine={() => rooms().mine()} loadLobbies={() => rooms().lobbies()} />
+  <HomeRooms
+    loadMine={() => rooms().mine()}
+    loadResults={() => voting().finished()}
+    loadLobbies={() => rooms().lobbies()}
+  />
 {/if}

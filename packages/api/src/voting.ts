@@ -83,3 +83,19 @@ export interface VotesResponse {
    */
   tallies: { players: Pick; crowd: Pick | null } | null;
 }
+
+/**
+ * A room of yours whose vote has ended, as `GET /api/me/results` lists it: the
+ * last few that ended in the past week, most recent first.
+ */
+export interface FinishedRoomSummary {
+  code: string;
+  /** How many players drafted. */
+  players: number;
+  /** ISO 8601. When the window ran out, or the owner closed voting. */
+  votingEndedAt: string;
+  /** The players' pick winners' names, in draft order. More than one when they share the win. */
+  winners: string[];
+  /** You're one of the winners. */
+  youWon: boolean;
+}

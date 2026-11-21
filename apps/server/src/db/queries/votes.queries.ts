@@ -229,3 +229,49 @@ const closeVotingIR: any = {"usedParamSet":{"voting_closed_at":true,"id":true},"
 export const closeVoting = new PreparedQuery<ICloseVotingParams,ICloseVotingResult>(closeVotingIR);
 
 
+/** 'ListFinishedRoomsForPlayer' parameters type */
+export interface IListFinishedRoomsForPlayerParams {
+  limit: number;
+  now: DateOrString;
+  player_id: string;
+  since: DateOrString;
+}
+
+/** 'ListFinishedRoomsForPlayer' return type */
+export interface IListFinishedRoomsForPlayerResult {
+  code: string;
+  ended_at: Date;
+  id: string;
+  player_count: number;
+}
+
+/** 'ListFinishedRoomsForPlayer' query type */
+export interface IListFinishedRoomsForPlayerQuery {
+  params: IListFinishedRoomsForPlayerParams;
+  result: IListFinishedRoomsForPlayerResult;
+}
+
+const listFinishedRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true,"now":true,"since":true,"limit":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":525,"b":535}]},{"name":"now","required":true,"transform":{"type":"scalar"},"locs":[{"a":594,"b":598}]},{"name":"since","required":true,"transform":{"type":"scalar"},"locs":[{"a":617,"b":623}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":660,"b":666}]}],"statement":"-- The rooms a player is in whose vote ended after :since, most recently ended\n-- first: the rooms ListRoomsForPlayer leaves out. A vote ends when the owner\n-- closes it (voting_closed_at) or the window runs out (voting_closes_at).\nSELECT r.id, r.code, ended.at AS \"ended_at!\",\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS \"player_count!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nCROSS JOIN LATERAL (SELECT coalesce(r.voting_closed_at, r.voting_closes_at) AS at) ended\nWHERE me.player_id = :player_id!\n  AND r.status IN ('voting', 'closed')\n  AND ended.at <= :now!\n  AND ended.at > :since!\nORDER BY ended.at DESC, r.id\nLIMIT :limit!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- The rooms a player is in whose vote ended after :since, most recently ended
+ * -- first: the rooms ListRoomsForPlayer leaves out. A vote ends when the owner
+ * -- closes it (voting_closed_at) or the window runs out (voting_closes_at).
+ * SELECT r.id, r.code, ended.at AS "ended_at!",
+ *   (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS "player_count!"
+ * FROM room_players me
+ * JOIN rooms r ON r.id = me.room_id
+ * CROSS JOIN LATERAL (SELECT coalesce(r.voting_closed_at, r.voting_closes_at) AS at) ended
+ * WHERE me.player_id = :player_id!
+ *   AND r.status IN ('voting', 'closed')
+ *   AND ended.at <= :now!
+ *   AND ended.at > :since!
+ * ORDER BY ended.at DESC, r.id
+ * LIMIT :limit!
+ * ```
+ */
+export const listFinishedRoomsForPlayer = new PreparedQuery<IListFinishedRoomsForPlayerParams,IListFinishedRoomsForPlayerResult>(listFinishedRoomsForPlayerIR);
+
+

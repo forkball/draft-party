@@ -1,6 +1,7 @@
 import type {
   Ballot,
   BallotResponse,
+  FinishedRoomSummary,
   RoomSettings,
   UpdateVotingRequest,
   VotesResponse,
@@ -23,6 +24,7 @@ import {
   findBallot,
   insertBallot,
   listBallots,
+  listFinishedRoomsForPlayer,
   listLineups,
   updateVoting,
 } from "../db/queries/votes.queries.ts";
@@ -33,6 +35,10 @@ import type { VotingError } from "./errors.ts";
 import { isVotingClosed, type VotingWindow } from "./window.ts";
 
 const HOUR_MS = 3_600_000;
+
+/** How far back, and how many, finished rooms `GET /api/me/results` lists: the home page's recent results. */
+export const FINISHED_ROOMS_DAYS = 7;
+export const FINISHED_ROOMS_LIMIT = 5;
 
 const ok = <T>(value: T): Result<T, never> => ({ ok: true, value });
 const fail = <E extends string>(error: E): Result<never, E> => ({ ok: false, error });
@@ -119,6 +125,18 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     if (playerId !== null && lineups.some((lineup) => lineup.playerId === playerId))
       return "player";
     return room.settings.votingAudience === "players" ? null : "crowd";
+  }
+
+  /** Both picks, from every ballot in so far. */
+  async function tallyOf(client: Pool | PoolClient, roomId: string, lineups: Lineup[]) {
+    const rows = await listBallots.run({ room_id: roomId }, client);
+    return tallyVotes(
+      lineups,
+      rows.map((ballot) => ({
+        voterKind: ballot.voter_kind as VoterKind,
+        ranking: ballot.ranking as string[],
+      })),
+    );
   }
 
   async function ballotOf(client: Pool | PoolClient, roomId: string, playerId: string | null) {
@@ -269,14 +287,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       }
       if (!visible) return ok({ final, ballots, tallies: null });
 
-      const rows = await listBallots.run({ room_id: row.id }, db);
-      const tally = tallyVotes(
-        lineups,
-        rows.map((ballot) => ({
-          voterKind: ballot.voter_kind as VoterKind,
-          ranking: ballot.ranking as string[],
-        })),
-      );
+      const tally = await tallyOf(db, row.id, lineups);
       // Only the players' pick, unless the crowd could vote or ever did.
       const withCrowd = room.value.settings.votingAudience !== "players" || ballots.crowd > 0;
       return ok({
@@ -316,6 +327,39 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
         await closeVoting.run({ id: room.row.id, voting_closed_at: closedAt }, client);
         return { ...room, row: { ...room.row, status: "closed", voting_closed_at: closedAt } };
       });
+    },
+
+    /**
+     * The player's rooms whose vote ended in the past week, most recent first,
+     * with who won the players' pick. They've left the player's active rooms.
+     */
+    async listFinishedRoomsForPlayer(playerId: string): Promise<FinishedRoomSummary[]> {
+      const now = clock();
+      const rows = await listFinishedRoomsForPlayer.run(
+        {
+          player_id: playerId,
+          now: new Date(now),
+          since: new Date(now - FINISHED_ROOMS_DAYS * 24 * HOUR_MS),
+          limit: FINISHED_ROOMS_LIMIT,
+        },
+        db,
+      );
+      return Promise.all(
+        rows.map(async (row) => {
+          const lineups = await lineupsOf(db, row.id);
+          const { winners } = (await tallyOf(db, row.id, lineups)).players;
+          return {
+            code: row.code,
+            players: row.player_count,
+            votingEndedAt: row.ended_at.toISOString(),
+            // Lineups are in draft order, so the winners are too.
+            winners: lineups
+              .filter((lineup) => winners.includes(lineup.playerId))
+              .map((lineup) => lineup.displayName),
+            youWon: winners.includes(playerId),
+          };
+        }),
+      );
     },
   };
 }
