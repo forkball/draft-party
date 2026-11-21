@@ -135,6 +135,10 @@ export async function undoEdit(
 export const nameOver = (row: ArtistRow | undefined, name: string): string | null =>
   row?.lastfm_name === name ? null : name;
 
+/** The genres to keep for an artist, as an admin's: null when they're the import's anyway. */
+export const genresOver = (row: ArtistRow, genres: Genre[]): Genre[] | null =>
+  JSON.stringify(row.lastfm_genres) === JSON.stringify(genres) ? null : genres;
+
 export type SuggestionEditError =
   "artist_not_found" | "artist_exists" | "tier_required" | "unusable_name";
 
@@ -156,6 +160,7 @@ export function planSuggestionEdit(
     artist_id: string | null;
     artist_name: string | null;
     suggested_tier: number | null;
+    suggested_genres?: string[] | null;
   },
   rows: readonly ArtistRow[],
   tierOverride: number | undefined,
@@ -195,6 +200,15 @@ export function planSuggestionEdit(
     case "remove":
       if (!listed(suggestion.artist_id)) return { ok: false, error: "artist_not_found" };
       return { ok: true, value: { artistId: suggestion.artist_id!, update: { removed: true } } };
+    case "genres": {
+      if (!listed(suggestion.artist_id)) return { ok: false, error: "artist_not_found" };
+      const row = byId.get(suggestion.artist_id!)!;
+      const genres = suggestion.suggested_genres as Genre[];
+      return {
+        ok: true,
+        value: { artistId: row.id, update: { genres: genresOver(row, genres) } },
+      };
+    }
     default:
       return { ok: true, value: undefined };
   }

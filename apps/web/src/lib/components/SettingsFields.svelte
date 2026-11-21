@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { MAX_PLAYERS, MIN_PLAYERS, type RoomSettings } from "@draft/api";
+  import { GENRES, MAX_PLAYERS, MIN_PLAYERS, type Genre, type RoomSettings } from "@draft/api";
   import { AUCTION_SETTINGS } from "@draft/game";
-  import { AUDIENCE_OPTIONS, VISIBILITY_LABELS } from "#lib/settings.ts";
+  import { AUDIENCE_OPTIONS, GENRE_LABELS, VISIBILITY_LABELS } from "#lib/settings.ts";
   import NumberField from "./NumberField.svelte";
+  import { Button } from "./ui/button/index.ts";
   import { Label } from "./ui/label/index.ts";
   import * as RadioGroup from "./ui/radio-group/index.ts";
   import * as Select from "./ui/select/index.ts";
@@ -11,11 +12,14 @@
     settings = $bindable(),
     disabled = false,
     joined = 1,
+    genres = GENRES,
   }: {
     settings: RoomSettings;
     disabled?: boolean;
     /** How many players are already in, so the limit can't go below it. */
     joined?: number;
+    /** The genres a room can pick, or null while they load. */
+    genres?: readonly Genre[] | null;
   } = $props();
 
   const { budget, openTimeoutSec, bidTimeoutSec } = AUCTION_SETTINGS;
@@ -25,6 +29,17 @@
   type Audience = RoomSettings["votingAudience"];
 
   const groupTitle = "mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase";
+
+  // A genre the room already has stays, even if it can't be picked now, so it can be cleared.
+  const shownGenres = $derived(
+    genres === null ? [] : GENRES.filter((g) => genres.includes(g) || settings.genres.includes(g)),
+  );
+
+  // In GENRES order, as the API keeps them, so a save after toggling back sends nothing.
+  function toggleGenre(genre: Genre) {
+    const on = settings.genres.includes(genre);
+    settings.genres = GENRES.filter((g) => (g === genre ? !on : settings.genres.includes(g)));
+  }
 </script>
 
 <!-- Paired fields share a row at every width, so their labels stay short and their units sit inside the inputs.
@@ -59,6 +74,32 @@
       bind:value={settings.maxPlayers}
     />
   </fieldset>
+
+  {#if genres === null || shownGenres.length > 0}
+    <fieldset class="min-w-0">
+      <legend class={groupTitle}>Genres</legend>
+      <p id="{uid}-genres-hint" class="mb-3 text-sm text-muted-foreground">
+        {settings.genres.length === 0
+          ? "Every genre. Pick some to draft only artists in them."
+          : "Artists in any of these. Tiers are ranked within them."}
+      </p>
+      <div class="flex flex-wrap gap-2" role="group" aria-describedby="{uid}-genres-hint">
+        {#each shownGenres as genre (genre)}
+          {@const on = settings.genres.includes(genre)}
+          <Button
+            type="button"
+            size="sm"
+            variant={on ? "default" : "outline"}
+            aria-pressed={on}
+            {disabled}
+            onclick={() => toggleGenre(genre)}
+          >
+            {GENRE_LABELS[genre]}
+          </Button>
+        {/each}
+      </div>
+    </fieldset>
+  {/if}
 
   <fieldset class="flex min-w-0 flex-col gap-4">
     <legend class={groupTitle}>Auction</legend>

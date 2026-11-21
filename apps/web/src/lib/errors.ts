@@ -25,6 +25,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   already_in_room:
     "You're already in an open room. Leave it, or wait for its draft to finish, before creating another.",
   too_many_players: "More players have already joined than that. Pick a bigger number.",
+  too_few_artists:
+    "There aren't enough artists in those genres for that many players. Add a genre, or lower the player limit.",
   name_taken: "Someone in this room already has that name. Pick another one.",
   owner_cannot_leave: "As the room owner, you can't leave the room.",
   artist_not_found: "That artist isn't in the catalog anymore. Reload the page and try again.",
@@ -33,6 +35,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   artist_changed:
     "That artist has been changed again since. Undo the later change first, then try again.",
   already_in_tier: "That artist is already in that tier. Pick a different one.",
+  same_genres: "That artist already has those genres. Change at least one.",
   catalog_too_small:
     "That would leave a tier with too few artists for a full room. Add artists to it first.",
   own_lineup: "You can't vote for your own lineup.",

@@ -162,6 +162,48 @@ test("the owner sees why deleting failed, and stays in the room", async () => {
   expect(props.ondeleted).not.toHaveBeenCalled();
 });
 
+test("the owner picks genres, and they're saved in the catalog's order", async () => {
+  const props = renderLobby(roomView());
+
+  const jazz = screen.getByRole("button", { name: "Jazz" });
+  expect(jazz.getAttribute("aria-pressed")).toBe("false");
+  await userEvent.click(jazz);
+  await userEvent.click(screen.getByRole("button", { name: "Hip-hop" }));
+  expect(jazz.getAttribute("aria-pressed")).toBe("true");
+  await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
+
+  expect(props.updateSettings).toHaveBeenCalledWith({ genres: ["hip-hop", "jazz"] });
+});
+
+test("toggling a genre back on and off leaves nothing to save", async () => {
+  renderLobby(roomView());
+
+  const rock = screen.getByRole("button", { name: "Rock" });
+  await userEvent.click(rock);
+  await userEvent.click(rock);
+
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save settings" }).disabled).toBe(
+    true,
+  );
+});
+
+test("only the genres a room can pick are offered, plus any the room already has", async () => {
+  renderLobby(roomView({ settings: { ...roomView().settings, genres: ["folk"] } }), {
+    genres: ["pop", "rock"],
+  });
+
+  const offered = screen
+    .getAllByRole("button", { pressed: false })
+    .concat(screen.getAllByRole("button", { pressed: true }))
+    .map((button) => button.textContent?.trim());
+  expect(offered.sort()).toEqual(["Folk", "Pop", "Rock"]);
+});
+
+test("with no genres to pick, there's no genre setting", () => {
+  renderLobby(roomView(), { genres: [] });
+  expect(screen.queryByText("Genres")).toBeNull();
+});
+
 test("other players see read-only settings, no Start button, and can leave", async () => {
   const props = renderLobby(roomView({ you: { playerId: "p2", joined: true, isOwner: false } }), {
     start: vi.fn(),
@@ -174,6 +216,7 @@ test("other players see read-only settings, no Start button, and can leave", asy
   expect(screen.queryByRole("button", { name: "Delete room" })).toBeNull();
   expect(screen.getByText("$30")).toBeTruthy();
   expect(screen.getByText("Max players").nextElementSibling?.textContent).toBe("4");
+  expect(screen.getByText("Any genre")).toBeTruthy();
 
   await userEvent.click(screen.getByRole("button", { name: "Leave room" }));
   expect(props.leave).toHaveBeenCalledOnce();

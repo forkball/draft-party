@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { DEFAULT_ROOM_SETTINGS, type RoomStatus, type RoomView } from "@draft/api";
 import { LOT_BREAK_MS, MAX_PLAYERS, type DraftState } from "@draft/game";
+import type { Artist } from "@draft/catalog";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { testCatalog } from "../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
@@ -758,6 +759,73 @@ describeWithDatabase("room service", () => {
       generateCode: () => taken.code,
     });
     await expect(colliding.createRoom(randomUUID(), "Ben")).rejects.toThrow(/rooms_code_key/);
+  });
+
+  describe("genres", () => {
+    // Rock dominates the top: artist-1 to artist-60 are rock (the first 10 also folk), and
+    // artist-61 to artist-100 are jazz. Across the whole catalog, jazz is tiers 4 and 5.
+    const catalog: Artist[] = Array.from({ length: 100 }, (_, i) => ({
+      id: `artist-${i + 1}`,
+      name: `Artist ${i + 1}`,
+      popularity: 100 - i,
+      genres: i < 10 ? ["rock", "folk"] : i < 60 ? ["rock"] : ["jazz"],
+    }));
+    let service: RoomService;
+    beforeAll(() => {
+      service = createRoomService({
+        db: db.pool,
+        events,
+        catalog: { getArtists: async () => catalog },
+        clock: () => NOW,
+      });
+    });
+
+    test("are kept in the catalog's order, without repeats", async () => {
+      const room = value(
+        await service.createRoom(randomUUID(), "Ana", { genres: ["jazz", "rock", "jazz"] }),
+      );
+      expect(room.settings.genres).toEqual(["rock", "jazz"]);
+    });
+
+    test("a room can't pick genres too small for its player limit", async () => {
+      // 10 folk artists: 2 per tier, and even 2 players need 4.
+      expect(await service.createRoom(randomUUID(), "Ana", { genres: ["folk"] })).toEqual(
+        failure("too_few_artists"),
+      );
+
+      const owner = randomUUID();
+      const { code } = value(await service.createRoom(owner, "Ana", { genres: ["jazz"] }));
+      expect(await service.updateSettings(code, owner, { genres: ["folk"] })).toEqual(
+        failure("too_few_artists"),
+      );
+      expect(value(await service.getRoom(code)).settings.genres).toEqual(["jazz"]);
+      // Folk with jazz has 50.
+      value(await service.updateSettings(code, owner, { genres: ["folk", "jazz"] }));
+    });
+
+    test("the draft's pool is the room's genres, tiered within them", async () => {
+      const owner = randomUUID();
+      const { code } = value(await service.createRoom(owner, "Ana", { genres: ["jazz"] }));
+      for (let i = 1; i < MAX_PLAYERS; i++) {
+        const id = randomUUID();
+        value(await service.joinRoom(code, id, `Player ${i}`));
+        value(await service.setReady(code, id, true));
+      }
+      value(await service.startDraft(code, owner));
+
+      const { rows } = await db.pool.query<{ artist_id: string; tier: number }>(
+        `select artist_id, tier from room_artists
+         where room_id = (select id from rooms where code = $1)`,
+        [code],
+      );
+      expect(rows).toHaveLength(40);
+      const tierOf = new Map(rows.map((row) => [row.artist_id, row.tier]));
+      expect(tierOf.get("artist-61")).toBe(1);
+      expect(tierOf.get("artist-68")).toBe(1);
+      expect(tierOf.get("artist-69")).toBe(2);
+      expect(tierOf.get("artist-100")).toBe(5);
+      expect(tierOf.has("artist-1")).toBe(false);
+    });
   });
 
   describe("roomChanged", () => {

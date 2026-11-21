@@ -1,3 +1,4 @@
+import { GENRES, type Genre } from "@draft/catalog/genres";
 import { TIER_COUNT } from "@draft/game";
 import { z } from "zod";
 
@@ -7,6 +8,13 @@ export interface CatalogArtist {
   name: string;
   /** The tier the artist lands in when a draft starts: 1 is the headliners. */
   tier: number;
+  /** Most fitting first. Empty when the catalog has none for them. */
+  genres: Genre[];
+}
+
+/** `GET /api/genres`: the genres a room can pick, each with enough artists for a full room. */
+export interface GenresResponse {
+  genres: Genre[];
 }
 
 export const TierSchema = z.int().min(1).max(TIER_COUNT);
@@ -30,12 +38,19 @@ export const SuggestionNoteSchema = z
   .max(500, "must be at most 500 characters")
   .regex(/^(?:[^\p{Cc}]|[\t\n\r])*$/u, "can't contain control characters");
 
-export const ARTIST_SUGGESTION_KINDS = ["tier", "add", "remove", "other"] as const;
+/** The genres someone thinks an artist has: 1–3 from the list, most fitting first. */
+export const SuggestedGenresSchema = z
+  .array(z.enum(GENRES))
+  .min(1, "needs at least 1")
+  .max(3, "can have at most 3")
+  .refine((genres) => new Set(genres).size === genres.length, "lists a genre twice");
+
+export const ARTIST_SUGGESTION_KINDS = ["tier", "add", "remove", "genres", "other"] as const;
 export type ArtistSuggestionKind = (typeof ARTIST_SUGGESTION_KINDS)[number];
 
 /**
  * A player's suggestion for the catalog: move an artist to another tier, add an
- * artist, remove one, or anything else (a wrong name, a duplicate).
+ * artist, remove one, change their genres, or anything else (a wrong name, a duplicate).
  */
 export const ArtistSuggestionRequestSchema = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -55,6 +70,13 @@ export const ArtistSuggestionRequestSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("remove"),
     artistId: ArtistIdSchema,
+    note: SuggestionNoteSchema.optional(),
+  }),
+  z.strictObject({
+    kind: z.literal("genres"),
+    artistId: ArtistIdSchema,
+    /** Must differ from the artist's current genres. */
+    genres: SuggestedGenresSchema,
     note: SuggestionNoteSchema.optional(),
   }),
   z.strictObject({
@@ -95,6 +117,9 @@ export interface ArtistSuggestionView {
   /** The artist's tier when it was made: the catalog moves on. */
   currentTier: number | null;
   suggestedTier: number | null;
+  /** For a genre change: the artist's genres when it was made, and the suggested ones. */
+  currentGenres: Genre[] | null;
+  suggestedGenres: Genre[] | null;
   note: string | null;
   status: ArtistSuggestionStatus;
   createdAt: string;

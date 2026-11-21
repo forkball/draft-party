@@ -3,6 +3,7 @@
   import { TIER_COUNT } from "@draft/game";
   import { tierLabel } from "#lib/draft/tiers.ts";
   import { errorMessage } from "#lib/errors.ts";
+  import { genresLabel } from "#lib/settings.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
   import { Badge } from "../ui/badge/index.ts";
   import { Button } from "../ui/button/index.ts";
@@ -82,6 +83,10 @@
         return item.currentTier
           ? `Remove ${name} (${tierLabel(item.currentTier)})`
           : `Remove ${name}`;
+      case "genres": {
+        const from = item.currentGenres?.length ? genresLabel(item.currentGenres) : "no genres";
+        return `Change ${name}'s genres from ${from} to ${genresLabel(item.suggestedGenres ?? [])}`;
+      }
       case "other":
         return item.artistName ? `About ${item.artistName}` : "General";
     }
@@ -96,6 +101,8 @@
         return "Accepting adds them to the catalog.";
       case "remove":
         return "Accepting takes them out of the catalog.";
+      case "genres":
+        return "Accepting sets their genres in the catalog.";
       case "other":
         return "Accepting only marks it handled: make the change by hand.";
     }

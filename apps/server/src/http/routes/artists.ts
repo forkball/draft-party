@@ -2,6 +2,7 @@ import {
   ArtistSuggestionRequestSchema,
   type ArtistSuggestionResponse,
   type CatalogArtist,
+  type GenresResponse,
 } from "@draft/api";
 import type { FastifyInstance } from "fastify";
 import { SUGGESTION_ERROR_MESSAGES } from "../../artists/service.ts";
@@ -18,6 +19,12 @@ export async function artistRoutes(app: FastifyInstance, { services, auth, rateL
     "/api/artists",
     { config: { rateLimit: rateLimit.perIp(60, "1 minute") } },
     async () => artists.listArtists(),
+  );
+
+  app.get<{ Reply: GenresResponse }>(
+    "/api/genres",
+    { config: { rateLimit: rateLimit.perIp(60, "1 minute") } },
+    async () => ({ genres: await artists.listRoomGenres() }),
   );
 
   app.post<{ Reply: ArtistSuggestionResponse }>(

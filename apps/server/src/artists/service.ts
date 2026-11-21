@@ -7,7 +7,7 @@ import type {
   ErrorCode,
   SuggestionEffect,
 } from "@draft/api";
-import type { Artist } from "@draft/catalog";
+import type { Artist, Genre } from "@draft/catalog";
 import { splitTiers } from "@draft/game";
 import type { Pool } from "../db/pool.ts";
 import {
@@ -20,7 +20,14 @@ import {
 } from "../db/queries/artists.queries.ts";
 import { withTransaction } from "../db/transaction.ts";
 import type { Result } from "../rooms/service.ts";
-import { catalogFromRows, isDeepEnough, lockCatalog, tierById, type Catalog } from "./catalog.ts";
+import {
+  catalogFromRows,
+  isDeepEnough,
+  lockCatalog,
+  roomGenres,
+  tierById,
+  type Catalog,
+} from "./catalog.ts";
 import {
   makePlannedEdit,
   parseChanges,
@@ -32,13 +39,14 @@ import {
 /** Why a suggestion was turned away. */
 export type SuggestionError = Extract<
   ErrorCode,
-  "artist_not_found" | "artist_exists" | "already_in_tier"
+  "artist_not_found" | "artist_exists" | "already_in_tier" | "same_genres"
 >;
 
 export const SUGGESTION_ERROR_MESSAGES: Record<SuggestionError, string> = {
   artist_not_found: "There's no artist with that id in the catalog",
   artist_exists: "That artist is already in the catalog",
   already_in_tier: "That artist is already in that tier",
+  same_genres: "That artist already has those genres",
 };
 
 /** Why an admin's review was turned away. */
@@ -64,6 +72,8 @@ export const REVIEW_ERROR_MESSAGES: Record<ReviewError, string> = {
 export interface ArtistService {
   /** The whole catalog, as drafts tier it: headliners first, most popular first. */
   listArtists(): Promise<CatalogArtist[]>;
+  /** The genres a room can pick: each with enough artists for a full room. */
+  listRoomGenres(): Promise<Genre[]>;
   /** Saves a player's suggestion for the maintainers to review. */
   submitSuggestion(
     playerId: string,
@@ -91,9 +101,12 @@ const fail = <E extends string>(error: E) => ({ ok: false, error }) as const;
 
 /** The catalog as players browse it, tiered the way a draft would. */
 function tiered(artists: readonly Artist[]): CatalogArtist[] {
-  const names = new Map(artists.map((artist) => [artist.id, artist.name]));
+  const byId = new Map(artists.map((artist) => [artist.id, artist]));
   return splitTiers(artists).flatMap((ids, i) =>
-    ids.map((id) => ({ id, name: names.get(id)!, tier: i + 1 })),
+    ids.map((id) => {
+      const { name, genres } = byId.get(id)!;
+      return { id, name, tier: i + 1, genres };
+    }),
   );
 }
 
@@ -112,6 +125,10 @@ export function createArtistService({
   return {
     listArtists,
 
+    async listRoomGenres() {
+      return roomGenres(await catalog.getArtists());
+    },
+
     async submitSuggestion(playerId, request) {
       const artists = await listArtists();
       const byId = (id: string | undefined) =>
@@ -122,6 +139,8 @@ export function createArtistService({
         artist_name: string | null;
         current_tier: number | null;
         suggested_tier: number | null;
+        current_genres?: Genre[];
+        suggested_genres?: Genre[];
       };
       switch (request.kind) {
         case "tier": {
@@ -161,6 +180,23 @@ export function createArtistService({
           };
           break;
         }
+        case "genres": {
+          const artist = byId(request.artistId);
+          if (!artist) return { ok: false, error: "artist_not_found" };
+          const same =
+            artist.genres.length === request.genres.length &&
+            request.genres.every((genre) => artist.genres.includes(genre));
+          if (same) return { ok: false, error: "same_genres" };
+          row = {
+            artist_id: artist.id,
+            artist_name: artist.name,
+            current_tier: artist.tier,
+            suggested_tier: null,
+            current_genres: artist.genres,
+            suggested_genres: request.genres,
+          };
+          break;
+        }
         case "other": {
           const artist = byId(request.artistId);
           if (request.artistId !== undefined && !artist) {
@@ -177,7 +213,14 @@ export function createArtistService({
       }
 
       const [inserted] = await insertArtistSuggestion.run(
-        { player_id: playerId, kind: request.kind, note: request.note ?? null, ...row },
+        {
+          player_id: playerId,
+          kind: request.kind,
+          note: request.note ?? null,
+          current_genres: null,
+          suggested_genres: null,
+          ...row,
+        },
         db,
       );
       return { ok: true, value: { id: inserted!.id } };
@@ -193,6 +236,8 @@ export function createArtistService({
         artistName: row.artist_name,
         currentTier: row.current_tier,
         suggestedTier: row.suggested_tier,
+        currentGenres: row.current_genres as Genre[] | null,
+        suggestedGenres: row.suggested_genres as Genre[] | null,
         note: row.note,
         status: row.status as ArtistSuggestionStatus,
         createdAt: row.created_at.toISOString(),

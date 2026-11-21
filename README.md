@@ -22,7 +22,7 @@ Before the draft starts, the room owner configures:
 - **Visibility:** **private** (default), reachable only by link or code, or **public**, listed on the home page as an open lobby until the draft starts
 - **Budget:** how much each player can spend (default: **$30**)
 - **Timers:** the opening time limit (default **15s**) and the bidding countdown (default **10s**)
-- **Pool parameters:** none yet. Every room drafts from the whole catalog (see [Room settings](#room-settings))
+- **Genres:** which genres the artists come from (default: **any genre**, the whole catalog). See [Room settings](#room-settings)
 - **Voting audience:** whether voting is for players only, or also open to people outside the group (see [Voting](#voting)). The room owner can change this when the draft ends.
 - **Voting window:** how long voting stays open (default **24 hours**). The room owner can change it when the draft ends too.
 
@@ -150,7 +150,11 @@ Each tier must hold enough artists to cover every player. In practice, a tier ne
 
 ### Room settings
 
-There are no pool parameters for now: every room drafts from the whole catalog. The catalog has genres, and genre filters, such as hip-hop, indie or electronic, are planned (see [Planned](#planned)).
+**Genres** are the one pool parameter. The room owner picks any of the catalog's genres (see [The catalog](#the-catalog)), and the pool is every artist with at least one of them. With none picked, the default, the pool is the whole catalog. The settings only offer genres with enough artists on their own for a full room (`GET /api/genres`), so any choice of them can start whatever the player limit. A genre the room already has stays on offer until it's cleared, and with no genre to offer, the setting is hidden.
+
+Tiers are assigned within the pool (see [Assigning tiers](#assigning-tiers)), so a jazz room gets the biggest jazz acts as its headliners, even though they'd rank below today's pop stars across the whole catalog. Artists keep their catalog tier everywhere else, such as the catalog page.
+
+The API checks too: the genres must hold enough artists for the player limit (see [Pool depth](#pool-depth)), so a room can't be created with genres that don't, and the owner can't change the genres or the player limit to ones that don't (`too_few_artists`). The catalog can still shrink after that, so starting the draft checks again (`pool_too_small`).
 
 ---
 
@@ -170,7 +174,7 @@ Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity` and `
 ```
 
 - **Popularity is a ranking, not a tier.** It's the artist's Last.fm listener count, and only the order matters.
-- **Genres** come from a fixed list in `packages/catalog/src/genres.ts`: pop, rock, indie, hip-hop, rnb, electronic, folk and jazz, the eight the import's Last.fm users listen to most. Tags for other genres map to the nearest of them: metal and punk to rock, country to folk, and K-pop and Latin pop to pop. An artist can have up to three, or none. Nothing in the game uses them yet: they're the data genre filters need (see [Planned](#planned)).
+- **Genres** come from a fixed list in `packages/catalog/src/genres.ts`: pop, rock, indie, hip-hop, rnb, electronic, folk and jazz, the eight the import's Last.fm users listen to most. Tags for other genres map to the nearest of them: metal and punk to rock, country to folk, and K-pop and Latin pop to pop. An artist can have up to three, or none. Rooms draft from the genres their owner picks (see [Room settings](#room-settings)). The list is also exported as `@draft/catalog/genres`, which `@draft/api` builds the room setting from, so `genres.ts` runs in the browser too and imports nothing.
 - **Rules:** ids and names are unique (names ignoring case), popularity is greater than 0, and genres are from the list, without repeats. Loading fails if the file breaks one, with an error naming each bad entry.
 - **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A 4-player room needs 40.
 - **Editing:** never change an `id`: lineups and votes refer to it. Hand edits to the file are lost the next time the import runs, so change the catalog by accepting suggestions instead (see [Reviewing](#reviewing)). `pnpm --filter @draft/catalog test` checks the file.
@@ -221,16 +225,17 @@ This replaces `artists.yml` with the artists a group of players listen to: the L
 
 When a draft starts:
 
-1. Sort the catalog by popularity, breaking ties by `id` so tier boundaries are always the same.
+1. Take the room's pool: the artists in its genres, or the whole catalog (see [Room settings](#room-settings)). Sort it by popularity, breaking ties by `id` so tier boundaries are always the same.
 2. Split it by percentile into the 5 tiers. The top slice becomes headliners, the next slice sub-headliners, and so on. When the total doesn't divide by 5, the slices differ by at most one artist, and the top tiers get the extras.
 
 ### Suggestions
 
-Players send suggestions from **Submissions** (`/submissions`), a theme-neutral page linked as **Feedback** from the header and the home page. It has a section per theme, and each theme adds its own. The festival section links to the catalog at `/festival/artists`, which lists every artist in the tier a draft would put them in, and to the form at `/festival/artists/suggest` (`/festival/artists/suggest/remove` and `/festival/artists/suggest/other` open it on "remove an artist" and "something else"). There are four kinds:
+Players send suggestions from **Submissions** (`/submissions`), a theme-neutral page linked as **Feedback** from the header and the home page. It has a section per theme, and each theme adds its own. The festival section links to the catalog at `/festival/artists`, which lists every artist in the tier a draft would put them in, and to the form at `/festival/artists/suggest` (`/festival/artists/suggest/remove`, `/festival/artists/suggest/genres` and `/festival/artists/suggest/other` open it on "remove an artist", "change an artist's genres" and "something else"). There are five kinds:
 
 - **Move an artist to another tier:** they think someone's bigger or smaller than they're listed.
 - **Add an artist:** someone missing, optionally with the tier they'd fit in. Names already in the catalog (ignoring case) are turned away.
 - **Remove an artist:** someone who shouldn't be in the catalog, with an optional note.
+- **Change an artist's genres:** 1 to 3 genres from the list, most fitting first, so genre rooms get them right. The form starts from the artist's genres, and the same genres again, in any order, are turned away.
 - **Something else:** a free-text note, optionally about one artist: a wrong name, a duplicate.
 
 The header and home page link only to Submissions, never to one theme's pages. During a draft, the lot card also has a **Wrong tier?** link that opens the form for that artist in a new tab, so the draft keeps running.
@@ -241,7 +246,7 @@ Suggestions don't change anything until an admin accepts them. Each is a row in 
 
 Admins review them at `/admin/submissions`, reached from a **Review submissions** entry at the top of the Feedback page that only admins see, so the nav bar is the same for everyone. It has a tab per status, newest first. Each submission says what it asks for, the note, and who sent it (a username, or "a guest"), with **Accept** and **Decline**, or **Reopen** once it's handled.
 
-Accepting a tier change, an addition or a removal changes the catalog at once (see [Catalog edits](#catalog-edits)). Tier changes and additions have a tier picker, set to the suggested tier: the admin can pick another, and must pick one for an addition suggested without a tier. Reopening or declining an accepted suggestion undoes its change, unless the artist has been changed again since: undo the later change first. Accepting "something else" only marks it handled. Accepting is refused when:
+Accepting a tier change, an addition, a removal or a genre change changes the catalog at once (see [Catalog edits](#catalog-edits)). A genre change sets the artist's genres over the import's, or goes back to the import's when they're the same. Tier changes and additions have a tier picker, set to the suggested tier: the admin can pick another, and must pick one for an addition suggested without a tier. Reopening or declining an accepted suggestion undoes its change, unless the artist has been changed again since: undo the later change first. Accepting "something else" only marks it handled. Accepting is refused when:
 
 - the artist isn't in the catalog anymore,
 - an addition's artist already is (by `id`, so `Big  Thief` matches `Big Thief`), or
@@ -273,7 +278,6 @@ Saving sends only the fields the form changed, as one edit (see [Catalog edits](
 ### Planned
 
 - **Bigger Last.fm import:** a scheduled job that builds a catalog of a few thousand artists with genre tags, and refreshes it weekly or monthly, instead of the hand-run import.
-- **Genre filters:** tiers assigned within the room's genres, so a "jazz" room gets the biggest jazz acts as its headliners even though they'd rank below today's pop stars across the whole catalog. A genre needs 40 artists for a 4-player room, and the import gives each at least 60.
 
 ---
 
@@ -357,7 +361,7 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 
 - Create and join rooms by link or code
 - Home page listing your rooms, recent results and public open lobbies
-- Room settings: visibility, budget, timers, voting audience, voting window
+- Room settings: visibility, genres, budget, timers, voting audience, voting window
 - Live auction with countdown timers and real-time bid updates
 - A random, rotating draft order that decides who makes the opening offer and who wins ties
 - Budget enforcement, and continuing the draft until every lineup has 5 artists
@@ -373,7 +377,7 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 - Player nomination of artists
 - Resetting a forgotten password (it needs a way to send email), and signing in with Google or other providers
 - Leagues, seasons and stats over time
-- Genre filters and a scheduled Last.fm import (see [Planned](#planned))
+- A scheduled Last.fm import (see [Planned](#planned))
 - Era or decade filters. Last.fm measures today's listening, so it can't rank how big an artist was in past decades.
 
 ---
@@ -521,7 +525,8 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `DELETE /api/rooms/:code/players/me`      | Required | Leaves the lobby. The owner can't leave                                                                                                                                 |
 | `PATCH /api/rooms/:code/settings`         | Required | Changes some settings. Owner only, lobby only                                                                                                                           |
 | `DELETE /api/rooms/:code`                 | Required | Deletes the room and its players, cancelling the draft if it has started. Owner only, until the draft finishes                                                          |
-| `GET /api/artists`                        | None     | The catalog as `{ id, name, tier }`, headliners first                                                                                                                   |
+| `GET /api/artists`                        | None     | The catalog as `{ id, name, tier, genres }`, headliners first                                                                                                           |
+| `GET /api/genres`                         | None     | `{ genres }`: the genres a room can pick, each with enough artists for a full room                                                                                      |
 | `POST /api/artist-suggestions`            | Required | Saves a suggestion (see [Suggestions](#suggestions)). 10 per guest per hour                                                                                             |
 | `GET /api/admin/artist-suggestions`       | Admin    | `?status=open` (the default), `accepted` or `declined`: that status's suggestions, newest first, at most 200. Accepted ones say whether their change is still in effect |
 | `PATCH /api/admin/artist-suggestions/:id` | Admin    | Sets a suggestion's status (`{ status, tier? }`), applying or undoing its catalog edit (see [Reviewing](#reviewing))                                                    |
@@ -549,12 +554,14 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `room_full`            | 409    | The room already has as many players as its limit allows                                                |
 | `already_own_room`     | 409    | Creating a room while you own one in the lobby or drafting                                              |
 | `too_many_players`     | 409    | The owner set the player limit below how many have joined                                               |
+| `too_few_artists`      | 409    | The room's genres have too few artists for its player limit                                             |
 | `name_taken`           | 409    | Someone in the room has that name, ignoring case                                                        |
 | `owner_cannot_leave`   | 409    | The owner tried to leave                                                                                |
 | `draft_finished`       | 409    | The owner tried to delete a room whose draft has finished                                               |
 | `artist_exists`        | 409    | Adding an artist who's already in the catalog, or renaming one to another catalog artist's name         |
 | `artist_changed`       | 409    | An admin's undo would lose a later change to the same artist                                            |
 | `already_in_tier`      | 409    | A suggestion to move an artist to the tier they're already in                                           |
+| `same_genres`          | 409    | A suggestion to give an artist the genres they already have                                             |
 | `catalog_too_small`    | 409    | An admin's review would leave a catalog tier with too few artists for a full room                       |
 | `username_taken`       | 409    | Signing up with a username someone has, ignoring case                                                   |
 | `email_taken`          | 409    | Signing up with an email that already has an account                                                    |
@@ -643,7 +650,7 @@ A player who leaves the lobby gets the `room:updated` that shows them gone, then
 | `not_owner`          | `room:start` from anyone but the owner                        |
 | `room_locked`        | `room:start` once the draft has started                       |
 | `not_enough_players` | `room:start` with fewer than 2 players                        |
-| `pool_too_small`     | A tier of the catalog has too few artists for the players     |
+| `pool_too_small`     | A tier of the room's pool has too few artists for the players |
 | `draft_not_running`  | A draft action for a room that's in the lobby, or voting      |
 | `internal_error`     | Something unexpected failed, like the database                |
 

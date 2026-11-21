@@ -48,6 +48,7 @@ import {
   updateRoomSettings,
 } from "../db/queries/rooms.queries.ts";
 import { isUniqueViolation, withTransaction } from "../db/transaction.ts";
+import { isDeepEnough, poolFor } from "../artists/catalog.ts";
 import { roomStatus } from "../voting/window.ts";
 import { generateRoomCode } from "./codes.ts";
 import type { RoomError, StartDraftError } from "./errors.ts";
@@ -114,6 +115,17 @@ export function createRoomService({
   lotBreakMs = LOT_BREAK_MS,
   generateCode = generateRoomCode,
 }: RoomServiceOptions) {
+  /**
+   * Whether the room's genres hold enough artists for a full room. The whole catalog always
+   * does (admins can't shrink it below that), so only a genre filter is checked. The catalog
+   * can still shrink after this, so starting the draft checks again.
+   */
+  async function fillsRoom(settings: RoomSettings): Promise<boolean> {
+    if (settings.genres.length === 0) return true;
+    const pool = poolFor(await catalog.getArtists(), settings.genres);
+    return isDeepEnough(pool, settings.maxPlayers);
+  }
+
   async function view(
     client: Pool | PoolClient,
     room: RoomRow,
@@ -165,8 +177,9 @@ export function createRoomService({
       playerId: string,
       displayName: string,
       settings: RoomSettingsPatch = {},
-    ): Promise<Result<RoomView, "already_in_room">> {
+    ): Promise<Result<RoomView, "already_in_room" | "too_few_artists">> {
       const fullSettings = RoomSettingsSchema.parse({ ...DEFAULT_ROOM_SETTINGS, ...settings });
+      if (!(await fillsRoom(fullSettings))) return fail("too_few_artists");
       for (let attempt = 1; ; attempt++) {
         try {
           return await withTransaction(db, async (client) => {
@@ -333,6 +346,10 @@ export function createRoomService({
         // The room's row is locked, so nobody can join between this count and the update.
         const players = await listPlayers.run({ room_id: room.id }, client);
         if (players.length > settings.maxPlayers) return fail("too_many_players");
+        // Only when the change could make it too small, so an unrelated change still saves
+        // after the catalog shrank.
+        const affectsPool = patch.genres !== undefined || patch.maxPlayers !== undefined;
+        if (affectsPool && !(await fillsRoom(settings))) return fail("too_few_artists");
         await updateRoomSettings.run({ id: room.id, settings }, client);
         // Players said they were ready for the old settings, not these.
         if (!isDeepStrictEqual(settings, readSettings(room.settings))) {
@@ -367,7 +384,7 @@ export function createRoomService({
           }
 
           const settings = readSettings(room.settings);
-          const pool = await catalog.getArtists();
+          const pool = poolFor(await catalog.getArtists(), settings.genres);
           const now = clock();
           const options: DraftOptions = {
             players: players.map((p) => ({ id: p.player_id, name: p.display_name })),

@@ -1,6 +1,8 @@
+import { GENRES } from "@draft/catalog/genres";
 import { AUCTION_SETTINGS, DISPLAY_NAME_MAX, MAX_PLAYERS, MIN_PLAYERS } from "@draft/game";
 import { z } from "zod";
 
+export { GENRES, type Genre } from "@draft/catalog/genres";
 export { MAX_PLAYERS, MIN_PLAYERS } from "@draft/game";
 
 const { budget, openTimeoutSec, bidTimeoutSec } = AUCTION_SETTINGS;
@@ -43,6 +45,11 @@ export const RoomSettingsSchema = z.object({
   votingWindowHours: z.int().min(1).max(168),
   /** Public rooms are listed on the home page while they're in the lobby. */
   visibility: z.enum(["private", "public"]),
+  /**
+   * The genres the pool is drawn from: artists with any of them. Empty means the whole
+   * catalog. Kept in `GENRES` order without repeats, so the same choice always compares equal.
+   */
+  genres: z.array(z.enum(GENRES)).transform((chosen) => GENRES.filter((g) => chosen.includes(g))),
 });
 export type RoomSettings = z.infer<typeof RoomSettingsSchema>;
 
@@ -54,6 +61,7 @@ export const DEFAULT_ROOM_SETTINGS: Readonly<RoomSettings> = Object.freeze({
   votingAudience: "players",
   votingWindowHours: 24,
   visibility: "private",
+  genres: [],
 });
 
 /** Some settings, to change. Unknown keys are rejected rather than ignored. */
