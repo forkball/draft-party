@@ -20,7 +20,7 @@ import {
 } from "../db/queries/artists.queries.ts";
 import { withTransaction } from "../db/transaction.ts";
 import type { Result } from "../rooms/service.ts";
-import { catalogFromRows, isDeepEnough, lockCatalog, type Catalog } from "./catalog.ts";
+import { catalogFromRows, isDeepEnough, lockCatalog, tierById, type Catalog } from "./catalog.ts";
 import {
   makePlannedEdit,
   parseChanges,
@@ -88,11 +88,6 @@ export const SUGGESTION_LIST_LIMIT = 200;
 
 const ok = { ok: true, value: undefined } as const;
 const fail = <E extends string>(error: E) => ({ ok: false, error }) as const;
-
-/** Each artist's tier, as a draft would split the catalog. */
-function tierById(artists: readonly Artist[]): Map<string, number> {
-  return new Map(splitTiers(artists).flatMap((ids, i) => ids.map((id) => [id, i + 1] as const)));
-}
 
 /** The catalog as players browse it, tiered the way a draft would. */
 function tiered(artists: readonly Artist[]): CatalogArtist[] {

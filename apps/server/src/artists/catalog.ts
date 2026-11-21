@@ -34,7 +34,14 @@ export function isDeepEnough(artists: readonly Artist[]): boolean {
   return splitTiers(artists).every((tier) => tier.length >= MIN_TIER_SIZE);
 }
 
-const isGenre = (genre: string): genre is Genre => (GENRES as readonly string[]).includes(genre);
+/** Whether a genre is on the list. One can drop off it after an import or an edit used it. */
+export const isGenre = (genre: string): genre is Genre =>
+  (GENRES as readonly string[]).includes(genre);
+
+/** Each artist's tier, as a draft would split the catalog. */
+export function tierById(artists: readonly Artist[]): Map<string, number> {
+  return new Map(splitTiers(artists).flatMap((ids, i) => ids.map((id) => [id, i + 1] as const)));
+}
 
 /**
  * The catalog from the table's rows: the listed artists, with admins' names and genres over

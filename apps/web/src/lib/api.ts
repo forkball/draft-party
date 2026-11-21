@@ -1,4 +1,9 @@
 import type {
+  AddArtistRequest,
+  AdminArtist,
+  AdminArtistsResponse,
+  ArtistEditView,
+  EditArtistRequest,
   ArtistSuggestionRequest,
   ArtistSuggestionStatus,
   ArtistSuggestionView,
@@ -129,7 +134,7 @@ export const artists = (api: ApiClient = apiClient()) => ({
     api.post<ArtistSuggestionResponse>("/api/artist-suggestions", body),
 });
 
-/** Reviewing players' submissions. Admins only. */
+/** Reviewing players' submissions, and editing artists. Admins only. */
 export const admin = (api: ApiClient = apiClient()) => ({
   suggestions: (status: ArtistSuggestionStatus) =>
     api.get<ArtistSuggestionView[]>(
@@ -141,4 +146,12 @@ export const admin = (api: ApiClient = apiClient()) => ({
       status,
       ...(tier !== undefined && { tier }),
     }),
+  /** Every artist, in the catalog or not, and the genres to pick from. */
+  artists: () => api.get<AdminArtistsResponse>("/api/admin/artists"),
+  /** An artist's edits, newest first. */
+  artistEdits: (id: string) =>
+    api.get<ArtistEditView[]>(`/api/admin/artists/${encodeURIComponent(id)}/edits`),
+  editArtist: (id: string, body: EditArtistRequest) =>
+    api.patch<AdminArtist>(`/api/admin/artists/${encodeURIComponent(id)}`, body),
+  addArtist: (body: AddArtistRequest) => api.post<AdminArtist>("/api/admin/artists", body),
 });

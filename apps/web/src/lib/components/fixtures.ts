@@ -1,4 +1,4 @@
-import { DEFAULT_ROOM_SETTINGS, type RoomView } from "@draft/api";
+import { DEFAULT_ROOM_SETTINGS, type AdminArtist, type RoomView } from "@draft/api";
 import { ApiError, type ApiErrorCode } from "#lib/api-client.ts";
 
 export function roomView(overrides: Partial<RoomView> = {}): RoomView {
@@ -18,3 +18,18 @@ export function roomView(overrides: Partial<RoomView> = {}): RoomView {
 }
 
 export const apiError = (status: number, code: ApiErrorCode) => new ApiError(status, code, "raw");
+
+/** An imported artist as admins edit them, in tier 1 with no admin changes. */
+export function adminArtist(id: string, overrides: Partial<AdminArtist> = {}): AdminArtist {
+  const name = id.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  return {
+    id,
+    name,
+    genres: [],
+    tier: 1,
+    imported: true,
+    lastfm: { name, listeners: 1000, genres: [] },
+    decisions: { name: null, genres: null, tier: null, added: false, removed: false },
+    ...overrides,
+  };
+}

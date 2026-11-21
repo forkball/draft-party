@@ -18,7 +18,8 @@
   <p class="text-muted-foreground">
     Accepting a tier change, an addition or a removal changes the catalog right away. Drafts already
     running keep the artists they started with. Reopening or declining it undoes the change, unless
-    the artist has been changed again since.
+    the artist has been changed again since. To change an artist directly, or see their history, go
+    to <a href={resolve("/admin/artists")}>Artists</a>.
   </p>
   <SubmissionReview
     load={(status) => admin().suggestions(status)}

@@ -498,3 +498,41 @@ const activeSuggestionEditsIR: any = {"usedParamSet":{"suggestion_ids":true},"pa
 export const activeSuggestionEdits = new PreparedQuery<IActiveSuggestionEditsParams,IActiveSuggestionEditsResult>(activeSuggestionEditsIR);
 
 
+/** 'ListArtistEdits' parameters type */
+export interface IListArtistEditsParams {
+  artist_id: string;
+}
+
+/** 'ListArtistEdits' return type */
+export interface IListArtistEditsResult {
+  changes: Json;
+  created_at: Date;
+  id: number;
+  suggestion_id: string | null;
+  undoes: number | null;
+  undone: boolean;
+  username: string | null;
+}
+
+/** 'ListArtistEdits' query type */
+export interface IListArtistEditsQuery {
+  params: IListArtistEditsParams;
+  result: IListArtistEditsResult;
+}
+
+const listArtistEditsIR: any = {"usedParamSet":{"artist_id":true},"params":[{"name":"artist_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":257,"b":267}]}],"statement":"SELECT e.id, e.created_at, e.suggestion_id, e.undoes, e.changes, a.username AS \"username?\",\n  EXISTS (SELECT 1 FROM artist_edits u WHERE u.undoes = e.id) AS \"undone!\"\nFROM artist_edits e\nLEFT JOIN accounts a ON a.player_id = e.player_id\nWHERE e.artist_id = :artist_id!\nORDER BY e.id DESC"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * SELECT e.id, e.created_at, e.suggestion_id, e.undoes, e.changes, a.username AS "username?",
+ *   EXISTS (SELECT 1 FROM artist_edits u WHERE u.undoes = e.id) AS "undone!"
+ * FROM artist_edits e
+ * LEFT JOIN accounts a ON a.player_id = e.player_id
+ * WHERE e.artist_id = :artist_id!
+ * ORDER BY e.id DESC
+ * ```
+ */
+export const listArtistEdits = new PreparedQuery<IListArtistEditsParams,IListArtistEditsResult>(listArtistEditsIR);
+
+
