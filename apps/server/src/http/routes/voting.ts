@@ -4,6 +4,7 @@ import {
   UpdateVotingRequestSchema,
   type Ballot,
   type BallotResponse,
+  type FinishedRoomSummary,
   type ResultsResponse,
   type VotesResponse,
   type VotingView,
@@ -40,6 +41,12 @@ export async function votingRoutes(
     const result = RoomCodeSchema.safeParse(params.code);
     return result.success ? result.data : null;
   }
+
+  app.get<{ Reply: FinishedRoomSummary[] }>(
+    "/api/me/results",
+    { preHandler: auth },
+    async (request) => voting.listFinishedRoomsForPlayer(requirePlayer(request)),
+  );
 
   app.get<{ Params: CodeParams; Reply: ResultsResponse }>(
     "/api/rooms/:code/results",

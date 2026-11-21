@@ -7,6 +7,7 @@ import type {
   BallotResponse,
   CatalogArtist,
   CreateRoomRequest,
+  FinishedRoomSummary,
   AuthResponse,
   SignInRequest,
   SignUpRequest,
@@ -112,6 +113,8 @@ export const voting = (api: ApiClient = apiClient()) => ({
     api.post<Ballot>(`${path(code)}/ballot`, { ranking }),
   /** The ballot counts, and the tallies when this guest may see them. */
   votes: (code: string) => api.get<VotesResponse>(`${path(code)}/votes`),
+  /** This guest's rooms whose vote ended in the past week, most recent first, with who won. */
+  finished: () => api.get<FinishedRoomSummary[]>("/api/me/results"),
   /** Owner only, while voting is open. */
   update: (code: string, body: UpdateVotingRequest) =>
     api.patch<VotingView>(`${path(code)}/voting`, body),

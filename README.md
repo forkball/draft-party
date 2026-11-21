@@ -14,7 +14,7 @@ Every player starts with the same budget. Each round, the game puts a new artist
 
 One player creates a room and becomes the **room owner**. A player can't create a room while they're in another open one (in the lobby or drafting), whether they own it or joined it, so to create another they delete or leave that room, or wait for its draft to finish. They share a link or code, and friends join the lobby. A room holds **2–4 players**, and the room owner picks the limit. The lobby **locks when the draft starts**, so nobody can join partway through. Until the draft finishes, the room owner can **delete the room**: everyone is sent out and the code stops working. During the draft, this is **Cancel draft**: the draft stops for everyone, and the room goes with every lineup so far, so nothing is voted on.
 
-The home page lists **your rooms** (ones you created or joined on this device, until they close) and **open lobbies** (public rooms still waiting for players).
+The home page lists **your rooms** (ones you created or joined on this device, until their voting ends), **recent results** (see [Results](#results)) and **open lobbies** (public rooms still waiting for players).
 
 Before the draft starts, the room owner configures:
 
@@ -290,6 +290,8 @@ That way, a player who brings in lots of friends can't drown out the group. When
 
 **Live standings:** while voting is open, players who have voted can see the standings so far, in both picks, and so can a player whose head-to-head opponent conceded to them. Everyone else, including players who haven't voted yet, only sees how many ballots are in. Once voting closes, everyone sees the results.
 
+**Where to find them:** results are on the room's voting page, `/vote/<code>`. Once a room's vote ends, it leaves **Your rooms** on the home page and shows under **Recent results** instead, with who won the players' pick, linked to its voting page. Recent results holds the last 5 rooms on this device whose vote ended in the past week, and only shows when there's at least one.
+
 **Ties:** if two lineups finish with the same number of votes or points, the lineup that **spent less** in the draft wins. If they spent exactly the same, they share the win. For example, if a 2-player head-to-head ends 3 votes to 3, the lineup that spent less wins.
 
 ### Players voting
@@ -327,7 +329,7 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 **In**
 
 - Create and join rooms by link or code
-- Home page listing your rooms and public open lobbies
+- Home page listing your rooms, recent results and public open lobbies
 - Room settings: visibility, budget, timers, voting audience, voting window
 - Live auction with countdown timers and real-time bid updates
 - A random, rotating draft order that decides who makes the opening offer and who wins ties
@@ -549,6 +551,7 @@ Once a draft finishes, the room moves to `voting`, and voting is plain HTTP too.
 | `GET /api/rooms/:code/votes`         | Optional | The ballot counts, and the tallies for those who may see them, with `final`                                                                                |
 | `PATCH /api/rooms/:code/voting`      | Required | Changes `{ audience?, windowHours? }`. Owner only, while voting is open                                                                                    |
 | `POST /api/rooms/:code/voting/close` | Required | Ends voting now. Owner only, while voting is open                                                                                                          |
+| `GET /api/me/results`                | Required | Your rooms whose vote ended in the past week, most recently ended first, at most 5, each with the players' pick winners' names and whether you won         |
 
 `GET /votes` returns `tallies` (the players' pick, and the crowd pick unless only the players vote) to players who have voted, or whose head-to-head opponent conceded, while voting is open, and to everyone once it closes. Everyone else gets `tallies: null` and the counts. Each pick has the `standings` (score and spend per lineup, best first), the `winners` and the `tiebreak` (`none`, `spend` or `shared`).
 
@@ -687,7 +690,7 @@ The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the dra
 
 | Route               | Rendering                                      | What's there                                                                                                                                                       |
 | ------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/`                 | Prerendered, served by the CDN                 | Create a room, join one by code, and the lists of your rooms and open lobbies                                                                                      |
+| `/`                 | Prerendered, served by the CDN                 | Create a room, join one by code, and the lists of your rooms, recent results and open lobbies                                                                      |
 | `/r/[code]`         | In the browser only                            | The join form, the lobby (code and share link, players with the Ready or Start button under them, a rundown of how the draft works, settings), or the draft screen |
 | `/r/[code]/results` | On the server                                  | Every finished lineup, for sharing. In players-only rooms, a shell that loads the lineups in the browser                                                           |
 | `/vote/[code]`      | Lineups on the server, the vote in the browser | The ballot, then your vote and the standings you may see, then the results. The owner's voting controls                                                            |

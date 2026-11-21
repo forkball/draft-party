@@ -1,6 +1,7 @@
 import type {
   BallotResponse,
   ErrorCode,
+  FinishedRoomSummary,
   ResultsResponse,
   RoomSettingsPatch,
   VotesResponse,
@@ -293,6 +294,31 @@ describeWithDatabase("voting routes", () => {
       await call(app, ana, "POST", `/api/rooms/${code}/voting/close`);
       const caller = error === "not_owner" ? ben : ana;
       expectError(await call(app, caller, "POST", `/api/rooms/${code}/voting/close`), error);
+    });
+  });
+
+  describe("GET /api/me/results", () => {
+    test("lists the guest's rooms whose vote has ended", async () => {
+      const { code, ana, ben } = await voting();
+      await call(app, ana, "POST", `/api/rooms/${code}/voting/close`);
+      const response = await call(app, ana, "GET", "/api/me/results");
+      expect(response.statusCode).toBe(200);
+      // Nobody voted, so Ben wins for spending less.
+      expect(response.json<FinishedRoomSummary[]>()).toEqual([
+        {
+          code,
+          players: 2,
+          votingEndedAt: new Date(now).toISOString(),
+          winners: ["Ben"],
+          youWon: false,
+        },
+      ]);
+      const forBen = await call(app, ben, "GET", "/api/me/results");
+      expect(forBen.json<FinishedRoomSummary[]>()[0]!.youWon).toBe(true);
+    });
+
+    test("returns 401 without a token", async () => {
+      expect((await call(app, null, "GET", "/api/me/results")).statusCode).toBe(401);
     });
   });
 

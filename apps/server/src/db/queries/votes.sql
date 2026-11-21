@@ -41,3 +41,19 @@ WHERE id = :id!;
 UPDATE rooms
 SET status = 'closed', voting_closed_at = :voting_closed_at!
 WHERE id = :id!;
+
+/* @name ListFinishedRoomsForPlayer */
+-- The rooms a player is in whose vote ended after :since, most recently ended
+-- first: the rooms ListRoomsForPlayer leaves out. A vote ends when the owner
+-- closes it (voting_closed_at) or the window runs out (voting_closes_at).
+SELECT r.id, r.code, ended.at AS "ended_at!",
+  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS "player_count!"
+FROM room_players me
+JOIN rooms r ON r.id = me.room_id
+CROSS JOIN LATERAL (SELECT coalesce(r.voting_closed_at, r.voting_closes_at) AS at) ended
+WHERE me.player_id = :player_id!
+  AND r.status IN ('voting', 'closed')
+  AND ended.at <= :now!
+  AND ended.at > :since!
+ORDER BY ended.at DESC, r.id
+LIMIT :limit!;
