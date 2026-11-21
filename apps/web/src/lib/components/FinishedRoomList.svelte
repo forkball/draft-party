@@ -25,15 +25,16 @@
         href={resolve("/vote/[code]", { code: room.code })}
         class="flex items-center justify-between gap-3 rounded-xl bg-card px-4 py-3 text-card-foreground shadow-xs ring-1 ring-foreground/10 transition-colors hover:bg-muted hover:no-underline"
       >
-        <span class="font-mono font-semibold tracking-widest">{room.code}</span>
-        <span class="flex items-center gap-1.5 text-right text-sm text-muted-foreground">
-          {#if room.youWon}<TrophyIcon class="size-4 shrink-0" aria-hidden="true" />{/if}
-          <span class="[overflow-wrap:anywhere]">
-            <span class:font-semibold={room.youWon} class:text-foreground={room.youWon}
-              >{outcome(room)}</span
-            >
-            · Ended {ended(room.votingEndedAt)}
+        <span class="shrink-0 font-mono font-semibold tracking-widest">{room.code}</span>
+        <span class="text-right text-sm text-muted-foreground">
+          <span class:font-semibold={room.youWon} class:text-foreground={room.youWon}>
+            {#if room.youWon}<TrophyIcon
+                class="mr-1 inline size-4 align-[-3px]"
+                aria-hidden="true"
+              />{/if}{outcome(room)}
           </span>
+          <!-- Kept whole, so a long outcome wraps before the date does. -->
+          <span class="whitespace-nowrap">· Ended {ended(room.votingEndedAt)}</span>
         </span>
       </a>
     </li>
