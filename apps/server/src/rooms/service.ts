@@ -9,10 +9,9 @@ import {
   type RoomSummary,
   type RoomView,
 } from "@draft/api";
-import type { Artist, CatalogSource, Genre } from "@draft/catalog";
+import type { CatalogSource } from "@draft/catalog";
 import {
   LOT_BREAK_MS,
-  POOL_DEPTH_PER_PLAYER,
   splitTiers,
   startDraft,
   type DraftOptions,
@@ -49,6 +48,7 @@ import {
   updateRoomSettings,
 } from "../db/queries/rooms.queries.ts";
 import { isUniqueViolation, withTransaction } from "../db/transaction.ts";
+import { isDeepEnough, poolFor } from "../artists/catalog.ts";
 import { roomStatus } from "../voting/window.ts";
 import { generateRoomCode } from "./codes.ts";
 import type { RoomError, StartDraftError } from "./errors.ts";
@@ -89,21 +89,6 @@ export function readSettings(stored: unknown): RoomSettings {
   return RoomSettingsSchema.parse({ ...DEFAULT_ROOM_SETTINGS, ...values });
 }
 
-/**
- * The artists a room drafts from: those with any of its genres, or the whole catalog when it
- * has none. Tiers are split within this pool, so a jazz room's headliners are the biggest jazz
- * acts, not whichever jazz acts make the whole catalog's top fifth.
- */
-export function poolFor(catalog: readonly Artist[], genres: readonly Genre[]): Artist[] {
-  if (genres.length === 0) return [...catalog];
-  return catalog.filter((artist) => artist.genres.some((genre) => genres.includes(genre)));
-}
-
-/** Whether every tier of `pool` has enough artists for `players` to start a draft. */
-function isDeepEnoughFor(pool: readonly Artist[], players: number): boolean {
-  return splitTiers(pool).every((tier) => tier.length >= POOL_DEPTH_PER_PLAYER * players);
-}
-
 export interface RoomServiceOptions {
   db: Pool;
   events: RoomEvents;
@@ -138,7 +123,7 @@ export function createRoomService({
   async function fillsRoom(settings: RoomSettings): Promise<boolean> {
     if (settings.genres.length === 0) return true;
     const pool = poolFor(await catalog.getArtists(), settings.genres);
-    return isDeepEnoughFor(pool, settings.maxPlayers);
+    return isDeepEnough(pool, settings.maxPlayers);
   }
 
   async function view(

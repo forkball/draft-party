@@ -14,6 +14,7 @@
   import type { LiveRoom } from "#lib/draft/live-room.svelte.ts";
   import { socketErrorMessage } from "#lib/draft/messages.ts";
   import { errorMessage } from "#lib/errors.ts";
+  import { roomGenres } from "#lib/genres.svelte.ts";
 
   // Until the live connection is up (or if it can't be), the page asks for the room this often.
   const REFRESH_MS = 3000;
@@ -38,6 +39,11 @@
   const connect = $derived(!!fetched?.you?.joined);
   const draft = $derived(live?.draft);
   const isOwner = $derived(!!room?.you?.isOwner);
+
+  // The owner's settings offer only the genres with enough artists.
+  $effect(() => {
+    if (isOwner && room?.status === "lobby") void roomGenres.load();
+  });
 
   // When the draft ends in front of you, a beat to see the last result, then on to voting.
   const finished = $derived(draft?.view.phase === "complete");
@@ -152,6 +158,7 @@
     onchange={(updated) => (fetched = updated)}
     onleft={() => goto(resolve("/"))}
     ondeleted={leaveDeleted}
+    genres={roomGenres.list}
   />
 {:else if joined && room.status === "drafting"}
   <h1 class={heading}>Room {room.code}</h1>

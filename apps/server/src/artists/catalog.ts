@@ -29,9 +29,28 @@ export interface Catalog extends CatalogSource {
 /** How many artists each tier needs, for a full room to start a draft. */
 export const MIN_TIER_SIZE = POOL_DEPTH_PER_PLAYER * MAX_PLAYERS;
 
-/** Whether every tier has enough artists for a full room. */
-export function isDeepEnough(artists: readonly Artist[]): boolean {
-  return splitTiers(artists).every((tier) => tier.length >= MIN_TIER_SIZE);
+/** Whether every tier has enough artists for a full room, or for `players` if given. */
+export function isDeepEnough(artists: readonly Artist[], players = MAX_PLAYERS): boolean {
+  const needed = POOL_DEPTH_PER_PLAYER * players;
+  return splitTiers(artists).every((tier) => tier.length >= needed);
+}
+
+/**
+ * The artists a room drafts from: those with any of its genres, or the whole catalog when it
+ * has none. Tiers are split within this pool, so a jazz room's headliners are the biggest jazz
+ * acts, not whichever jazz acts make the whole catalog's top fifth.
+ */
+export function poolFor(catalog: readonly Artist[], genres: readonly Genre[]): Artist[] {
+  if (genres.length === 0) return [...catalog];
+  return catalog.filter((artist) => artist.genres.some((genre) => genres.includes(genre)));
+}
+
+/**
+ * The genres a room can pick: each with enough artists on its own for a full room. Offering
+ * only these keeps any choice of them startable, whatever the player limit.
+ */
+export function roomGenres(catalog: readonly Artist[]): Genre[] {
+  return GENRES.filter((genre) => isDeepEnough(poolFor(catalog, [genre])));
 }
 
 /** Whether a genre is on the list. One can drop off it after an import or an edit used it. */

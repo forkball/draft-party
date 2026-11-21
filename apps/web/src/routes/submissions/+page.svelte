@@ -50,6 +50,14 @@
         </a>
       </li>
       <li class="py-3 first:pt-0 last:pb-0">
+        <a href={resolve("/festival/artists/suggest/genres")} class={itemClass}>
+          <span class="title font-medium">An artist has the wrong genres</span>
+          <span class="text-sm text-muted-foreground">
+            Say which genres they belong in, so genre rooms get them right.
+          </span>
+        </a>
+      </li>
+      <li class="py-3 first:pt-0 last:pb-0">
         <a href={resolve("/festival/artists/suggest/other")} class={itemClass}>
           <span class="title font-medium">Something else</span>
           <span class="text-sm text-muted-foreground">A wrong name, a duplicate.</span>

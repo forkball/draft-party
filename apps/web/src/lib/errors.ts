@@ -35,6 +35,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   artist_changed:
     "That artist has been changed again since. Undo the later change first, then try again.",
   already_in_tier: "That artist is already in that tier. Pick a different one.",
+  same_genres: "That artist already has those genres. Change at least one.",
   catalog_too_small:
     "That would leave a tier with too few artists for a full room. Add artists to it first.",
   own_lineup: "You can't vote for your own lineup.",

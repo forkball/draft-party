@@ -1,9 +1,16 @@
 <script lang="ts">
-  import type { ArtistSuggestionKind, ArtistSuggestionRequest, CatalogArtist } from "@draft/api";
+  import {
+    GENRES,
+    type ArtistSuggestionKind,
+    type ArtistSuggestionRequest,
+    type CatalogArtist,
+    type Genre,
+  } from "@draft/api";
   import { TIER_COUNT } from "@draft/game";
   import { onMount } from "svelte";
   import { tierLabel } from "#lib/draft/tiers.ts";
   import { errorMessage } from "#lib/errors.ts";
+  import { GENRE_LABELS, genresLabel } from "#lib/settings.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
   import { Button } from "../ui/button/index.ts";
   import { Input } from "../ui/input/index.ts";
@@ -33,8 +40,11 @@
     tier: "Move an artist to another tier",
     add: "Add an artist",
     remove: "Remove an artist",
+    genres: "Change an artist's genres",
     other: "Something else",
   };
+  /** An artist can have at most this many genres. */
+  const MAX_GENRES = 3;
   const groupTitle = "mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase";
 
   // Seeded once from the page: the form is the player's to change after that.
@@ -44,6 +54,8 @@
   let artistId = $state(artists.some((a) => a.id === initialArtistId) ? initialArtistId : "");
   let tier = $state("");
   let name = $state("");
+  /** The genres for a genre change, most fitting first: the order they're picked in. */
+  let genres = $state<Genre[]>([]);
   let note = $state("");
   let busy = $state(false);
   let error = $state("");
@@ -57,6 +69,24 @@
   const artist = $derived(artists.find((a) => a.id === artistId));
   const byTier = $derived(tiers.map((t) => artists.filter((a) => a.tier === t)));
 
+  // A genre change starts from the artist's genres, and changes from there.
+  let genresFor: string | undefined;
+  $effect.pre(() => {
+    if (kind !== "genres" || genresFor === artistId) return;
+    genresFor = artistId;
+    genres = artist ? [...artist.genres] : [];
+  });
+
+  const sameGenres = $derived(
+    !!artist &&
+      artist.genres.length === genres.length &&
+      genres.every((genre) => artist.genres.includes(genre)),
+  );
+
+  function toggleGenre(genre: Genre) {
+    genres = genres.includes(genre) ? genres.filter((g) => g !== genre) : [...genres, genre];
+  }
+
   // A tier that's now the artist's own would be turned away, so it isn't offered.
   $effect(() => {
     if (kind === "tier" && artist && Number(tier) === artist.tier) tier = "";
@@ -69,7 +99,9 @@
         ? name.trim() !== ""
         : kind === "remove"
           ? !!artist
-          : note.trim() !== "",
+          : kind === "genres"
+            ? !!artist && genres.length > 0 && !sameGenres
+            : note.trim() !== "",
   );
 
   function body(): ArtistSuggestionRequest {
@@ -82,6 +114,8 @@
         return { kind, name: name.trim(), ...(tier && { tier: Number(tier) }), ...withNote };
       case "remove":
         return { kind, artistId, ...withNote };
+      case "genres":
+        return { kind, artistId, genres: [...genres], ...withNote };
       case "other":
         return { kind, ...(artistId && { artistId }), note: trimmed };
     }
@@ -168,6 +202,31 @@
     </div>
   {/if}
 
+  {#if kind === "genres" && artist}
+    <fieldset class="min-w-0" disabled={locked}>
+      <legend class={groupTitle}>Their genres</legend>
+      <p id="{uid}-genres-hint" class="mb-3 text-sm text-muted-foreground">
+        Now: {artist.genres.length > 0 ? genresLabel(artist.genres) : "none"}. Pick up to {MAX_GENRES},
+        most fitting first.
+      </p>
+      <div class="flex flex-wrap gap-2" role="group" aria-describedby="{uid}-genres-hint">
+        {#each GENRES as genre (genre)}
+          {@const on = genres.includes(genre)}
+          <Button
+            type="button"
+            size="sm"
+            variant={on ? "default" : "outline"}
+            aria-pressed={on}
+            disabled={locked || (!on && genres.length >= MAX_GENRES)}
+            onclick={() => toggleGenre(genre)}
+          >
+            {GENRE_LABELS[genre]}
+          </Button>
+        {/each}
+      </div>
+    </fieldset>
+  {/if}
+
   {#if kind === "tier" || kind === "add"}
     <fieldset class="min-w-0" disabled={locked}>
       <legend id="{uid}-tier" class={groupTitle}>
@@ -208,7 +267,9 @@
         ? "A wrong name, a duplicate…"
         : kind === "remove"
           ? "Not really a music act, a duplicate…"
-          : "They just sold out a stadium tour…"}></textarea>
+          : kind === "genres"
+            ? "They're mostly known for their jazz records…"
+            : "They just sold out a stadium tour…"}></textarea>
   </div>
 
   {#if error}<ErrorAlert message={error} />{/if}

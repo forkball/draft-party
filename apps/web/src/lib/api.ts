@@ -12,6 +12,7 @@ import type {
   BallotResponse,
   CatalogArtist,
   CreateRoomRequest,
+  GenresResponse,
   FinishedRoomSummary,
   AuthResponse,
   SignInRequest,
@@ -130,6 +131,8 @@ export const voting = (api: ApiClient = apiClient()) => ({
 export const artists = (api: ApiClient = apiClient()) => ({
   /** The catalog, headliners first. */
   list: () => api.get<CatalogArtist[]>("/api/artists"),
+  /** The genres a room can pick. */
+  genres: () => api.get<GenresResponse>("/api/genres"),
   suggest: (body: ArtistSuggestionRequest) =>
     api.post<ArtistSuggestionResponse>("/api/artist-suggestions", body),
 });

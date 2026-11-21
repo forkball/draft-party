@@ -25,6 +25,7 @@ export const ERROR_STATUS = {
   artist_exists: 409,
   artist_changed: 409,
   already_in_tier: 409,
+  same_genres: 409,
   catalog_too_small: 409,
   own_lineup: 400,
   incomplete_ranking: 400,

@@ -26,9 +26,18 @@ describeWithDatabase("artist routes", () => {
       expect(response.statusCode).toBe(200);
       const artists = response.json<CatalogArtist[]>();
       expect(artists).toHaveLength(40);
-      expect(artists[0]).toEqual({ id: "artist-1", name: "Artist 1", tier: 1 });
-      expect(artists[8]).toEqual({ id: "artist-9", name: "Artist 9", tier: 2 });
-      expect(artists.at(-1)).toEqual({ id: "artist-40", name: "Artist 40", tier: 5 });
+      expect(artists[0]).toEqual({ id: "artist-1", name: "Artist 1", tier: 1, genres: [] });
+      expect(artists[8]).toEqual({ id: "artist-9", name: "Artist 9", tier: 2, genres: [] });
+      expect(artists.at(-1)).toEqual({ id: "artist-40", name: "Artist 40", tier: 5, genres: [] });
+    });
+  });
+
+  describe("GET /api/genres", () => {
+    test("lists only genres with enough artists for a full room, without a token", async () => {
+      // The test catalog's artists have no genres. Which genres qualify is tested on the catalog.
+      const response = await call(app, null, "GET", "/api/genres");
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ genres: [] });
     });
   });
 
@@ -98,6 +107,24 @@ describeWithDatabase("artist routes", () => {
       });
     });
 
+    test("saves a genre change with the artist's genres at the time", async () => {
+      const response = await call(app, await newGuest(app), "POST", "/api/artist-suggestions", {
+        kind: "genres",
+        artistId: "artist-3",
+        genres: ["folk", "indie"],
+      });
+
+      expect(response.statusCode).toBe(201);
+      expect(await saved(response.json().id)).toMatchObject({
+        kind: "genres",
+        artist_id: "artist-3",
+        artist_name: "Artist 3",
+        current_tier: 1,
+        current_genres: [],
+        suggested_genres: ["folk", "indie"],
+      });
+    });
+
     test("saves anything else as a note, about an artist or not", async () => {
       const guest = await newGuest(app);
       const about = await call(app, guest, "POST", "/api/artist-suggestions", {
@@ -131,6 +158,13 @@ describeWithDatabase("artist routes", () => {
       { body: { kind: "add", name: "x".repeat(101) }, field: "name" },
       { body: { kind: "remove" }, field: "artistId" },
       { body: { kind: "remove", artistId: "artist-1", tier: 2 }, field: "tier" },
+      { body: { kind: "genres", artistId: "artist-1", genres: [] }, field: "genres" },
+      { body: { kind: "genres", artistId: "artist-1", genres: ["polka"] }, field: "genres" },
+      { body: { kind: "genres", artistId: "artist-1", genres: ["pop", "pop"] }, field: "genres" },
+      {
+        body: { kind: "genres", artistId: "artist-1", genres: ["pop", "rock", "folk", "jazz"] },
+        field: "genres",
+      },
       { body: { kind: "other" }, field: "note" },
       { body: { kind: "other", note: "x".repeat(501) }, field: "note" },
       { body: { kind: "other", note: "a\u0000b" }, field: "note" },
@@ -156,6 +190,11 @@ describeWithDatabase("artist routes", () => {
       },
       {
         body: { kind: "remove", artistId: "nobody" },
+        code: "artist_not_found",
+        status: 404,
+      },
+      {
+        body: { kind: "genres", artistId: "nobody", genres: ["pop"] },
         code: "artist_not_found",
         status: 404,
       },

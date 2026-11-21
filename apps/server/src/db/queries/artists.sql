@@ -1,13 +1,15 @@
 /* @name InsertArtistSuggestion */
 INSERT INTO artist_suggestions
-  (player_id, kind, artist_id, artist_name, current_tier, suggested_tier, note)
+  (player_id, kind, artist_id, artist_name, current_tier, suggested_tier, current_genres,
+    suggested_genres, note)
 VALUES
-  (:player_id!, :kind!, :artist_id, :artist_name, :current_tier, :suggested_tier, :note)
+  (:player_id!, :kind!, :artist_id, :artist_name, :current_tier, :suggested_tier,
+    :current_genres, :suggested_genres, :note)
 RETURNING id;
 
 /* @name ListArtistSuggestions */
-SELECT s.id, s.kind, s.artist_id, s.artist_name, s.current_tier, s.suggested_tier, s.note,
-  s.status, s.created_at, a.username AS "username?"
+SELECT s.id, s.kind, s.artist_id, s.artist_name, s.current_tier, s.suggested_tier,
+  s.current_genres, s.suggested_genres, s.note, s.status, s.created_at, a.username AS "username?"
 FROM artist_suggestions s
 LEFT JOIN accounts a ON a.player_id = s.player_id
 WHERE s.status = :status!
@@ -21,7 +23,7 @@ WHERE id = :id!
 RETURNING id;
 
 /* @name GetArtistSuggestionForUpdate */
-SELECT id, kind, artist_id, artist_name, suggested_tier, status
+SELECT id, kind, artist_id, artist_name, suggested_tier, suggested_genres, status
 FROM artist_suggestions
 WHERE id = :id!
 FOR UPDATE;

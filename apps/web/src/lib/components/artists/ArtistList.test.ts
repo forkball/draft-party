@@ -5,9 +5,9 @@ import { expect, test } from "vitest";
 import ArtistList from "./ArtistList.svelte";
 
 const artists: CatalogArtist[] = [
-  { id: "radiohead", name: "Radiohead", tier: 1 },
-  { id: "bjork", name: "Björk", tier: 1 },
-  { id: "big-thief", name: "Big Thief", tier: 3 },
+  { id: "radiohead", name: "Radiohead", tier: 1, genres: [] },
+  { id: "bjork", name: "Björk", tier: 1, genres: [] },
+  { id: "big-thief", name: "Big Thief", tier: 3, genres: [] },
 ];
 
 test("lists the artists by tier, each linking to a suggestion about them", () => {

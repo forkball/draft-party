@@ -6,8 +6,8 @@ import { apiError } from "../fixtures.ts";
 import SuggestionForm from "./SuggestionForm.svelte";
 
 const artists: CatalogArtist[] = [
-  { id: "radiohead", name: "Radiohead", tier: 1 },
-  { id: "big-thief", name: "Big Thief", tier: 3 },
+  { id: "radiohead", name: "Radiohead", tier: 1, genres: ["rock", "indie"] },
+  { id: "big-thief", name: "Big Thief", tier: 3, genres: ["folk"] },
 ];
 
 const send = () => screen.getByRole<HTMLButtonElement>("button", { name: "Send suggestion" });
@@ -77,6 +77,38 @@ test("asks to remove the artist the player came from, without a tier", async () 
 
 test("can't ask to remove nobody", async () => {
   setup({ kind: "remove" });
+  expect(send().disabled).toBe(true);
+});
+
+test("changes an artist's genres, starting from the ones they have", async () => {
+  const { submit } = setup({ kind: "genres", artistId: "radiohead" });
+
+  const pressed = (name: string) =>
+    screen.getByRole("button", { name }).getAttribute("aria-pressed");
+  expect(pressed("Rock")).toBe("true");
+  expect(pressed("Indie")).toBe("true");
+  // The same genres are nothing to send.
+  expect(send().disabled).toBe(true);
+
+  await userEvent.click(screen.getByRole("button", { name: "Electronic" }));
+  // Three is the most an artist can have.
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Jazz" }).disabled).toBe(true);
+  await userEvent.click(screen.getByRole("button", { name: "Rock" }));
+  await userEvent.click(send());
+
+  expect(submit).toHaveBeenCalledWith({
+    kind: "genres",
+    artistId: "radiohead",
+    genres: ["indie", "electronic"],
+  });
+});
+
+test("picking another artist starts from their genres", async () => {
+  setup({ kind: "genres", artistId: "radiohead" });
+  expect(screen.getByText(/Now: Rock, Indie/)).toBeTruthy();
+  // Can't change genres to none.
+  await userEvent.click(screen.getByRole("button", { name: "Rock" }));
+  await userEvent.click(screen.getByRole("button", { name: "Indie" }));
   expect(send().disabled).toBe(true);
 });
 

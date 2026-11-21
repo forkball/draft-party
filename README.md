@@ -150,11 +150,11 @@ Each tier must hold enough artists to cover every player. In practice, a tier ne
 
 ### Room settings
 
-**Genres** are the one pool parameter. The room owner picks any of the catalog's genres (see [The catalog](#the-catalog)), and the pool is every artist with at least one of them. With none picked, the default, the pool is the whole catalog.
+**Genres** are the one pool parameter. The room owner picks any of the catalog's genres (see [The catalog](#the-catalog)), and the pool is every artist with at least one of them. With none picked, the default, the pool is the whole catalog. The settings only offer genres with enough artists on their own for a full room (`GET /api/genres`), so any choice of them can start whatever the player limit. A genre the room already has stays on offer until it's cleared, and with no genre to offer, the setting is hidden.
 
 Tiers are assigned within the pool (see [Assigning tiers](#assigning-tiers)), so a jazz room gets the biggest jazz acts as its headliners, even though they'd rank below today's pop stars across the whole catalog. Artists keep their catalog tier everywhere else, such as the catalog page.
 
-The genres must hold enough artists for the player limit (see [Pool depth](#pool-depth)): a room can't be created with genres that don't, and the owner can't change the genres or the player limit to ones that don't (`too_few_artists`). Every genre has more than a full room needs today. The catalog can still shrink after that, so starting the draft checks again (`pool_too_small`).
+The API checks too: the genres must hold enough artists for the player limit (see [Pool depth](#pool-depth)), so a room can't be created with genres that don't, and the owner can't change the genres or the player limit to ones that don't (`too_few_artists`). The catalog can still shrink after that, so starting the draft checks again (`pool_too_small`).
 
 ---
 
@@ -230,11 +230,12 @@ When a draft starts:
 
 ### Suggestions
 
-Players send suggestions from **Submissions** (`/submissions`), a theme-neutral page linked as **Feedback** from the header and the home page. It has a section per theme, and each theme adds its own. The festival section links to the catalog at `/festival/artists`, which lists every artist in the tier a draft would put them in, and to the form at `/festival/artists/suggest` (`/festival/artists/suggest/remove` and `/festival/artists/suggest/other` open it on "remove an artist" and "something else"). There are four kinds:
+Players send suggestions from **Submissions** (`/submissions`), a theme-neutral page linked as **Feedback** from the header and the home page. It has a section per theme, and each theme adds its own. The festival section links to the catalog at `/festival/artists`, which lists every artist in the tier a draft would put them in, and to the form at `/festival/artists/suggest` (`/festival/artists/suggest/remove`, `/festival/artists/suggest/genres` and `/festival/artists/suggest/other` open it on "remove an artist", "change an artist's genres" and "something else"). There are five kinds:
 
 - **Move an artist to another tier:** they think someone's bigger or smaller than they're listed.
 - **Add an artist:** someone missing, optionally with the tier they'd fit in. Names already in the catalog (ignoring case) are turned away.
 - **Remove an artist:** someone who shouldn't be in the catalog, with an optional note.
+- **Change an artist's genres:** 1 to 3 genres from the list, most fitting first, so genre rooms get them right. The form starts from the artist's genres, and the same genres again, in any order, are turned away.
 - **Something else:** a free-text note, optionally about one artist: a wrong name, a duplicate.
 
 The header and home page link only to Submissions, never to one theme's pages. During a draft, the lot card also has a **Wrong tier?** link that opens the form for that artist in a new tab, so the draft keeps running.
@@ -245,7 +246,7 @@ Suggestions don't change anything until an admin accepts them. Each is a row in 
 
 Admins review them at `/admin/submissions`, reached from a **Review submissions** entry at the top of the Feedback page that only admins see, so the nav bar is the same for everyone. It has a tab per status, newest first. Each submission says what it asks for, the note, and who sent it (a username, or "a guest"), with **Accept** and **Decline**, or **Reopen** once it's handled.
 
-Accepting a tier change, an addition or a removal changes the catalog at once (see [Catalog edits](#catalog-edits)). Tier changes and additions have a tier picker, set to the suggested tier: the admin can pick another, and must pick one for an addition suggested without a tier. Reopening or declining an accepted suggestion undoes its change, unless the artist has been changed again since: undo the later change first. Accepting "something else" only marks it handled. Accepting is refused when:
+Accepting a tier change, an addition, a removal or a genre change changes the catalog at once (see [Catalog edits](#catalog-edits)). A genre change sets the artist's genres over the import's, or goes back to the import's when they're the same. Tier changes and additions have a tier picker, set to the suggested tier: the admin can pick another, and must pick one for an addition suggested without a tier. Reopening or declining an accepted suggestion undoes its change, unless the artist has been changed again since: undo the later change first. Accepting "something else" only marks it handled. Accepting is refused when:
 
 - the artist isn't in the catalog anymore,
 - an addition's artist already is (by `id`, so `Big  Thief` matches `Big Thief`), or
@@ -524,7 +525,8 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `DELETE /api/rooms/:code/players/me`      | Required | Leaves the lobby. The owner can't leave                                                                                                                                 |
 | `PATCH /api/rooms/:code/settings`         | Required | Changes some settings. Owner only, lobby only                                                                                                                           |
 | `DELETE /api/rooms/:code`                 | Required | Deletes the room and its players, cancelling the draft if it has started. Owner only, until the draft finishes                                                          |
-| `GET /api/artists`                        | None     | The catalog as `{ id, name, tier }`, headliners first                                                                                                                   |
+| `GET /api/artists`                        | None     | The catalog as `{ id, name, tier, genres }`, headliners first                                                                                                           |
+| `GET /api/genres`                         | None     | `{ genres }`: the genres a room can pick, each with enough artists for a full room                                                                                      |
 | `POST /api/artist-suggestions`            | Required | Saves a suggestion (see [Suggestions](#suggestions)). 10 per guest per hour                                                                                             |
 | `GET /api/admin/artist-suggestions`       | Admin    | `?status=open` (the default), `accepted` or `declined`: that status's suggestions, newest first, at most 200. Accepted ones say whether their change is still in effect |
 | `PATCH /api/admin/artist-suggestions/:id` | Admin    | Sets a suggestion's status (`{ status, tier? }`), applying or undoing its catalog edit (see [Reviewing](#reviewing))                                                    |
@@ -559,6 +561,7 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `artist_exists`        | 409    | Adding an artist who's already in the catalog, or renaming one to another catalog artist's name         |
 | `artist_changed`       | 409    | An admin's undo would lose a later change to the same artist                                            |
 | `already_in_tier`      | 409    | A suggestion to move an artist to the tier they're already in                                           |
+| `same_genres`          | 409    | A suggestion to give an artist the genres they already have                                             |
 | `catalog_too_small`    | 409    | An admin's review would leave a catalog tier with too few artists for a full room                       |
 | `username_taken`       | 409    | Signing up with a username someone has, ignoring case                                                   |
 | `email_taken`          | 409    | Signing up with an email that already has an account                                                    |

@@ -8,6 +8,7 @@
   import JoinByCodeForm from "#lib/components/JoinByCodeForm.svelte";
   import HomeRooms from "#lib/components/HomeRooms.svelte";
   import { accountState } from "#lib/account.svelte.ts";
+  import { roomGenres } from "#lib/genres.svelte.ts";
   import AccountLink from "#lib/components/account/AccountLink.svelte";
   import { buttonVariants } from "#lib/components/ui/button/index.ts";
   import * as Dialog from "#lib/components/ui/dialog/index.ts";
@@ -17,7 +18,10 @@
   // The page is prerendered, and a dialog can only open once it hydrates.
   // Until then the buttons are off, rather than doing nothing when tapped.
   let ready = $state(false);
-  onMount(() => (ready = true));
+  onMount(() => {
+    ready = true;
+    void roomGenres.load();
+  });
 </script>
 
 <svelte:head>
@@ -50,6 +54,7 @@
       <CreateRoomForm
         create={(body) => rooms().create(body)}
         oncreated={(room) => openRoom(room.code)}
+        genres={roomGenres.list}
       />
     </Dialog.Content>
   </Dialog.Root>

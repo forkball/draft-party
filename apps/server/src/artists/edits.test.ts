@@ -48,6 +48,31 @@ describe("planSuggestionEdit", () => {
     }
   });
 
+  test("a genre change sets the artist's genres, or goes back to the import's", () => {
+    const rows = [row("a", { lastfm_genres: ["rock", "indie"] })];
+    expect(
+      planSuggestionEdit(
+        suggestion("genres", { artist_id: "a", suggested_genres: ["jazz"] }),
+        rows,
+        undefined,
+      ),
+    ).toEqual({ ok: true, value: { artistId: "a", update: { genres: ["jazz"] } } });
+    expect(
+      planSuggestionEdit(
+        suggestion("genres", { artist_id: "a", suggested_genres: ["rock", "indie"] }),
+        rows,
+        undefined,
+      ),
+    ).toEqual({ ok: true, value: { artistId: "a", update: { genres: null } } });
+    expect(
+      planSuggestionEdit(
+        suggestion("genres", { artist_id: "b", suggested_genres: ["jazz"] }),
+        rows,
+        undefined,
+      ),
+    ).toEqual({ ok: false, error: "artist_not_found" });
+  });
+
   test("an addition creates a new artist, added in a tier", () => {
     expect(planSuggestionEdit(suggestion("add", { artist_name: "Big Thief" }), [], 2)).toEqual({
       ok: true,

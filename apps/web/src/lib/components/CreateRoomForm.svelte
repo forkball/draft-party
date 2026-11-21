@@ -1,6 +1,12 @@
 <script lang="ts">
   import { DISPLAY_NAME_MAX } from "@draft/game";
-  import { DEFAULT_ROOM_SETTINGS, type CreateRoomRequest, type RoomView } from "@draft/api";
+  import {
+    DEFAULT_ROOM_SETTINGS,
+    GENRES,
+    type CreateRoomRequest,
+    type Genre,
+    type RoomView,
+  } from "@draft/api";
   import { loadDisplayName, saveDisplayName } from "#lib/display-name.ts";
   import { errorMessage } from "#lib/errors.ts";
   import { changedSettings } from "#lib/settings.ts";
@@ -14,9 +20,12 @@
   let {
     create,
     oncreated,
+    genres = GENRES,
   }: {
     create: (body: CreateRoomRequest) => Promise<RoomView>;
     oncreated: (room: RoomView) => void;
+    /** The genres a room can pick, or null while they load. */
+    genres?: readonly Genre[] | null;
   } = $props();
 
   let displayName = $state(loadDisplayName());
@@ -56,7 +65,7 @@
     />
   </div>
   <Separator />
-  <SettingsFields bind:settings disabled={busy} />
+  <SettingsFields bind:settings disabled={busy} {genres} />
   {#if error}<ErrorAlert message={error} />{/if}
   <Button type="submit" size="lg" disabled={busy}>{busy ? "Creating…" : "Create room"}</Button>
 </form>

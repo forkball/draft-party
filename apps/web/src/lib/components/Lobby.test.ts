@@ -187,6 +187,23 @@ test("toggling a genre back on and off leaves nothing to save", async () => {
   );
 });
 
+test("only the genres a room can pick are offered, plus any the room already has", async () => {
+  renderLobby(roomView({ settings: { ...roomView().settings, genres: ["folk"] } }), {
+    genres: ["pop", "rock"],
+  });
+
+  const offered = screen
+    .getAllByRole("button", { pressed: false })
+    .concat(screen.getAllByRole("button", { pressed: true }))
+    .map((button) => button.textContent?.trim());
+  expect(offered.sort()).toEqual(["Folk", "Pop", "Rock"]);
+});
+
+test("with no genres to pick, there's no genre setting", () => {
+  renderLobby(roomView(), { genres: [] });
+  expect(screen.queryByText("Genres")).toBeNull();
+});
+
 test("other players see read-only settings, no Start button, and can leave", async () => {
   const props = renderLobby(roomView({ you: { playerId: "p2", joined: true, isOwner: false } }), {
     start: vi.fn(),

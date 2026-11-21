@@ -87,6 +87,8 @@ describeWithDatabase("admin routes", () => {
           artistName: "Big Thief",
           currentTier: null,
           suggestedTier: null,
+          currentGenres: null,
+          suggestedGenres: null,
           note: null,
           status: "open",
           createdAt: expect.any(String),
@@ -100,6 +102,8 @@ describeWithDatabase("admin routes", () => {
           artistName: "Artist 9",
           currentTier: 2,
           suggestedTier: 1,
+          currentGenres: null,
+          suggestedGenres: null,
           note: "Huge now",
           status: "open",
           createdAt: expect.any(String),
@@ -205,6 +209,33 @@ describeWithDatabase("admin routes: changing the catalog", () => {
     expect(await tierOf("artist-41")).toBe(5);
   });
 
+  test("accepting a genre change sets the artist's genres, and reopening puts them back", async () => {
+    const genresOf = async (artistId: string) =>
+      (await catalog()).find((artist) => artist.id === artistId)?.genres;
+    const id = await suggest({ kind: "genres", artistId: "artist-2", genres: ["jazz", "rnb"] });
+
+    expect((await review(id, { status: "accepted" })).statusCode).toBe(204);
+    expect(await genresOf("artist-2")).toEqual(["jazz", "rnb"]);
+    const accepted = await call(app, admin, "GET", "/api/admin/artist-suggestions?status=accepted");
+    expect(accepted.json<ArtistSuggestionView[]>().find((s) => s.id === id)).toMatchObject({
+      kind: "genres",
+      currentGenres: [],
+      suggestedGenres: ["jazz", "rnb"],
+      effect: { inEffect: true, tier: 1 },
+    });
+
+    // The same genres again, in any order, is nothing to change.
+    const again = await call(app, await newGuest(app), "POST", "/api/artist-suggestions", {
+      kind: "genres",
+      artistId: "artist-2",
+      genres: ["rnb", "jazz"],
+    });
+    expect(again.json().error.code).toBe("same_genres");
+
+    expect((await review(id, { status: "open" })).statusCode).toBe(204);
+    expect(await genresOf("artist-2")).toEqual([]);
+  });
+
   test("the admin can pick another tier than the one suggested", async () => {
     const id = await suggest({ kind: "tier", artistId: "artist-1", tier: 3 });
 
@@ -227,6 +258,7 @@ describeWithDatabase("admin routes: changing the catalog", () => {
       id: "big-thief",
       name: "Big Thief",
       tier: 2,
+      genres: [],
     });
 
     // Someone else suggested the same artist before the first was accepted.

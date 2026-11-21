@@ -14,6 +14,8 @@ const base = {
   status: "open" as const,
   createdAt: "2026-11-19T12:00:00.000Z",
   submittedBy: null,
+  currentGenres: null,
+  suggestedGenres: null,
   effect: null,
 };
 const tier: ArtistSuggestionView = {
@@ -42,6 +44,16 @@ const remove: ArtistSuggestionView = {
   artistName: "Big Thief",
   currentTier: 3,
 };
+const genres: ArtistSuggestionView = {
+  ...base,
+  id: "s5",
+  kind: "genres",
+  artistId: "big-thief",
+  artistName: "Big Thief",
+  currentTier: 3,
+  currentGenres: ["folk"],
+  suggestedGenres: ["indie", "folk"],
+};
 const other: ArtistSuggestionView = {
   ...base,
   id: "s3",
@@ -57,7 +69,7 @@ function setup(byStatus: Partial<Record<ArtistSuggestionStatus, ArtistSuggestion
 }
 
 test("says what each open submission asks for, and who sent it", async () => {
-  const { load } = setup({ open: [tier, add, remove, other] });
+  const { load } = setup({ open: [tier, add, remove, other, genres] });
 
   const list = await screen.findByRole("list", { name: "Open submissions" });
   expect(load).toHaveBeenCalledWith("open");
@@ -71,6 +83,8 @@ test("says what each open submission asks for, and who sent it", async () => {
   expect(items[2]!.textContent).toMatch(/takes them out of the catalog/);
   expect(items[3]!.textContent).toMatch(/General/);
   expect(items[3]!.textContent).toMatch(/only marks it handled/);
+  expect(items[4]!.textContent).toMatch(/Change Big Thief's genres from Folk to Indie, Folk/);
+  expect(items[4]!.textContent).toMatch(/sets their genres/);
 });
 
 test("accepting or declining moves a submission off the open list", async () => {
