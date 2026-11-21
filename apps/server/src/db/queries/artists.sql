@@ -86,3 +86,11 @@ WHERE e.suggestion_id = ANY (:suggestion_ids!::uuid[])
   AND e.undoes IS NULL
   AND NOT EXISTS (SELECT 1 FROM artist_edits u WHERE u.undoes = e.id)
 ORDER BY e.suggestion_id, e.id DESC;
+
+/* @name ListArtistEdits */
+SELECT e.id, e.created_at, e.suggestion_id, e.undoes, e.changes, a.username AS "username?",
+  EXISTS (SELECT 1 FROM artist_edits u WHERE u.undoes = e.id) AS "undone!"
+FROM artist_edits e
+LEFT JOIN accounts a ON a.player_id = e.player_id
+WHERE e.artist_id = :artist_id!
+ORDER BY e.id DESC;

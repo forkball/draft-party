@@ -1,4 +1,5 @@
 import { createAccountService, type AccountService } from "./accounts/service.ts";
+import { createArtistAdminService, type ArtistAdminService } from "./artists/admin.ts";
 import { createCatalog, type Catalog } from "./artists/catalog.ts";
 import { createArtistService, type ArtistService } from "./artists/service.ts";
 import { YamlCatalogSource, type CatalogSource } from "@draft/catalog";
@@ -35,6 +36,8 @@ export interface Services {
   catalog: Catalog;
   /** The catalog as players browse it, and their suggestions for it. */
   artists: ArtistService;
+  /** Admins editing artists directly. */
+  artistAdmin: ArtistAdminService;
   rooms: RoomService;
   /** The finished lineups. */
   results: ResultsService;
@@ -79,6 +82,7 @@ export function createServices(
     isAllowedOrigin: createOriginCheck(config),
     catalog,
     artists: createArtistService({ db, catalog }),
+    artistAdmin: createArtistAdminService({ db, catalog }),
     rooms: createRoomService({
       db,
       events: roomEvents,

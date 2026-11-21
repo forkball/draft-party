@@ -132,7 +132,7 @@ export async function undoEdit(
 }
 
 /** The name to keep for an artist, as an admin's: null when it's the import's anyway. */
-const nameOver = (row: ArtistRow | undefined, name: string): string | null =>
+export const nameOver = (row: ArtistRow | undefined, name: string): string | null =>
   row?.lastfm_name === name ? null : name;
 
 export type SuggestionEditError =

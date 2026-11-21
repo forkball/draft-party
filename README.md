@@ -188,7 +188,7 @@ An artist is in the catalog when they're imported or added, and not removed. The
 
 **Applying the import.** The first time the server reads the catalog after starting, it applies `artists.yml` to the table if the file differs from the last one applied (`catalog_imports` keeps a hash of each). It writes only the import's columns, so it never undoes an admin's change, and an artist the file no longer has stays in the table with `imported` off. So a new import reaches production by merging it: the deploy restarts the server, which applies it. The first import also brought over the edits admins made while the catalog was only the file (the `catalog_edits` table).
 
-**Edits.** Every change an admin makes is a row in `artist_edits`: the artist, the admin, the suggestion it accepted, and each field it changed, before and after. Accepting a suggestion makes one:
+**Edits.** Every change an admin makes is a row in `artist_edits`: the artist, the admin, the suggestion it accepted if any, and each field it changed, before and after. Admins make them on the artist's page (see [Editing artists](#editing-artists)), or by accepting a suggestion:
 
 - **Tier:** pins the artist to that tier.
 - **Add:** adds the artist, with an `id` made from their name the way the import makes one, in the tier the admin picks. An artist the table already has, because an import dropped them or an admin removed them, comes back with the import's data. Anyone else is new, with no genres.
@@ -257,13 +257,23 @@ Admins are accounts with `is_admin` set. There's no UI to grant it, so it's set 
 update accounts set is_admin = true where lower(username) = lower('…');
 ```
 
-To change an artist no player has asked about, send the suggestion yourself and accept it.
+#### Editing artists
+
+Admins can also change any artist directly at `/admin/artists`, linked as **Edit artists** under Review submissions on the Feedback page and from the review page. It lists every artist, in the catalog or out of it (behind a checkbox), with what admins have changed about each (pinned, renamed, own genres, added, removed), and has a form to add an artist in a tier, with the same rules as accepting a suggestion to add them.
+
+Each artist's page (`/admin/artists/<id>`) shows what the import says about them, a form, and their history: every change, newest first, with who made it and whether it came from a suggestion. The form changes:
+
+- **Name:** the admins' own, or empty for the import's. It can't be another catalog artist's name (ignoring case).
+- **Genres:** the import's, or up to three picked from the list.
+- **Tier:** a pinned one, or "Set by listeners".
+- **In the catalog:** taking an artist out sets `removed`. Putting back one the latest import doesn't have also sets `added`.
+
+Saving sends only the fields the form changed, as one edit (see [Catalog edits](#catalog-edits)). It's refused when it would leave a tier with fewer artists than a full room needs, and when it would leave an artist in the catalog with neither a listener count nor a tier, such as an added artist without a pinned tier.
 
 ### Planned
 
 - **Bigger Last.fm import:** a scheduled job that builds a catalog of a few thousand artists with genre tags, and refreshes it weekly or monthly, instead of the hand-run import.
 - **Genre filters:** tiers assigned within the room's genres, so a "jazz" room gets the biggest jazz acts as its headliners even though they'd rank below today's pop stars across the whole catalog. A genre needs 40 artists for a 4-player room, and the import gives each at least 60.
-- **Editing artists directly:** an admin page to change any artist's name, genres, tier or whether they're in the catalog, and to see each artist's history of edits.
 
 ---
 
@@ -515,6 +525,10 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `POST /api/artist-suggestions`            | Required | Saves a suggestion (see [Suggestions](#suggestions)). 10 per guest per hour                                                                                             |
 | `GET /api/admin/artist-suggestions`       | Admin    | `?status=open` (the default), `accepted` or `declined`: that status's suggestions, newest first, at most 200. Accepted ones say whether their change is still in effect |
 | `PATCH /api/admin/artist-suggestions/:id` | Admin    | Sets a suggestion's status (`{ status, tier? }`), applying or undoing its catalog edit (see [Reviewing](#reviewing))                                                    |
+| `GET /api/admin/artists`                  | Admin    | Every artist, in the catalog or not, with the import's data and admins' decisions, and the genre list                                                                   |
+| `GET /api/admin/artists/:id/edits`        | Admin    | An artist's edits, newest first (see [Editing artists](#editing-artists))                                                                                               |
+| `PATCH /api/admin/artists/:id`            | Admin    | Edits an artist (`{ name?, genres?, tier?, listed? }`), returning them as they end up                                                                                   |
+| `POST /api/admin/artists`                 | Admin    | Adds an artist (`{ name, tier }`), returning them                                                                                                                       |
 | `GET /api/me`                             | Required | `{ playerId, account }`. `account` is null for a guest                                                                                                                  |
 | `PATCH /api/me`                           | Account  | Sets the display name (`{ displayName }`, or `null` to clear it)                                                                                                        |
 | `POST /api/auth/sign-up`                  | Required | Turns the guest into an account (`{ username, email, password }`). 5 per guest per hour                                                                                 |
@@ -538,7 +552,7 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `name_taken`           | 409    | Someone in the room has that name, ignoring case                                                        |
 | `owner_cannot_leave`   | 409    | The owner tried to leave                                                                                |
 | `draft_finished`       | 409    | The owner tried to delete a room whose draft has finished                                               |
-| `artist_exists`        | 409    | A suggestion to add an artist who's already in the catalog                                              |
+| `artist_exists`        | 409    | Adding an artist who's already in the catalog, or renaming one to another catalog artist's name         |
 | `artist_changed`       | 409    | An admin's undo would lose a later change to the same artist                                            |
 | `already_in_tier`      | 409    | A suggestion to move an artist to the tier they're already in                                           |
 | `catalog_too_small`    | 409    | An admin's review would leave a catalog tier with too few artists for a full room                       |

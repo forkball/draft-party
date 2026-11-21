@@ -125,3 +125,97 @@ export const UpdateArtistSuggestionRequestSchema = z.strictObject({
   tier: TierSchema.optional(),
 });
 export type UpdateArtistSuggestionRequest = z.input<typeof UpdateArtistSuggestionRequestSchema>;
+
+/** What an artist's latest import said about them. */
+export interface ImportedArtist {
+  name: string;
+  /** Null for an artist the catalog had before imports were recorded. */
+  listeners: number | null;
+  genres: string[];
+}
+
+/** What admins decided about an artist, over what the import says. */
+export interface ArtistDecisions {
+  /** Their name, when it isn't the import's. */
+  name: string | null;
+  /** Their genres, when they aren't the import's. */
+  genres: string[] | null;
+  /** The tier they're pinned to, whatever their listeners say. */
+  tier: number | null;
+  /** In the catalog even when no import has them. */
+  added: boolean;
+  /** Out of the catalog even when the import has them. */
+  removed: boolean;
+}
+
+/** An artist as an admin edits them, in the catalog or not. */
+export interface AdminArtist {
+  id: string;
+  /** The name players see. */
+  name: string;
+  /** The genres players see. */
+  genres: string[];
+  /** The tier a draft puts them in now, or null when they're out of the catalog. */
+  tier: number | null;
+  /** Whether the latest import has them. */
+  imported: boolean;
+  /** What the import said, or null for an artist only admins have added. */
+  lastfm: ImportedArtist | null;
+  decisions: ArtistDecisions;
+}
+
+/** `GET /api/admin/artists`: every artist, in the catalog or not, and the genres to pick from. */
+export interface AdminArtistsResponse {
+  artists: AdminArtist[];
+  genres: string[];
+}
+
+export type ArtistField = keyof ArtistDecisions;
+export type ArtistFieldValue = ArtistDecisions[ArtistField];
+
+/** One field an edit changed. */
+export interface ArtistFieldChange {
+  field: ArtistField;
+  before: ArtistFieldValue;
+  after: ArtistFieldValue;
+}
+
+/** One change to an artist, as their history lists it. */
+export interface ArtistEditView {
+  id: number;
+  createdAt: string;
+  /** The admin's username, or null when nobody recorded who. */
+  by: string | null;
+  /** The suggestion it accepted, or whose acceptance it undid. */
+  suggestionId: string | null;
+  /** Whether it undid an earlier edit. */
+  isUndo: boolean;
+  /** Whether a later edit undid it. */
+  undone: boolean;
+  changes: ArtistFieldChange[];
+}
+
+/** A genre, as the server's list names it. */
+export const GenreNameSchema = z.string().min(1).max(30);
+
+/**
+ * `PATCH /api/admin/artists/:id`: what to change, leaving out what stays. Null puts back the
+ * import's name or genres, or lets their listeners decide their tier.
+ */
+export const EditArtistRequestSchema = z
+  .strictObject({
+    name: ArtistNameSchema.nullable().optional(),
+    genres: z.array(GenreNameSchema).max(3, "can have at most 3").nullable().optional(),
+    tier: TierSchema.nullable().optional(),
+    /** Whether they're in the catalog. */
+    listed: z.boolean().optional(),
+  })
+  .refine((body) => Object.keys(body).length > 0, "Change at least one thing");
+export type EditArtistRequest = z.input<typeof EditArtistRequestSchema>;
+
+/** `POST /api/admin/artists`: an artist to add, in a tier. */
+export const AddArtistRequestSchema = z.strictObject({
+  name: ArtistNameSchema,
+  tier: TierSchema,
+});
+export type AddArtistRequest = z.input<typeof AddArtistRequestSchema>;

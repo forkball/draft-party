@@ -1,0 +1,200 @@
+import type {
+  AdminArtist,
+  AdminArtistsResponse,
+  ArtistEditView,
+  AuthResponse,
+  CatalogArtist,
+} from "@draft/api";
+import { GENRES } from "@draft/catalog";
+import type { FastifyInstance } from "fastify";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { testCatalog } from "../../test/catalog.ts";
+import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
+import { buildTestApp, call, newGuest, type TestGuest } from "../../test/http.ts";
+
+describeWithDatabase("admin routes: editing artists", () => {
+  const db = useTestDatabase();
+  let app: FastifyInstance;
+  let admin: TestGuest;
+
+  beforeAll(async () => {
+    // 41 artists: one removal leaves 8 per tier, the least a full room needs.
+    app = buildTestApp(db.url, {}, { catalog: testCatalog(41) });
+    const guest = await newGuest(app);
+    const response = await call(app, guest, "POST", "/api/auth/sign-up", {
+      username: "artist-admin",
+      email: "artist-admin@example.com",
+      password: "a test password",
+    });
+    admin = { ...guest, token: response.json<AuthResponse>().token };
+    await db.pool.query("update accounts set is_admin = true where player_id = $1", [
+      guest.playerId,
+    ]);
+  });
+  afterAll(() => app.close());
+
+  const list = async () =>
+    (await call(app, admin, "GET", "/api/admin/artists")).json<AdminArtistsResponse>();
+  const edit = (id: string, body: object) =>
+    call(app, admin, "PATCH", `/api/admin/artists/${id}`, body);
+  const history = async (id: string) =>
+    (await call(app, admin, "GET", `/api/admin/artists/${id}/edits`)).json<ArtistEditView[]>();
+  const tierOf = async (id: string) =>
+    (await call(app, null, "GET", "/api/artists"))
+      .json<CatalogArtist[]>()
+      .find((artist) => artist.id === id)?.tier;
+
+  describe("who can edit", () => {
+    test("only admins", async () => {
+      const guest = await newGuest(app);
+      expect((await call(app, guest, "GET", "/api/admin/artists")).json().error.code).toBe(
+        "not_signed_in",
+      );
+      const patched = await call(app, guest, "PATCH", "/api/admin/artists/artist-1", { tier: 1 });
+      expect(patched.statusCode).toBe(403);
+      expect(await tierOf("artist-1")).toBe(1);
+    });
+  });
+
+  test("lists every artist with the import's data and the admins' decisions", async () => {
+    const { artists, genres } = await list();
+    expect(genres).toEqual([...GENRES]);
+    expect(artists).toHaveLength(41);
+    expect(artists[0]).toEqual({
+      id: "artist-1",
+      name: "Artist 1",
+      genres: [],
+      tier: 1,
+      imported: true,
+      lastfm: { name: "Artist 1", listeners: 41, genres: [] },
+      decisions: { name: null, genres: null, tier: null, added: false, removed: false },
+    });
+  });
+
+  test("pins an artist to a tier, and lets their listeners decide again", async () => {
+    const pinned = await edit("artist-41", { tier: 1 });
+    expect(pinned.statusCode).toBe(200);
+    expect(pinned.json<AdminArtist>()).toMatchObject({ tier: 1, decisions: { tier: 1 } });
+    expect(await tierOf("artist-41")).toBe(1);
+
+    await edit("artist-41", { tier: null });
+    expect(await tierOf("artist-41")).toBe(5);
+  });
+
+  test("renames an artist, unless another in the catalog has the name", async () => {
+    const renamed = await edit("artist-40", { name: "Artist Forty" });
+    expect(renamed.json<AdminArtist>()).toMatchObject({
+      name: "Artist Forty",
+      decisions: { name: "Artist Forty" },
+    });
+
+    const clash = await edit("artist-40", { name: "artist 2" });
+    expect(clash.statusCode).toBe(409);
+    expect(clash.json().error.code).toBe("artist_exists");
+
+    // The import's own name isn't kept as theirs.
+    const back = await edit("artist-40", { name: "Artist 40" });
+    expect(back.json<AdminArtist>().decisions.name).toBeNull();
+  });
+
+  test("sets genres from the list, and puts back the import's", async () => {
+    const set = await edit("artist-39", { genres: ["rock", "jazz"] });
+    expect(set.json<AdminArtist>()).toMatchObject({
+      genres: ["rock", "jazz"],
+      decisions: { genres: ["rock", "jazz"] },
+    });
+
+    for (const genres of [["polka"], ["rock", "rock"]]) {
+      const refused = await edit("artist-39", { genres });
+      expect(refused.statusCode).toBe(400);
+      expect(refused.json().error.message).toMatch(/from the list/);
+    }
+
+    const cleared = await edit("artist-39", { genres: null });
+    expect(cleared.json<AdminArtist>()).toMatchObject({ genres: [], decisions: { genres: null } });
+  });
+
+  test("takes an artist out of the catalog and back, unless a tier would be too small", async () => {
+    const out = await edit("artist-20", { listed: false });
+    expect(out.json<AdminArtist>()).toMatchObject({ tier: null, decisions: { removed: true } });
+    expect(await tierOf("artist-20")).toBeUndefined();
+
+    const tooSmall = await edit("artist-21", { listed: false });
+    expect(tooSmall.statusCode).toBe(409);
+    expect(tooSmall.json().error.code).toBe("catalog_too_small");
+
+    await edit("artist-20", { listed: true });
+    expect(await tierOf("artist-20")).toBeDefined();
+  });
+
+  test("puts back an artist the import dropped, as added", async () => {
+    await db.pool.query("update artists set imported = false where id = 'artist-30'");
+    // A catalog edit invalidates the cached catalog, so this one drops them.
+    await edit("artist-1", { tier: 1 });
+    expect((await list()).artists.find((a) => a.id === "artist-30")).toMatchObject({
+      tier: null,
+      imported: false,
+    });
+
+    const back = await edit("artist-30", { listed: true });
+    expect(back.json<AdminArtist>()).toMatchObject({ decisions: { added: true } });
+    expect(await tierOf("artist-30")).toBeDefined();
+  });
+
+  test("adds an artist in a tier", async () => {
+    const added = await call(app, admin, "POST", "/api/admin/artists", {
+      name: "Big Thief",
+      tier: 2,
+    });
+    expect(added.statusCode).toBe(201);
+    expect(added.json<AdminArtist>()).toMatchObject({
+      id: "big-thief",
+      name: "Big Thief",
+      tier: 2,
+      lastfm: null,
+      decisions: { name: "Big Thief", tier: 2, added: true },
+    });
+
+    const again = await call(app, admin, "POST", "/api/admin/artists", {
+      name: "big thief",
+      tier: 1,
+    });
+    expect(again.json().error.code).toBe("artist_exists");
+
+    // With no listener count to rank them, they keep a tier.
+    const unpinned = await edit("big-thief", { tier: null });
+    expect(unpinned.statusCode).toBe(400);
+    expect(unpinned.json().error.message).toMatch(/needs a tier/);
+  });
+
+  test("lists an artist's edits, newest first, with who made them", async () => {
+    await edit("artist-38", { tier: 2 });
+    await edit("artist-38", { tier: 3, name: "Thirty-Eight" });
+
+    const edits = await history("artist-38");
+    expect(edits).toEqual([
+      {
+        id: expect.any(Number),
+        createdAt: expect.any(String),
+        by: "artist-admin",
+        suggestionId: null,
+        isUndo: false,
+        undone: false,
+        changes: [
+          { field: "name", before: null, after: "Thirty-Eight" },
+          { field: "tier", before: 2, after: 3 },
+        ],
+      },
+      expect.objectContaining({ changes: [{ field: "tier", before: null, after: 2 }] }),
+    ]);
+
+    const missing = await call(app, admin, "GET", "/api/admin/artists/nobody/edits");
+    expect(missing.statusCode).toBe(404);
+  });
+
+  test("rejects an empty edit", async () => {
+    const response = await edit("artist-1", {});
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error.code).toBe("validation_failed");
+  });
+});
