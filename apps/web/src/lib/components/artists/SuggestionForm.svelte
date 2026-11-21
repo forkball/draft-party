@@ -168,7 +168,7 @@
       </Label>
       <Select.Root type="single" disabled={locked} bind:value={artistId}>
         <Select.Trigger id="{uid}-artist" class="w-full data-[size=default]:h-10">
-          {artist ? `${artist.name} · ${tierLabel(artist.tier)}` : "Pick an artist"}
+          {artist ? artist.name : "Pick an artist"}
         </Select.Trigger>
         <Select.Content class="max-h-80">
           {#if kind === "other"}
