@@ -25,6 +25,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   already_in_room:
     "You're already in an open room. Leave it, or wait for its draft to finish, before creating another.",
   too_many_players: "More players have already joined than that. Pick a bigger number.",
+  too_few_artists:
+    "There aren't enough artists in those genres for that many players. Add a genre, or lower the player limit.",
   name_taken: "Someone in this room already has that name. Pick another one.",
   owner_cannot_leave: "As the room owner, you can't leave the room.",
   artist_not_found: "That artist isn't in the catalog anymore. Reload the page and try again.",

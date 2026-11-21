@@ -49,7 +49,22 @@ describe("room settings", () => {
       votingAudience: "players",
       votingWindowHours: 24,
       visibility: "private",
+      genres: [],
     });
+  });
+
+  test("genres are kept in the list's order, without repeats", () => {
+    const settings = RoomSettingsSchema.parse({
+      ...DEFAULT_ROOM_SETTINGS,
+      genres: ["jazz", "pop", "jazz"],
+    });
+    expect(settings.genres).toEqual(["pop", "jazz"]);
+  });
+
+  test("a genre that isn't on the list is rejected", () => {
+    expect(
+      RoomSettingsSchema.safeParse({ ...DEFAULT_ROOM_SETTINGS, genres: ["polka"] }).success,
+    ).toBe(false);
   });
 
   test.each([

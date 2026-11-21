@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { RoomSettings } from "@draft/api";
-  import { AUDIENCE_LABELS, VISIBILITY_LABELS } from "#lib/settings.ts";
+  import { AUDIENCE_LABELS, VISIBILITY_LABELS, genresLabel } from "#lib/settings.ts";
 
   let { settings }: { settings: RoomSettings } = $props();
 
@@ -21,6 +21,10 @@
       <dt>Max players</dt>
       <dd>{settings.maxPlayers}</dd>
     </dl>
+  </section>
+  <section>
+    <h3 class={groupTitle}>Genres</h3>
+    <p>{genresLabel(settings.genres)}</p>
   </section>
   <section>
     <h3 class={groupTitle}>Auction</h3>

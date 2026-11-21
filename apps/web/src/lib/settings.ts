@@ -1,4 +1,4 @@
-import type { RoomSettings, RoomSettingsPatch } from "@draft/api";
+import type { Genre, RoomSettings, RoomSettingsPatch } from "@draft/api";
 
 export const VISIBILITY_LABELS: Record<RoomSettings["visibility"], string> = {
   private: "Private",
@@ -19,11 +19,40 @@ export const AUDIENCE_LABELS: Record<RoomSettings["votingAudience"], string> = {
   public: "Public: anyone browsing",
 };
 
+export const GENRE_LABELS: Record<Genre, string> = {
+  pop: "Pop",
+  rock: "Rock",
+  indie: "Indie",
+  "hip-hop": "Hip-hop",
+  rnb: "R&B",
+  electronic: "Electronic",
+  folk: "Folk",
+  jazz: "Jazz",
+};
+
+/** The room's genres for people to read: "Any genre" when it drafts from the whole catalog. */
+export function genresLabel(genres: readonly Genre[]): string {
+  return genres.length === 0 ? "Any genre" : genres.map((g) => GENRE_LABELS[g]).join(", ");
+}
+
+type SettingValue = RoomSettings[keyof RoomSettings];
+
+function sameValue(a: SettingValue, b: SettingValue): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((value, i) => value === b[i]);
+  }
+  return a === b;
+}
+
 /** The settings that differ from `before`, so a save sends only what the owner changed. */
 export function changedSettings(before: RoomSettings, after: RoomSettings): RoomSettingsPatch {
   const patch: Record<string, unknown> = {};
   for (const key of Object.keys(after) as (keyof RoomSettings)[]) {
-    if (after[key] !== before[key]) patch[key] = after[key];
+    if (!sameValue(after[key], before[key])) {
+      // A copy: `after` may be a Svelte state proxy.
+      const value = after[key];
+      patch[key] = Array.isArray(value) ? [...value] : value;
+    }
   }
   return patch as RoomSettingsPatch;
 }

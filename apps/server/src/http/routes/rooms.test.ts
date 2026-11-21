@@ -37,6 +37,7 @@ describeWithDatabase("room routes", () => {
           votingAudience: "players",
           votingWindowHours: 24,
           visibility: "private",
+          genres: [],
         },
         players: [{ playerId: owner.playerId, displayName: "Ana", isOwner: true, ready: true }],
         maxPlayers: 4,
@@ -361,6 +362,11 @@ describeWithDatabase("room routes", () => {
         error: "too_many_players",
         extra: 1,
         request: (s) => [s.owner, "PATCH", `/api/rooms/${s.code}/settings`, { maxPlayers: 2 }],
+      },
+      {
+        name: "picking a genre that isn't on the list",
+        error: "validation_failed",
+        request: (s) => [s.owner, "PATCH", `/api/rooms/${s.code}/settings`, { genres: ["polka"] }],
       },
       {
         name: "joining with a name that's taken",

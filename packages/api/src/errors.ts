@@ -17,6 +17,7 @@ export const ERROR_STATUS = {
   room_full: 409,
   already_in_room: 409,
   too_many_players: 409,
+  too_few_artists: 409,
   name_taken: 409,
   owner_cannot_leave: 409,
   username_taken: 409,

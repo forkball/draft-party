@@ -61,11 +61,15 @@ test("create a room, a friend joins, both see each other, and the owner controls
   // The owner's settings changes reach the other players, and clear their ready.
   await expect(friend.getByText("$30", { exact: true })).toBeVisible();
   await expect(friend.getByText(/lineup with \$30\./)).toBeVisible();
+  await expect(friend.getByText("Any genre")).toBeVisible();
   await owner.getByLabel(/Budget/).fill("75");
+  await owner.getByRole("button", { name: "Jazz" }).click();
+  await owner.getByRole("button", { name: "Hip-hop" }).click();
   await owner.getByRole("button", { name: "Save settings" }).click();
   await expect(owner.getByRole("button", { name: "Save settings" })).toBeDisabled();
   await expect(friend.getByText("$75", { exact: true })).toBeVisible();
   await expect(friend.getByText(/lineup with \$75\./)).toBeVisible();
+  await expect(friend.getByText("Hip-hop, Jazz")).toBeVisible();
   await expect(benRow).toContainText("Not ready");
   await expect(owner.getByText("Waiting for Ben to be ready.")).toBeVisible();
   await expect(owner.getByRole("button", { name: "Start the draft" })).toBeDisabled();

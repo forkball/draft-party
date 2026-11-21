@@ -22,7 +22,7 @@ Before the draft starts, the room owner configures:
 - **Visibility:** **private** (default), reachable only by link or code, or **public**, listed on the home page as an open lobby until the draft starts
 - **Budget:** how much each player can spend (default: **$30**)
 - **Timers:** the opening time limit (default **15s**) and the bidding countdown (default **10s**)
-- **Pool parameters:** none yet. Every room drafts from the whole catalog (see [Room settings](#room-settings))
+- **Genres:** which genres the artists come from (default: **any genre**, the whole catalog). See [Room settings](#room-settings)
 - **Voting audience:** whether voting is for players only, or also open to people outside the group (see [Voting](#voting)). The room owner can change this when the draft ends.
 - **Voting window:** how long voting stays open (default **24 hours**). The room owner can change it when the draft ends too.
 
@@ -150,7 +150,11 @@ Each tier must hold enough artists to cover every player. In practice, a tier ne
 
 ### Room settings
 
-There are no pool parameters for now: every room drafts from the whole catalog. The catalog has genres, and genre filters, such as hip-hop, indie or electronic, are planned (see [Planned](#planned)).
+**Genres** are the one pool parameter. The room owner picks any of the catalog's genres (see [The catalog](#the-catalog)), and the pool is every artist with at least one of them. With none picked, the default, the pool is the whole catalog.
+
+Tiers are assigned within the pool (see [Assigning tiers](#assigning-tiers)), so a jazz room gets the biggest jazz acts as its headliners, even though they'd rank below today's pop stars across the whole catalog. Artists keep their catalog tier everywhere else, such as the catalog page.
+
+The genres must hold enough artists for the player limit (see [Pool depth](#pool-depth)): a room can't be created with genres that don't, and the owner can't change the genres or the player limit to ones that don't (`too_few_artists`). Every genre has more than a full room needs today. The catalog can still shrink after that, so starting the draft checks again (`pool_too_small`).
 
 ---
 
@@ -170,7 +174,7 @@ Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity` and `
 ```
 
 - **Popularity is a ranking, not a tier.** It's the artist's Last.fm listener count, and only the order matters.
-- **Genres** come from a fixed list in `packages/catalog/src/genres.ts`: pop, rock, indie, hip-hop, rnb, electronic, folk and jazz, the eight the import's Last.fm users listen to most. Tags for other genres map to the nearest of them: metal and punk to rock, country to folk, and K-pop and Latin pop to pop. An artist can have up to three, or none. Nothing in the game uses them yet: they're the data genre filters need (see [Planned](#planned)).
+- **Genres** come from a fixed list in `packages/catalog/src/genres.ts`: pop, rock, indie, hip-hop, rnb, electronic, folk and jazz, the eight the import's Last.fm users listen to most. Tags for other genres map to the nearest of them: metal and punk to rock, country to folk, and K-pop and Latin pop to pop. An artist can have up to three, or none. Rooms draft from the genres their owner picks (see [Room settings](#room-settings)). The list is also exported as `@draft/catalog/genres`, which `@draft/api` builds the room setting from, so `genres.ts` runs in the browser too and imports nothing.
 - **Rules:** ids and names are unique (names ignoring case), popularity is greater than 0, and genres are from the list, without repeats. Loading fails if the file breaks one, with an error naming each bad entry.
 - **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A 4-player room needs 40.
 - **Editing:** never change an `id`: lineups and votes refer to it. Hand edits to the file are lost the next time the import runs, so change the catalog by accepting suggestions instead (see [Reviewing](#reviewing)). `pnpm --filter @draft/catalog test` checks the file.
@@ -221,7 +225,7 @@ This replaces `artists.yml` with the artists a group of players listen to: the L
 
 When a draft starts:
 
-1. Sort the catalog by popularity, breaking ties by `id` so tier boundaries are always the same.
+1. Take the room's pool: the artists in its genres, or the whole catalog (see [Room settings](#room-settings)). Sort it by popularity, breaking ties by `id` so tier boundaries are always the same.
 2. Split it by percentile into the 5 tiers. The top slice becomes headliners, the next slice sub-headliners, and so on. When the total doesn't divide by 5, the slices differ by at most one artist, and the top tiers get the extras.
 
 ### Suggestions
@@ -273,7 +277,6 @@ Saving sends only the fields the form changed, as one edit (see [Catalog edits](
 ### Planned
 
 - **Bigger Last.fm import:** a scheduled job that builds a catalog of a few thousand artists with genre tags, and refreshes it weekly or monthly, instead of the hand-run import.
-- **Genre filters:** tiers assigned within the room's genres, so a "jazz" room gets the biggest jazz acts as its headliners even though they'd rank below today's pop stars across the whole catalog. A genre needs 40 artists for a 4-player room, and the import gives each at least 60.
 
 ---
 
@@ -357,7 +360,7 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 
 - Create and join rooms by link or code
 - Home page listing your rooms, recent results and public open lobbies
-- Room settings: visibility, budget, timers, voting audience, voting window
+- Room settings: visibility, genres, budget, timers, voting audience, voting window
 - Live auction with countdown timers and real-time bid updates
 - A random, rotating draft order that decides who makes the opening offer and who wins ties
 - Budget enforcement, and continuing the draft until every lineup has 5 artists
@@ -373,7 +376,7 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 - Player nomination of artists
 - Resetting a forgotten password (it needs a way to send email), and signing in with Google or other providers
 - Leagues, seasons and stats over time
-- Genre filters and a scheduled Last.fm import (see [Planned](#planned))
+- A scheduled Last.fm import (see [Planned](#planned))
 - Era or decade filters. Last.fm measures today's listening, so it can't rank how big an artist was in past decades.
 
 ---
@@ -549,6 +552,7 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `room_full`            | 409    | The room already has as many players as its limit allows                                                |
 | `already_own_room`     | 409    | Creating a room while you own one in the lobby or drafting                                              |
 | `too_many_players`     | 409    | The owner set the player limit below how many have joined                                               |
+| `too_few_artists`      | 409    | The room's genres have too few artists for its player limit                                             |
 | `name_taken`           | 409    | Someone in the room has that name, ignoring case                                                        |
 | `owner_cannot_leave`   | 409    | The owner tried to leave                                                                                |
 | `draft_finished`       | 409    | The owner tried to delete a room whose draft has finished                                               |
@@ -643,7 +647,7 @@ A player who leaves the lobby gets the `room:updated` that shows them gone, then
 | `not_owner`          | `room:start` from anyone but the owner                        |
 | `room_locked`        | `room:start` once the draft has started                       |
 | `not_enough_players` | `room:start` with fewer than 2 players                        |
-| `pool_too_small`     | A tier of the catalog has too few artists for the players     |
+| `pool_too_small`     | A tier of the room's pool has too few artists for the players |
 | `draft_not_running`  | A draft action for a room that's in the lobby, or voting      |
 | `internal_error`     | Something unexpected failed, like the database                |
 

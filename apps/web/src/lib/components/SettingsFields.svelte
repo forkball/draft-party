@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { MAX_PLAYERS, MIN_PLAYERS, type RoomSettings } from "@draft/api";
+  import { GENRES, MAX_PLAYERS, MIN_PLAYERS, type Genre, type RoomSettings } from "@draft/api";
   import { AUCTION_SETTINGS } from "@draft/game";
-  import { AUDIENCE_OPTIONS, VISIBILITY_LABELS } from "#lib/settings.ts";
+  import { AUDIENCE_OPTIONS, GENRE_LABELS, VISIBILITY_LABELS } from "#lib/settings.ts";
   import NumberField from "./NumberField.svelte";
+  import { Button } from "./ui/button/index.ts";
   import { Label } from "./ui/label/index.ts";
   import * as RadioGroup from "./ui/radio-group/index.ts";
   import * as Select from "./ui/select/index.ts";
@@ -25,6 +26,12 @@
   type Audience = RoomSettings["votingAudience"];
 
   const groupTitle = "mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase";
+
+  // In GENRES order, as the API keeps them, so a save after toggling back sends nothing.
+  function toggleGenre(genre: Genre) {
+    const on = settings.genres.includes(genre);
+    settings.genres = GENRES.filter((g) => (g === genre ? !on : settings.genres.includes(g)));
+  }
 </script>
 
 <!-- Paired fields share a row at every width, so their labels stay short and their units sit inside the inputs.
@@ -58,6 +65,30 @@
       max={MAX_PLAYERS}
       bind:value={settings.maxPlayers}
     />
+  </fieldset>
+
+  <fieldset class="min-w-0">
+    <legend class={groupTitle}>Genres</legend>
+    <p id="{uid}-genres-hint" class="mb-3 text-sm text-muted-foreground">
+      {settings.genres.length === 0
+        ? "Every genre. Pick some to draft only artists in them."
+        : "Artists in any of these. Tiers are ranked within them."}
+    </p>
+    <div class="flex flex-wrap gap-2" role="group" aria-describedby="{uid}-genres-hint">
+      {#each GENRES as genre (genre)}
+        {@const on = settings.genres.includes(genre)}
+        <Button
+          type="button"
+          size="sm"
+          variant={on ? "default" : "outline"}
+          aria-pressed={on}
+          {disabled}
+          onclick={() => toggleGenre(genre)}
+        >
+          {GENRE_LABELS[genre]}
+        </Button>
+      {/each}
+    </div>
   </fieldset>
 
   <fieldset class="flex min-w-0 flex-col gap-4">

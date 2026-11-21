@@ -9,9 +9,10 @@ import {
   type RoomSummary,
   type RoomView,
 } from "@draft/api";
-import type { CatalogSource } from "@draft/catalog";
+import type { Artist, CatalogSource, Genre } from "@draft/catalog";
 import {
   LOT_BREAK_MS,
+  POOL_DEPTH_PER_PLAYER,
   splitTiers,
   startDraft,
   type DraftOptions,
@@ -88,6 +89,21 @@ export function readSettings(stored: unknown): RoomSettings {
   return RoomSettingsSchema.parse({ ...DEFAULT_ROOM_SETTINGS, ...values });
 }
 
+/**
+ * The artists a room drafts from: those with any of its genres, or the whole catalog when it
+ * has none. Tiers are split within this pool, so a jazz room's headliners are the biggest jazz
+ * acts, not whichever jazz acts make the whole catalog's top fifth.
+ */
+export function poolFor(catalog: readonly Artist[], genres: readonly Genre[]): Artist[] {
+  if (genres.length === 0) return [...catalog];
+  return catalog.filter((artist) => artist.genres.some((genre) => genres.includes(genre)));
+}
+
+/** Whether every tier of `pool` has enough artists for `players` to start a draft. */
+function isDeepEnoughFor(pool: readonly Artist[], players: number): boolean {
+  return splitTiers(pool).every((tier) => tier.length >= POOL_DEPTH_PER_PLAYER * players);
+}
+
 export interface RoomServiceOptions {
   db: Pool;
   events: RoomEvents;
@@ -114,6 +130,17 @@ export function createRoomService({
   lotBreakMs = LOT_BREAK_MS,
   generateCode = generateRoomCode,
 }: RoomServiceOptions) {
+  /**
+   * Whether the room's genres hold enough artists for a full room. The whole catalog always
+   * does (admins can't shrink it below that), so only a genre filter is checked. The catalog
+   * can still shrink after this, so starting the draft checks again.
+   */
+  async function fillsRoom(settings: RoomSettings): Promise<boolean> {
+    if (settings.genres.length === 0) return true;
+    const pool = poolFor(await catalog.getArtists(), settings.genres);
+    return isDeepEnoughFor(pool, settings.maxPlayers);
+  }
+
   async function view(
     client: Pool | PoolClient,
     room: RoomRow,
@@ -165,8 +192,9 @@ export function createRoomService({
       playerId: string,
       displayName: string,
       settings: RoomSettingsPatch = {},
-    ): Promise<Result<RoomView, "already_in_room">> {
+    ): Promise<Result<RoomView, "already_in_room" | "too_few_artists">> {
       const fullSettings = RoomSettingsSchema.parse({ ...DEFAULT_ROOM_SETTINGS, ...settings });
+      if (!(await fillsRoom(fullSettings))) return fail("too_few_artists");
       for (let attempt = 1; ; attempt++) {
         try {
           return await withTransaction(db, async (client) => {
@@ -333,6 +361,10 @@ export function createRoomService({
         // The room's row is locked, so nobody can join between this count and the update.
         const players = await listPlayers.run({ room_id: room.id }, client);
         if (players.length > settings.maxPlayers) return fail("too_many_players");
+        // Only when the change could make it too small, so an unrelated change still saves
+        // after the catalog shrank.
+        const affectsPool = patch.genres !== undefined || patch.maxPlayers !== undefined;
+        if (affectsPool && !(await fillsRoom(settings))) return fail("too_few_artists");
         await updateRoomSettings.run({ id: room.id, settings }, client);
         // Players said they were ready for the old settings, not these.
         if (!isDeepStrictEqual(settings, readSettings(room.settings))) {
@@ -367,7 +399,7 @@ export function createRoomService({
           }
 
           const settings = readSettings(room.settings);
-          const pool = await catalog.getArtists();
+          const pool = poolFor(await catalog.getArtists(), settings.genres);
           const now = clock();
           const options: DraftOptions = {
             players: players.map((p) => ({ id: p.player_id, name: p.display_name })),
