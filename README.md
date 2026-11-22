@@ -67,7 +67,8 @@ Skipping:
 - The auction opener can **Skip** instead of opening. The next player in draft order (skipping full lineups) becomes the auction opener for the same artist, with a fresh opening time limit. They can open or skip too.
 - If **everyone skips**, nobody wants the artist. They're dropped from the draft for good, and after the break a different artist comes up. The draft order moves on as usual: the player after the artist's first auction opener opens the next one.
 - If nobody else could bid (everyone else has a full lineup or no money), the opener has no offer to make. They get **Claim for free**, which wins the artist at $0 at once, or **Skip**.
-- Skipping only gives up the opening. A player who skipped can still bid once someone opens.
+- The same goes for the last player who could open, once **everyone else has skipped** the artist: a skip would drop them, so nobody else wants them. They get **Claim for free**, or **Skip** to drop the artist.
+- Skipping only gives up the opening. A player who skipped can still bid once someone opens, unless every other player skipped too.
 - If the time limit runs out, the offer field is submitted as usual, so a player who's away still opens.
 - The last player who could open can't skip if no other artist is left anywhere in the pool.
 - **Each player has 5 skips for the whole draft.** Every skip uses one, including the last one that drops an artist. With none left, a player has to open when it's their turn. The Skip button shows how many they have left.
@@ -713,7 +714,7 @@ Only the server sends `resume`, once, when it picks a draft back up after a rest
 
 Every call checks the time first, so a bid after the deadline is rejected with `lot_closed` even if the timer hasn't fired yet. A rejection returns no state, so the lot is still awarded by the server's `tick`. A countdown ends at its deadline, not at `now`, and the break is counted from the moment the lot was won, so a late timer gives the same result.
 
-A skip hands the opening to the next player in draft order who has room and hasn't skipped this lot, with a fresh open countdown (`skipped { playerId, openerId, deadline }`). The lot keeps who skipped (`skipped`). When nobody's left, the artist is dropped (`lotDiscarded`) and the break starts then. `state.openerIndex` stays on the lot's first opener, so the rotation doesn't change. A skip that would drop the last artist in the pool is rejected with `last_artist`. `openerAfterSkip(state)` says who'd open next, or `undefined` if a skip drops the artist.
+A skip hands the opening to the next player in draft order who has room and hasn't skipped this lot, with a fresh open countdown (`skipped { playerId, openerId, deadline }`). The lot keeps who skipped (`skipped`). When nobody's left, the artist is dropped (`lotDiscarded`) and the break starts then. When everyone else with room has skipped, the last opener's opening (or their offer field at the deadline) wins the lot at once, as when nobody could outbid it. `state.openerIndex` stays on the lot's first opener, so the rotation doesn't change. A skip that would drop the last artist in the pool is rejected with `last_artist`. `openerAfterSkip(state)` says who'd open next, or `undefined` if a skip drops the artist.
 
 An opening offer, bid, pass or fold that leaves nobody able to outbid the high bidder awards the lot at `now`, and the break starts then. The lot keeps who passed (`passed`, emptied by every bid) and who folded (`folded`).
 

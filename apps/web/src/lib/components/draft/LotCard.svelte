@@ -10,7 +10,7 @@
     artist,
     players,
     you,
-    alone = false,
+    claim = null,
     children,
   }: {
     lot: LotView;
@@ -18,8 +18,8 @@
     artist: DraftArtist | undefined;
     players: DraftView["players"];
     you: string;
-    /** Nobody besides the opener could bid. */
-    alone?: boolean;
+    /** Why the opener can only claim the artist, as `claimOnly` says. */
+    claim?: "skipped" | "alone" | null;
     /** Shown under the lot's details: the players. */
     children?: Snippet;
   } = $props();
@@ -52,11 +52,13 @@
         </p>
       {:else}
         <p class="text-muted-foreground">
-          {lot.openerId === you && alone
-            ? "Nobody else can bid, so they're yours to claim."
-            : lot.openerId === you
-              ? "Make the opening offer to start the bidding."
-              : `Waiting for ${name(lot.openerId)}'s opening offer.`}
+          {lot.openerId === you && claim === "skipped"
+            ? "Everyone else skipped, so they're yours to claim."
+            : lot.openerId === you && claim === "alone"
+              ? "Nobody else can bid, so they're yours to claim."
+              : lot.openerId === you
+                ? "Make the opening offer to start the bidding."
+                : `Waiting for ${name(lot.openerId)}'s opening offer.`}
         </p>
       {/if}
       {#if lot.skipped.length > 0}

@@ -4,7 +4,7 @@
   import { serverTime } from "#lib/draft/clock.ts";
   import type { UpdateFeedback } from "#lib/draft/feedback.ts";
   import type { DraftActions } from "#lib/draft/live-draft-events.ts";
-  import { aloneInLot, skipCheck } from "#lib/draft/view.ts";
+  import { claimOnly, skipCheck } from "#lib/draft/view.ts";
   import { headerState } from "#lib/header.svelte.ts";
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
@@ -134,7 +134,7 @@
     artist={artists[lot.artistId]}
     players={view.players}
     {you}
-    alone={aloneInLot(view, you)}
+    claim={claimOnly(view, you)}
   >
     <PlayerStrip {view} {you} {online} />
   </LotCard>
@@ -169,7 +169,7 @@
         skip={actions.skip}
         {skipTo}
         skipsLeft={me.skipsLeft}
-        alone={aloneInLot(view, you)}
+        claim={claimOnly(view, you)}
       />
     {/key}
   {:else if lot.phase === "bidding" && me && !full}

@@ -159,6 +159,10 @@ export const foldedOn = (t0 = FIXTURE_T0): Moment =>
 export const skipped = (t0 = FIXTURE_T0): Moment =>
   act(opening(t0), { type: "skip", playerId: ANA }, t0 + 4000);
 
+/** Ana and Ben skipped lot 1, so Cal is the last who could open: it's hers to claim. */
+export const lastOpener = (t0 = FIXTURE_T0): Moment =>
+  act(skipped(t0), { type: "skip", playerId: BEN }, t0 + 5000);
+
 /** Lot 1, with Ana's skips used up in earlier lots: she has to open. */
 export function outOfSkips(t0 = FIXTURE_T0): Moment {
   const moment = opening(t0);
@@ -211,6 +215,7 @@ export const SCENARIOS = {
   "Opener during opening": { build: opening, viewer: ANA },
   "Waiting for the opener": { build: opening, viewer: BEN },
   "Opener after a skip": { build: skipped, viewer: BEN },
+  "Last opener after skips": { build: lastOpener, viewer: CAL },
   "Out of skips": { build: outOfSkips, viewer: ANA },
   "Holding the high bid": { build: holding, viewer: ANA },
   Bidding: { build: holding, viewer: CAL },

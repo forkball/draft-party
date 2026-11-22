@@ -57,6 +57,14 @@ test("another player waits for the opener", () => {
   expect(bidButtons()).toHaveLength(0);
 });
 
+test("the last opener after everyone else skipped can claim the artist for free", () => {
+  renderScenario("Last opener after skips");
+
+  expect(within(lot()).getByText("Everyone else skipped, so they're yours to claim.")).toBeTruthy();
+  expect(screen.queryByLabelText("Your opening offer")).toBeNull();
+  expect(screen.getByRole("button", { name: "Claim for free" })).toBeTruthy();
+});
+
 test("bidding: the high bid, and bid buttons over it", () => {
   renderScenario("Bidding");
 

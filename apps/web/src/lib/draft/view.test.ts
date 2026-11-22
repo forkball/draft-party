@@ -1,8 +1,20 @@
 import { canBid, REJECTION_REASONS } from "@draft/game";
 import { describe, expect, test } from "vitest";
 import { BID_CASES } from "./bid-cases.ts";
-import { act, ANA, BEN, CAL, complete, holding, opening, skipped, viewOf } from "./fixtures.ts";
-import { bidCheck, lineupOf, skipCheck } from "./view.ts";
+import {
+  act,
+  alone,
+  ANA,
+  BEN,
+  CAL,
+  complete,
+  holding,
+  lastOpener,
+  opening,
+  skipped,
+  viewOf,
+} from "./fixtures.ts";
+import { bidCheck, claimOnly, lineupOf, skipCheck } from "./view.ts";
 
 describe("bidCheck", () => {
   test.each(BID_CASES)(
@@ -64,5 +76,20 @@ describe("skipCheck", () => {
     const { state, now } = opening();
     const players = { ...state.players, [ANA]: { ...state.players[ANA]!, skipsLeft: 0 } };
     expect(skipCheck(viewOf({ ...state, players }, ANA), ANA, now)).toBe("no_skips_left");
+  });
+});
+
+describe("claimOnly", () => {
+  test("an opener with others still to open or bid has an offer to make", () => {
+    expect(claimOnly(viewOf(opening().state, ANA), ANA)).toBeNull();
+    expect(claimOnly(viewOf(skipped().state, BEN), BEN)).toBeNull();
+  });
+
+  test("the last opener after everyone else skipped can only claim", () => {
+    expect(claimOnly(viewOf(lastOpener().state, CAL), CAL)).toBe("skipped");
+  });
+
+  test("an opener nobody else could outbid can only claim", () => {
+    expect(claimOnly(viewOf(alone().state, ANA), ANA)).toBe("alone");
   });
 });
