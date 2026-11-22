@@ -94,12 +94,21 @@ test("no Skip when you can't skip", () => {
 });
 
 test("with nobody else able to bid, there's no offer: claim for free or skip", async () => {
-  const props = renderPanel({ alone: true });
+  const props = renderPanel({ claim: "alone" });
 
   expect(screen.queryByLabelText("Your opening offer")).toBeNull();
   await user().click(screen.getByRole("button", { name: "Claim for free" }));
   expect(props.open).toHaveBeenCalledWith(0);
   expect(screen.getByRole("button", { name: /^Skip this artist/ })).toBeTruthy();
+});
+
+test("when everyone else skipped, there's no offer: claim for free or drop the artist", async () => {
+  const props = renderPanel({ claim: "skipped", skipTo: null });
+
+  expect(screen.queryByLabelText("Your opening offer")).toBeNull();
+  await user().click(screen.getByRole("button", { name: "Claim for free" }));
+  expect(props.open).toHaveBeenCalledWith(0);
+  expect(screen.getByText(/Everyone else skipped/)).toBeTruthy();
 });
 
 test("the Skip button says how many skips are left", () => {

@@ -163,8 +163,23 @@ function open<S extends GameState>(
     deadline,
   };
   state = { ...state, lot: next };
-  // Nobody left to outbid the opener, so there's nothing to wait for.
-  return anyoneCanOutbid(state, next) ? state : award(state, next, events);
+  // Nobody left to outbid the opener, or nobody else wants the artist, so
+  // there's nothing to wait for.
+  return anyoneCanOutbid(state, next) && !othersSkipped(state, next)
+    ? state
+    : award(state, next, events);
+}
+
+/**
+ * Whether every other player with room in their lineup has skipped the lot.
+ * The last opener then has it to claim: a skip would drop the artist, so the
+ * players who skipped have already said they don't want it.
+ */
+function othersSkipped(state: GameState, lot: Lot): boolean {
+  return Object.entries(state.players).every(
+    ([id, player]) =>
+      id === lot.openerId || player.lineup.length >= LINEUP_SIZE || lot.skipped.includes(id),
+  );
 }
 
 function award<S extends GameState>(state: S, lot: Lot, events: GameEvent[]): S {

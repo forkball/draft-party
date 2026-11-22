@@ -625,6 +625,20 @@ describe("skipping the opening", () => {
     expect(next.state.pool.flat()).not.toContain(artistId);
   });
 
+  test("when everyone else skipped, the last opener wins the artist at once", () => {
+    let state = must(opening, skip("ana"), T0 + 1_000).state;
+    state = must(state, skip("ben"), T0 + 2_000).state;
+    const { events } = must(state, open("cal", 0), T0 + 3_000);
+    expect(won(events)).toEqual([{ type: "lotWon", playerId: "cal", artistId, price: 0 }]);
+  });
+
+  test("the last opener's countdown running out claims the artist too", () => {
+    let state = must(opening, skip("ana"), T0 + 1_000).state;
+    state = must(state, skip("ben"), T0 + 2_000).state;
+    const { events } = must(state, tick, state.lot!.deadline);
+    expect(won(events)).toEqual([{ type: "lotWon", playerId: "cal", artistId, price: 0 }]);
+  });
+
   test("players with full lineups are passed over", () => {
     const full = Array.from({ length: LINEUP_SIZE }, () => ({ artistId: "x", tier: 1, price: 0 }));
     const state = {

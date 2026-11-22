@@ -89,11 +89,16 @@ export function lineupOf(view: DraftView, playerId: PlayerId): LineupEntry[] {
 }
 
 /**
- * Whether nobody else could bid on the lot: everyone else has a full lineup or
- * no money. The opener then has no auction to run, only to claim the artist or skip.
+ * Why the opener has no auction to run, only the artist to claim for free (or
+ * skip): nobody else could bid, with a full lineup or no money (`"alone"`), or
+ * everyone else with room has skipped it, so a skip would drop it (`"skipped"`). `null` when there's an auction to run.
  */
-export function aloneInLot(view: DraftView, playerId: PlayerId): boolean {
-  return Object.entries(view.players).every(
-    ([id, player]) => id === playerId || player.lineup.length >= LINEUP_SIZE || player.budget <= 0,
+export function claimOnly(view: DraftView, playerId: PlayerId): "skipped" | "alone" | null {
+  const others = Object.entries(view.players).filter(
+    ([id, player]) => id !== playerId && player.lineup.length < LINEUP_SIZE,
   );
+  const skipped = view.lot?.skipped ?? [];
+  if (others.every(([, player]) => player.budget <= 0)) return "alone";
+  if (others.every(([id]) => skipped.includes(id))) return "skipped";
+  return null;
 }

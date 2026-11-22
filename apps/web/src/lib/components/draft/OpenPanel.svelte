@@ -19,7 +19,7 @@
     skip,
     skipTo,
     skipsLeft,
-    alone = false,
+    claim = null,
   }: {
     /** The offer field as the server has it, so a reload picks up where it was. */
     offerField: number;
@@ -34,8 +34,11 @@
     skipTo: string | null | undefined;
     /** How many more times you can skip this draft. */
     skipsLeft: number;
-    /** Nobody else can bid, so there's no offer to make: claim the artist for free, or skip. */
-    alone?: boolean;
+    /**
+     * Why there's no offer to make, only the artist to claim for free (or skip):
+     * everyone else skipped, or nobody else can bid. `null` to make an offer.
+     */
+    claim?: "skipped" | "alone" | null;
   } = $props();
 
   const id = $props.id();
@@ -87,7 +90,7 @@
     if (!result.ok) error = actionFailureMessage(result.code);
   }
 
-  async function claim() {
+  async function onclaim() {
     if (pending) return;
     clearTimeout(timer);
     pending = true;
@@ -101,8 +104,8 @@
 </script>
 
 <form class="flex flex-col gap-2" onsubmit={submit} aria-label="Opening offer">
-  {#if alone}
-    <Button type="button" size="lg" class="h-12 text-base" disabled={pending} onclick={claim}>
+  {#if claim}
+    <Button type="button" size="lg" class="h-12 text-base" disabled={pending} onclick={onclaim}>
       {pending ? "Claiming…" : "Claim for free"}
     </Button>
   {:else}
@@ -149,7 +152,7 @@
     </Button>
     {#if skipTo === null}
       <p class="text-sm text-muted-foreground">
-        {alone
+        {claim === "alone"
           ? "Nobody else can take them. If you skip, nobody gets this artist and the next one comes up."
           : "Everyone else skipped. If you skip too, nobody gets this artist and the next one comes up."}
       </p>
