@@ -60,12 +60,15 @@ describe("createGuestTokens", () => {
   const playerId = "0194c2a4-6a3e-7cc1-9f3a-0123456789ab";
   const valid = tokens.issue().token;
   const [header, payload, signature] = valid.split(".");
+  // Change the first character, whose six bits all count. The last one has two
+  // spare bits that decoding drops, so changing only those leaves a valid token.
+  const tamperedSignature = `${signature![0] === "A" ? "B" : "A"}${signature!.slice(1)}`;
 
   test.each([
     { name: "an empty string", token: "" },
     { name: "garbage", token: "not-a-jwt" },
     { name: "a tampered payload", token: `${header}.${btoa('{"sub":"x"}')}.${signature}` },
-    { name: "a tampered signature", token: `${header}.${payload}.${signature!.slice(0, -2)}xx` },
+    { name: "a tampered signature", token: `${header}.${payload}.${tamperedSignature}` },
     { name: "an unsigned token", token: `${btoa('{"alg":"none"}')}.${payload}.` },
     {
       name: "a token signed with another key",
