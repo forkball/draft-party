@@ -78,12 +78,16 @@
   {#if genres === null || shownGenres.length > 0}
     <fieldset class="min-w-0">
       <legend class={groupTitle}>Genres</legend>
-      <p id="{uid}-genres-hint" class="mb-3 text-sm text-muted-foreground">
-        {settings.genres.length === 0
-          ? "Every genre. Pick some to draft only artists in them."
-          : "Artists in any of these. Tiers are ranked within them."}
-      </p>
-      <div class="flex flex-wrap gap-2" role="group" aria-describedby="{uid}-genres-hint">
+      {#if settings.genres.length > 0}
+        <p id="{uid}-genres-hint" class="mb-3 text-sm text-muted-foreground">
+          Artists in any of these. Tiers are ranked within them.
+        </p>
+      {/if}
+      <div
+        class="flex flex-wrap gap-2"
+        role="group"
+        aria-describedby={settings.genres.length > 0 ? `${uid}-genres-hint` : undefined}
+      >
         {#each shownGenres as genre (genre)}
           {@const on = settings.genres.includes(genre)}
           <Button

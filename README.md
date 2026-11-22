@@ -123,6 +123,8 @@ Voting starts within the group of players. If the room owner chose to, it also o
 
 The system decides which artist comes up each round. Players never choose, so nobody knows exactly who's coming next. The system isn't purely random, though. It works down the popularity ladder so every lineup gets built from the top down.
 
+Every artist plays **at their peak**, as if it were their prime. Artists who have died or split up are fair game.
+
 ### Popularity tiers
 
 Every artist in the pool belongs to one of 5 tiers, one for each lineup slot:
