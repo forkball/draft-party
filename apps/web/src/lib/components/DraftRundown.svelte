@@ -9,10 +9,15 @@
 
   const steps = $derived([
     `Artists go up for auction one at a time, ${tierLabel(1).toLowerCase()}s first.`,
-    `Players take turns opening, with ${settings.openTimeoutSec}s to name a starting price, or skip up to ${SKIPS_PER_PLAYER} times a draft.`,
+    `Players take turns opening, with ${settings.openTimeoutSec}s to name a starting price.`,
     `Each bid resets the ${settings.bidTimeoutSec}s countdown. The highest bid wins.`,
     "Then everyone votes on the lineups. Leftover money breaks ties.",
   ]);
+
+  // Side rules, kept apart so the steps above stay a simple walkthrough.
+  const extras = [
+    `Don't want an artist you're opening? Skip it, up to ${SKIPS_PER_PLAYER} times a draft.`,
+  ];
 </script>
 
 <Card.Root>
@@ -28,5 +33,10 @@
         <li>{step}</li>
       {/each}
     </ol>
+    <ul class="mt-3 flex flex-col gap-1 border-t pt-3 text-muted-foreground">
+      {#each extras as extra (extra)}
+        <li>{extra}</li>
+      {/each}
+    </ul>
   </Card.Content>
 </Card.Root>

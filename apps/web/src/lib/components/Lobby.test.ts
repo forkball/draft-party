@@ -259,4 +259,5 @@ test("explains how the draft works, with the room's own numbers", () => {
   expect(text).toMatch(/Build a 5-artist festival lineup with \$50/);
   expect(text).toMatch(/20s to name a starting price/);
   expect(text).toMatch(/resets the 8s countdown/);
+  expect(text).toMatch(/up to 5 times a draft/);
 });
