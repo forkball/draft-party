@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { RoomSettings } from "@draft/api";
-  import { LINEUP_SIZE } from "@draft/game";
+  import { LINEUP_SIZE, SKIPS_PER_PLAYER } from "@draft/game";
   import { tierLabel } from "#lib/draft/tiers.ts";
   import * as Card from "./ui/card/index.ts";
 
@@ -9,7 +9,7 @@
 
   const steps = $derived([
     `Artists go up for auction one at a time, ${tierLabel(1).toLowerCase()}s first.`,
-    `Players take turns opening, with ${settings.openTimeoutSec}s to name a starting price.`,
+    `Players take turns opening, with ${settings.openTimeoutSec}s to name a starting price, or skip up to ${SKIPS_PER_PLAYER} times a draft.`,
     `Each bid resets the ${settings.bidTimeoutSec}s countdown. The highest bid wins.`,
     "Then everyone votes on the lineups. Leftover money breaks ties.",
   ]);
