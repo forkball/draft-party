@@ -16,6 +16,7 @@
 
   // Side rules, kept apart so the steps above stay a simple walkthrough.
   const extras = [
+    "Every artist plays at their peak, so legends who've died or split up are fair game.",
     `Don't want to open an artist? Skip, and the next player opens instead. You get ${SKIPS_PER_PLAYER} skips a draft.`,
   ];
 </script>
