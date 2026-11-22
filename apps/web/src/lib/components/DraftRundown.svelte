@@ -16,7 +16,7 @@
 
   // Side rules, kept apart so the steps above stay a simple walkthrough.
   const extras = [
-    `Don't want an artist you're opening? Skip it, up to ${SKIPS_PER_PLAYER} times a draft.`,
+    `Don't want to open an artist? Skip, and the next player opens instead. You get ${SKIPS_PER_PLAYER} skips a draft.`,
   ];
 </script>
 
