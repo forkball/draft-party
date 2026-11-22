@@ -68,10 +68,9 @@
         {#if playerId === opener}
           <!-- First to go on this artist. -->
           <span
-            class="ml-auto grid size-4 shrink-0 place-items-center rounded-full border border-primary text-[10px] leading-none font-bold text-primary"
-            aria-hidden="true">1</span
+            class="ml-auto shrink-0 text-[10px] font-semibold tracking-wide text-primary uppercase"
+            >Opener</span
           >
-          <span class="sr-only">, opener</span>
         {/if}
         {#if playerId === highBidder}
           <CrownIcon class="ml-auto size-3.5 shrink-0 text-primary" aria-hidden="true" />

@@ -26,14 +26,14 @@ const card = (name: string) =>
     .getAllByRole("listitem")
     .find((item) => item.textContent?.includes(name))!;
 
-test("the opener is marked while the opening offer is due", () => {
+test("the Opener pill shows while the opening offer is due", () => {
   renderStrip(opening);
-  expect(card("Ana").textContent).toMatch(/, opener/);
+  expect(within(card("Ana")).queryByText("Opener")).not.toBeNull();
 });
 
 test("once bidding starts, nobody is marked as the opener", () => {
   renderStrip(holding);
-  expect(screen.getByRole("list").textContent).not.toMatch(/, opener/);
+  expect(screen.queryByText("Opener")).toBeNull();
 });
 
 test("a player who passed says so", () => {
