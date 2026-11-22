@@ -4,7 +4,6 @@
   import CrownIcon from "@lucide/svelte/icons/crown";
   import { scale } from "svelte/transition";
   import { cn } from "#lib/utils.ts";
-  import { Badge } from "../ui/badge/index.ts";
 
   let {
     view,
@@ -68,7 +67,10 @@
         {#if away}<span class="shrink-0 text-muted-foreground" aria-hidden="true">Away</span>{/if}
         {#if playerId === opener}
           <!-- First to go on this artist. -->
-          <Badge variant="outline" class="ml-auto shrink-0 px-1.5 py-0 text-[10px]">Opener</Badge>
+          <span
+            class="ml-auto shrink-0 text-[10px] font-semibold tracking-wide text-primary uppercase"
+            >Opener</span
+          >
         {/if}
         {#if playerId === highBidder}
           <CrownIcon class="ml-auto size-3.5 shrink-0 text-primary" aria-hidden="true" />
