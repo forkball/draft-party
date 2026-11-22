@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { RoomSettings } from "@draft/api";
-  import { LINEUP_SIZE } from "@draft/game";
+  import { LINEUP_SIZE, SKIPS_PER_PLAYER } from "@draft/game";
   import { tierLabel } from "#lib/draft/tiers.ts";
   import * as Card from "./ui/card/index.ts";
 
@@ -13,6 +13,12 @@
     `Each bid resets the ${settings.bidTimeoutSec}s countdown. The highest bid wins.`,
     "Then everyone votes on the lineups. Leftover money breaks ties.",
   ]);
+
+  // Side rules, kept apart so the steps above stay a simple walkthrough.
+  const extras = [
+    "Every artist plays at their peak, so legends who've died or split up are fair game.",
+    `Don't want to open an artist? Skip, and the next player opens instead. You get ${SKIPS_PER_PLAYER} skips a draft.`,
+  ];
 </script>
 
 <Card.Root>
@@ -28,5 +34,10 @@
         <li>{step}</li>
       {/each}
     </ol>
+    <ul class="mt-3 flex flex-col gap-1 border-t pt-3 text-muted-foreground">
+      {#each extras as extra (extra)}
+        <li>{extra}</li>
+      {/each}
+    </ul>
   </Card.Content>
 </Card.Root>
