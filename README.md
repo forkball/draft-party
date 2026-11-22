@@ -182,7 +182,7 @@ Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity` and `
 - **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A 4-player room needs 40.
 - **Editing:** never change an `id`: lineups and votes refer to it. Hand edits to the file are lost the next time the import runs, so change the catalog by accepting suggestions instead (see [Reviewing](#reviewing)). `pnpm --filter @draft/catalog test` checks the file.
 
-Code reads the catalog through the `CatalogSource` interface in `@draft/catalog`. `YamlCatalogSource` reads the import file from `CATALOG_PATH`, or the package's own `artists.yml` by default, validates it once and keeps it in memory. The API checks it on boot and refuses to start if it's invalid. Drafts and the catalog page read the database through the server's `Catalog` (`apps/server/src/artists/catalog.ts`), which is a `CatalogSource` too.
+Code reads the catalog through the `CatalogSource` interface in `@draft/catalog`. `YamlCatalogSource` reads the import file it's given, or the package's own `artists.yml` by default, validates it once and keeps it in memory. The server passes it `CATALOG_PATH` from its config; the package itself reads no environment variables. The API checks it on boot and refuses to start if it's invalid. Drafts and the catalog page read the database through the server's `Catalog` (`apps/server/src/artists/catalog.ts`), which is a `CatalogSource` too.
 
 ### Catalog edits
 
