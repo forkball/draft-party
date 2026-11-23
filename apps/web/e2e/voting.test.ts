@@ -158,10 +158,10 @@ test("three players and an outsider vote, the owner closes voting, and both pick
   // Ana ranks Cal over Ben, from the keyboard. Cal: 2 points, Ben: 1.
   const anaPage = await browserFor(browser, ana);
   await anaPage.goto(`/vote/${code}`);
-  await expect(anaPage.getByText("Vote or abstain to see the live standings.")).toBeVisible();
+  await expect(anaPage.getByRole("button", { name: "Abstain" })).toBeVisible();
   await arrange(anaPage, ["Cal", "Ben"]);
   await vote(anaPage);
-  await expect(anaPage.getByRole("heading", { name: "Live: voting still open" })).toBeVisible();
+  await expect(anaPage.getByRole("heading", { name: "Live standings" })).toBeVisible();
 
   // Ben drags Cal to the top. Cal: 2, Ana: 1.
   const benPage = await browserFor(browser, ben);
@@ -183,7 +183,7 @@ test("three players and an outsider vote, the owner closes voting, and both pick
   await arrange(fan, ["Ben", "Ana", "Cal"]);
   await vote(fan);
   await expect(fan.getByText(/4 ballots in/)).toBeVisible();
-  await expect(fan.getByRole("heading", { name: "Live: voting still open" })).toHaveCount(0);
+  await expect(fan.getByRole("heading", { name: "Live standings" })).toHaveCount(0);
 
   // Ana, the owner, closes voting early.
   await anaPage.reload();

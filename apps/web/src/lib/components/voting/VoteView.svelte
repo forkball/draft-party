@@ -178,20 +178,17 @@
   }
 </script>
 
-{#snippet live(tallies: NonNullable<VotesResponse["tallies"]>, format: BallotFormat)}
-  <section class="flex flex-col gap-3" aria-labelledby="live-heading">
-    <h2 id="live-heading" class="text-xl font-semibold">Live: voting still open</h2>
-    <Standings title="Players' pick" pick={tallies.players} {format} {nameOf} />
-    {#if tallies.crowd}
-      <Standings
-        title="Crowd pick"
-        empty="No votes from outside the group yet."
-        pick={tallies.crowd}
-        {format}
-        {nameOf}
-      />
-    {/if}
-  </section>
+{#snippet standings(tallies: NonNullable<VotesResponse["tallies"]>, format: BallotFormat)}
+  <Standings title="Players' pick" pick={tallies.players} {format} {nameOf} />
+  {#if tallies.crowd}
+    <Standings
+      title="Crowd pick"
+      empty={closed ? "Nobody outside the group voted." : "No votes from outside the group yet."}
+      pick={tallies.crowd}
+      {format}
+      {nameOf}
+    />
+  {/if}
 {/snippet}
 
 <h1 class="text-2xl font-bold tracking-tight">Vote on room {code}</h1>
@@ -204,109 +201,79 @@
 {:else if !ballot || !voting || !you || !votes}
   <p role="status" class="text-muted-foreground">Loading the vote…</p>
 {:else}
-  <p class="text-sm text-muted-foreground">
-    {#if closed}
-      Voting has closed.
-    {:else}
-      <span class="font-medium text-foreground">{timeLeft(voting.closesAt, now)}</span> ·
-      {AUDIENCE_LABELS[voting.audience]}
-    {/if}
-  </p>
-
-  {#if closed}
-    <section class="flex flex-col gap-3" aria-labelledby="results-heading">
-      <h2 id="results-heading" class="text-xl font-semibold">Results</h2>
-      {#if votes.tallies}
-        <Standings
-          title="Players' pick"
-          pick={votes.tallies.players}
-          format={voting.format}
-          {nameOf}
-        />
-        {#if votes.tallies.crowd}
-          <Standings
-            title="Crowd pick"
-            empty={closed
-              ? "Nobody outside the group voted."
-              : "No votes from outside the group yet."}
-            pick={votes.tallies.crowd}
-            format={voting.format}
-            {nameOf}
-          />
+  <!-- One card for the whole vote: the ballot, then the live standings, then the results. -->
+  <Card.Root>
+    <Card.Header>
+      <Card.Title>
+        <h2>{closed ? "Results" : settled && votes.tallies ? "Live standings" : "Your vote"}</h2>
+      </Card.Title>
+      <Card.Description>
+        {#if closed}
+          Voting has closed.
+        {:else}
+          <span class="font-medium text-foreground">{timeLeft(voting.closesAt, now)}</span> ·
+          {AUDIENCE_LABELS[voting.audience]}
         {/if}
+      </Card.Description>
+    </Card.Header>
+    <Card.Content class="flex flex-col gap-5">
+      {#if !settled && you.voterKind}
+        <VoteBallot
+          format={voting.format}
+          voterKind={you.voterKind}
+          {candidates}
+          {submit}
+          onvoted={voted}
+          {abstain}
+          onabstained={abstained}
+        />
+      {:else if !settled}
+        <p>Only the players in this room can vote.</p>
       {:else}
-        <p role="status" class="text-muted-foreground">Loading the results…</p>
+        {#if !closed}
+          <div class="flex min-h-8 items-center gap-2 text-sm text-muted-foreground">
+            {#if you.ballot}
+              <span>You voted</span>
+              <ol class="contents" aria-label="Your ballot">
+                {#each you.ballot.ranking as playerId, index (playerId)}
+                  <li class="font-medium text-foreground">
+                    {#if you.ballot.ranking.length > 1}<span class="tabular-nums">{index + 1}.</span
+                      >{/if}
+                    {nameOf(playerId)}
+                  </li>
+                {/each}
+              </ol>
+            {:else if you.opponentConceded}
+              <span>
+                {nameOf(you.candidates[0] ?? "")} conceded to you, so there's nothing left for you to
+                vote on.
+              </span>
+            {:else if you.abstained}
+              <span class="flex-1">You abstained.</span>
+              <Button variant="outline" size="sm" onclick={() => (votingAnyway = true)}>
+                Vote instead
+              </Button>
+            {/if}
+          </div>
+        {/if}
+        {#if votes.tallies}
+          {@render standings(votes.tallies, voting.format)}
+        {:else if closed}
+          <p role="status" class="text-muted-foreground">Loading the results…</p>
+        {:else}
+          <p>
+            {ballotCount} ballot{ballotCount === 1 ? "" : "s"} in. The results show here when voting closes.
+          </p>
+        {/if}
       {/if}
-    </section>
-  {:else if you.ballot}
-    <Card.Root>
-      <Card.Header>
-        <Card.Title><h2>Your vote</h2></Card.Title>
-        <Card.Description>Votes are final.</Card.Description>
-      </Card.Header>
-      <Card.Content>
-        <ol class="flex flex-col gap-1" aria-label="Your ballot">
-          {#each you.ballot.ranking as playerId, index (playerId)}
-            <li>
-              {#if you.ballot.ranking.length > 1}<span class="font-mono tabular-nums"
-                  >{index + 1}.</span
-                >{/if}
-              {nameOf(playerId)}
-            </li>
-          {/each}
-        </ol>
-      </Card.Content>
-    </Card.Root>
-
-    {#if you.voterKind === "player" && votes.tallies}
-      {@render live(votes.tallies, voting.format)}
-    {:else}
-      <p>
-        {ballotCount} ballot{ballotCount === 1 ? "" : "s"} in. The results show here when voting closes.
-      </p>
+    </Card.Content>
+    <!-- After the vote (or abstaining), not before it, so the ballot comes first. -->
+    {#if guest && you.voterKind === "player" && settled}
+      <Card.Footer class="border-t">
+        <SaveDraftPrompt {code} />
+      </Card.Footer>
     {/if}
-  {:else if you.opponentConceded}
-    <Card.Root>
-      <Card.Header>
-        <Card.Title><h2>Your vote</h2></Card.Title>
-        <Card.Description>
-          {nameOf(you.candidates[0] ?? "")} conceded to you, so there's nothing left for you to vote on.
-        </Card.Description>
-      </Card.Header>
-    </Card.Root>
-    {#if votes.tallies}{@render live(votes.tallies, voting.format)}{/if}
-  {:else if you.abstained && !votingAnyway}
-    <Card.Root>
-      <Card.Header>
-        <Card.Title><h2>Your vote</h2></Card.Title>
-        <Card.Description>You abstained. You can still vote until voting closes.</Card.Description>
-      </Card.Header>
-      <Card.Content>
-        <Button variant="secondary" onclick={() => (votingAnyway = true)}>Vote instead</Button>
-      </Card.Content>
-    </Card.Root>
-    {#if votes.tallies}{@render live(votes.tallies, voting.format)}{/if}
-  {:else if you.voterKind}
-    {#if you.voterKind === "player"}
-      <p class="text-sm text-muted-foreground">Vote or abstain to see the live standings.</p>
-    {/if}
-    <VoteBallot
-      format={voting.format}
-      voterKind={you.voterKind}
-      {candidates}
-      {submit}
-      onvoted={voted}
-      {abstain}
-      onabstained={abstained}
-    />
-  {:else}
-    <p>Only the players in this room can vote.</p>
-  {/if}
-
-  <!-- After the vote (or abstaining), not before it, so the ballot comes first. -->
-  {#if guest && you.voterKind === "player" && settled}
-    <SaveDraftPrompt {code} />
-  {/if}
+  </Card.Root>
 
   {#if isOwner && !closed}
     <OwnerVotingPanel

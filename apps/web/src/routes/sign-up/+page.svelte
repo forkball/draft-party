@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
@@ -7,10 +8,16 @@
   import { account } from "#lib/api.ts";
   import SignUpForm from "#lib/components/account/SignUpForm.svelte";
 
-  /** Back to the room the player came to save, or home. Read in the browser: the page is prerendered. */
+  /** The room the player came to save. Read in the browser: the page is prerendered. */
+  let room = $state<string | null>(null);
+  onMount(() => {
+    const parsed = RoomCodeSchema.safeParse(page.url.searchParams.get("room"));
+    room = parsed.success ? parsed.data : null;
+  });
+
+  /** Back to the room the player came to save, or home. */
   function afterSignUp() {
-    const room = RoomCodeSchema.safeParse(page.url.searchParams.get("room"));
-    return room.success ? goto(resolve("/vote/[code]", { code: room.data })) : goto(resolve("/"));
+    return room ? goto(resolve("/vote/[code]", { code: room })) : goto(resolve("/"));
   }
 </script>
 
@@ -38,5 +45,6 @@
   />
   <p class="text-sm text-muted-foreground">
     Already have one? <a href={resolve("/sign-in")}>Sign in</a>
+    {#if room}<br />Signing in doesn't bring this draft with it: only a new account does.{/if}
   </p>
 {/if}

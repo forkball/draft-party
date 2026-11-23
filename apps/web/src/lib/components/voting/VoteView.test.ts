@@ -117,7 +117,7 @@ test("head-to-head: a player concedes, confirms, and then sees the live standing
   });
   show(api);
 
-  expect(await screen.findByText("Vote or abstain to see the live standings.")).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Abstain" })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Concede to Ben?" }));
 
   // Votes are final, so there's a confirmation step, and a way back.
@@ -128,7 +128,7 @@ test("head-to-head: a player concedes, confirms, and then sees the live standing
   await user.click(screen.getByRole("button", { name: "Confirm vote" }));
 
   expect(api.submit).toHaveBeenCalledWith(["ben"]);
-  expect(await screen.findByRole("heading", { name: "Live: voting still open" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Live standings" })).toBeTruthy();
   expect(within(screen.getByRole("list", { name: "Your ballot" })).getByText("Ben")).toBeTruthy();
   // Read-only: nothing to vote with any more.
   expect(screen.queryByRole("button", { name: /Concede|Confirm vote|^Vote$/ })).toBeNull();
@@ -154,8 +154,8 @@ test("head-to-head: once the opponent concedes, the other player has nothing to 
 
   expect(await screen.findByText(/Ana conceded to you/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Concede|Vote/ })).toBeNull();
-  expect(screen.queryByText("Vote or abstain to see the live standings.")).toBeNull();
-  expect(screen.getByRole("heading", { name: "Live: voting still open" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Abstain" })).toBeNull();
+  expect(screen.getByRole("heading", { name: "Live standings" })).toBeTruthy();
   const standings = screen.getByRole("list", { name: "Players' pick standings" });
   expect(standings.textContent).toMatch(/Ben.*1 vote/);
 });
@@ -184,7 +184,7 @@ test("head-to-head: the page picks up the opponent's concession while it's open"
   ana = "conceded";
   expect(await screen.findByText(/Ana conceded to you/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Concede to Ana?" })).toBeNull();
-  expect(screen.getByRole("heading", { name: "Live: voting still open" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Live standings" })).toBeTruthy();
 });
 
 test("head-to-head: conceding after the opponent already did shows their concession", async () => {
@@ -238,7 +238,7 @@ test("head-to-head: a crowd voter picks a lineup, and can go back before confirm
   expect(
     await screen.findByText(/ballots? in\. The results show here when voting closes/),
   ).toBeTruthy();
-  expect(screen.queryByRole("heading", { name: "Live: voting still open" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Live standings" })).toBeNull();
 });
 
 test("ranked: reorders with the arrow keys on a handle, shows the points, and never offers your own lineup", async () => {
@@ -460,7 +460,7 @@ describe("abstaining", () => {
 
     expect(api.abstain).toHaveBeenCalledOnce();
     expect(await screen.findByText(/You abstained/)).toBeTruthy();
-    expect(await screen.findByRole("heading", { name: "Live: voting still open" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Live standings" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Vote$/ })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Vote instead" }));
@@ -478,7 +478,7 @@ describe("abstaining", () => {
     show(api);
 
     expect(await screen.findByText(/You abstained/)).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Live: voting still open" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Live standings" })).toBeTruthy();
   });
 
   test("the crowd can't abstain", async () => {
@@ -508,13 +508,13 @@ describe("abstaining", () => {
 });
 
 describe("offers a guest an account to save the draft", () => {
-  const prompt = () => screen.queryByRole("heading", { name: "Save this draft" });
+  const prompt = () => screen.queryByText("Save this draft");
   const voted = { ballot: { ranking: ["ben", "cal"], createdAt: "x" } };
 
   test("once they've voted, linking to sign-up and back", async () => {
     show(fakeApi({ ballot: async () => ballotResponse(voted) }), undefined, true);
 
-    expect(await screen.findByRole("heading", { name: "Save this draft" })).toBeTruthy();
+    expect(await screen.findByText("Save this draft")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Create an account" }).getAttribute("href")).toBe(
       "/sign-up?room=K7MPQ2",
     );
@@ -529,17 +529,17 @@ describe("offers a guest an account to save the draft", () => {
       );
     show(fakeApi({ ballot }), undefined, true);
 
-    expect(await screen.findByRole("heading", { name: "Save this draft" })).toBeTruthy();
+    expect(await screen.findByText("Save this draft")).toBeTruthy();
   });
 
   test("once they've abstained", async () => {
     show(fakeApi({ ballot: async () => ballotResponse({ abstained: true }) }), undefined, true);
-    expect(await screen.findByRole("heading", { name: "Save this draft" })).toBeTruthy();
+    expect(await screen.findByText("Save this draft")).toBeTruthy();
   });
 
   test("not while their ballot is still to fill in", async () => {
     show(fakeApi(), undefined, true);
-    await screen.findByText("Vote or abstain to see the live standings.");
+    await screen.findByRole("button", { name: "Abstain" });
     expect(prompt()).toBeNull();
   });
 
