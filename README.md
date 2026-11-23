@@ -508,7 +508,6 @@ On the API, a route that needs a player adds `preHandler: auth` (see `apps/serve
 
 - **Signing up** (`POST /api/auth/sign-up`, with the guest token) creates the account with the **guest's player ID**, so their rooms and lineups come with them, without moving any data. A player who's already signed in gets a new player ID instead.
 - **Signing in** (`POST /api/auth/sign-in`) on a browser that played as a guest leaves that guest's rooms behind.
-- **Saving a draft:** a guest who played in a room sees **Save this draft** on its vote page, linking to `/sign-up?room=<code>`. After signing up, the web app goes back to that room's vote page. It takes only a room code, not a path, so the link can't send anyone off the site. The card says that signing in instead won't keep the draft.
 - Both answer with an **account token**: the same JWT, with `typ: "user"`, valid for 90 days, which replaces the guest token in `localStorage`. Tokens can't be revoked, which is why they don't last a year. Signing out forgets the token and gets a new guest.
 - `GET /api/me` returns `{ playerId, account }`, where `account` (`{ username, email, displayName }`) is only looked up for an account token: guest tokens never touch the database. The display name pre-fills the room forms.
 

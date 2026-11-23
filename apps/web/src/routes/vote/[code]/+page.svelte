@@ -1,6 +1,5 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { accountState } from "#lib/account.svelte.ts";
   import { apiClient, rooms, voting } from "#lib/api.ts";
   import ResultsMeta from "#lib/components/ResultsMeta.svelte";
   import VoteView from "#lib/components/voting/VoteView.svelte";
@@ -36,6 +35,5 @@
     results={data.results}
     shareUrl={page.url.href}
     api={apiFor(data.code)}
-    guest={!!accountState.me && !accountState.account}
   />
 {/key}

@@ -1,17 +1,9 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import { page } from "$app/state";
-  import { RoomCodeSchema } from "@draft/api";
   import { accountState } from "#lib/account.svelte.ts";
   import { account } from "#lib/api.ts";
   import SignUpForm from "#lib/components/account/SignUpForm.svelte";
-
-  /** Back to the room the player came to save, or home. Read in the browser: the page is prerendered. */
-  function afterSignUp() {
-    const room = RoomCodeSchema.safeParse(page.url.searchParams.get("room"));
-    return room.success ? goto(resolve("/vote/[code]", { code: room.data })) : goto(resolve("/"));
-  }
 </script>
 
 <svelte:head>
@@ -33,7 +25,7 @@
     signUp={(body) => account().signUp(body)}
     onsignedin={({ token, me }) => {
       accountState.signedIn(token, me);
-      void afterSignUp();
+      void goto(resolve("/"));
     }}
   />
   <p class="text-sm text-muted-foreground">
