@@ -21,6 +21,30 @@ export default defineConfig(
   js.configs.recommended,
   tseslint.configs.recommended,
   {
+    // Type-aware rules catch promises nobody awaits or handles, which the syntax-only rules can't.
+    files: ["**/*.ts", "**/*.svelte"],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-misused-promises": "error",
+      "@typescript-eslint/await-thenable": "error",
+    },
+  },
+  ...["api", "game"].map((name) => ({
+    // Their tsconfig.json leaves out tests, which get tsconfig.test.json, so the project service
+    // wouldn't find them.
+    files: [`packages/${name}/**/*.ts`],
+    languageOptions: {
+      parserOptions: {
+        projectService: false,
+        project: ["./tsconfig.json", "./tsconfig.test.json"],
+        tsconfigRootDir: `${import.meta.dirname}/packages/${name}`,
+      },
+    },
+  })),
+  {
     languageOptions: {
       globals: { ...globals.node },
     },

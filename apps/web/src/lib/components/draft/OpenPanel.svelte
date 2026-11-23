@@ -62,9 +62,10 @@
     error = "";
     if (invalid) return;
     const value = amount!;
-    timer = setTimeout(async () => {
-      const result = await setOffer(value);
-      if (!result.ok) error = actionFailureMessage(result.code);
+    timer = setTimeout(() => {
+      void setOffer(value).then((result) => {
+        if (!result.ok) error = actionFailureMessage(result.code);
+      });
     }, OFFER_DEBOUNCE_MS);
   }
 

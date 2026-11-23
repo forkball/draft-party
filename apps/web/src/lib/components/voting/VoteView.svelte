@@ -7,6 +7,7 @@
     VotesResponse,
     VotingView,
   } from "@draft/api";
+  import { tick } from "svelte";
   import { resolve } from "$app/paths";
   import { ApiError } from "#lib/api-client.ts";
   import { errorMessage } from "#lib/errors.ts";
@@ -15,7 +16,6 @@
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
   import ErrorAlert from "../ErrorAlert.svelte";
   import Lineups from "../Lineups.svelte";
-  import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";
   import Standings from "./Standings.svelte";
@@ -49,8 +49,6 @@
   let isOwner = $state(false);
   let loadedResults = $state<ResultsResponse | null>(null);
   let failure = $state<unknown>(null);
-  /** A player who abstained opened the ballot again, to vote after all. */
-  let votingAnyway = $state(false);
   // svelte-ignore state_referenced_locally
   let now = $state(clock());
 
@@ -61,10 +59,7 @@
   /** Nothing is left for you to do on the ballot: you voted or abstained, or there's nothing to vote on. */
   const settled = $derived(
     !!ballot &&
-      (closed ||
-        !!ballot.you.ballot ||
-        (ballot.you.abstained && !votingAnyway) ||
-        ballot.you.opponentConceded),
+      (closed || !!ballot.you.ballot || ballot.you.abstained || ballot.you.opponentConceded),
   );
   const nameOf = (playerId: string) =>
     ballot?.lineups.find((lineup) => lineup.playerId === playerId)?.displayName ?? "Unknown";
@@ -136,7 +131,7 @@
   const polling = $derived(!!ballot && !closed);
   $effect(() => {
     if (!polling) return;
-    const timer = setInterval(poll, pollMs);
+    const timer = setInterval(() => void poll(), pollMs);
     const onVisible = () => document.visibilityState === "visible" && void poll();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
@@ -157,17 +152,31 @@
   const submit = (ranking: string[]) => catchingStale(() => api.submit(ranking));
   const abstain = () => catchingStale(() => api.abstain());
 
+  let cardHeading = $state<HTMLElement | null>(null);
+
+  /**
+   * The card moves from below the lineups to the top once you've voted, so the
+   * page follows it there, and focus moves with it for screen readers.
+   */
+  async function showCard() {
+    await tick();
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    window.scrollTo?.({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    cardHeading?.focus({ preventScroll: true });
+  }
+
   function abstained() {
     revision++;
-    votingAnyway = false;
     if (ballot) ballot = { ...ballot, you: { ...ballot.you, abstained: true } };
     void refreshVotes();
+    void showCard();
   }
 
   function voted(cast: Ballot) {
     revision++;
     if (ballot) ballot = { ...ballot, you: { ...ballot.you, ballot: cast } };
     void refreshVotes();
+    void showCard();
   }
 
   function votingChanged(next: VotingView) {
@@ -218,7 +227,9 @@
   <Card.Root>
     <Card.Header>
       <Card.Title>
-        <h2>{closed ? "Results" : settled && votes.tallies ? "Live standings" : "Your vote"}</h2>
+        <h2 bind:this={cardHeading} tabindex="-1" class="outline-none">
+          {closed ? "Results" : settled && votes.tallies ? "Live standings" : "Your vote"}
+        </h2>
       </Card.Title>
       <Card.Description>
         {#if closed}
@@ -262,10 +273,7 @@
                 vote on.
               </span>
             {:else if you.abstained}
-              <span class="flex-1">You abstained.</span>
-              <Button variant="outline" size="sm" onclick={() => (votingAnyway = true)}>
-                Vote instead
-              </Button>
+              <span>You abstained.</span>
             {/if}
           </div>
         {/if}

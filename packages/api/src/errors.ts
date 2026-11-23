@@ -34,6 +34,7 @@ export const ERROR_STATUS = {
   draft_not_finished: 409,
   draft_finished: 409,
   already_voted: 409,
+  already_abstained: 409,
   opponent_conceded: 409,
   voting_closed: 409,
   rate_limited: 429,

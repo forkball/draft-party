@@ -26,6 +26,8 @@ async function arrange(page: Page, order: string[]) {
 
 /** Drags `name`'s row by its handle onto the first row, as a finger would. */
 async function dragToTop(page: Page, name: string) {
+  // The ballot comes after the lineups, so it can start below the fold; the mouse only works on screen.
+  await ranking(page).scrollIntoViewIfNeeded();
   const rows = ranking(page).getByRole("listitem");
   const handle = ranking(page).getByRole("button", { name: new RegExp(`^${name}, number`) });
   const from = (await handle.boundingBox())!;

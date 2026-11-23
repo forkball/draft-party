@@ -224,20 +224,20 @@ export function createRoomServer(
     handler: (payload: z.output<S>) => Promise<AckOf<E>>,
   ) {
     // Socket.IO's typed `on` can't express "any payload": clients can send anything.
-    (socket as unknown as { on(event: string, listener: (...args: unknown[]) => void): void }).on(
-      event,
-      async (payload, ack) => {
-        if (typeof ack !== "function") return;
-        const parsed = schema.safeParse(payload);
-        if (!parsed.success) return ack(failure("validation_failed"));
-        try {
-          ack(await handler(parsed.data));
-        } catch (error) {
-          log.error({ err: error, event, playerId: socket.data.playerId }, "socket event failed");
-          ack(failure("internal_error"));
-        }
-      },
-    );
+    // It ignores the listener's return value, and this one catches everything itself.
+    (
+      socket as unknown as { on(event: string, listener: (...args: unknown[]) => unknown): void }
+    ).on(event, async (payload, ack) => {
+      if (typeof ack !== "function") return;
+      const parsed = schema.safeParse(payload);
+      if (!parsed.success) return ack(failure("validation_failed"));
+      try {
+        ack(await handler(parsed.data));
+      } catch (error) {
+        log.error({ err: error, event, playerId: socket.data.playerId }, "socket event failed");
+        ack(failure("internal_error"));
+      }
+    });
   }
 
   io.on("connection", (socket) => {
