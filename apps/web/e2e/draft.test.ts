@@ -86,13 +86,15 @@ test("two players play a lot, and both screens show the same winner, price and b
   for (const page of [ana, ben]) await expect(lot(page)).toContainText("$3");
 
   // Nobody bids again, so the countdown runs out and the bidder wins for $3. Both
-  // screens are checked at once, and each waits for the break screen to appear
-  // before reading it: the break the config sets is shorter than a retry of `expect`.
+  // screens are checked at once. Each waits for a break screen that already says
+  // who won, in one step: the break the config sets is only 2 seconds, so waiting
+  // for the screen and then reading it can miss it on a slow machine.
   await Promise.all(
     [ana, ben].map(async (page) => {
-      const brk = page.getByRole("region", { name: "Between artists" });
-      await brk.waitFor({ timeout: 15_000 });
-      await expect(brk).toContainText(new RegExp(`(${bidderName}|You) won .* for \\$3`));
+      await page
+        .getByRole("region", { name: "Between artists" })
+        .filter({ hasText: new RegExp(`(${bidderName}|You) won .* for \\$3`) })
+        .waitFor({ timeout: 15_000 });
       const strip = page.getByRole("list", { name: "Players, in draft order" });
       const winner = strip.getByRole("listitem").filter({ hasText: bidderName });
       await expect(winner).toContainText("$27");
