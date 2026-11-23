@@ -1,7 +1,7 @@
 import type { Ballot, BallotResponse, Pick, RoomView, VotesResponse, VotingView } from "@draft/api";
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { VoteApi } from "#lib/voting.ts";
 import { apiError } from "../fixtures.ts";
 import VoteView from "./VoteView.svelte";
@@ -75,9 +75,10 @@ function fakeApi(overrides: Partial<VoteApi> = {}): VoteApi {
   };
 }
 
-function show(api: VoteApi, pollMs?: number) {
+function show(api: VoteApi, pollMs?: number, guest = false) {
   return render(VoteView, {
     ...(pollMs !== undefined && { pollMs }),
+    guest,
     code: "K7MPQ2",
     access: "public",
     results: null,
@@ -426,4 +427,49 @@ test("a pick with no ballots says so, instead of crowning a winner on spend", as
   expect(await screen.findByText("No votes from outside the group yet.")).toBeTruthy();
   expect(screen.queryByRole("list", { name: "Crowd pick standings" })).toBeNull();
   expect(screen.getByRole("list", { name: "Players' pick standings" })).toBeTruthy();
+});
+
+describe("offers a guest an account to save the draft", () => {
+  const prompt = () => screen.queryByRole("heading", { name: "Save this draft" });
+  const voted = { ballot: { ranking: ["ben", "cal"], createdAt: "x" } };
+
+  test("once they've voted, linking to sign-up and back", async () => {
+    show(fakeApi({ ballot: async () => ballotResponse(voted) }), undefined, true);
+
+    expect(await screen.findByRole("heading", { name: "Save this draft" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Create an account" }).getAttribute("href")).toBe(
+      "/sign-up?room=K7MPQ2",
+    );
+  });
+
+  test("once their head-to-head opponent conceded, leaving nothing to vote on", async () => {
+    const ballot = async () =>
+      ballotResponse(
+        { candidates: ["ben"], opponentConceded: true },
+        { format: "head_to_head" },
+        lineups.slice(0, 2),
+      );
+    show(fakeApi({ ballot }), undefined, true);
+
+    expect(await screen.findByRole("heading", { name: "Save this draft" })).toBeTruthy();
+  });
+
+  test("not while their ballot is still to fill in", async () => {
+    show(fakeApi(), undefined, true);
+    await screen.findByText("Vote to unlock the live standings.");
+    expect(prompt()).toBeNull();
+  });
+
+  test("not to the crowd, who have no draft to save", async () => {
+    const ballot = async () => ballotResponse({ voterKind: "crowd", ...voted });
+    show(fakeApi({ ballot }), undefined, true);
+    await screen.findByRole("list", { name: "Your ballot" });
+    expect(prompt()).toBeNull();
+  });
+
+  test("not once they're signed in", async () => {
+    show(fakeApi({ ballot: async () => ballotResponse(voted) }));
+    await screen.findByRole("list", { name: "Your ballot" });
+    expect(prompt()).toBeNull();
+  });
 });
