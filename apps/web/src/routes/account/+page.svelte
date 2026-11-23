@@ -33,12 +33,14 @@
     <a
       href={resolve("/account/settings")}
       class={buttonVariants({
-        variant: "outline",
-        size: "sm",
-        class: "shrink-0 text-foreground hover:no-underline",
+        variant: "ghost",
+        size: "icon",
+        class: "-mr-2 shrink-0 text-muted-foreground hover:no-underline",
       })}
+      aria-label="Settings"
+      title="Settings"
     >
-      <SettingsIcon aria-hidden="true" />Settings
+      <SettingsIcon class="size-5" aria-hidden="true" />
     </a>
   </div>
   <DraftHistory load={() => accountApi().history()} />
