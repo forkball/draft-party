@@ -3,6 +3,7 @@ import {
   SignUpRequestSchema,
   UpdateMeRequestSchema,
   type AuthResponse,
+  type HistoryResponse,
   type MeResponse,
 } from "@draft/api";
 import type { FastifyInstance, FastifyReply } from "fastify";
@@ -28,7 +29,7 @@ export async function accountRoutes(
   app: FastifyInstance,
   { services, auth, rateLimit }: RouteDeps,
 ) {
-  const { accounts, tokens } = services;
+  const { accounts, history, tokens } = services;
 
   const signedIn = (account: Account): AuthResponse => ({
     token: tokens.issueForAccount(account.playerId),
@@ -52,6 +53,17 @@ export async function accountRoutes(
     if (!account) return sendAccountError(reply, "not_signed_in");
     return { playerId, account: accountView(account) };
   });
+
+  // Accounts only: a guest's rooms are already on the home page, on the one device they have.
+  app.get<{ Reply: HistoryResponse }>(
+    "/api/me/history",
+    { preHandler: auth },
+    async (request, reply) => {
+      const playerId = requirePlayer(request);
+      if (!request.signedIn) return sendAccountError(reply, "not_signed_in");
+      return history.getHistory(playerId);
+    },
+  );
 
   app.post<{ Reply: AuthResponse }>(
     "/api/auth/sign-up",

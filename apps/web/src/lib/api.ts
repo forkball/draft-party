@@ -19,6 +19,7 @@ import type {
   SignUpRequest,
   UpdateMeRequest,
   GuestResponse,
+  HistoryResponse,
   JoinRoomRequest,
   MeResponse,
   ResultsResponse,
@@ -85,6 +86,8 @@ export const guests = (api: ApiClient) => ({
 /** Who this browser is, signing up and signing in. */
 export const account = (api: ApiClient = apiClient()) => ({
   me: () => api.get<MeResponse>("/api/me"),
+  /** Every room this account drafted in, newest first, with how the votes went. Accounts only. */
+  history: () => api.get<HistoryResponse>("/api/me/history"),
   update: (body: UpdateMeRequest) => api.patch<MeResponse>("/api/me", body),
   /** Turns this browser's guest into an account. */
   signUp: (body: SignUpRequest) => api.post<AuthResponse>("/api/auth/sign-up", body),

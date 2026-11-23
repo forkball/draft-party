@@ -373,13 +373,14 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 - Browsing the artist catalog, suggesting tier changes, new artists and removals, and applying accepted ones
 - Opening voting beyond the group, if the room owner chooses (set before the draft, can change after)
 - Playing as a guest, or creating an account (username, email and password) to be the same player on any device
+- A draft history for accounts: every room drafted in, with lineups and wins
 
 **Out (for now)**
 
 - Themes other than music
 - Player nomination of artists
 - Resetting a forgotten password (it needs a way to send email), and signing in with Google or other providers
-- Leagues, seasons and stats over time
+- Leagues and seasons, and public profiles
 - A scheduled Last.fm import (see [Planned](#planned))
 - Era or decade filters. Last.fm measures today's listening, so it can't rank how big an artist was in past decades.
 
@@ -539,6 +540,7 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `POST /api/admin/artists`                 | Admin    | Adds an artist (`{ name, tier }`), returning them                                                                                                                       |
 | `GET /api/me`                             | Required | `{ playerId, account }`. `account` is null for a guest                                                                                                                  |
 | `PATCH /api/me`                           | Account  | Sets the display name (`{ displayName }`, or `null` to clear it)                                                                                                        |
+| `GET /api/me/history`                     | Account  | Every room you drafted in, newest first, with your lineup and the vote's winners. See [Draft history](#draft-history)                                                   |
 | `POST /api/auth/sign-up`                  | Required | Turns the guest into an account (`{ username, email, password }`). 5 per guest per hour                                                                                 |
 | `POST /api/auth/sign-in`                  | None     | `{ login, password }`, where `login` is the username or email. 10 tries per account and 20 per IP per 15 minutes                                                        |
 
@@ -611,6 +613,15 @@ Ballots are stored in `ballots`, whose primary key is `(room_id, voter_player_id
 | `already_voted`      | 409    | A second ballot from the same voter                         |
 | `opponent_conceded`  | 409    | A head-to-head player voting after their opponent conceded  |
 | `voting_closed`      | 409    | Voting, or changing it, after it closed                     |
+
+### Draft history
+
+`GET /api/me/history` (a `HistoryResponse` from `@draft/api`, `src/history.ts`) is the signed-in player's record, shown under **Your drafts** on `/account`. A guest gets `not_signed_in`: their rooms only live on one device, where the home page already lists them. The service is `apps/server/src/history/service.ts`.
+
+- **Rooms:** every room the player drafted in, newest draft first, with the date the draft finished, everyone's names in draft order, and the player's own name, spend and lineup, billed as on the poster. A cancelled draft deletes its room, so it never shows.
+- **Winners:** once a room's vote has ended (see [When voting ends](#when-voting-ends)), each room says who won the players' pick and the crowd pick, and whether the player won or shared each. While voting is open, both are `null`, so a win can't be taken back. With no ballots, the players' pick goes to the cheapest lineup, the same as on the home page, but the crowd pick is `null` unless someone from the crowd voted.
+- **Totals:** finished drafts, and wins of each pick, shared wins included.
+- **Cost:** four queries per request, one for each kind of row (rooms, lineups, the player's picks, ballots), however many rooms the player has.
 
 ### Room server
 
@@ -736,6 +747,7 @@ The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the dra
 | `/r/[code]`         | In the browser only                            | The join form, the lobby (code and share link, players with the Ready or Start button under them, a rundown of how the draft works, settings), or the draft screen |
 | `/r/[code]/results` | On the server                                  | Every finished lineup, for sharing. In players-only rooms, a shell that loads the lineups in the browser                                                           |
 | `/vote/[code]`      | Lineups on the server, the vote in the browser | The ballot, then your vote and the standings you may see, then the results. The owner's voting controls                                                            |
+| `/account`          | In the browser only                            | Signing out, the display name, and **Your drafts**: totals, then each finished draft with its winners and your lineup. A guest gets links to sign up or in         |
 | `/dev/draft`        | In the browser only                            | The draft screen's fixtures. Only in development and Vercel preview builds: a 404 in production                                                                    |
 
 - **Calling the API:** `#lib/api.ts` has a typed function for each endpoint, like `rooms().get(code)`, which returns a `RoomView`. It's built on `#lib/api-client.ts`, which sends requests, adds the guest token, and throws an `ApiError` whose `code` is an `ErrorCode` from `@draft/api`. Per-user data, such as your rooms, loads in the browser, because the server side has no guest token.
