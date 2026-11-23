@@ -257,7 +257,7 @@ describe("tiers", () => {
   });
 });
 
-describe("the README example", () => {
+describe("the docs/game.md example", () => {
   // [opener, actions, then each player's money · artists won]
   const lots: [string, Action[], Record<string, [number, number]>][] = [
     [

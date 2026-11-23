@@ -312,7 +312,7 @@ describe("outcomes", () => {
     }
   });
 
-  test("the README's first example: Ben wins for $22", () => {
+  test("docs/game.md's first example: Ben wins for $22", () => {
     const { state } = run(opening, [
       [open("ana", 5), T0],
       [bid("cal", 10), T0 + 3_000],
