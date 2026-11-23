@@ -89,6 +89,17 @@ export async function votingRoutes(
     },
   );
 
+  app.post<{ Params: CodeParams }>(
+    "/api/rooms/:code/abstention",
+    { preHandler: auth },
+    async (request, reply) => {
+      const code = codeFrom(request.params);
+      if (!code) return sendVotingError(reply, "room_not_found");
+      const result = await voting.abstain(code, requirePlayer(request));
+      return result.ok ? reply.code(204).send() : sendVotingError(reply, result.error);
+    },
+  );
+
   app.get<{ Params: CodeParams; Reply: VotesResponse }>(
     "/api/rooms/:code/votes",
     { preHandler: optionalAuth },

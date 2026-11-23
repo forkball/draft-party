@@ -14,6 +14,8 @@
     candidates,
     submit,
     onvoted,
+    abstain,
+    onabstained,
   }: {
     format: BallotFormat;
     voterKind: VoterKind;
@@ -22,6 +24,9 @@
     /** Casts the ballot: player IDs, best first. */
     submit: (ranking: string[]) => Promise<Ballot>;
     onvoted: (ballot: Ballot) => void;
+    /** Players only: says they won't vote. Not final, so it needs no confirming. */
+    abstain?: () => Promise<void>;
+    onabstained?: () => void;
   } = $props();
 
   const uid = $props.id();
@@ -44,6 +49,19 @@
   );
   const nameOf = (playerId: string) =>
     candidates.find((lineup) => lineup.playerId === playerId)?.displayName ?? "";
+
+  async function skip() {
+    if (!abstain) return;
+    submitting = true;
+    failure = null;
+    try {
+      await abstain();
+      onabstained?.();
+    } catch (error) {
+      failure = error;
+    }
+    submitting = false;
+  }
 
   async function confirm() {
     submitting = true;
@@ -111,6 +129,12 @@
         <RankedBallot bind:ranking />
         <Button size="lg" class="h-12 w-full text-base" onclick={() => (step = "confirm")}>
           Vote
+        </Button>
+      {/if}
+      {#if abstain && voterKind === "player"}
+        {#if failure}<ErrorAlert message={errorMessage(failure)} />{/if}
+        <Button variant="ghost" class="self-center" disabled={submitting} onclick={skip}>
+          {submitting ? "Abstaining…" : "Abstain"}
         </Button>
       {/if}
     {:else}

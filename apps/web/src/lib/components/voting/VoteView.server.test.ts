@@ -38,6 +38,7 @@ const api: VoteApi = {
   room: never,
   results: never,
   submit: never,
+  abstain: never,
   update: never,
   close: never,
 };

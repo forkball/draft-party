@@ -15,6 +15,7 @@
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
   import ErrorAlert from "../ErrorAlert.svelte";
   import Lineups from "../Lineups.svelte";
+  import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";
   import Standings from "./Standings.svelte";
@@ -48,6 +49,8 @@
   let isOwner = $state(false);
   let loadedResults = $state<ResultsResponse | null>(null);
   let failure = $state<unknown>(null);
+  /** A player who abstained opened the ballot again, to vote after all. */
+  let votingAnyway = $state(false);
   // svelte-ignore state_referenced_locally
   let now = $state(clock());
 
@@ -55,6 +58,14 @@
   const voting = $derived(ballot?.voting);
   const closed = $derived(!!voting && (voting.closed || Date.parse(voting.closesAt) <= now));
   const you = $derived(ballot?.you);
+  /** Nothing is left for you to do on the ballot: you voted or abstained, or there's nothing to vote on. */
+  const settled = $derived(
+    !!ballot &&
+      (closed ||
+        !!ballot.you.ballot ||
+        (ballot.you.abstained && !votingAnyway) ||
+        ballot.you.opponentConceded),
+  );
   const nameOf = (playerId: string) =>
     ballot?.lineups.find((lineup) => lineup.playerId === playerId)?.displayName ?? "Unknown";
   const ballotCount = $derived(votes ? votes.ballots.players + votes.ballots.crowd : 0);
@@ -134,14 +145,23 @@
     };
   });
 
-  async function submit(ranking: string[]) {
+  /** Runs a ballot call, and refreshes the view if it was out of date: show what happened instead. */
+  async function catchingStale<T>(call: () => Promise<T>): Promise<T> {
     try {
-      return await api.submit(ranking);
+      return await call();
     } catch (error) {
-      // The ballot was out of date: show what happened instead.
       if (error instanceof ApiError && error.code === "opponent_conceded") void poll();
       throw error;
     }
+  }
+  const submit = (ranking: string[]) => catchingStale(() => api.submit(ranking));
+  const abstain = () => catchingStale(() => api.abstain());
+
+  function abstained() {
+    revision++;
+    votingAnyway = false;
+    if (ballot) ballot = { ...ballot, you: { ...ballot.you, abstained: true } };
+    void refreshVotes();
   }
 
   function voted(cast: Ballot) {
@@ -255,9 +275,20 @@
       </Card.Header>
     </Card.Root>
     {#if votes.tallies}{@render live(votes.tallies, voting.format)}{/if}
+  {:else if you.abstained && !votingAnyway}
+    <Card.Root>
+      <Card.Header>
+        <Card.Title><h2>Your vote</h2></Card.Title>
+        <Card.Description>You abstained. You can still vote until voting closes.</Card.Description>
+      </Card.Header>
+      <Card.Content>
+        <Button variant="secondary" onclick={() => (votingAnyway = true)}>Vote instead</Button>
+      </Card.Content>
+    </Card.Root>
+    {#if votes.tallies}{@render live(votes.tallies, voting.format)}{/if}
   {:else if you.voterKind}
     {#if you.voterKind === "player"}
-      <p class="text-sm text-muted-foreground">Vote to unlock the live standings.</p>
+      <p class="text-sm text-muted-foreground">Vote or abstain to see the live standings.</p>
     {/if}
     <VoteBallot
       format={voting.format}
@@ -265,13 +296,15 @@
       {candidates}
       {submit}
       onvoted={voted}
+      {abstain}
+      onabstained={abstained}
     />
   {:else}
     <p>Only the players in this room can vote.</p>
   {/if}
 
-  <!-- After the vote, not before it, so the ballot comes first. -->
-  {#if guest && you.voterKind === "player" && (closed || you.ballot || you.opponentConceded)}
+  <!-- After the vote (or abstaining), not before it, so the ballot comes first. -->
+  {#if guest && you.voterKind === "player" && settled}
     <SaveDraftPrompt {code} />
   {/if}
 
