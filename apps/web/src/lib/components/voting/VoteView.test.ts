@@ -1,5 +1,5 @@
 import type { Ballot, BallotResponse, Pick, RoomView, VotesResponse, VotingView } from "@draft/api";
-import { render, screen, waitFor, within } from "@testing-library/svelte";
+import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import type { VoteApi } from "#lib/voting.ts";
@@ -431,9 +431,10 @@ test("a pick with no ballots says so, instead of crowning a winner on spend", as
 
 describe("offers a guest an account to save the draft", () => {
   const prompt = () => screen.queryByRole("heading", { name: "Save this draft" });
+  const voted = { ballot: { ranking: ["ben", "cal"], createdAt: "x" } };
 
-  test("when they played in the room, linking to sign-up and back", async () => {
-    show(fakeApi(), undefined, true);
+  test("once they've voted, linking to sign-up and back", async () => {
+    show(fakeApi({ ballot: async () => ballotResponse(voted) }), undefined, true);
 
     expect(await screen.findByRole("heading", { name: "Save this draft" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Create an account" }).getAttribute("href")).toBe(
@@ -441,15 +442,34 @@ describe("offers a guest an account to save the draft", () => {
     );
   });
 
+  test("once their head-to-head opponent conceded, leaving nothing to vote on", async () => {
+    const ballot = async () =>
+      ballotResponse(
+        { candidates: ["ben"], opponentConceded: true },
+        { format: "head_to_head" },
+        lineups.slice(0, 2),
+      );
+    show(fakeApi({ ballot }), undefined, true);
+
+    expect(await screen.findByRole("heading", { name: "Save this draft" })).toBeTruthy();
+  });
+
+  test("not while their ballot is still to fill in", async () => {
+    show(fakeApi(), undefined, true);
+    await screen.findByText("Vote to unlock the live standings.");
+    expect(prompt()).toBeNull();
+  });
+
   test("not to the crowd, who have no draft to save", async () => {
-    show(fakeApi({ ballot: async () => ballotResponse({ voterKind: "crowd" }) }), undefined, true);
-    await waitFor(() => expect(screen.queryByText("Loading the vote…")).toBeNull());
+    const ballot = async () => ballotResponse({ voterKind: "crowd", ...voted });
+    show(fakeApi({ ballot }), undefined, true);
+    await screen.findByRole("list", { name: "Your ballot" });
     expect(prompt()).toBeNull();
   });
 
   test("not once they're signed in", async () => {
-    show(fakeApi());
-    await screen.findByText("Vote to unlock the live standings.");
+    show(fakeApi({ ballot: async () => ballotResponse(voted) }));
+    await screen.findByRole("list", { name: "Your ballot" });
     expect(prompt()).toBeNull();
   });
 });

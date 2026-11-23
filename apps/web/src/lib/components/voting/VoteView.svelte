@@ -270,7 +270,8 @@
     <p>Only the players in this room can vote.</p>
   {/if}
 
-  {#if guest && you.voterKind === "player"}
+  <!-- After the vote, not before it, so the ballot comes first. -->
+  {#if guest && you.voterKind === "player" && (closed || you.ballot || you.opponentConceded)}
     <SaveDraftPrompt {code} />
   {/if}
 

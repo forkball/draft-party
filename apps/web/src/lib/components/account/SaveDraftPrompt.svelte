@@ -9,19 +9,17 @@
   const signUp = $derived(`${resolve("/sign-up")}?room=${encodeURIComponent(code)}`);
 </script>
 
-<Card.Root>
+<Card.Root size="sm">
   <Card.Header>
     <Card.Title><h2>Save this draft</h2></Card.Title>
     <Card.Description>
-      You're playing as a guest, so this draft only lives in this browser. Create an account to keep
-      it in your history, along with your wins, on any device.
+      It only lives in this browser. A new account keeps it; signing in to an existing one doesn't.
     </Card.Description>
   </Card.Header>
-  <Card.Content class="flex flex-col gap-3">
+  <Card.Content>
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() is in signUp, with a query added -->
-    <a href={signUp} class={buttonVariants({ class: "self-start" })}>Create an account</a>
-    <p class="text-sm text-muted-foreground">
-      Signing in to an account you already have doesn't bring this draft with it.
-    </p>
+    <a href={signUp} class={buttonVariants({ size: "sm", class: "self-start" })}>
+      Create an account
+    </a>
   </Card.Content>
 </Card.Root>
