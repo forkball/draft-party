@@ -1,6 +1,6 @@
-import type { RoomStatus } from "./rooms.ts";
+import type { RoomSettings, RoomStatus } from "./rooms.ts";
 
-/** How one of a room's picks went, once its vote has ended. */
+/** How the players' pick went, once the vote has ended. */
 export interface PickOutcome {
   /** The winners' names, in draft order. More than one when they share the win. */
   winners: string[];
@@ -11,6 +11,8 @@ export interface PickOutcome {
 /** A room you drafted in, as your history lists it. */
 export interface HistoryRoom {
   code: string;
+  /** Whether the room was listed as an open lobby, or only reachable by its link or code. */
+  visibility: RoomSettings["visibility"];
   /** ISO 8601. When the draft finished. */
   draftedAt: string;
   /** `voting` while the vote is open, `closed` once it has ended. */
@@ -21,8 +23,6 @@ export interface HistoryRoom {
   displayName: string;
   /** Null until the vote ends. */
   playersPick: PickOutcome | null;
-  /** Null until the vote ends, and when nobody from the crowd voted. */
-  crowdPick: PickOutcome | null;
 }
 
 /** `GET /api/me/history`: every room a signed-in player drafted in, newest first. */
@@ -30,7 +30,7 @@ export interface HistoryResponse {
   totals: {
     /** Finished drafts, whether or not their vote has ended. */
     drafts: number;
-    /** Rooms where you won or shared the players' pick, the crowd pick, or both. */
+    /** Rooms where you won or shared the players' pick. */
     wins: number;
   };
   rooms: HistoryRoom[];

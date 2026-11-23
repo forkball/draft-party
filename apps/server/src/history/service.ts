@@ -1,11 +1,12 @@
 import type { HistoryResponse, HistoryRoom, PickOutcome } from "@draft/api";
-import { tallyVotes, type Pick, type VoterKind } from "@draft/game";
+import { tallyVotes, type VoterKind } from "@draft/game";
 import type { Pool } from "../db/pool.ts";
 import {
   listBallotsInRoomsOfPlayer,
   listDraftedRoomsForPlayer,
   listLineupsInRoomsOfPlayer,
 } from "../db/queries/history.queries.ts";
+import { readSettings } from "../rooms/service.ts";
 import { roomStatus } from "../voting/window.ts";
 
 export interface HistoryServiceOptions {
@@ -54,7 +55,6 @@ export function createHistoryService({ db, clock }: HistoryServiceOptions) {
         const status = roomStatus(room, now);
 
         let playersPick: PickOutcome | null = null;
-        let crowdPick: PickOutcome | null = null;
         // Tallies only count once they're final, so a win can't be taken back.
         if (status === "closed") {
           const tally = tallyVotes(
@@ -64,37 +64,34 @@ export function createHistoryService({ db, clock }: HistoryServiceOptions) {
               ranking: ballot.ranking as string[],
             })),
           );
-          const outcome = ({ winners }: Pick): PickOutcome => ({
+          // With no ballots, the players' pick goes to the cheapest lineup, as
+          // the home page's recent results say.
+          const { winners } = tally.players;
+          playersPick = {
             // Lineups are in draft order, so the winners are too.
             winners: roomLineups
               .filter((lineup) => winners.includes(lineup.playerId))
               .map((lineup) => lineup.displayName),
             youWon: winners.includes(playerId),
-          });
-          // With no ballots, the players' pick goes to the cheapest lineup, as
-          // the home page's recent results say. Nobody would call that the
-          // crowd's pick, so it needs at least one crowd ballot.
-          playersPick = outcome(tally.players);
-          if (tally.crowd.ballots > 0) crowdPick = outcome(tally.crowd);
+          };
         }
 
         return {
           code: room.code,
+          visibility: readSettings(room.settings).visibility,
           draftedAt: room.draft_completed_at.toISOString(),
           status,
           players: roomLineups.map((lineup) => lineup.displayName),
           // The query only lists rooms the player is in.
           displayName: you?.displayName ?? "",
           playersPick,
-          crowdPick,
         };
       });
 
       return {
         totals: {
           drafts: history.length,
-          // A room counts once, so winning both picks there isn't two wins.
-          wins: history.filter((room) => room.playersPick?.youWon || room.crowdPick?.youWon).length,
+          wins: history.filter((room) => room.playersPick?.youWon).length,
         },
         rooms: history,
       };

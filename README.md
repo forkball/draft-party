@@ -619,9 +619,10 @@ Ballots are stored in `ballots`, whose primary key is `(room_id, voter_player_id
 `GET /api/me/history` (a `HistoryResponse` from `@draft/api`, `src/history.ts`) is the signed-in player's record, shown under **Your drafts** on `/account`. A guest gets `not_signed_in`: their rooms only live on one device, where the home page already lists them. The service is `apps/server/src/history/service.ts`.
 
 - **Rooms:** every room the player drafted in, newest draft first, with the date the draft finished, everyone's names in draft order, and the player's own name. A cancelled draft deletes its room, so it never shows. The page shows each room as one card linked to its voting page, which has the lineups.
-- **Winners:** once a room's vote has ended (see [When voting ends](#when-voting-ends)), each room says who won the players' pick and the crowd pick, and whether the player won or shared each. While voting is open, both are `null`, so a win can't be taken back. With no ballots, the players' pick goes to the cheapest lineup, the same as on the home page, but the crowd pick is `null` unless someone from the crowd voted.
-- **Totals:** finished drafts, and wins: rooms where the player won or shared either pick, counted once even when they won both.
-- **Cost:** three queries per request, one for each kind of row (rooms, lineups, ballots), however many rooms the player has.
+- **Winners:** once a room's vote has ended (see [When voting ends](#when-voting-ends)), each room says who won the players' pick, and whether the player won or shared it. While voting is open, it's `null`, so a win can't be taken back. With no ballots, it goes to the cheapest lineup, the same as on the home page. The history leaves out the crowd pick.
+- **Visibility:** whether the room was public or private, shown as an icon beside its code.
+- **Totals:** finished drafts, and wins: rooms where the player won or shared the players' pick.
+- **Cost:** three queries per request, one for each kind of row (rooms, lineups, the players' ballots), however many rooms the player has.
 
 ### Room server
 
@@ -741,15 +742,15 @@ The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the dra
 
 `apps/web` is a SvelteKit app with Svelte 5 runes.
 
-| Route               | Rendering                                      | What's there                                                                                                                                                                |
-| ------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                 | Prerendered, served by the CDN                 | Create a room, join one by code, and the lists of your rooms, recent results and open lobbies                                                                               |
-| `/r/[code]`         | In the browser only                            | The join form, the lobby (code and share link, players with the Ready or Start button under them, a rundown of how the draft works, settings), or the draft screen          |
-| `/r/[code]/results` | On the server                                  | Every finished lineup, for sharing. In players-only rooms, a shell that loads the lineups in the browser                                                                    |
-| `/vote/[code]`      | Lineups on the server, the vote in the browser | The ballot, then your vote and the standings you may see, then the results. The owner's voting controls                                                                     |
-| `/account`          | In the browser only                            | Your username, a link to settings, and **Your drafts**: totals, then a card per finished draft with who won, linked to its voting page. A guest gets links to sign up or in |
-| `/account/settings` | In the browser only                            | Your display name, and signing out. A guest gets links to sign up or in                                                                                                     |
-| `/dev/draft`        | In the browser only                            | The draft screen's fixtures. Only in development and Vercel preview builds: a 404 in production                                                                             |
+| Route               | Rendering                                      | What's there                                                                                                                                                                                          |
+| ------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                 | Prerendered, served by the CDN                 | Create a room, join one by code, and the lists of your rooms, recent results and open lobbies                                                                                                         |
+| `/r/[code]`         | In the browser only                            | The join form, the lobby (code and share link, players with the Ready or Start button under them, a rundown of how the draft works, settings), or the draft screen                                    |
+| `/r/[code]/results` | On the server                                  | Every finished lineup, for sharing. In players-only rooms, a shell that loads the lineups in the browser                                                                                              |
+| `/vote/[code]`      | Lineups on the server, the vote in the browser | The ballot, then your vote and the standings you may see, then the results. The owner's voting controls                                                                                               |
+| `/account`          | In the browser only                            | Your username, a cog for settings, and **Your drafts**: totals, then a card per finished draft with who won and whether it was public, linked to its voting page. A guest gets links to sign up or in |
+| `/account/settings` | In the browser only                            | Your display name, and signing out. A guest gets links to sign up or in                                                                                                                               |
+| `/dev/draft`        | In the browser only                            | The draft screen's fixtures. Only in development and Vercel preview builds: a 404 in production                                                                                                       |
 
 - **Calling the API:** `#lib/api.ts` has a typed function for each endpoint, like `rooms().get(code)`, which returns a `RoomView`. It's built on `#lib/api-client.ts`, which sends requests, adds the guest token, and throws an `ApiError` whose `code` is an `ErrorCode` from `@draft/api`. Per-user data, such as your rooms, loads in the browser, because the server side has no guest token.
 - **Error messages:** `#lib/errors.ts` turns any API error into a sentence for players. It maps every `ErrorCode`, so a new code fails the typecheck until it has a message. The room server's codes (`SocketErrorCode`, and `unauthorized` on connect) get theirs from `socketErrorMessage` in `#lib/draft/messages.ts`, and `errorMessage` uses it for a `RoomSocketError`. A test checks that every code of both kinds has its own sentence.

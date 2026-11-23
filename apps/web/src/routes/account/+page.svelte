@@ -22,9 +22,11 @@
     </h1>
     <a
       href={resolve("/account/settings")}
-      class={buttonVariants({ variant: "outline", size: "sm" })}
+      class={buttonVariants({ variant: "ghost", size: "icon" })}
+      aria-label="Settings"
+      title="Settings"
     >
-      <SettingsIcon aria-hidden="true" />Settings
+      <SettingsIcon class="size-5" aria-hidden="true" />
     </a>
   </div>
   <DraftHistory load={() => accountApi().history()} />

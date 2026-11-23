@@ -22,9 +22,10 @@ GROUP BY rp.room_id, rp.player_id, rp.display_name, rp.draft_position, rp.joined
 ORDER BY rp.room_id, rp.draft_position NULLS LAST, rp.joined_at, rp.player_id;
 
 /* @name ListBallotsInRoomsOfPlayer */
--- Every ballot in those rooms, for the tallies.
+-- The players' ballots in those rooms, for the players' pick. The history
+-- doesn't show the crowd pick.
 SELECT b.room_id, b.voter_kind, b.ranking
 FROM room_players me
 JOIN rooms r ON r.id = me.room_id
-JOIN ballots b ON b.room_id = me.room_id
+JOIN ballots b ON b.room_id = me.room_id AND b.voter_kind = 'player'
 WHERE me.player_id = :player_id! AND r.status IN ('voting', 'closed');

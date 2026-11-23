@@ -6,12 +6,12 @@ import DraftHistory from "./DraftHistory.svelte";
 
 const room = (overrides: Partial<HistoryRoom>): HistoryRoom => ({
   code: "K7MPQ2",
+  visibility: "private",
   draftedAt: "2026-11-18T12:00:00Z",
   status: "closed",
   players: ["Ana", "Ben", "Cal"],
   displayName: "Ana",
   playersPick: { winners: ["Ana"], youWon: true },
-  crowdPick: { winners: ["Ben"], youWon: false },
   ...overrides,
 });
 
@@ -31,8 +31,6 @@ test("shows the totals, and links each draft's card to its room", async () => {
   expect(link.getAttribute("href")).toBe("/vote/K7MPQ2");
   expect(within(link).getByText("With Ben and Cal")).toBeTruthy();
   expect(within(link).getByText("You won")).toBeTruthy();
-  // Someone else's crowd pick isn't worth a mention.
-  expect(within(link).queryByText(/crowd pick/)).toBeNull();
 });
 
 test.each([
@@ -46,24 +44,17 @@ test.each([
 });
 
 test.each([
-  { winners: ["Ana"], text: "Won the crowd pick" },
-  { winners: ["Ana", "Ben"], text: "Shared the crowd pick" },
-])("says $text when it's yours", async ({ winners, text }) => {
-  render(DraftHistory, {
-    load: history([
-      room({
-        playersPick: { winners: ["Ben"], youWon: false },
-        crowdPick: { winners, youWon: true },
-      }),
-    ]),
-  });
+  { visibility: "private", label: "Private" },
+  { visibility: "public", label: "Public" },
+] as const)("marks a $visibility room beside its code", async ({ visibility, label }) => {
+  render(DraftHistory, { load: history([room({ visibility })]) });
 
-  expect(within(await card("K7MPQ2")).getByText(text)).toBeTruthy();
+  expect(within(await card("K7MPQ2")).getByText(label)).toBeTruthy();
 });
 
 test("says voting is open until it ends", async () => {
   render(DraftHistory, {
-    load: history([room({ status: "voting", playersPick: null, crowdPick: null })]),
+    load: history([room({ status: "voting", playersPick: null })]),
   });
 
   expect(within(await card("K7MPQ2")).getByText(/Voting\s+open/)).toBeTruthy();

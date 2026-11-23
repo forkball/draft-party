@@ -68,7 +68,7 @@ describeWithDatabase("history service", () => {
     });
   });
 
-  test("lists a draft with its players and your name, without results while voting is open", async () => {
+  test("lists a draft with its players, your name and its visibility, without results while voting is open", async () => {
     const ana = randomUUID();
     const ben = randomUUID();
     const code = await drafted({ Ana: { id: ana, spent: 12 }, Ben: { id: ben, spent: 20 } });
@@ -78,17 +78,26 @@ describeWithDatabase("history service", () => {
     expect(listed).toEqual([
       {
         code,
+        visibility: "private",
         draftedAt: new Date(DONE).toISOString(),
         status: "voting",
         players: expect.arrayContaining(["Ana", "Ben"]),
         displayName: "Ben",
         playersPick: null,
-        crowdPick: null,
       },
     ]);
   });
 
-  test("once voting closes, says who won each pick and counts your wins", async () => {
+  test("says when a room was public", async () => {
+    const ana = randomUUID();
+    await drafted(
+      { Ana: { id: ana, spent: 5 }, Ben: { id: randomUUID(), spent: 5 } },
+      { settings: { visibility: "public" } },
+    );
+    expect((await history.getHistory(ana)).rooms[0]!.visibility).toBe("public");
+  });
+
+  test("once voting closes, says who won the players' pick and counts it as a win", async () => {
     const ana = randomUUID();
     const ben = randomUUID();
     const code = await drafted(
@@ -96,41 +105,35 @@ describeWithDatabase("history service", () => {
       { settings: { votingAudience: "link" } },
     );
     value(await voting.submitBallot(code, ana, [ben]));
-    const crowd = randomUUID();
-    value(await voting.submitBallot(code, crowd, [ana]));
     value(await voting.closeVoting(code, ana));
 
     const forBen = await history.getHistory(ben);
     expect(forBen.rooms[0]).toMatchObject({
       status: "closed",
       playersPick: { winners: ["Ben"], youWon: true },
-      crowdPick: { winners: ["Ana"], youWon: false },
     });
-    // Either pick is a win.
     expect(forBen.totals).toEqual({ drafts: 1, wins: 1 });
-    expect((await history.getHistory(ana)).totals).toEqual({ drafts: 1, wins: 1 });
+    expect((await history.getHistory(ana)).totals).toEqual({ drafts: 1, wins: 0 });
   });
 
-  test("counts a room once when you win both picks", async () => {
+  test("leaves out the crowd's ballots, so a crowd pick win isn't a win", async () => {
     const ana = randomUUID();
     const ben = randomUUID();
     const code = await drafted(
       { Ana: { id: ana, spent: 20 }, Ben: { id: ben, spent: 20 } },
       { settings: { votingAudience: "link" } },
     );
-    value(await voting.submitBallot(code, ben, [ana]));
+    value(await voting.submitBallot(code, ana, [ben]));
+    value(await voting.submitBallot(code, randomUUID(), [ana]));
     value(await voting.submitBallot(code, randomUUID(), [ana]));
     value(await voting.closeVoting(code, ana));
 
     const { totals, rooms: listed } = await history.getHistory(ana);
-    expect(listed[0]).toMatchObject({
-      playersPick: { youWon: true },
-      crowdPick: { youWon: true },
-    });
-    expect(totals).toEqual({ drafts: 1, wins: 1 });
+    expect(listed[0]!.playersPick).toEqual({ winners: ["Ben"], youWon: false });
+    expect(totals).toEqual({ drafts: 1, wins: 0 });
   });
 
-  test("counts a vote whose window ran out as closed, and leaves out a crowd pick nobody voted in", async () => {
+  test("counts a vote whose window ran out as closed", async () => {
     const ana = randomUUID();
     const ben = randomUUID();
     await drafted({ Ana: { id: ana, spent: 10 }, Ben: { id: ben, spent: 25 } });
@@ -141,7 +144,6 @@ describeWithDatabase("history service", () => {
     expect(room).toMatchObject({
       status: "closed",
       playersPick: { winners: ["Ana"], youWon: true },
-      crowdPick: null,
     });
   });
 

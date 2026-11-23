@@ -1,7 +1,9 @@
 <script lang="ts">
   import type { HistoryResponse, HistoryRoom, PickOutcome } from "@draft/api";
   import { resolve } from "$app/paths";
+  import GlobeIcon from "@lucide/svelte/icons/globe";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
+  import LockIcon from "@lucide/svelte/icons/lock";
   import TrophyIcon from "@lucide/svelte/icons/trophy";
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
@@ -24,13 +26,7 @@
     return `${winners[0]} won`;
   }
 
-  /** Only worth a mention when it's yours. */
-  function crowdOutcome(pick: PickOutcome | null): string | null {
-    if (!pick?.youWon) return null;
-    return pick.winners.length > 1 ? "Shared the crowd pick" : "Won the crowd pick";
-  }
-
-  /** Short, so it fits beside a crowd pick tag: the year only when it isn't this one. */
+  /** Short, so the line stays one line: the year only when it isn't this one. */
   function drafted(iso: string): string {
     const date = new Date(iso);
     return date.toLocaleDateString(undefined, {
@@ -71,7 +67,6 @@
       <ul class="flex flex-col gap-2">
         {#each rooms as room (room.code)}
           {@const won = room.playersPick?.youWon}
-          {@const crowd = crowdOutcome(room.crowdPick)}
           <li>
             <!-- The vote page is the room once its draft is over: lineups, ballot and results. -->
             <!-- Every card is two lines on each side, cut short rather than wrapped, so they're all the same height. -->
@@ -80,7 +75,16 @@
               class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl bg-card px-4 py-3 text-sm text-card-foreground shadow-xs ring-1 ring-foreground/10 transition-colors hover:bg-muted hover:no-underline"
             >
               <span class="flex min-w-0 flex-col">
-                <span class="font-mono text-base font-semibold tracking-widest">{room.code}</span>
+                <span class="flex items-center gap-1.5">
+                  <span class="font-mono text-base font-semibold tracking-widest">{room.code}</span>
+                  {#if room.visibility === "public"}
+                    <GlobeIcon class="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    <span class="sr-only">Public</span>
+                  {:else}
+                    <LockIcon class="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    <span class="sr-only">Private</span>
+                  {/if}
+                </span>
                 <span class="truncate text-muted-foreground" title={opponents(room)}>
                   {opponents(room)}
                 </span>
@@ -97,19 +101,7 @@
                     />{/if}{#if room.playersPick}{playersOutcome(room.playersPick)}{:else}Voting
                     open{/if}
                 </span>
-                <span class="flex items-center gap-1.5 whitespace-nowrap">
-                  {#if crowd}
-                    <span
-                      class="inline-flex items-center gap-1 rounded-full bg-muted px-1.5 text-xs font-semibold text-foreground"
-                      title={crowd}
-                    >
-                      <TrophyIcon class="size-3" aria-hidden="true" />
-                      <span aria-hidden="true">Crowd pick</span>
-                      <span class="sr-only">{crowd}</span>
-                    </span>
-                  {/if}
-                  {drafted(room.draftedAt)}
-                </span>
+                <span class="whitespace-nowrap">{drafted(room.draftedAt)}</span>
               </span>
             </a>
           </li>
