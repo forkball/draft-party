@@ -90,7 +90,13 @@ describeWithDatabase("voting service", () => {
           { playerId: expect.any(String), displayName: expect.any(String) },
           { playerId: expect.any(String), displayName: expect.any(String) },
         ],
-        you: { voterKind: "player", candidates: [ben], ballot: null, opponentConceded: false },
+        you: {
+          voterKind: "player",
+          candidates: [ben],
+          ballot: null,
+          abstained: false,
+          opponentConceded: false,
+        },
       });
     });
 
@@ -118,6 +124,7 @@ describeWithDatabase("voting service", () => {
         voterKind: null,
         candidates: [],
         ballot: null,
+        abstained: false,
         opponentConceded: false,
       });
       expect(value(await voting.getBallot(code, null)).you.voterKind).toBeNull();
@@ -152,6 +159,7 @@ describeWithDatabase("voting service", () => {
         voterKind: "player",
         candidates: [ana],
         ballot: null,
+        abstained: false,
         opponentConceded: true,
       });
       expect(value(await voting.getBallot(code, ana)).you.opponentConceded).toBe(false);
@@ -284,6 +292,72 @@ describeWithDatabase("voting service", () => {
       expect(await voting.submitBallot(code, ana, [randomUUID()])).toEqual(
         failure("voting_not_open"),
       );
+    });
+  });
+
+  describe("abstain", () => {
+    test("a player abstains: they see the live tallies, and it isn't counted", async () => {
+      const { code, ana, ben, cal } = await voted(3);
+      value(await voting.submitBallot(code, ben, [ana, cal]));
+      value(await voting.abstain(code, cal));
+
+      expect(value(await voting.getBallot(code, cal)).you).toMatchObject({
+        ballot: null,
+        abstained: true,
+      });
+      expect(value(await voting.getBallot(code, ana)).you.abstained).toBe(false);
+      const votes = value(await voting.getVotes(code, cal));
+      expect(votes.ballots).toEqual({ players: 1, crowd: 0 });
+      expect(votes.tallies?.players.ballots).toBe(1);
+    });
+
+    test("abstaining again changes nothing", async () => {
+      const { code, ana } = await voted(3);
+      value(await voting.abstain(code, ana));
+      expect(await voting.abstain(code, ana)).toEqual({ ok: true, value: undefined });
+      expect(value(await voting.getBallot(code, ana)).you.abstained).toBe(true);
+    });
+
+    test("isn't final: a player who abstained can still vote, and the ballot replaces it", async () => {
+      const { code, ana, ben, cal } = await voted(3);
+      value(await voting.abstain(code, ana));
+      value(await voting.submitBallot(code, ana, [cal, ben]));
+      expect(value(await voting.getBallot(code, ana)).you).toMatchObject({
+        ballot: { ranking: [cal, ben] },
+        abstained: false,
+      });
+      expect(await ballotCount(code)).toBe(1);
+    });
+
+    test("a player who has voted can't abstain, since ballots are final", async () => {
+      const { code, ana, ben, cal } = await voted(3);
+      value(await voting.submitBallot(code, ana, [cal, ben]));
+      expect(await voting.abstain(code, ana)).toEqual(failure("already_voted"));
+      expect(value(await voting.getBallot(code, ana)).you.abstained).toBe(false);
+    });
+
+    test("the crowd can't abstain", async () => {
+      const { code, outsider } = await voted(3, { votingAudience: "link" });
+      expect(await voting.abstain(code, outsider)).toEqual(failure("not_eligible"));
+    });
+
+    test("head-to-head: abstaining isn't conceding, so the opponent can still vote", async () => {
+      const { code, ana, ben } = await voted(2);
+      value(await voting.abstain(code, ana));
+      expect(value(await voting.getBallot(code, ben)).you.opponentConceded).toBe(false);
+      expect((await voting.submitBallot(code, ben, [ana])).ok).toBe(true);
+    });
+
+    test("head-to-head: there's nothing to abstain from once the opponent conceded", async () => {
+      const { code, ana, ben } = await voted(2);
+      value(await voting.submitBallot(code, ana, [ben]));
+      expect(await voting.abstain(code, ben)).toEqual(failure("opponent_conceded"));
+    });
+
+    test("fails once voting has closed", async () => {
+      const { code, ana, ben } = await voted(3);
+      value(await voting.closeVoting(code, ana));
+      expect(await voting.abstain(code, ben)).toEqual(failure("voting_closed"));
     });
   });
 

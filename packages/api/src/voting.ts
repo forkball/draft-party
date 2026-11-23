@@ -67,6 +67,11 @@ export interface BallotResponse {
     opponentConceded: boolean;
     /** Your ballot, once you've voted. */
     ballot: Ballot | null;
+    /**
+     * You're a player who abstained, and haven't voted since. You see the live
+     * standings as if you'd voted, and can still vote while voting is open.
+     */
+    abstained: boolean;
   };
 }
 
@@ -77,7 +82,7 @@ export interface VotesResponse {
   /** How many ballots are in. */
   ballots: { players: number; crowd: number };
   /**
-   * While voting is open, only for players who've voted. Once it closes, for
+   * While voting is open, only for players who've voted or abstained. Once it closes, for
    * everyone. `crowd` is `null` when only the players vote and none from the
    * crowd ever did.
    */

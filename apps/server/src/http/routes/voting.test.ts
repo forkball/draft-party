@@ -87,6 +87,7 @@ describeWithDatabase("voting routes", () => {
           voterKind: "player",
           candidates: [ben.playerId],
           ballot: null,
+          abstained: false,
           opponentConceded: false,
         },
       });
@@ -186,6 +187,37 @@ describeWithDatabase("voting routes", () => {
       }
       expect(statuses.slice(0, 20)).toEqual(Array(20).fill(201));
       expect(statuses[20]).toBe(429);
+    });
+  });
+
+  describe("POST /api/rooms/:code/abstention", () => {
+    const abstain = (guest: TestGuest | null, code: string) =>
+      call(app, guest, "POST", `/api/rooms/${code}/abstention`);
+
+    test("a player abstains, and then sees the live tallies", async () => {
+      const { code, ana } = await voting();
+      const response = await abstain(ana, code);
+      expect(response.statusCode).toBe(204);
+      expect(response.body).toBe("");
+      const mine = await call(app, ana, "GET", `/api/rooms/${code}/ballot`);
+      expect(mine.json<BallotResponse>().you.abstained).toBe(true);
+      const votes = await call(app, ana, "GET", `/api/rooms/${code}/votes`);
+      expect(votes.json<VotesResponse>().tallies).not.toBeNull();
+    });
+
+    test("an outsider can't abstain", async () => {
+      const { code } = await voting({ votingAudience: "link" });
+      expectError(await abstain(await newGuest(app), code), "not_eligible");
+    });
+
+    test("needs a token", async () => {
+      const { code } = await voting();
+      expect((await abstain(null, code)).statusCode).toBe(401);
+    });
+
+    test("a code that isn't a room code is a room that doesn't exist", async () => {
+      const { ana } = await voting();
+      expectError(await abstain(ana, "nope!"), "room_not_found");
     });
   });
 

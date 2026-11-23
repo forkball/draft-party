@@ -17,6 +17,7 @@
       room: () => rooms(client).get(code),
       results: () => rooms(client).results(code),
       submit: (ranking) => voting(client).submit(code, ranking),
+      abstain: () => voting(client).abstain(code),
       update: (patch) => voting(client).update(code, patch),
       close: () => voting(client).close(code),
     };

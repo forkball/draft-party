@@ -19,6 +19,8 @@ export interface VoteApi {
   /** For rooms whose lineups the server couldn't load. */
   results: () => Promise<ResultsResponse>;
   submit: (ranking: string[]) => Promise<Ballot>;
+  /** Players only. Not final: they can still vote afterwards. */
+  abstain: () => Promise<void>;
   update: (patch: UpdateVotingRequest) => Promise<VotingView>;
   close: () => Promise<VotingView>;
 }

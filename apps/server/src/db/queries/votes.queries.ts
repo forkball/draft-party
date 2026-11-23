@@ -110,6 +110,94 @@ const insertBallotIR: any = {"usedParamSet":{"room_id":true,"voter_player_id":tr
 export const insertBallot = new PreparedQuery<IInsertBallotParams,IInsertBallotResult>(insertBallotIR);
 
 
+/** 'FindAbstention' parameters type */
+export interface IFindAbstentionParams {
+  player_id: string;
+  room_id: string;
+}
+
+/** 'FindAbstention' return type */
+export interface IFindAbstentionResult {
+  created_at: Date;
+}
+
+/** 'FindAbstention' query type */
+export interface IFindAbstentionQuery {
+  params: IFindAbstentionParams;
+  result: IFindAbstentionResult;
+}
+
+const findAbstentionIR: any = {"usedParamSet":{"room_id":true,"player_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":51,"b":59}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":77,"b":87}]}],"statement":"SELECT created_at\nFROM abstentions\nWHERE room_id = :room_id! AND player_id = :player_id!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * SELECT created_at
+ * FROM abstentions
+ * WHERE room_id = :room_id! AND player_id = :player_id!
+ * ```
+ */
+export const findAbstention = new PreparedQuery<IFindAbstentionParams,IFindAbstentionResult>(findAbstentionIR);
+
+
+/** 'InsertAbstention' parameters type */
+export interface IInsertAbstentionParams {
+  created_at: DateOrString;
+  player_id: string;
+  room_id: string;
+}
+
+/** 'InsertAbstention' return type */
+export type IInsertAbstentionResult = void;
+
+/** 'InsertAbstention' query type */
+export interface IInsertAbstentionQuery {
+  params: IInsertAbstentionParams;
+  result: IInsertAbstentionResult;
+}
+
+const insertAbstentionIR: any = {"usedParamSet":{"room_id":true,"player_id":true,"created_at":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":106,"b":114}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":117,"b":127}]},{"name":"created_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":130,"b":141}]}],"statement":"-- Abstaining again keeps the first one.\nINSERT INTO abstentions (room_id, player_id, created_at)\nVALUES (:room_id!, :player_id!, :created_at!)\nON CONFLICT (room_id, player_id) DO NOTHING"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- Abstaining again keeps the first one.
+ * INSERT INTO abstentions (room_id, player_id, created_at)
+ * VALUES (:room_id!, :player_id!, :created_at!)
+ * ON CONFLICT (room_id, player_id) DO NOTHING
+ * ```
+ */
+export const insertAbstention = new PreparedQuery<IInsertAbstentionParams,IInsertAbstentionResult>(insertAbstentionIR);
+
+
+/** 'DeleteAbstention' parameters type */
+export interface IDeleteAbstentionParams {
+  player_id: string;
+  room_id: string;
+}
+
+/** 'DeleteAbstention' return type */
+export type IDeleteAbstentionResult = void;
+
+/** 'DeleteAbstention' query type */
+export interface IDeleteAbstentionQuery {
+  params: IDeleteAbstentionParams;
+  result: IDeleteAbstentionResult;
+}
+
+const deleteAbstentionIR: any = {"usedParamSet":{"room_id":true,"player_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":76,"b":84}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":102,"b":112}]}],"statement":"-- A ballot replaces an abstention.\nDELETE FROM abstentions\nWHERE room_id = :room_id! AND player_id = :player_id!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- A ballot replaces an abstention.
+ * DELETE FROM abstentions
+ * WHERE room_id = :room_id! AND player_id = :player_id!
+ * ```
+ */
+export const deleteAbstention = new PreparedQuery<IDeleteAbstentionParams,IDeleteAbstentionResult>(deleteAbstentionIR);
+
+
 /** 'ListBallots' parameters type */
 export interface IListBallotsParams {
   room_id: string;

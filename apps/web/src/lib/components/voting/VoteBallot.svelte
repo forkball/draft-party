@@ -3,7 +3,6 @@
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
   import { Button } from "../ui/button/index.ts";
-  import * as Card from "../ui/card/index.ts";
   import { Label } from "../ui/label/index.ts";
   import * as RadioGroup from "../ui/radio-group/index.ts";
   import RankedBallot from "./RankedBallot.svelte";
@@ -14,6 +13,8 @@
     candidates,
     submit,
     onvoted,
+    abstain,
+    onabstained,
   }: {
     format: BallotFormat;
     voterKind: VoterKind;
@@ -22,6 +23,9 @@
     /** Casts the ballot: player IDs, best first. */
     submit: (ranking: string[]) => Promise<Ballot>;
     onvoted: (ballot: Ballot) => void;
+    /** Players only: says they won't vote. Not final, so it needs no confirming. */
+    abstain?: () => Promise<void>;
+    onabstained?: () => void;
   } = $props();
 
   const uid = $props.id();
@@ -45,6 +49,19 @@
   const nameOf = (playerId: string) =>
     candidates.find((lineup) => lineup.playerId === playerId)?.displayName ?? "";
 
+  async function skip() {
+    if (!abstain) return;
+    submitting = true;
+    failure = null;
+    try {
+      await abstain();
+      onabstained?.();
+    } catch (error) {
+      failure = error;
+    }
+    submitting = false;
+  }
+
   async function confirm() {
     submitting = true;
     failure = null;
@@ -57,94 +74,86 @@
   }
 </script>
 
-<Card.Root>
-  <Card.Header>
-    <Card.Title><h2>Your vote</h2></Card.Title>
-    <Card.Description>
-      {#if concession}
-        Voting is optional. If you think {concession.displayName}'s lineup beats yours, you can
-        concede.
-      {:else if format === "head_to_head"}
-        Pick the better lineup.
-      {:else}
-        Rank the lineups from best to worst by dragging them.
-      {/if}
-    </Card.Description>
-  </Card.Header>
-  <Card.Content class="flex flex-col gap-4">
-    {#if step === "choose"}
-      {#if concession}
-        <Button
-          size="lg"
-          class="h-12 w-full text-base"
-          onclick={() => {
-            pick = concession.playerId;
-            step = "confirm";
-          }}
-        >
-          Concede to {concession.displayName}?
-        </Button>
-      {:else if format === "head_to_head"}
-        <RadioGroup.Root
-          bind:value={pick}
-          aria-label="The better lineup"
-          class="flex flex-col gap-3"
-        >
-          {#each candidates as lineup (lineup.playerId)}
-            <div class="flex items-center gap-3 rounded-lg border p-3">
-              <RadioGroup.Item value={lineup.playerId} id="{uid}-{lineup.playerId}" />
-              <Label for="{uid}-{lineup.playerId}" class="flex-1 text-base">
-                {lineup.displayName}
-              </Label>
-            </div>
-          {/each}
-        </RadioGroup.Root>
-        <Button
-          size="lg"
-          class="h-12 w-full text-base"
-          disabled={!pick}
-          onclick={() => (step = "confirm")}
-        >
-          Vote
-        </Button>
-      {:else}
-        <RankedBallot bind:ranking />
-        <Button size="lg" class="h-12 w-full text-base" onclick={() => (step = "confirm")}>
-          Vote
-        </Button>
-      {/if}
+<div class="flex flex-col gap-4">
+  <p class="text-sm text-muted-foreground">
+    {#if concession}
+      Voting is optional. If you think {concession.displayName}'s lineup beats yours, you can
+      concede.
+    {:else if format === "head_to_head"}
+      Pick the better lineup.
     {:else}
-      <div
-        class="flex flex-col gap-2 rounded-lg bg-muted p-3"
-        role="group"
-        aria-label="Confirm your vote"
-      >
-        <p class="font-semibold">Votes are final.</p>
-        <p class="text-sm">
-          {#if format === "ranked"}
-            Your ranking: {chosen.map((id, i) => `${i + 1}. ${nameOf(id)}`).join(", ")}.
-          {:else if concession}
-            You're conceding to {concession.displayName}.
-          {:else}
-            You're voting for {nameOf(chosen[0]!)}.
-          {/if}
-          Once it's in, you can't change or take back your vote.
-        </p>
-      </div>
-      {#if failure}<ErrorAlert message={errorMessage(failure)} />{/if}
-      <div class="grid grid-cols-2 gap-3">
-        <Button
-          variant="secondary"
-          size="lg"
-          disabled={submitting}
-          onclick={() => (step = "choose")}
-        >
-          Go back
-        </Button>
-        <Button size="lg" disabled={submitting} onclick={confirm}>
-          {submitting ? "Voting…" : "Confirm vote"}
-        </Button>
-      </div>
+      Rank the lineups from best to worst by dragging them.
     {/if}
-  </Card.Content>
-</Card.Root>
+  </p>
+  {#if step === "choose"}
+    {#if concession}
+      <Button
+        size="lg"
+        class="h-12 w-full text-base"
+        onclick={() => {
+          pick = concession.playerId;
+          step = "confirm";
+        }}
+      >
+        Concede to {concession.displayName}?
+      </Button>
+    {:else if format === "head_to_head"}
+      <RadioGroup.Root bind:value={pick} aria-label="The better lineup" class="flex flex-col gap-3">
+        {#each candidates as lineup (lineup.playerId)}
+          <div class="flex items-center gap-3 rounded-lg border p-3">
+            <RadioGroup.Item value={lineup.playerId} id="{uid}-{lineup.playerId}" />
+            <Label for="{uid}-{lineup.playerId}" class="flex-1 text-base">
+              {lineup.displayName}
+            </Label>
+          </div>
+        {/each}
+      </RadioGroup.Root>
+      <Button
+        size="lg"
+        class="h-12 w-full text-base"
+        disabled={!pick}
+        onclick={() => (step = "confirm")}
+      >
+        Vote
+      </Button>
+    {:else}
+      <RankedBallot bind:ranking />
+      <Button size="lg" class="h-12 w-full text-base" onclick={() => (step = "confirm")}>
+        Vote
+      </Button>
+    {/if}
+    {#if abstain && voterKind === "player"}
+      {#if failure}<ErrorAlert message={errorMessage(failure)} />{/if}
+      <Button variant="ghost" class="self-center" disabled={submitting} onclick={skip}>
+        {submitting ? "Abstaining…" : "Abstain"}
+      </Button>
+    {/if}
+  {:else}
+    <div
+      class="flex flex-col gap-2 rounded-lg bg-muted p-3"
+      role="group"
+      aria-label="Confirm your vote"
+    >
+      <p class="font-semibold">Votes are final.</p>
+      <p class="text-sm">
+        {#if format === "ranked"}
+          Your ranking: {chosen.map((id, i) => `${i + 1}. ${nameOf(id)}`).join(", ")}.
+        {:else if concession}
+          You're conceding to {concession.displayName}.
+        {:else}
+          You're voting for {nameOf(chosen[0]!)}.
+        {/if}
+        Once it's in, you can't change or take back your vote.
+      </p>
+    </div>
+    {#if failure}<ErrorAlert message={errorMessage(failure)} />{/if}
+    <div class="grid grid-cols-2 gap-3">
+      <Button variant="secondary" size="lg" disabled={submitting} onclick={() => (step = "choose")}>
+        Go back
+      </Button>
+      <Button size="lg" disabled={submitting} onclick={confirm}>
+        {submitting ? "Voting…" : "Confirm vote"}
+      </Button>
+    </div>
+  {/if}
+</div>

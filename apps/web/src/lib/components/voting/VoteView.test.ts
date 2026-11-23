@@ -1,4 +1,12 @@
-import type { Ballot, BallotResponse, Pick, RoomView, VotesResponse, VotingView } from "@draft/api";
+import type {
+  Ballot,
+  BallotResponse,
+  Pick,
+  ResultsResponse,
+  RoomView,
+  VotesResponse,
+  VotingView,
+} from "@draft/api";
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
@@ -32,7 +40,14 @@ function ballotResponse(
   return {
     voting: votingView(voting),
     lineups: players,
-    you: { voterKind: "player", candidates: [], ballot: null, opponentConceded: false, ...you },
+    you: {
+      voterKind: "player",
+      candidates: [],
+      ballot: null,
+      abstained: false,
+      opponentConceded: false,
+      ...you,
+    },
   };
 }
 
@@ -69,6 +84,7 @@ function fakeApi(overrides: Partial<VoteApi> = {}): VoteApi {
       throw apiError(403, "not_a_player");
     }),
     submit: vi.fn(async (ranking: string[]): Promise<Ballot> => ({ ranking, createdAt: "x" })),
+    abstain: vi.fn(async () => {}),
     update: vi.fn(async () => votingView()),
     close: vi.fn(async () => votingView({ closed: true })),
     ...overrides,
@@ -109,7 +125,7 @@ test("head-to-head: a player concedes, confirms, and then sees the live standing
   });
   show(api);
 
-  expect(await screen.findByText("Vote to unlock the live standings.")).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Abstain" })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Concede to Ben?" }));
 
   // Votes are final, so there's a confirmation step, and a way back.
@@ -120,7 +136,7 @@ test("head-to-head: a player concedes, confirms, and then sees the live standing
   await user.click(screen.getByRole("button", { name: "Confirm vote" }));
 
   expect(api.submit).toHaveBeenCalledWith(["ben"]);
-  expect(await screen.findByRole("heading", { name: "Live: voting still open" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Live standings" })).toBeTruthy();
   expect(within(screen.getByRole("list", { name: "Your ballot" })).getByText("Ben")).toBeTruthy();
   // Read-only: nothing to vote with any more.
   expect(screen.queryByRole("button", { name: /Concede|Confirm vote|^Vote$/ })).toBeNull();
@@ -146,8 +162,8 @@ test("head-to-head: once the opponent concedes, the other player has nothing to 
 
   expect(await screen.findByText(/Ana conceded to you/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Concede|Vote/ })).toBeNull();
-  expect(screen.queryByText("Vote to unlock the live standings.")).toBeNull();
-  expect(screen.getByRole("heading", { name: "Live: voting still open" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Abstain" })).toBeNull();
+  expect(screen.getByRole("heading", { name: "Live standings" })).toBeTruthy();
   const standings = screen.getByRole("list", { name: "Players' pick standings" });
   expect(standings.textContent).toMatch(/Ben.*1 vote/);
 });
@@ -176,7 +192,7 @@ test("head-to-head: the page picks up the opponent's concession while it's open"
   ana = "conceded";
   expect(await screen.findByText(/Ana conceded to you/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Concede to Ana?" })).toBeNull();
-  expect(screen.getByRole("heading", { name: "Live: voting still open" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Live standings" })).toBeTruthy();
 });
 
 test("head-to-head: conceding after the opponent already did shows their concession", async () => {
@@ -230,7 +246,7 @@ test("head-to-head: a crowd voter picks a lineup, and can go back before confirm
   expect(
     await screen.findByText(/ballots? in\. The results show here when voting closes/),
   ).toBeTruthy();
-  expect(screen.queryByRole("heading", { name: "Live: voting still open" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Live standings" })).toBeNull();
 });
 
 test("ranked: reorders with the arrow keys on a handle, shows the points, and never offers your own lineup", async () => {
@@ -429,14 +445,117 @@ test("a pick with no ballots says so, instead of crowning a winner on spend", as
   expect(screen.getByRole("list", { name: "Players' pick standings" })).toBeTruthy();
 });
 
+describe("puts the lineups", () => {
+  const results = async (): Promise<ResultsResponse> => ({
+    code: "K7MPQ2",
+    status: "voting",
+    votingAudience: "link",
+    players: [
+      { playerId: "ana", displayName: "Ana", spent: 20, remaining: 10, lineup: [] },
+      { playerId: "ben", displayName: "Ben", spent: 20, remaining: 10, lineup: [] },
+    ],
+  });
+  const lineupsFirst = () =>
+    !!(
+      screen
+        .getByRole("heading", { name: "The lineups" })
+        .compareDocumentPosition(
+          screen.getByRole("heading", { level: 2, name: /Your vote|Live standings|Results/ }),
+        ) & Node.DOCUMENT_POSITION_FOLLOWING
+    );
+
+  test("before the ballot while it's still to fill in", async () => {
+    show(fakeApi({ results }));
+    await screen.findByRole("heading", { name: "The lineups" });
+    expect(lineupsFirst()).toBe(true);
+  });
+
+  test("after the standings once they've voted", async () => {
+    const ballot = async () => ballotResponse({ ballot: { ranking: ["ben"], createdAt: "x" } });
+    show(fakeApi({ results, ballot }));
+    await screen.findByRole("heading", { name: "The lineups" });
+    expect(lineupsFirst()).toBe(false);
+  });
+});
+
+describe("abstaining", () => {
+  const live: VotesResponse = {
+    final: false,
+    ballots: { players: 1, crowd: 0 },
+    tallies: { players: pick({ ben: 2, cal: 1 }, { ballots: 1 }), crowd: null },
+  };
+
+  test("a player abstains without confirming, sees the live standings, and can still vote", async () => {
+    const user = userEvent.setup();
+    const votes = vi
+      .fn<VoteApi["votes"]>()
+      .mockResolvedValueOnce(counts(1))
+      .mockResolvedValue(live);
+    const api = fakeApi({
+      ballot: async () => ballotResponse({ candidates: ["ben", "cal"] }),
+      votes,
+    });
+    show(api);
+
+    await user.click(await screen.findByRole("button", { name: "Abstain" }));
+
+    expect(api.abstain).toHaveBeenCalledOnce();
+    expect(await screen.findByText(/You abstained/)).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Live standings" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Vote$/ })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Vote instead" }));
+    await user.click(screen.getByRole("button", { name: /^Vote$/ }));
+    await user.click(screen.getByRole("button", { name: "Confirm vote" }));
+    expect(api.submit).toHaveBeenCalledWith(["ben", "cal"]);
+    expect(await screen.findByRole("list", { name: "Your ballot" })).toBeTruthy();
+  });
+
+  test("a player who abstained earlier sees that, not the ballot", async () => {
+    const api = fakeApi({
+      ballot: async () => ballotResponse({ candidates: ["ben", "cal"], abstained: true }),
+      votes: async () => live,
+    });
+    show(api);
+
+    expect(await screen.findByText(/You abstained/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Live standings" })).toBeTruthy();
+  });
+
+  test("the crowd can't abstain", async () => {
+    show(
+      fakeApi({
+        ballot: async () => ballotResponse({ voterKind: "crowd", candidates: ["ana", "ben"] }),
+      }),
+    );
+    expect(await screen.findByRole("button", { name: /^Vote$/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Abstain" })).toBeNull();
+  });
+
+  test("shows why abstaining failed", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({
+      ballot: async () => ballotResponse({ candidates: ["ben", "cal"] }),
+      abstain: vi.fn(async () => {
+        throw apiError(409, "voting_closed");
+      }),
+    });
+    show(api);
+
+    await user.click(await screen.findByRole("button", { name: "Abstain" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Abstain" })).toBeTruthy();
+  });
+});
+
 describe("offers a guest an account to save the draft", () => {
-  const prompt = () => screen.queryByRole("heading", { name: "Save this draft" });
+  const prompt = () => screen.queryByText("Save this draft");
   const voted = { ballot: { ranking: ["ben", "cal"], createdAt: "x" } };
 
   test("once they've voted, linking to sign-up and back", async () => {
     show(fakeApi({ ballot: async () => ballotResponse(voted) }), undefined, true);
 
-    expect(await screen.findByRole("heading", { name: "Save this draft" })).toBeTruthy();
+    expect(await screen.findByText("Save this draft")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Create an account" }).getAttribute("href")).toBe(
       "/sign-up?room=K7MPQ2",
     );
@@ -451,12 +570,17 @@ describe("offers a guest an account to save the draft", () => {
       );
     show(fakeApi({ ballot }), undefined, true);
 
-    expect(await screen.findByRole("heading", { name: "Save this draft" })).toBeTruthy();
+    expect(await screen.findByText("Save this draft")).toBeTruthy();
+  });
+
+  test("once they've abstained", async () => {
+    show(fakeApi({ ballot: async () => ballotResponse({ abstained: true }) }), undefined, true);
+    expect(await screen.findByText("Save this draft")).toBeTruthy();
   });
 
   test("not while their ballot is still to fill in", async () => {
     show(fakeApi(), undefined, true);
-    await screen.findByText("Vote to unlock the live standings.");
+    await screen.findByRole("button", { name: "Abstain" });
     expect(prompt()).toBeNull();
   });
 

@@ -322,7 +322,7 @@ When voting is open to people outside the group, there are **two separate result
 
 That way, a player who brings in lots of friends can't drown out the group. When only the players vote, there's just the players' pick.
 
-**Live standings:** while voting is open, players who have voted can see the standings so far, in both picks, and so can a player whose head-to-head opponent conceded to them. Everyone else, including players who haven't voted yet, only sees how many ballots are in. Once voting closes, everyone sees the results.
+**Live standings:** while voting is open, players who have voted or abstained can see the standings so far, in both picks, and so can a player whose head-to-head opponent conceded to them. Since abstaining isn't final, a player can abstain, look at the standings, then vote: that's accepted. Everyone else, including players who haven't voted yet, only sees how many ballots are in. Once voting closes, everyone sees the results.
 
 **Where to find them:** results are on the room's voting page, `/vote/<code>`. Once a room's vote ends, it leaves **Your rooms** on the home page and shows under **Recent results** instead, with who won the players' pick, linked to its voting page. Recent results holds the last 5 rooms on this device whose vote ended in the past week, and only shows when there's at least one.
 
@@ -333,8 +333,9 @@ That way, a player who brings in lots of friends can't drown out the group. When
 In every voting mode:
 
 - **You can never vote for your own lineup.**
-- **Voting is optional for players.** If you think an opponent's lineup is better than yours, you can give them your vote. Otherwise, you can skip voting.
-- **Head-to-head (2 players):** you can vote for your opponent, or skip.
+- **Voting is optional for players.** If you think an opponent's lineup is better than yours, you can give them your vote. Otherwise, you can **abstain**, or just not vote.
+- **Head-to-head (2 players):** you can vote for your opponent, or abstain. Abstaining isn't conceding: your opponent can still vote.
+- **Abstaining** shows you the live standings, like voting does, but it isn't final: you can still vote while voting is open, and your ballot replaces the abstention. Abstentions aren't ballots: they give no points and aren't counted. Only players abstain; the crowd just doesn't vote.
 
 In a 2-player room, the only possible vote for a player is for their opponent. Voting for them means conceding that their lineup is better. Once one player concedes, the other has nothing left to vote on, so they don't vote. If neither player votes, it's a tie.
 
@@ -508,7 +509,7 @@ On the API, a route that needs a player adds `preHandler: auth` (see `apps/serve
 
 - **Signing up** (`POST /api/auth/sign-up`, with the guest token) creates the account with the **guest's player ID**, so their rooms and lineups come with them, without moving any data. A player who's already signed in gets a new player ID instead.
 - **Signing in** (`POST /api/auth/sign-in`) on a browser that played as a guest leaves that guest's rooms behind.
-- **Saving a draft:** a guest who played in a room sees **Save this draft** on its vote page once they've voted (or once there's nothing left to vote on: voting closed, or their head-to-head opponent conceded), linking to `/sign-up?room=<code>`. After signing up, the web app goes back to that room's vote page. It takes only a room code, not a path, so the link can't send anyone off the site. The card says that signing in instead won't keep the draft.
+- **Saving a draft:** a guest who played in a room sees **Save this draft**, the footer of the vote page's card, once they've voted or abstained (or once there's nothing left to vote on: voting closed, or their head-to-head opponent conceded), linking to `/sign-up?room=<code>`. After signing up, the web app goes back to that room's vote page. It takes only a room code, not a path, so the link can't send anyone off the site. With `?room=`, the sign-up page says, next to its sign-in link, that signing in instead won't keep the draft.
 - Both answer with an **account token**: the same JWT, with `typ: "user"`, valid for 90 days, which replaces the guest token in `localStorage`. Tokens can't be revoked, which is why they don't last a year. Signing out forgets the token and gets a new guest.
 - `GET /api/me` returns `{ playerId, account }`, where `account` (`{ username, email, displayName }`) is only looked up for an account token: guest tokens never touch the database. The display name pre-fills the room forms.
 
@@ -589,31 +590,32 @@ Once a draft finishes, `GET /api/rooms/:code/results` returns every lineup (a `R
 
 Once a draft finishes, the room moves to `voting`, and voting is plain HTTP too. The schemas and types are in `@draft/api` (`src/voting.ts`). The ballot checks and the tally are in `@draft/game` (see [Game rules](#game-rules)). The voting service (`apps/server/src/voting/service.ts`) decides who may vote and who sees what, and stores the ballots.
 
-| Endpoint                             | Token    | What it does                                                                                                                                               |
-| ------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/rooms/:code/ballot`        | Optional | The format, the window, the lineups, and for you: how you'd vote (`player`, `crowd` or `null`), what you rank, your ballot, whether your opponent conceded |
-| `POST /api/rooms/:code/ballot`       | Required | Casts your ballot (`{ ranking }`: player IDs, best first; one for head-to-head). Final                                                                     |
-| `GET /api/rooms/:code/votes`         | Optional | The ballot counts, and the tallies for those who may see them, with `final`                                                                                |
-| `PATCH /api/rooms/:code/voting`      | Required | Changes `{ audience?, windowHours? }`. Owner only, while voting is open                                                                                    |
-| `POST /api/rooms/:code/voting/close` | Required | Ends voting now. Owner only, while voting is open                                                                                                          |
-| `GET /api/me/results`                | Required | Your rooms whose vote ended in the past week, most recently ended first, at most 5, each with the players' pick winners' names and whether you won         |
+| Endpoint                             | Token    | What it does                                                                                                                                                                      |
+| ------------------------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/rooms/:code/ballot`        | Optional | The format, the window, the lineups, and for you: how you'd vote (`player`, `crowd` or `null`), what you rank, your ballot, whether you abstained, whether your opponent conceded |
+| `POST /api/rooms/:code/ballot`       | Required | Casts your ballot (`{ ranking }`: player IDs, best first; one for head-to-head). Final. Replaces your abstention                                                                  |
+| `POST /api/rooms/:code/abstention`   | Required | Abstains: **204**. Players only, before they've voted, while voting is open. Abstaining again changes nothing                                                                     |
+| `GET /api/rooms/:code/votes`         | Optional | The ballot counts, and the tallies for those who may see them, with `final`                                                                                                       |
+| `PATCH /api/rooms/:code/voting`      | Required | Changes `{ audience?, windowHours? }`. Owner only, while voting is open                                                                                                           |
+| `POST /api/rooms/:code/voting/close` | Required | Ends voting now. Owner only, while voting is open                                                                                                                                 |
+| `GET /api/me/results`                | Required | Your rooms whose vote ended in the past week, most recently ended first, at most 5, each with the players' pick winners' names and whether you won                                |
 
-`GET /votes` returns `tallies` (the players' pick, and the crowd pick unless only the players vote) to players who have voted, or whose head-to-head opponent conceded, while voting is open, and to everyone once it closes. Everyone else gets `tallies: null` and the counts. Each pick has the `standings` (score and spend per lineup, best first), the `winners` and the `tiebreak` (`none`, `spend` or `shared`).
+`GET /votes` returns `tallies` (the players' pick, and the crowd pick unless only the players vote) to players who have voted or abstained, or whose head-to-head opponent conceded, while voting is open, and to everyone once it closes. Everyone else gets `tallies: null` and the counts. Each pick has the `standings` (score and spend per lineup, best first), the `winners` and the `tiebreak` (`none`, `spend` or `shared`).
 
 **Closed** means the owner closed voting early, or the window ran out. The API works this out whenever it checks, so nothing runs when the window ends: a room whose window has run out reads as `closed` everywhere, even though its row still says `voting`. The window is stored as `rooms.voting_closes_at`, set when the draft completes and moved when the owner changes the window, which always counts from the end of the draft. A shorter window that has already run out ends voting at once.
 
-Ballots are stored in `ballots`, whose primary key is `(room_id, voter_player_id)`, so each voter has one ballot even if two submissions race. Submitting also locks the room's row, so a ballot and the owner closing voting can't interleave. Ballot submissions are limited to 20 a minute per IP and 5 per guest.
+Ballots are stored in `ballots`, whose primary key is `(room_id, voter_player_id)`, so each voter has one ballot even if two submissions race. Submitting also locks the room's row, so a ballot and the owner closing voting can't interleave. Ballot submissions are limited to 20 a minute per IP and 5 per guest. Abstentions are stored in `abstentions`, keyed by `(room_id, player_id)`. A ballot deletes its voter's abstention.
 
-| Error                | Status | When                                                        |
-| -------------------- | ------ | ----------------------------------------------------------- |
-| `own_lineup`         | 400    | A player's ballot includes their own lineup                 |
-| `incomplete_ranking` | 400    | A ranking with lineups missing, repeated or not in the room |
-| `not_eligible`       | 403    | An outsider voting when only the players vote               |
-| `not_owner`          | 403    | Someone other than the owner changed or closed voting       |
-| `voting_not_open`    | 409    | The room is still in the lobby or drafting                  |
-| `already_voted`      | 409    | A second ballot from the same voter                         |
-| `opponent_conceded`  | 409    | A head-to-head player voting after their opponent conceded  |
-| `voting_closed`      | 409    | Voting, or changing it, after it closed                     |
+| Error                | Status | When                                                                     |
+| -------------------- | ------ | ------------------------------------------------------------------------ |
+| `own_lineup`         | 400    | A player's ballot includes their own lineup                              |
+| `incomplete_ranking` | 400    | A ranking with lineups missing, repeated or not in the room              |
+| `not_eligible`       | 403    | An outsider voting when only the players vote, or abstaining             |
+| `not_owner`          | 403    | Someone other than the owner changed or closed voting                    |
+| `voting_not_open`    | 409    | The room is still in the lobby or drafting                               |
+| `already_voted`      | 409    | A second ballot from the same voter, or abstaining after voting          |
+| `opponent_conceded`  | 409    | A head-to-head player voting or abstaining after their opponent conceded |
+| `voting_closed`      | 409    | Voting, or changing it, after it closed                                  |
 
 ### Draft history
 
@@ -758,7 +760,7 @@ The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the dra
 - **The display name** the player last used is remembered in `localStorage`.
 - **Live connection:** a player's room page connects to the room server with Socket.IO (`#lib/draft/connect.ts`) and keeps the room, the draft, presence and the clock offset in a `LiveRoom` (`#lib/draft/live-room.svelte.ts`). It calls `room:join` on every connect, so a reconnect picks up the current snapshot, and it skips stale versions: a snapshot older than the draft it has, or an update that isn't newer, so a late message can't roll the draft back. `#lib/draft/live-draft-events.ts` sends the draft actions and waits up to 10 seconds for each acknowledgement. Until the connection is up, the page asks for the room over HTTP every 3 seconds while the tab is visible.
 - **Results page:** `/r/[code]/results` is rendered on the server, so a shared link previews in chat apps: `og:title`, and an `og:description` built from each player's headliner (`#lib/results.ts`). The server has no guest token, so for a players-only room the API answers `not_a_player`, and the page renders a shell whose `ResultsView` loads the lineups in the browser with the player's token. Every room but a `public` one gets `noindex`.
-- **Vote page:** `/vote/[code]` renders the lineups and meta tags on the server, the same way as the results page (both use `loadResults` in `#lib/load-results.ts`). `VoteView` (`#lib/components/voting/`) then loads the ballot, the votes and the room in the browser with the guest token. It shows the ballot, with a "Votes are final" confirmation before submitting. After you vote, your ballot is read-only: players see the live standings, and everyone else sees the ballot count. A head-to-head player whose opponent conceded gets no ballot, only the live standings. While voting is open, the page checks the ballot and the votes every 15 seconds, and when the tab comes back into view, so other people's ballots and the owner's changes show up without a reload. A ballot that turns out to be stale, like conceding after your opponent did, refreshes the page's view at once. Once voting closes, everyone sees the players' pick and the crowd pick, and how any tie was broken. The owner also gets `OwnerVotingPanel`: who can vote, the window, sharing, and closing voting early. A ranked ballot (`RankedBallot`) reorders by dragging a row's handle, using pointer events, so touch works, or with each row's up and down buttons, and announces each move to screen readers. Its API calls come in as a `VoteApi` (`#lib/voting.ts`), so tests pass fakes.
+- **Vote page:** `/vote/[code]` renders the lineups and meta tags on the server, the same way as the results page (both use `loadResults` in `#lib/load-results.ts`). `VoteView` (`#lib/components/voting/`) then loads the ballot, the votes and the room in the browser with the guest token. One card holds the whole vote and changes as it goes on: the ballot, then a line with your vote above the live standings, then the results, with the save-draft offer as its footer. While there's a ballot to fill in, the lineups come before the card; after, the card comes first. It shows the ballot with a "Votes are final" confirmation before submitting. After you vote, your ballot is read-only: players see the live standings, and everyone else sees the ballot count. A player can **Abstain** from under the ballot, with no confirmation since it isn't final: they see the live standings, and **Vote instead** brings the ballot back. A head-to-head player whose opponent conceded gets no ballot, only the live standings. While voting is open, the page checks the ballot and the votes every 15 seconds, and when the tab comes back into view, so other people's ballots and the owner's changes show up without a reload. A ballot that turns out to be stale, like conceding after your opponent did, refreshes the page's view at once. Once voting closes, everyone sees the players' pick and the crowd pick, and how any tie was broken. The owner also gets `OwnerVotingPanel`: who can vote, the window, sharing, and closing voting early. A ranked ballot (`RankedBallot`) reorders by dragging a row's handle, using pointer events, so touch works, or with each row's up and down buttons, and announces each move to screen readers. Its API calls come in as a `VoteApi` (`#lib/voting.ts`), so tests pass fakes.
 - **Site menu:** the header, and the home page's own header, have one menu button instead of links (`SiteMenu`, built on bits-ui's `DropdownMenu`). It holds Feedback, plus Account and Sign out for an account (Settings is linked from the account page), or Sign in and Create an account for a guest. The account items wait until it's known who the browser is, so "Sign in" never flashes for a signed-in player. A draft hides the menu.
 - **Mobile first:** pages work from 320px wide, in light and dark mode (dark follows the system setting).
 

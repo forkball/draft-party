@@ -20,6 +20,22 @@ VALUES (:room_id!, :voter_player_id!, :voter_kind!, :ranking!, :created_at!)
 ON CONFLICT (room_id, voter_player_id) DO NOTHING
 RETURNING voter_kind, ranking, created_at;
 
+/* @name FindAbstention */
+SELECT created_at
+FROM abstentions
+WHERE room_id = :room_id! AND player_id = :player_id!;
+
+/* @name InsertAbstention */
+-- Abstaining again keeps the first one.
+INSERT INTO abstentions (room_id, player_id, created_at)
+VALUES (:room_id!, :player_id!, :created_at!)
+ON CONFLICT (room_id, player_id) DO NOTHING;
+
+/* @name DeleteAbstention */
+-- A ballot replaces an abstention.
+DELETE FROM abstentions
+WHERE room_id = :room_id! AND player_id = :player_id!;
+
 /* @name ListBallots */
 SELECT voter_kind, ranking
 FROM ballots

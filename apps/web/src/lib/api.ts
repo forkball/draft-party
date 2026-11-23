@@ -120,6 +120,8 @@ export const voting = (api: ApiClient = apiClient()) => ({
   /** Casts this guest's ballot: player IDs, best first. Final. */
   submit: (code: string, ranking: string[]) =>
     api.post<Ballot>(`${path(code)}/ballot`, { ranking }),
+  /** Says this player won't vote, which shows them the live standings. They can still vote. */
+  abstain: (code: string) => api.post<void>(`${path(code)}/abstention`),
   /** The ballot counts, and the tallies when this guest may see them. */
   votes: (code: string) => api.get<VotesResponse>(`${path(code)}/votes`),
   /** This guest's rooms whose vote ended in the past week, most recent first, with who won. */

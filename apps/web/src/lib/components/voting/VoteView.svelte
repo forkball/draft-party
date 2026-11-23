@@ -15,6 +15,7 @@
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
   import ErrorAlert from "../ErrorAlert.svelte";
   import Lineups from "../Lineups.svelte";
+  import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";
   import Standings from "./Standings.svelte";
@@ -48,6 +49,8 @@
   let isOwner = $state(false);
   let loadedResults = $state<ResultsResponse | null>(null);
   let failure = $state<unknown>(null);
+  /** A player who abstained opened the ballot again, to vote after all. */
+  let votingAnyway = $state(false);
   // svelte-ignore state_referenced_locally
   let now = $state(clock());
 
@@ -55,6 +58,14 @@
   const voting = $derived(ballot?.voting);
   const closed = $derived(!!voting && (voting.closed || Date.parse(voting.closesAt) <= now));
   const you = $derived(ballot?.you);
+  /** Nothing is left for you to do on the ballot: you voted or abstained, or there's nothing to vote on. */
+  const settled = $derived(
+    !!ballot &&
+      (closed ||
+        !!ballot.you.ballot ||
+        (ballot.you.abstained && !votingAnyway) ||
+        ballot.you.opponentConceded),
+  );
   const nameOf = (playerId: string) =>
     ballot?.lineups.find((lineup) => lineup.playerId === playerId)?.displayName ?? "Unknown";
   const ballotCount = $derived(votes ? votes.ballots.players + votes.ballots.crowd : 0);
@@ -134,14 +145,23 @@
     };
   });
 
-  async function submit(ranking: string[]) {
+  /** Runs a ballot call, and refreshes the view if it was out of date: show what happened instead. */
+  async function catchingStale<T>(call: () => Promise<T>): Promise<T> {
     try {
-      return await api.submit(ranking);
+      return await call();
     } catch (error) {
-      // The ballot was out of date: show what happened instead.
       if (error instanceof ApiError && error.code === "opponent_conceded") void poll();
       throw error;
     }
+  }
+  const submit = (ranking: string[]) => catchingStale(() => api.submit(ranking));
+  const abstain = () => catchingStale(() => api.abstain());
+
+  function abstained() {
+    revision++;
+    votingAnyway = false;
+    if (ballot) ballot = { ...ballot, you: { ...ballot.you, abstained: true } };
+    void refreshVotes();
   }
 
   function voted(cast: Ballot) {
@@ -158,23 +178,33 @@
   }
 </script>
 
-{#snippet live(tallies: NonNullable<VotesResponse["tallies"]>, format: BallotFormat)}
-  <section class="flex flex-col gap-3" aria-labelledby="live-heading">
-    <h2 id="live-heading" class="text-xl font-semibold">Live: voting still open</h2>
-    <Standings title="Players' pick" pick={tallies.players} {format} {nameOf} />
-    {#if tallies.crowd}
-      <Standings
-        title="Crowd pick"
-        empty="No votes from outside the group yet."
-        pick={tallies.crowd}
-        {format}
-        {nameOf}
-      />
-    {/if}
-  </section>
+{#snippet standings(tallies: NonNullable<VotesResponse["tallies"]>, format: BallotFormat)}
+  <Standings title="Players' pick" pick={tallies.players} {format} {nameOf} />
+  {#if tallies.crowd}
+    <Standings
+      title="Crowd pick"
+      empty={closed ? "Nobody outside the group voted." : "No votes from outside the group yet."}
+      pick={tallies.crowd}
+      {format}
+      {nameOf}
+    />
+  {/if}
+{/snippet}
+
+{#snippet lineups()}
+  <!-- Outside the vote's loading state, so the server renders the lineups for link previews and no-JS readers. -->
+  {#if access !== "not_finished" && results}
+    <section class="flex flex-col gap-3" aria-labelledby="lineups-heading">
+      <h2 id="lineups-heading" class="text-xl font-semibold">The lineups</h2>
+      <Lineups players={results.players} />
+    </section>
+  {/if}
 {/snippet}
 
 <h1 class="text-2xl font-bold tracking-tight">Vote on room {code}</h1>
+
+<!-- Lineups first while there's a ballot to fill in, so voters judge them before ranking; the standings or results first after. -->
+{#if !settled}{@render lineups()}{/if}
 
 {#if access === "not_finished"}
   <p>Voting opens when the draft ends.</p>
@@ -184,96 +214,79 @@
 {:else if !ballot || !voting || !you || !votes}
   <p role="status" class="text-muted-foreground">Loading the vote…</p>
 {:else}
-  <p class="text-sm text-muted-foreground">
-    {#if closed}
-      Voting has closed.
-    {:else}
-      <span class="font-medium text-foreground">{timeLeft(voting.closesAt, now)}</span> ·
-      {AUDIENCE_LABELS[voting.audience]}
-    {/if}
-  </p>
-
-  {#if closed}
-    <section class="flex flex-col gap-3" aria-labelledby="results-heading">
-      <h2 id="results-heading" class="text-xl font-semibold">Results</h2>
-      {#if votes.tallies}
-        <Standings
-          title="Players' pick"
-          pick={votes.tallies.players}
-          format={voting.format}
-          {nameOf}
-        />
-        {#if votes.tallies.crowd}
-          <Standings
-            title="Crowd pick"
-            empty={closed
-              ? "Nobody outside the group voted."
-              : "No votes from outside the group yet."}
-            pick={votes.tallies.crowd}
-            format={voting.format}
-            {nameOf}
-          />
+  <!-- One card for the whole vote: the ballot, then the live standings, then the results. -->
+  <Card.Root>
+    <Card.Header>
+      <Card.Title>
+        <h2>{closed ? "Results" : settled && votes.tallies ? "Live standings" : "Your vote"}</h2>
+      </Card.Title>
+      <Card.Description>
+        {#if closed}
+          Voting has closed.
+        {:else}
+          <span class="font-medium text-foreground">{timeLeft(voting.closesAt, now)}</span> ·
+          {AUDIENCE_LABELS[voting.audience]}
         {/if}
+      </Card.Description>
+    </Card.Header>
+    <Card.Content class="flex flex-col gap-5">
+      {#if !settled && you.voterKind}
+        <VoteBallot
+          format={voting.format}
+          voterKind={you.voterKind}
+          {candidates}
+          {submit}
+          onvoted={voted}
+          {abstain}
+          onabstained={abstained}
+        />
+      {:else if !settled}
+        <p>Only the players in this room can vote.</p>
       {:else}
-        <p role="status" class="text-muted-foreground">Loading the results…</p>
+        {#if !closed}
+          <div class="flex min-h-8 items-center gap-2 text-sm text-muted-foreground">
+            {#if you.ballot}
+              <span>You voted</span>
+              <ol class="contents" aria-label="Your ballot">
+                {#each you.ballot.ranking as playerId, index (playerId)}
+                  <li class="font-medium text-foreground">
+                    {#if you.ballot.ranking.length > 1}<span class="tabular-nums">{index + 1}.</span
+                      >{/if}
+                    {nameOf(playerId)}
+                  </li>
+                {/each}
+              </ol>
+            {:else if you.opponentConceded}
+              <span>
+                {nameOf(you.candidates[0] ?? "")} conceded to you, so there's nothing left for you to
+                vote on.
+              </span>
+            {:else if you.abstained}
+              <span class="flex-1">You abstained.</span>
+              <Button variant="outline" size="sm" onclick={() => (votingAnyway = true)}>
+                Vote instead
+              </Button>
+            {/if}
+          </div>
+        {/if}
+        {#if votes.tallies}
+          {@render standings(votes.tallies, voting.format)}
+        {:else if closed}
+          <p role="status" class="text-muted-foreground">Loading the results…</p>
+        {:else}
+          <p>
+            {ballotCount} ballot{ballotCount === 1 ? "" : "s"} in. The results show here when voting closes.
+          </p>
+        {/if}
       {/if}
-    </section>
-  {:else if you.ballot}
-    <Card.Root>
-      <Card.Header>
-        <Card.Title><h2>Your vote</h2></Card.Title>
-        <Card.Description>Votes are final.</Card.Description>
-      </Card.Header>
-      <Card.Content>
-        <ol class="flex flex-col gap-1" aria-label="Your ballot">
-          {#each you.ballot.ranking as playerId, index (playerId)}
-            <li>
-              {#if you.ballot.ranking.length > 1}<span class="font-mono tabular-nums"
-                  >{index + 1}.</span
-                >{/if}
-              {nameOf(playerId)}
-            </li>
-          {/each}
-        </ol>
-      </Card.Content>
-    </Card.Root>
-
-    {#if you.voterKind === "player" && votes.tallies}
-      {@render live(votes.tallies, voting.format)}
-    {:else}
-      <p>
-        {ballotCount} ballot{ballotCount === 1 ? "" : "s"} in. The results show here when voting closes.
-      </p>
+    </Card.Content>
+    <!-- After the vote (or abstaining), not before it, so the ballot comes first. -->
+    {#if guest && you.voterKind === "player" && settled}
+      <Card.Footer class="border-t">
+        <SaveDraftPrompt {code} />
+      </Card.Footer>
     {/if}
-  {:else if you.opponentConceded}
-    <Card.Root>
-      <Card.Header>
-        <Card.Title><h2>Your vote</h2></Card.Title>
-        <Card.Description>
-          {nameOf(you.candidates[0] ?? "")} conceded to you, so there's nothing left for you to vote on.
-        </Card.Description>
-      </Card.Header>
-    </Card.Root>
-    {#if votes.tallies}{@render live(votes.tallies, voting.format)}{/if}
-  {:else if you.voterKind}
-    {#if you.voterKind === "player"}
-      <p class="text-sm text-muted-foreground">Vote to unlock the live standings.</p>
-    {/if}
-    <VoteBallot
-      format={voting.format}
-      voterKind={you.voterKind}
-      {candidates}
-      {submit}
-      onvoted={voted}
-    />
-  {:else}
-    <p>Only the players in this room can vote.</p>
-  {/if}
-
-  <!-- After the vote, not before it, so the ballot comes first. -->
-  {#if guest && you.voterKind === "player" && (closed || you.ballot || you.opponentConceded)}
-    <SaveDraftPrompt {code} />
-  {/if}
+  </Card.Root>
 
   {#if isOwner && !closed}
     <OwnerVotingPanel
@@ -287,10 +300,4 @@
   {/if}
 {/if}
 
-<!-- Outside the vote's loading state, so the server renders the lineups for link previews and no-JS readers. -->
-{#if access !== "not_finished" && results}
-  <section class="flex flex-col gap-3" aria-labelledby="lineups-heading">
-    <h2 id="lineups-heading" class="text-xl font-semibold">The lineups</h2>
-    <Lineups players={results.players} />
-  </section>
-{/if}
+{#if settled}{@render lineups()}{/if}
