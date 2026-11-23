@@ -29,13 +29,12 @@ const items = () =>
     .getAllByRole("menuitem", { hidden: true })
     .map((item) => [item.textContent?.trim(), item.getAttribute("href")]);
 
-test("gives a signed-in player their account, settings, feedback and signing out", async () => {
+test("gives a signed-in player their account, feedback and signing out", async () => {
   await open({ account: ana });
 
   expect(screen.getByText("Signed in as ana")).toBeTruthy();
   expect(items()).toEqual([
     ["Account", "/account"],
-    ["Settings", "/account/settings"],
     ["Feedback", "/submissions"],
     ["Sign out", null],
   ]);
