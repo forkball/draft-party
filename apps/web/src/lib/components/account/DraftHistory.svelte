@@ -50,9 +50,9 @@
     </div>
   {:then { totals, rooms }}
     <div class="grid grid-cols-3 gap-2 text-center">
-      <dl class="flex flex-col-reverse rounded-xl bg-card px-2 py-3 ring-1 ring-foreground/10">
+      <dl class="flex flex-col rounded-xl bg-card px-2 py-3 ring-1 ring-foreground/10">
         <dt class="text-xs text-muted-foreground">Drafts</dt>
-        <dd class="font-mono text-2xl font-semibold tabular-nums">{totals.drafts}</dd>
+        <dd class="order-first font-mono text-2xl font-semibold tabular-nums">{totals.drafts}</dd>
       </dl>
       <!-- One box for both picks: they're two ways of winning the same thing. -->
       <dl
@@ -60,9 +60,9 @@
         aria-label="Wins"
       >
         {#each [{ label: "Players' pick wins", value: totals.playersPickWins }, { label: "Crowd pick wins", value: totals.crowdPickWins }] as stat (stat.label)}
-          <div class="flex flex-col-reverse px-2">
+          <div class="flex flex-col px-2">
             <dt class="text-xs text-muted-foreground">{stat.label}</dt>
-            <dd class="font-mono text-2xl font-semibold tabular-nums">
+            <dd class="order-first font-mono text-2xl font-semibold tabular-nums">
               <TrophyIcon
                 class="mr-1 inline size-5 align-[-2px] text-muted-foreground"
                 aria-hidden="true"
