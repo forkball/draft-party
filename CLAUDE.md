@@ -1,6 +1,6 @@
 # Working on Draft Party
 
-Read `README.md` first: it covers the product, project layout, commands, configuration and deployment. This file only adds how to work in this repo.
+Read `README.md` first: it says what the product is, how it works and what it's built on. The detail is in `docs/`: `game.md` (the full rules), `festival.md` (the music festival theme and its artist catalog), `development.md` (layout, commands, APIs, configuration) and `deployment.md`. This file only adds how to work in this repo.
 
 ## Setup
 
@@ -25,7 +25,8 @@ Run what CI runs: `pnpm lint && pnpm typecheck && pnpm test`. `pnpm format` fixe
 
 ## Writing
 
-- The README is a structured reference for a newcomer, not a log. Update the section a change affects, and leave out history.
+- The README is a short overview for a newcomer, and `docs/` is the structured reference. Neither is a log: update the section a change affects, and leave out history.
+- Music festivals are the first theme, not the whole product. Keep theme-specific detail in its own doc, like `docs/festival.md`.
 - Comments explain why, not what.
 
 ## Gotchas

@@ -1,0 +1,53 @@
+# Deployment
+
+Both apps deploy from `main`. To undo a release, revert the pull request: the revert deploys like any other merge.
+
+## API (Fly.io)
+
+Live at `https://draft-party-api.fly.dev`. Every merge to `main` deploys the API once the checks pass (the `deploy` job in `.github/workflows/ci.yml`). Fly builds `apps/server/Dockerfile` and replaces the single machine. There's exactly one machine because rooms and timers live in memory, so the API restarts for a few seconds on each deploy.
+
+**Migrations run on deploy.** Before replacing the machine, Fly applies new migrations to the production database (the `release_command` in `apps/server/fly.toml`). If a migration fails, the deploy stops and the old version keeps running. The old version runs against the new schema until the machine is replaced, so a migration must not break the code already on `main`: add columns and tables in one release, and drop or rename them in a later one. Reverting a pull request doesn't undo its migrations: add a new migration that does.
+
+| Task              | How                             |
+| ----------------- | ------------------------------- |
+| See logs          | `fly logs -a draft-party-api`   |
+| Check the machine | `fly status -a draft-party-api` |
+
+To deploy by hand, from the repo root. Keep `--ha=false`, or Fly creates a second machine:
+
+```sh
+fly deploy . --config apps/server/fly.toml --dockerfile apps/server/Dockerfile --ha=false
+```
+
+CI's `image` job builds this image on every pull request, runs the release command against a test database, starts the server and waits for `/health`, so a broken image fails the pull request rather than the deploy. To test the production image locally:
+
+```sh
+docker build -f apps/server/Dockerfile -t draft-party-api .
+docker run --rm -p 8080:8080 draft-party-api
+```
+
+## Web app (Vercel)
+
+Live at `https://draft-party-topaz.vercel.app`. Vercel builds `apps/web` on every push: `main` goes to production, and each pull request gets its own preview URL. Previews talk to the production API, and need a Vercel login to open (Vercel's default deployment protection), so they can't be shared with players.
+
+- **Skipped builds:** a commit that only changes other workspace packages, like `apps/server`, doesn't build the web app (Vercel's **Skip deployment** setting, under Root Directory). Changes outside the workspace packages, like the README and `docs/`, still build it.
+- **Rendering:** the home page is prerendered and served from Vercel's CDN. Other pages run as functions in `iad1`.
+- **pnpm:** `apps/web/vercel.json` installs pnpm through Corepack, because Vercel would otherwise pick a pnpm version from the lockfile format.
+
+| Task                           | How                                                 |
+| ------------------------------ | --------------------------------------------------- |
+| See logs                       | The Vercel project's **Logs** tab                   |
+| Change an environment variable | **Settings → Environment Variables**, then redeploy |
+
+## Setting up from scratch
+
+This is already done, and only needed to recreate the services.
+
+1. Create the Fly app and give CI a deploy token:
+   ```sh
+   fly auth login
+   fly apps create draft-party-api
+   fly tokens create deploy -a draft-party-api | gh secret set FLY_API_TOKEN
+   ```
+2. Create a Supabase project on Postgres 17 in `us-east-1`, turn off the Data API, and set `DATABASE_URL` on Fly.
+3. Import the GitHub repo into Vercel with **Root Directory** `apps/web`, leaving the build and install commands as they are. Set `PUBLIC_API_URL` to the API's URL for Production and Preview, with visibility **config**: Vercel doesn't allow `secret` for `PUBLIC_` variables. Check that **Skip deployment** is on, under Root Directory.
