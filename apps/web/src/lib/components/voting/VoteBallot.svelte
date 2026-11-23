@@ -23,7 +23,7 @@
     /** Casts the ballot: player IDs, best first. */
     submit: (ranking: string[]) => Promise<Ballot>;
     onvoted: (ballot: Ballot) => void;
-    /** Players only: says they won't vote. Not final, so it needs no confirming. */
+    /** Players only: says they won't vote. Final, so it's confirmed like a vote. */
     abstain?: () => Promise<void>;
     onabstained?: () => void;
   } = $props();
@@ -35,7 +35,7 @@
   let ranking = $state<BallotLineup[]>([...candidates]);
   /** The head-to-head pick: empty until one is chosen. */
   let pick = $state("");
-  let step = $state<"choose" | "confirm">("choose");
+  let step = $state<"choose" | "confirm" | "abstain">("choose");
   let submitting = $state(false);
   let failure = $state<unknown>(null);
 
@@ -49,24 +49,16 @@
   const nameOf = (playerId: string) =>
     candidates.find((lineup) => lineup.playerId === playerId)?.displayName ?? "";
 
-  async function skip() {
-    if (!abstain) return;
-    submitting = true;
-    failure = null;
-    try {
-      await abstain();
-      onabstained?.();
-    } catch (error) {
-      failure = error;
-    }
-    submitting = false;
-  }
-
   async function confirm() {
     submitting = true;
     failure = null;
     try {
-      onvoted(await submit(chosen));
+      if (step === "abstain") {
+        await abstain!();
+        onabstained?.();
+      } else {
+        onvoted(await submit(chosen));
+      }
     } catch (error) {
       failure = error;
       submitting = false;
@@ -123,11 +115,30 @@
       </Button>
     {/if}
     {#if abstain && voterKind === "player"}
-      {#if failure}<ErrorAlert message={errorMessage(failure)} />{/if}
-      <Button variant="ghost" class="self-center" disabled={submitting} onclick={skip}>
-        {submitting ? "Abstaining…" : "Abstain"}
+      <Button variant="ghost" class="self-center" onclick={() => (step = "abstain")}>
+        Abstain
       </Button>
     {/if}
+  {:else if step === "abstain"}
+    <div
+      class="flex flex-col gap-2 rounded-lg bg-muted p-3"
+      role="group"
+      aria-label="Confirm abstaining"
+    >
+      <p class="font-semibold">Abstaining is final.</p>
+      <p class="text-sm">
+        You won't vote in this room, and you can't change your mind. You'll see the live standings.
+      </p>
+    </div>
+    {#if failure}<ErrorAlert message={errorMessage(failure)} />{/if}
+    <div class="grid grid-cols-2 gap-3">
+      <Button variant="secondary" size="lg" disabled={submitting} onclick={() => (step = "choose")}>
+        Go back
+      </Button>
+      <Button size="lg" disabled={submitting} onclick={confirm}>
+        {submitting ? "Abstaining…" : "Confirm abstain"}
+      </Button>
+    </div>
   {:else}
     <div
       class="flex flex-col gap-2 rounded-lg bg-muted p-3"

@@ -43,6 +43,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   not_eligible: "Only the players in this room can vote.",
   voting_not_open: "Voting opens when the draft ends.",
   already_voted: "You've already voted, and ballots are final.",
+  already_abstained: "You've abstained, and that's final.",
   opponent_conceded: "Your opponent conceded, so there's nothing left to vote on.",
   voting_closed: "Voting has closed.",
   not_a_player: "Only the players in this room can see that.",

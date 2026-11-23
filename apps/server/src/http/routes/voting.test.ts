@@ -126,6 +126,7 @@ describeWithDatabase("voting routes", () => {
       { name: "a vote for your own lineup", error: "own_lineup" },
       { name: "a ranking with someone not in the room", error: "incomplete_ranking" },
       { name: "a second ballot", error: "already_voted" },
+      { name: "a ballot after abstaining", error: "already_abstained" },
       { name: "a ballot after the opponent conceded", error: "opponent_conceded" },
       { name: "a ballot after the owner closed voting", error: "voting_closed" },
     ] as const)("returns the right error for $name", async ({ error }) => {
@@ -137,6 +138,10 @@ describeWithDatabase("voting routes", () => {
         incomplete_ranking: () => ballot(ana, code, [stranger.playerId]),
         already_voted: async () => {
           await ballot(ana, code, [ben.playerId]);
+          return ballot(ana, code, [ben.playerId]);
+        },
+        already_abstained: async () => {
+          await call(app, ana, "POST", `/api/rooms/${code}/abstention`);
           return ballot(ana, code, [ben.playerId]);
         },
         opponent_conceded: async () => {

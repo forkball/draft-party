@@ -1,7 +1,7 @@
 -- Up Migration
 
 -- Players who said they won't vote. Only a room's players abstain, not the
--- crowd. Unlike a ballot, an abstention isn't final: voting later deletes it.
+-- crowd. Like a ballot, an abstention is final.
 create table abstentions (
   room_id uuid not null references rooms (id) on delete cascade,
   player_id uuid not null,

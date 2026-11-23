@@ -21,7 +21,6 @@ import {
   type Json,
   closeVoting,
   countBallots,
-  deleteAbstention,
   findAbstention,
   findBallot,
   insertAbstention,
@@ -148,7 +147,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     return row ? toBallot(row) : null;
   }
 
-  /** Whether `playerId` abstained. A ballot deletes the abstention, so they haven't voted since. */
+  /** Whether `playerId` abstained. Abstaining is final, so they never vote afterwards. */
   async function abstainedIn(client: Pool | PoolClient, roomId: string, playerId: string | null) {
     if (playerId === null) return false;
     const rows = await findAbstention.run({ room_id: roomId, player_id: playerId }, client);
@@ -234,7 +233,8 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
 
     /**
      * Casts `voterId`'s ballot: player IDs, best first. Ballots are final, so a
-     * second one fails with `already_voted` and leaves the first as it was.
+     * second one fails with `already_voted` and leaves the first as it was. So is
+     * abstaining: a player who abstained gets `already_abstained`.
      */
     async submitBallot(
       code: string,
@@ -247,6 +247,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
         const voterKind = voterKindOf(room, lineups, voterId);
         if (!voterKind) return fail("not_eligible");
         if (await ballotOf(client, room.row.id, voterId)) return fail("already_voted");
+        if (await abstainedIn(client, room.row.id, voterId)) return fail("already_abstained");
         if (await opponentConceded(client, room.row.id, lineups, voterId)) {
           return fail("opponent_conceded");
         }
@@ -268,15 +269,14 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
         );
         // The room's row is locked, so this only happens if that lock is ever dropped.
         if (!inserted) return fail("already_voted");
-        await deleteAbstention.run({ room_id: room.row.id, player_id: voterId }, client);
         return ok(toBallot(inserted));
       });
     },
 
     /**
      * Records that player `playerId` won't vote, which shows them the live
-     * standings. Unlike a ballot it isn't final: they can still vote while
-     * voting is open. Abstaining again changes nothing. The crowd can't abstain.
+     * standings. Final, like a ballot: they can't vote afterwards. Abstaining
+     * again changes nothing. The crowd can't abstain.
      */
     async abstain(code: string, playerId: string): Promise<Result<void, VotingError>> {
       return withVotingRoom(code, async (client, room, now) => {

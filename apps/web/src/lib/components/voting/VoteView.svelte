@@ -15,7 +15,6 @@
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
   import ErrorAlert from "../ErrorAlert.svelte";
   import Lineups from "../Lineups.svelte";
-  import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";
   import Standings from "./Standings.svelte";
@@ -49,8 +48,6 @@
   let isOwner = $state(false);
   let loadedResults = $state<ResultsResponse | null>(null);
   let failure = $state<unknown>(null);
-  /** A player who abstained opened the ballot again, to vote after all. */
-  let votingAnyway = $state(false);
   // svelte-ignore state_referenced_locally
   let now = $state(clock());
 
@@ -61,10 +58,7 @@
   /** Nothing is left for you to do on the ballot: you voted or abstained, or there's nothing to vote on. */
   const settled = $derived(
     !!ballot &&
-      (closed ||
-        !!ballot.you.ballot ||
-        (ballot.you.abstained && !votingAnyway) ||
-        ballot.you.opponentConceded),
+      (closed || !!ballot.you.ballot || ballot.you.abstained || ballot.you.opponentConceded),
   );
   const nameOf = (playerId: string) =>
     ballot?.lineups.find((lineup) => lineup.playerId === playerId)?.displayName ?? "Unknown";
@@ -159,7 +153,6 @@
 
   function abstained() {
     revision++;
-    votingAnyway = false;
     if (ballot) ballot = { ...ballot, you: { ...ballot.you, abstained: true } };
     void refreshVotes();
   }
@@ -262,10 +255,7 @@
                 vote on.
               </span>
             {:else if you.abstained}
-              <span class="flex-1">You abstained.</span>
-              <Button variant="outline" size="sm" onclick={() => (votingAnyway = true)}>
-                Vote instead
-              </Button>
+              <span>You abstained.</span>
             {/if}
           </div>
         {/if}
