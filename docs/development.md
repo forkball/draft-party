@@ -119,7 +119,7 @@ On the API, a route that needs a player adds `preHandler: auth` (see `apps/serve
   A bad token, or an account's, is ignored rather than refused, so the browser keeps its guest.
 
 - **Saving a draft:** a guest who played in a room sees **Save this draft**, the footer of the vote page's card, once they've voted or abstained (or once there's nothing left to vote on: voting closed, or their head-to-head opponent conceded), linking to `/sign-up?room=<code>` and `/sign-in?room=<code>`, since both keep the draft. After either, the web app goes back to that room's vote page (`#lib/return-room.ts`), and the links between the two pages keep `?room=`. It takes only a room code, not a path, so the link can't send anyone off the site.
-- Both answer with an **account token**: the same JWT, with `typ: "user"`, valid for 90 days, which replaces the guest token in `localStorage`. Tokens can't be revoked, which is why they don't last a year. Signing out forgets the token and gets a new guest.
+- Both answer with an **account token**: the same JWT, with `typ: "user"`, valid for 90 days, which replaces the guest token in `localStorage`. Tokens can't be revoked, which is why they don't last a year. Signing out forgets the token and gets a new guest, sending the account token along to `POST /api/guests`. That guest's token then carries `out`, the account's player ID, signed in so it can't be edited off. It can't vote with the crowd in the rooms that player plays in: the ballot says `signedOutPlayer: true`, the vote page offers signing back in instead, and a crowd ballot gets `not_eligible`. A private window, another browser or another device is a stranger again.
 - `GET /api/me` returns `{ playerId, account }`, where `account` (`{ username, email, displayName }`) is only looked up for an account token: guest tokens never touch the database. The display name pre-fills the room forms.
 
 **Passwords** are hashed with scrypt (`apps/server/src/accounts/password.ts`), stored as `scrypt$N=…,r=…,p=…$<salt>$<key>`. The parameters travel with the hash, so the cost can be raised later: a sign-in rehashes a password made at a lower cost. Each hash takes 64 MiB, and they run one at a time, so a burst of sign-ins can't run the machine out of memory. Tests use a lower cost. A sign-in that names no account still checks a decoy hash, so it takes as long as a wrong password and doesn't reveal which usernames exist. A wrong password is a **400**, not a 401: the web app reads a 401 as its own token being rejected, and would swap the player's guest for a new one.
@@ -199,15 +199,15 @@ Once a draft finishes, `GET /api/rooms/:code/results` returns every lineup (a `R
 
 Once a draft finishes, the room moves to `voting`, and voting is plain HTTP too. The schemas and types are in `@draft/api` (`src/voting.ts`). The ballot checks and the tally are in `@draft/game` (see [Game rules](#game-rules)). The voting service (`apps/server/src/voting/service.ts`) decides who may vote and who sees what, and stores the ballots.
 
-| Endpoint                             | Token    | What it does                                                                                                                                                                      |
-| ------------------------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/rooms/:code/ballot`        | Optional | The format, the window, the lineups, and for you: how you'd vote (`player`, `crowd` or `null`), what you rank, your ballot, whether you abstained, whether your opponent conceded |
-| `POST /api/rooms/:code/ballot`       | Required | Casts your ballot (`{ ranking }`: player IDs, best first; one for head-to-head). Final. Replaces your abstention                                                                  |
-| `POST /api/rooms/:code/abstention`   | Required | Abstains: **204**. Final. Players only, before they've voted, while voting is open. Abstaining again changes nothing                                                              |
-| `GET /api/rooms/:code/votes`         | Optional | The ballot counts, and the tallies for those who may see them, with `final`                                                                                                       |
-| `PATCH /api/rooms/:code/voting`      | Required | Changes `{ audience?, windowHours? }`. Owner only, while voting is open                                                                                                           |
-| `POST /api/rooms/:code/voting/close` | Required | Ends voting now. Owner only, while voting is open                                                                                                                                 |
-| `GET /api/me/results`                | Required | Your rooms whose vote ended in the past week, most recently ended first, at most 5, each with the players' pick winners' names and whether you won                                |
+| Endpoint                             | Token    | What it does                                                                                                                                                                                                                        |
+| ------------------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/rooms/:code/ballot`        | Optional | The format, the window, the lineups, and for you: how you'd vote (`player`, `crowd` or `null`), what you rank, your ballot, whether you abstained, whether your opponent conceded, whether this browser signed out of a player here |
+| `POST /api/rooms/:code/ballot`       | Required | Casts your ballot (`{ ranking }`: player IDs, best first; one for head-to-head). Final. Replaces your abstention                                                                                                                    |
+| `POST /api/rooms/:code/abstention`   | Required | Abstains: **204**. Final. Players only, before they've voted, while voting is open. Abstaining again changes nothing                                                                                                                |
+| `GET /api/rooms/:code/votes`         | Optional | The ballot counts, and the tallies for those who may see them, with `final`                                                                                                                                                         |
+| `PATCH /api/rooms/:code/voting`      | Required | Changes `{ audience?, windowHours? }`. Owner only, while voting is open                                                                                                                                                             |
+| `POST /api/rooms/:code/voting/close` | Required | Ends voting now. Owner only, while voting is open                                                                                                                                                                                   |
+| `GET /api/me/results`                | Required | Your rooms whose vote ended in the past week, most recently ended first, at most 5, each with the players' pick winners' names and whether you won                                                                                  |
 
 `GET /votes` returns `tallies` (the players' pick, and the crowd pick unless only the players vote) to players who have voted or abstained, or whose head-to-head opponent conceded, while voting is open, and to everyone once it closes. Everyone else gets `tallies: null` and the counts. Each pick has the `standings` (score and spend per lineup, best first), the `winners` and the `tiebreak` (`none`, `spend` or `shared`).
 
@@ -215,17 +215,17 @@ Once a draft finishes, the room moves to `voting`, and voting is plain HTTP too.
 
 Ballots are stored in `ballots`, whose primary key is `(room_id, voter_player_id)`, so each voter has one ballot even if two submissions race. Submitting also locks the room's row, so a ballot and the owner closing voting can't interleave. Ballot submissions are limited to 20 a minute per IP and 5 per guest. Abstentions are stored in `abstentions`, keyed by `(room_id, player_id)`. Both lock the room's row, so a ballot and an abstention from the same player can't both get in.
 
-| Error                | Status | When                                                                     |
-| -------------------- | ------ | ------------------------------------------------------------------------ |
-| `own_lineup`         | 400    | A player's ballot includes their own lineup                              |
-| `incomplete_ranking` | 400    | A ranking with lineups missing, repeated or not in the room              |
-| `not_eligible`       | 403    | An outsider voting when only the players vote, or abstaining             |
-| `not_owner`          | 403    | Someone other than the owner changed or closed voting                    |
-| `voting_not_open`    | 409    | The room is still in the lobby or drafting                               |
-| `already_voted`      | 409    | A second ballot from the same voter, or abstaining after voting          |
-| `already_abstained`  | 409    | A ballot from a player who abstained                                     |
-| `opponent_conceded`  | 409    | A head-to-head player voting or abstaining after their opponent conceded |
-| `voting_closed`      | 409    | Voting, or changing it, after it closed                                  |
+| Error                | Status | When                                                                                                       |
+| -------------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
+| `own_lineup`         | 400    | A player's ballot includes their own lineup                                                                |
+| `incomplete_ranking` | 400    | A ranking with lineups missing, repeated or not in the room                                                |
+| `not_eligible`       | 403    | An outsider voting when only the players vote, or abstaining, or a signed-out player voting with the crowd |
+| `not_owner`          | 403    | Someone other than the owner changed or closed voting                                                      |
+| `voting_not_open`    | 409    | The room is still in the lobby or drafting                                                                 |
+| `already_voted`      | 409    | A second ballot from the same voter, or abstaining after voting                                            |
+| `already_abstained`  | 409    | A ballot from a player who abstained                                                                       |
+| `opponent_conceded`  | 409    | A head-to-head player voting or abstaining after their opponent conceded                                   |
+| `voting_closed`      | 409    | Voting, or changing it, after it closed                                                                    |
 
 ## Draft history
 

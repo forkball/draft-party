@@ -18,11 +18,19 @@ export interface Identity {
   playerId: string;
   /** Whether the token came from signing in with an email, rather than from `POST /api/guests`. */
   signedIn: boolean;
+  /**
+   * For a guest made when an account signed out of this browser: that
+   * account's player. The guest can't vote with the crowd in its rooms.
+   */
+  signedOutOf: string | null;
 }
 
 export interface GuestTokens {
-  /** Creates a new guest identity and its token. */
-  issue(): { token: string; playerId: string };
+  /**
+   * Creates a new guest identity and its token. `signedOutOf` is the account
+   * player that just signed out of this browser, if any.
+   */
+  issue(signedOutOf?: string): { token: string; playerId: string };
   /** A token for a player who signed in to their account. */
   issueForAccount(playerId: string): string;
   /**
@@ -36,7 +44,8 @@ export interface GuestTokens {
 /**
  * Tokens are HS256 JWTs: `sub` is the player ID (a UUIDv7), and `typ` is
  * "guest", expiring after a year, or "user" for a signed-in account, expiring
- * after 90 days. They're stateless: nothing is stored. `clock` is for tests, as
+ * after 90 days. A guest made on signing out also has `out`, the account's
+ * player ID, signed in so it can't be edited off. They're stateless: nothing is stored. `clock` is for tests, as
  * epoch milliseconds.
  */
 export function createGuestTokens(secret: string, clock: () => number = Date.now): GuestTokens {
@@ -48,16 +57,17 @@ export function createGuestTokens(secret: string, clock: () => number = Date.now
       clockTimestamp,
     });
 
-  const sign = (playerId: string, typ: "guest" | "user", expiresIn: number) =>
+  const sign = (playerId: string, typ: "guest" | "user", expiresIn: number, out?: string) =>
     createSigner({ key: secret, algorithm: "HS256", expiresIn, clockTimestamp: clock() })({
       sub: playerId,
       typ,
+      ...(out && { out }),
     });
 
   return {
-    issue() {
+    issue(signedOutOf) {
       const playerId = uuidv7();
-      return { token: sign(playerId, "guest", GUEST_TOKEN_TTL_MS), playerId };
+      return { token: sign(playerId, "guest", GUEST_TOKEN_TTL_MS, signedOutOf), playerId };
     },
 
     issueForAccount(playerId) {
@@ -65,7 +75,7 @@ export function createGuestTokens(secret: string, clock: () => number = Date.now
     },
 
     verify(token) {
-      let payload: { sub?: unknown; typ?: unknown };
+      let payload: { sub?: unknown; typ?: unknown; out?: unknown };
       try {
         payload = verifier(clock())(token);
       } catch {
@@ -79,7 +89,9 @@ export function createGuestTokens(secret: string, clock: () => number = Date.now
       ) {
         return null;
       }
-      return { playerId: payload.sub, signedIn };
+      const signedOutOf =
+        !signedIn && typeof payload.out === "string" && UUID.test(payload.out) ? payload.out : null;
+      return { playerId: payload.sub, signedIn, signedOutOf };
     },
   };
 }
