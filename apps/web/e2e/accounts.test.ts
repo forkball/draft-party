@@ -1,10 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-
-/** Opens the site menu and picks `item` from it. */
-async function fromMenu(page: Page, item: string) {
-  await page.getByRole("button", { name: "Menu" }).click();
-  await page.getByRole("menuitem", { name: item }).click();
-}
+import { expect, test } from "@playwright/test";
+import { fromMenu } from "./menu.ts";
 
 test("a guest signs up and keeps their room, signs out, and signs back in", async ({ page }) => {
   const username = `e2e${Date.now() % 1e9}`;
@@ -27,10 +22,7 @@ test("a guest signs up and keeps their room, signs out, and signs back in", asyn
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText(code)).toBeVisible();
 
-  // Signing out leaves a fresh guest, without the room. From the account page,
-  // which goes home afterwards: the home page doesn't reload its rooms in place.
-  await fromMenu(page, "Account");
-  await expect(page).toHaveURL(/\/account$/);
+  // Signing out leaves a fresh guest, without the room.
   await fromMenu(page, "Sign out");
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText(code)).toHaveCount(0);

@@ -85,8 +85,47 @@ jobs:
           path: apps/web/test-results/
           retention-days: 7
 
+  # Builds the image the deploy ships and runs it the way Fly does, so a broken
+  # bundle, or a dependency or file missing from the image, fails the pull request
+  # instead of the deploy. The other jobs run the source, not the image.
+  image:
+    runs-on: ubuntu-latest
+    services: *postgres
+    env: *database
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f apps/server/Dockerfile -t draft-party-api .
+      - name: Check what the image holds
+        run: |
+          docker run --rm draft-party-api sh -c '
+            test -f dist/index.mjs && test -f artists.yml && test -d db/migrations &&
+            test ! -e src && test ! -e packages &&
+            test ! -e node_modules/typescript && test ! -e node_modules/vitest'
+      - name: Migrate with fly.toml's release command
+        run: |
+          release=$(sed -n 's/^ *release_command = "\(.*\)"$/\1/p' apps/server/fly.toml)
+          test -n "$release"
+          docker run --rm --network host -e DATABASE_URL draft-party-api sh -c "$release"
+      - name: Start the server and wait for /health
+        run: |
+          docker run -d --name api --network host -e DATABASE_URL \
+            -e GUEST_TOKEN_SECRET="$(openssl rand -base64 32)" draft-party-api
+          for _ in $(seq 30); do
+            curl -fsS http://localhost:8080/health && exit 0
+            [ "$(docker inspect -f '{{.State.Running}}' api)" = true ] || break
+            sleep 1
+          done
+          echo "The server didn't become healthy."
+          exit 1
+      # The first read of the catalog applies artists.yml to the database.
+      - name: Load the catalog
+        run: curl -fsS http://localhost:8080/api/artists | jq -e 'length > 0' > /dev/null
+      - name: Server logs
+        if: always()
+        run: docker logs api || true
+
   deploy:
-    needs: [lint, test, e2e]
+    needs: [lint, test, e2e, image]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
