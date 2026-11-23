@@ -7,7 +7,7 @@ import type {
   VotesResponse,
   VotingView,
 } from "@draft/api";
-import { render, screen, within } from "@testing-library/svelte";
+import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import type { VoteApi } from "#lib/voting.ts";
@@ -476,6 +476,22 @@ describe("puts the lineups", () => {
     await screen.findByRole("heading", { name: "The lineups" });
     expect(lineupsFirst()).toBe(false);
   });
+});
+
+test("after voting, the page goes back up to the card, now at the top, and focuses it", async () => {
+  const user = userEvent.setup();
+  const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  show(fakeApi({ ballot: async () => ballotResponse({ candidates: ["ben", "cal"] }) }));
+
+  await user.click(await screen.findByRole("button", { name: /^Vote$/ }));
+  expect(scrollTo).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Confirm vote" }));
+
+  await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 })));
+  expect(document.activeElement).toBe(
+    screen.getByRole("heading", { level: 2, name: /Your vote|Live standings/ }),
+  );
+  scrollTo.mockRestore();
 });
 
 describe("abstaining", () => {
