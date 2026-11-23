@@ -12,13 +12,13 @@ Every player starts with the same budget. Each round, the game puts a new artist
 
 ### 1. Create a room
 
-One player creates a room and becomes the **room owner**. A player can't create a room while they're in another open one (in the lobby or drafting), whether they own it or joined it, so to create another they delete or leave that room, or wait for its draft to finish. They share a link or code, and friends join the lobby. A room holds **2–4 players**, and the room owner picks the limit. The lobby **locks when the draft starts**, so nobody can join partway through. Until the draft finishes, the room owner can **delete the room**: everyone is sent out and the code stops working. During the draft, this is **Cancel draft**: the draft stops for everyone, and the room goes with every lineup so far, so nothing is voted on.
+One player creates a room and becomes the **room owner**. A player can't create a room while they're in another open one (in the lobby or drafting), whether they own it or joined it, so to create another they delete or leave that room, or wait for its draft to finish. They share a link or code, and friends join the lobby. A room holds **2–8 players**, and the room owner picks the limit. The lobby **locks when the draft starts**, so nobody can join partway through. Until the draft finishes, the room owner can **delete the room**: everyone is sent out and the code stops working. During the draft, this is **Cancel draft**: the draft stops for everyone, and the room goes with every lineup so far, so nothing is voted on.
 
 The home page lists **your rooms** (ones you created or joined on this device, until their voting ends), **recent results** (see [Results](#results)) and **open lobbies** (public rooms still waiting for players).
 
 Before the draft starts, the room owner configures:
 
-- **Max players:** how many players can join, from **2 to 4** (default **4**). It can't go below how many have already joined.
+- **Max players:** how many players can join, from **2 to 8** (default **4**). It can't go below how many have already joined. A full room makes a long draft: 8 players draft 40 artists, twice as many as 4.
 - **Visibility:** **private** (default), reachable only by link or code, or **public**, listed on the home page as an open lobby until the draft starts
 - **Budget:** how much each player can spend (default: **$30**)
 - **Timers:** the opening time limit (default **15s**) and the bidding countdown (default **10s**)
@@ -149,11 +149,11 @@ Every player with an open lineup slot can bid in every tier, even if they alread
 
 ### Pool depth
 
-Each tier must hold enough artists to cover every player. In practice, a tier needs at least **2× the number of players**, so a 4-player room needs 8 or more artists in each tier. The catalog holds enough artists for a full room, and a test fails the build if an edit cuts it below that (5 tiers × 2 × 4 players = 40 artists).
+Each tier must hold enough artists to cover every player. In practice, a tier needs at least **2× the number of players**, so a 4-player room needs 8 or more artists in each tier, and a full room of 8 needs 16. The catalog holds enough artists for a full room, and a test fails the build if an edit cuts it below that (5 tiers × 2 × 8 players = 80 artists).
 
 ### Room settings
 
-**Genres** are the one pool parameter. The room owner picks any of the catalog's genres (see [The catalog](#the-catalog)), and the pool is every artist with at least one of them. With none picked, the default, the pool is the whole catalog. The settings only offer genres with enough artists on their own for a full room (`GET /api/genres`), so any choice of them can start whatever the player limit. A genre the room already has stays on offer until it's cleared, and with no genre to offer, the setting is hidden.
+**Genres** are the one pool parameter. The room owner picks any of the catalog's genres (see [The catalog](#the-catalog)), and the pool is every artist with at least one of them. With none picked, the default, the pool is the whole catalog. The settings only offer genres with enough artists on their own for the room's player limit (`GET /api/genres` says how many players each genre has enough for), so any choice of them can start. The rest are greyed out, with a line saying why, and lowering the limit makes room for them. A genre too small for even 2 players isn't shown. A genre the room already has stays on offer until it's cleared, and with no genre to offer, the setting is hidden.
 
 Tiers are assigned within the pool (see [Assigning tiers](#assigning-tiers)), so a jazz room gets the biggest jazz acts as its headliners, even though they'd rank below today's pop stars across the whole catalog. Artists keep their catalog tier everywhere else, such as the catalog page.
 
@@ -179,7 +179,7 @@ Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity` and `
 - **Popularity is a ranking, not a tier.** It's the artist's Last.fm listener count, and only the order matters.
 - **Genres** come from a fixed list in `packages/catalog/src/genres.ts`: pop, rock, indie, hip-hop, rnb, electronic, folk and jazz, the eight the import's Last.fm users listen to most. Tags for other genres map to the nearest of them: metal and punk to rock, country to folk, and K-pop and Latin pop to pop. An artist can have up to three, or none. Rooms draft from the genres their owner picks (see [Room settings](#room-settings)). The list is also exported as `@draft/catalog/genres`, which `@draft/api` builds the room setting from, so `genres.ts` runs in the browser too and imports nothing.
 - **Rules:** ids and names are unique (names ignoring case), popularity is greater than 0, and genres are from the list, without repeats. Loading fails if the file breaks one, with an error naming each bad entry.
-- **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A 4-player room needs 40.
+- **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A full 8-player room needs 80.
 - **Editing:** never change an `id`: lineups and votes refer to it. Hand edits to the file are lost the next time the import runs, so change the catalog by accepting suggestions instead (see [Reviewing](#reviewing)). `pnpm --filter @draft/catalog test` checks the file.
 
 Code reads the catalog through the `CatalogSource` interface in `@draft/catalog`. `YamlCatalogSource` reads the import file it's given, or the package's own `artists.yml` by default, validates it once and keeps it in memory. The server passes it `CATALOG_PATH` from its config; the package itself reads no environment variables. The API checks it on boot and refuses to start if it's invalid. Drafts and the catalog page read the database through the server's `Catalog` (`apps/server/src/artists/catalog.ts`), which is a `CatalogSource` too.
@@ -253,7 +253,7 @@ Accepting a tier change, an addition, a removal or a genre change changes the ca
 
 - the artist isn't in the catalog anymore,
 - an addition's artist already is (by `id`, so `Big  Thief` matches `Big Thief`), or
-- a removal, or undoing an addition, would leave a tier with fewer artists than a full room needs (8). Add artists to that tier first.
+- a removal, or undoing an addition, would leave a tier with fewer artists than a full room needs (16). Add artists to that tier first.
 
 Reviews run one at a time, so two removals can't both pass that check. Suggestions accepted before catalog edits existed have no edit, so reopening them changes nothing.
 
@@ -534,7 +534,7 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `PATCH /api/rooms/:code/settings`         | Required | Changes some settings. Owner only, lobby only                                                                                                                           |
 | `DELETE /api/rooms/:code`                 | Required | Deletes the room and its players, cancelling the draft if it has started. Owner only, until the draft finishes                                                          |
 | `GET /api/artists`                        | None     | The catalog as `{ id, name, tier, genres }`, headliners first                                                                                                           |
-| `GET /api/genres`                         | None     | `{ genres }`: the genres a room can pick, each with enough artists for a full room                                                                                      |
+| `GET /api/genres`                         | None     | `{ genres, maxPlayers }`: the genres a room can pick (each with enough artists for 2 players), and the most players each one has enough for on its own                  |
 | `POST /api/artist-suggestions`            | Required | Saves a suggestion (see [Suggestions](#suggestions)). 10 per guest per hour                                                                                             |
 | `GET /api/admin/artist-suggestions`       | Admin    | `?status=open` (the default), `accepted` or `declined`: that status's suggestions, newest first, at most 200. Accepted ones say whether their change is still in effect |
 | `PATCH /api/admin/artist-suggestions/:id` | Admin    | Sets a suggestion's status (`{ status, tier? }`), applying or undoing its catalog edit (see [Reviewing](#reviewing))                                                    |
@@ -691,7 +691,7 @@ If the save fails, the room keeps its old state, sends nothing, acknowledges `se
 
 Each room has **one timer**, aimed at `nextDeadline(state)`: the end of the opening or bidding countdown, or of the break between lots. When it fires, it queues a `tick` behind any actions already queued. Every change re-arms it, so nobody has to act for the draft to move on: an opener who never acts opens at their offer field ($0 if they never touched it), and the high bidder wins when the bid countdown runs out. The clock and the scheduler are services, so tests run the countdowns on fake time (`src/test/time.ts`).
 
-**Updates are per player:** every `draft:update` carries the whole view (with at most 4 players it's small, and clients can't drift), the events that drive feedback like "Outbid!", and `serverNow`. The opener's view and events include their offer field, and nobody else's do, so each socket gets its own.
+**Updates are per player:** every `draft:update` carries the whole view (with at most 8 players it's small, and clients can't drift), the events that drive feedback like "Outbid!", and `serverNow`. The opener's view and events include their offer field, and nobody else's do, so each socket gets its own.
 
 **The end of the draft:** once the change that completes it is saved and sent, the room leaves `services.liveRooms` and the room server sends `room:updated` with `status: voting`. Later actions get `draft_not_running`.
 
@@ -711,7 +711,7 @@ Every game rule lives in `packages/game` (`@draft/game`), so the server and the 
 
 The fixed numbers are in `src/rules.ts`: room size, the longest player name, lineup size, tier count, pool depth, the break between lots, and the limits and defaults for the budget and the two countdowns. `@draft/api` builds its room settings schema from them.
 
-A draft starts with `startDraft({ players, pool, settings, seed, now, order? })`. It splits the pool into tiers, shuffles the draft order and puts the first lot up, and returns `{ ok: true, state, events }` or `{ ok: false, reason }`. It checks all of its input, even though `@draft/api` validates it too: 2–4 players with unique IDs, settings within their limits, a pool with unique IDs and enough artists in every tier. `pool` is `{ id, name, popularity }[]`, the same shape as the catalog's `Artist`, but `@draft/game` doesn't depend on `@draft/catalog`. `order` sets the draft order instead of shuffling it, for tests and replays only.
+A draft starts with `startDraft({ players, pool, settings, seed, now, order? })`. It splits the pool into tiers, shuffles the draft order and puts the first lot up, and returns `{ ok: true, state, events }` or `{ ok: false, reason }`. It checks all of its input, even though `@draft/api` validates it too: 2–8 players with unique IDs, settings within their limits, a pool with unique IDs and enough artists in every tier. `pool` is `{ id, name, popularity }[]`, the same shape as the catalog's `Artist`, but `@draft/game` doesn't depend on `@draft/catalog`. `order` sets the draft order instead of shuffling it, for tests and replays only.
 
 **Randomness is seeded.** The draft order and every artist pick come from a small seeded generator (`src/random.ts`) whose state is stored in the draft state, never from `Math.random`. The same seed and the same actions give the same draft, so a draft can be replayed from its event log.
 
@@ -785,7 +785,7 @@ The draft screen (`src/lib/components/draft/`) shows a `DraftView` from the room
 - **The end:** when the draft completes in front of a player, the screen shows "The draft is over" for 3 seconds, then the room page takes them to the voting page (`/vote/[code]`). The card keeps a **Go to voting** link. A player who opens the room after the draft finished gets the same link.
 - **Cancelling:** below the draft screen, the owner gets **Cancel draft** (`DeleteRoomButton`, the same confirm-and-delete as the lobby's Delete room). Everyone else then sees that the owner cancelled the draft.
 - **Feedback:** `describeUpdate` (`#lib/draft/feedback.ts`) turns an update's `GameEvent`s into sentences for the `aria-live` region, and says whether you were outbid.
-- **Fixtures:** `#lib/draft/fixtures.ts` plays a 3-player draft with the real rules to each state the screen has to show. Component tests use them, and so does `/dev/draft`, which runs them in the browser against a pretend server with bots (`#lib/draft/sandbox.svelte.ts`). Vercel previews can't reach a live draft, so that's how to try the screen there. `vite.config.ts` builds it only when `VERCEL_ENV` is `preview`, and in development.
+- **Fixtures:** `#lib/draft/fixtures.ts` plays a 3-player draft with the real rules to each state the screen has to show, and starts a full room's first lot. Component tests use them, and so does `/dev/draft`, which runs them in the browser against a pretend server with bots (`#lib/draft/sandbox.svelte.ts`). Vercel previews can't reach a live draft, so that's how to try the screen there. `vite.config.ts` builds it only when `VERCEL_ENV` is `preview`, and in development.
 
 #### UI components
 

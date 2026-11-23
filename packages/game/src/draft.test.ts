@@ -9,6 +9,7 @@ import {
   compareBilling,
   lineupFor,
   LOT_BREAK_MS,
+  MAX_PLAYERS,
   nextDeadline,
   openerAfterSkip,
   SKIPS_PER_PLAYER,
@@ -157,8 +158,13 @@ describe("startDraft", () => {
   const rejections: [string, Partial<DraftOptions>, StartRejectionReason][] = [
     ["one player", { players: [ana] }, "invalid_players"],
     [
-      "five players",
-      { players: [ana, ben, cal, dee, { id: "eve", name: "Eve" }] },
+      "more players than a room holds",
+      {
+        players: Array.from({ length: MAX_PLAYERS + 1 }, (_, i) => ({
+          id: `p${i}`,
+          name: `P${i}`,
+        })),
+      },
       "invalid_players",
     ],
     [

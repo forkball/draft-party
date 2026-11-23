@@ -1,15 +1,9 @@
 <script lang="ts">
   import { DISPLAY_NAME_MAX } from "@draft/game";
-  import {
-    DEFAULT_ROOM_SETTINGS,
-    GENRES,
-    type CreateRoomRequest,
-    type Genre,
-    type RoomView,
-  } from "@draft/api";
+  import { DEFAULT_ROOM_SETTINGS, type CreateRoomRequest, type RoomView } from "@draft/api";
   import { loadDisplayName, saveDisplayName } from "#lib/display-name.ts";
   import { errorMessage } from "#lib/errors.ts";
-  import { changedSettings } from "#lib/settings.ts";
+  import { ALL_ROOM_GENRES, changedSettings, type RoomGenre } from "#lib/settings.ts";
   import SettingsFields from "./SettingsFields.svelte";
   import ErrorAlert from "./ErrorAlert.svelte";
   import { Button } from "./ui/button/index.ts";
@@ -20,12 +14,12 @@
   let {
     create,
     oncreated,
-    genres = GENRES,
+    genres = ALL_ROOM_GENRES,
   }: {
     create: (body: CreateRoomRequest) => Promise<RoomView>;
     oncreated: (room: RoomView) => void;
     /** The genres a room can pick, or null while they load. */
-    genres?: readonly Genre[] | null;
+    genres?: readonly RoomGenre[] | null;
   } = $props();
 
   let displayName = $state(loadDisplayName());

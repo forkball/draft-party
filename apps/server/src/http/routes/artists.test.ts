@@ -33,11 +33,11 @@ describeWithDatabase("artist routes", () => {
   });
 
   describe("GET /api/genres", () => {
-    test("lists only genres with enough artists for a full room, without a token", async () => {
+    test("lists only genres with enough artists for 2 players, without a token", async () => {
       // The test catalog's artists have no genres. Which genres qualify is tested on the catalog.
       const response = await call(app, null, "GET", "/api/genres");
       expect(response.statusCode).toBe(200);
-      expect(response.json()).toEqual({ genres: [] });
+      expect(response.json()).toEqual({ genres: [], maxPlayers: {} });
     });
   });
 

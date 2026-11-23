@@ -3,6 +3,7 @@ import {
   CreateRoomRequestSchema,
   DEFAULT_ROOM_SETTINGS,
   DisplayNameSchema,
+  MAX_PLAYERS,
   RoomCodeSchema,
   RoomSettingsPatchSchema,
   RoomSettingsSchema,
@@ -88,7 +89,7 @@ describe("room settings", () => {
 
   test.each([
     { patch: { maxPlayers: 1 }, field: "maxPlayers" },
-    { patch: { maxPlayers: 5 }, field: "maxPlayers" },
+    { patch: { maxPlayers: MAX_PLAYERS + 1 }, field: "maxPlayers" },
     { patch: { budget: 4 }, field: "budget" },
     { patch: { budget: 501 }, field: "budget" },
     { patch: { budget: 30.5 }, field: "budget" },

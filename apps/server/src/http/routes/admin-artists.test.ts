@@ -18,8 +18,8 @@ describeWithDatabase("admin routes: editing artists", () => {
   let admin: TestGuest;
 
   beforeAll(async () => {
-    // 41 artists: one removal leaves 8 per tier, the least a full room needs.
-    app = buildTestApp(db.url, {}, { catalog: testCatalog(41) });
+    // 81 artists: one removal leaves 16 per tier, the least a full room needs.
+    app = buildTestApp(db.url, {}, { catalog: testCatalog(81) });
     const guest = await newGuest(app);
     const response = await call(app, guest, "POST", "/api/auth/sign-up", {
       username: "artist-admin",
@@ -59,86 +59,86 @@ describeWithDatabase("admin routes: editing artists", () => {
   test("lists every artist with the import's data and the admins' decisions", async () => {
     const { artists, genres } = await list();
     expect(genres).toEqual([...GENRES]);
-    expect(artists).toHaveLength(41);
+    expect(artists).toHaveLength(81);
     expect(artists[0]).toEqual({
       id: "artist-1",
       name: "Artist 1",
       genres: [],
       tier: 1,
       imported: true,
-      lastfm: { name: "Artist 1", listeners: 41, genres: [] },
+      lastfm: { name: "Artist 1", listeners: 81, genres: [] },
       decisions: { name: null, genres: null, tier: null, added: false, removed: false },
     });
   });
 
   test("pins an artist to a tier, and lets their listeners decide again", async () => {
-    const pinned = await edit("artist-41", { tier: 1 });
+    const pinned = await edit("artist-81", { tier: 1 });
     expect(pinned.statusCode).toBe(200);
     expect(pinned.json<AdminArtist>()).toMatchObject({ tier: 1, decisions: { tier: 1 } });
-    expect(await tierOf("artist-41")).toBe(1);
+    expect(await tierOf("artist-81")).toBe(1);
 
-    await edit("artist-41", { tier: null });
-    expect(await tierOf("artist-41")).toBe(5);
+    await edit("artist-81", { tier: null });
+    expect(await tierOf("artist-81")).toBe(5);
   });
 
   test("renames an artist, unless another in the catalog has the name", async () => {
-    const renamed = await edit("artist-40", { name: "Artist Forty" });
+    const renamed = await edit("artist-80", { name: "Artist Eighty" });
     expect(renamed.json<AdminArtist>()).toMatchObject({
-      name: "Artist Forty",
-      decisions: { name: "Artist Forty" },
+      name: "Artist Eighty",
+      decisions: { name: "Artist Eighty" },
     });
 
-    const clash = await edit("artist-40", { name: "artist 2" });
+    const clash = await edit("artist-80", { name: "artist 2" });
     expect(clash.statusCode).toBe(409);
     expect(clash.json().error.code).toBe("artist_exists");
 
     // The import's own name isn't kept as theirs.
-    const back = await edit("artist-40", { name: "Artist 40" });
+    const back = await edit("artist-80", { name: "Artist 80" });
     expect(back.json<AdminArtist>().decisions.name).toBeNull();
   });
 
   test("sets genres from the list, and puts back the import's", async () => {
-    const set = await edit("artist-39", { genres: ["rock", "jazz"] });
+    const set = await edit("artist-79", { genres: ["rock", "jazz"] });
     expect(set.json<AdminArtist>()).toMatchObject({
       genres: ["rock", "jazz"],
       decisions: { genres: ["rock", "jazz"] },
     });
 
     for (const genres of [["polka"], ["rock", "rock"]]) {
-      const refused = await edit("artist-39", { genres });
+      const refused = await edit("artist-79", { genres });
       expect(refused.statusCode).toBe(400);
       expect(refused.json().error.message).toMatch(/from the list/);
     }
 
-    const cleared = await edit("artist-39", { genres: null });
+    const cleared = await edit("artist-79", { genres: null });
     expect(cleared.json<AdminArtist>()).toMatchObject({ genres: [], decisions: { genres: null } });
   });
 
   test("takes an artist out of the catalog and back, unless a tier would be too small", async () => {
-    const out = await edit("artist-20", { listed: false });
+    const out = await edit("artist-40", { listed: false });
     expect(out.json<AdminArtist>()).toMatchObject({ tier: null, decisions: { removed: true } });
-    expect(await tierOf("artist-20")).toBeUndefined();
+    expect(await tierOf("artist-40")).toBeUndefined();
 
-    const tooSmall = await edit("artist-21", { listed: false });
+    const tooSmall = await edit("artist-41", { listed: false });
     expect(tooSmall.statusCode).toBe(409);
     expect(tooSmall.json().error.code).toBe("catalog_too_small");
 
-    await edit("artist-20", { listed: true });
-    expect(await tierOf("artist-20")).toBeDefined();
+    await edit("artist-40", { listed: true });
+    expect(await tierOf("artist-40")).toBeDefined();
   });
 
   test("puts back an artist the import dropped, as added", async () => {
-    await db.pool.query("update artists set imported = false where id = 'artist-30'");
+    await db.pool.query("update artists set imported = false where id = 'artist-60'");
     // A catalog edit invalidates the cached catalog, so this one drops them.
     await edit("artist-1", { tier: 1 });
-    expect((await list()).artists.find((a) => a.id === "artist-30")).toMatchObject({
+    expect((await list()).artists.find((a) => a.id === "artist-60")).toMatchObject({
       tier: null,
       imported: false,
     });
 
-    const back = await edit("artist-30", { listed: true });
+    const back = await edit("artist-60", { listed: true });
     expect(back.json<AdminArtist>()).toMatchObject({ decisions: { added: true } });
-    expect(await tierOf("artist-30")).toBeDefined();
+    expect(await tierOf("artist-60")).toBeDefined();
   });
 
   test("adds an artist in a tier", async () => {
@@ -168,10 +168,10 @@ describeWithDatabase("admin routes: editing artists", () => {
   });
 
   test("lists an artist's edits, newest first, with who made them", async () => {
-    await edit("artist-38", { tier: 2 });
-    await edit("artist-38", { tier: 3, name: "Thirty-Eight" });
+    await edit("artist-78", { tier: 2 });
+    await edit("artist-78", { tier: 3, name: "Seventy-Eight" });
 
-    const edits = await history("artist-38");
+    const edits = await history("artist-78");
     expect(edits).toEqual([
       {
         id: expect.any(Number),
@@ -181,7 +181,7 @@ describeWithDatabase("admin routes: editing artists", () => {
         isUndo: false,
         undone: false,
         changes: [
-          { field: "name", before: null, after: "Thirty-Eight" },
+          { field: "name", before: null, after: "Seventy-Eight" },
           { field: "tier", before: 2, after: 3 },
         ],
       },

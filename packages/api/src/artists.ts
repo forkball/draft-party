@@ -12,9 +12,14 @@ export interface CatalogArtist {
   genres: Genre[];
 }
 
-/** `GET /api/genres`: the genres a room can pick, each with enough artists for a full room. */
+/** `GET /api/genres`: the genres a room can pick, each with enough artists for 2 or more players. */
 export interface GenresResponse {
   genres: Genre[];
+  /**
+   * The most players each genre has enough artists for on its own, up to `MAX_PLAYERS`. A room
+   * can pick a genre when this is at least its player limit.
+   */
+  maxPlayers: Partial<Record<Genre, number>>;
 }
 
 export const TierSchema = z.int().min(1).max(TIER_COUNT);

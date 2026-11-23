@@ -1,14 +1,8 @@
 <script lang="ts">
-  import {
-    GENRES,
-    MIN_PLAYERS,
-    type Genre,
-    type RoomSettingsPatch,
-    type RoomView,
-  } from "@draft/api";
+  import { MIN_PLAYERS, type RoomSettingsPatch, type RoomView } from "@draft/api";
   import { untrack } from "svelte";
   import { errorMessage } from "#lib/errors.ts";
-  import { changedSettings } from "#lib/settings.ts";
+  import { ALL_ROOM_GENRES, changedSettings, type RoomGenre } from "#lib/settings.ts";
   import DraftRundown from "./DraftRundown.svelte";
   import DeleteRoomButton from "./DeleteRoomButton.svelte";
   import ErrorAlert from "./ErrorAlert.svelte";
@@ -31,7 +25,7 @@
     onchange,
     onleft,
     ondeleted,
-    genres = GENRES,
+    genres = ALL_ROOM_GENRES,
   }: {
     room: RoomView;
     shareUrl: string;
@@ -49,7 +43,7 @@
     onleft: () => void;
     ondeleted: () => void;
     /** The genres a room can pick, or null while they load. */
-    genres?: readonly Genre[] | null;
+    genres?: readonly RoomGenre[] | null;
   } = $props();
 
   const isOwner = $derived(room.you?.isOwner ?? false);

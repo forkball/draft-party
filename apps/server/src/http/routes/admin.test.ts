@@ -172,8 +172,8 @@ describeWithDatabase("admin routes: changing the catalog", () => {
   let admin: TestGuest;
 
   beforeAll(async () => {
-    // 41 artists: one removal leaves 8 per tier, the least a full room needs.
-    app = buildTestApp(db.url, {}, { catalog: testCatalog(41) });
+    // 81 artists: one removal leaves 16 per tier, the least a full room needs.
+    app = buildTestApp(db.url, {}, { catalog: testCatalog(81) });
     const guest = await newGuest(app);
     const response = await call(app, guest, "POST", "/api/auth/sign-up", {
       username: "catalog-admin",
@@ -199,14 +199,14 @@ describeWithDatabase("admin routes: changing the catalog", () => {
     (await catalog()).find((artist) => artist.id === artistId)?.tier;
 
   test("accepting a tier change moves the artist, and reopening it moves them back", async () => {
-    const id = await suggest({ kind: "tier", artistId: "artist-41", tier: 1 });
+    const id = await suggest({ kind: "tier", artistId: "artist-81", tier: 1 });
 
     expect((await review(id, { status: "accepted" })).statusCode).toBe(204);
-    expect(await tierOf("artist-41")).toBe(1);
-    expect(await catalog()).toHaveLength(41);
+    expect(await tierOf("artist-81")).toBe(1);
+    expect(await catalog()).toHaveLength(81);
 
     expect((await review(id, { status: "open" })).statusCode).toBe(204);
-    expect(await tierOf("artist-41")).toBe(5);
+    expect(await tierOf("artist-81")).toBe(5);
   });
 
   test("accepting a genre change sets the artist's genres, and reopening puts them back", async () => {
@@ -273,17 +273,17 @@ describeWithDatabase("admin routes: changing the catalog", () => {
   });
 
   test("accepting a removal takes the artist out, unless a tier would be too small", async () => {
-    const first = await suggest({ kind: "remove", artistId: "artist-20" });
-    const second = await suggest({ kind: "remove", artistId: "artist-21" });
+    const first = await suggest({ kind: "remove", artistId: "artist-40" });
+    const second = await suggest({ kind: "remove", artistId: "artist-41" });
 
     expect((await review(first, { status: "accepted" })).statusCode).toBe(204);
-    expect(await tierOf("artist-20")).toBeUndefined();
-    expect(await catalog()).toHaveLength(40);
+    expect(await tierOf("artist-40")).toBeUndefined();
+    expect(await catalog()).toHaveLength(80);
 
     const tooSmall = await review(second, { status: "accepted" });
     expect(tooSmall.statusCode).toBe(409);
     expect(tooSmall.json().error.code).toBe("catalog_too_small");
-    expect(await tierOf("artist-21")).toBeDefined();
+    expect(await tierOf("artist-41")).toBeDefined();
     const { rows } = await db.pool.query("select status from artist_suggestions where id = $1", [
       second,
     ]);
@@ -291,15 +291,15 @@ describeWithDatabase("admin routes: changing the catalog", () => {
 
     // Undoing the first makes room for the second.
     await review(first, { status: "open" });
-    expect(await tierOf("artist-20")).toBeDefined();
+    expect(await tierOf("artist-40")).toBeDefined();
     expect((await review(second, { status: "accepted" })).statusCode).toBe(204);
-    expect(await tierOf("artist-21")).toBeUndefined();
+    expect(await tierOf("artist-41")).toBeUndefined();
     await review(second, { status: "open" });
   });
 
   test("an artist removed since the suggestion can't be moved", async () => {
-    const remove = await suggest({ kind: "remove", artistId: "artist-30" });
-    const move = await suggest({ kind: "tier", artistId: "artist-30", tier: 1 });
+    const remove = await suggest({ kind: "remove", artistId: "artist-60" });
+    const move = await suggest({ kind: "tier", artistId: "artist-60", tier: 1 });
     await review(remove, { status: "accepted" });
 
     const response = await review(move, { status: "accepted" });
@@ -309,32 +309,32 @@ describeWithDatabase("admin routes: changing the catalog", () => {
   });
 
   test("reopening is refused while a later change to the same artist stands", async () => {
-    const first = await suggest({ kind: "tier", artistId: "artist-35", tier: 1 });
-    const second = await suggest({ kind: "tier", artistId: "artist-35", tier: 2 });
+    const first = await suggest({ kind: "tier", artistId: "artist-75", tier: 1 });
+    const second = await suggest({ kind: "tier", artistId: "artist-75", tier: 2 });
     await review(first, { status: "accepted" });
     await review(second, { status: "accepted" });
-    expect(await tierOf("artist-35")).toBe(2);
+    expect(await tierOf("artist-75")).toBe(2);
 
     const refused = await review(first, { status: "open" });
     expect(refused.statusCode).toBe(409);
     expect(refused.json().error.code).toBe("artist_changed");
-    expect(await tierOf("artist-35")).toBe(2);
+    expect(await tierOf("artist-75")).toBe(2);
 
     // Undoing the later one first puts back the earlier one's tier, then the original.
     await review(second, { status: "open" });
-    expect(await tierOf("artist-35")).toBe(1);
+    expect(await tierOf("artist-75")).toBe(1);
     expect((await review(first, { status: "open" })).statusCode).toBe(204);
-    expect(await tierOf("artist-35")).toBe(5);
+    expect(await tierOf("artist-75")).toBe(5);
   });
 
   test("records who made each change, and the undo as another change", async () => {
-    const id = await suggest({ kind: "tier", artistId: "artist-36", tier: 1 });
+    const id = await suggest({ kind: "tier", artistId: "artist-76", tier: 1 });
     await review(id, { status: "accepted" });
     await review(id, { status: "declined" });
 
     const { rows } = await db.pool.query(
       `select player_id, suggestion_id, undoes is not null as undo, changes
-       from artist_edits where artist_id = 'artist-36' order by id`,
+       from artist_edits where artist_id = 'artist-76' order by id`,
     );
     expect(rows).toEqual([
       { player_id: admin.playerId, suggestion_id: id, undo: false, changes: { tier: [null, 1] } },
@@ -349,11 +349,11 @@ describeWithDatabase("admin routes: changing the catalog", () => {
       >();
     const effectOf = async (id: string) => (await accepted()).find((s) => s.id === id)?.effect;
 
-    const move = await suggest({ kind: "tier", artistId: "artist-37", tier: 1 });
+    const move = await suggest({ kind: "tier", artistId: "artist-77", tier: 1 });
     await review(move, { status: "accepted" });
     expect(await effectOf(move)).toEqual({ inEffect: true, tier: 1 });
 
-    const remove = await suggest({ kind: "remove", artistId: "artist-38" });
+    const remove = await suggest({ kind: "remove", artistId: "artist-78" });
     await review(remove, { status: "accepted" });
     expect(await effectOf(remove)).toEqual({ inEffect: true, tier: null });
 
@@ -362,7 +362,7 @@ describeWithDatabase("admin routes: changing the catalog", () => {
     expect(await effectOf(other)).toBeNull();
 
     // A later change to the same artist takes over.
-    const later = await suggest({ kind: "tier", artistId: "artist-37", tier: 3 });
+    const later = await suggest({ kind: "tier", artistId: "artist-77", tier: 3 });
     await review(later, { status: "accepted" });
     expect(await effectOf(move)).toEqual({ inEffect: false, tier: 3 });
 
@@ -374,7 +374,7 @@ describeWithDatabase("admin routes: an import after a review", () => {
   const db = useTestDatabase();
 
   test("a change to an artist the next import drops is no longer in effect", async () => {
-    const before = buildTestApp(db.url, {}, { catalog: testCatalog(41) });
+    const before = buildTestApp(db.url, {}, { catalog: testCatalog(81) });
     const guest = await newGuest(before);
     const response = await call(before, guest, "POST", "/api/auth/sign-up", {
       username: "import-admin",
@@ -388,7 +388,7 @@ describeWithDatabase("admin routes: an import after a review", () => {
     const { id } = (
       await call(before, guest, "POST", "/api/artist-suggestions", {
         kind: "tier",
-        artistId: "artist-41",
+        artistId: "artist-81",
         tier: 1,
       })
     ).json<{ id: string }>();
@@ -397,8 +397,8 @@ describeWithDatabase("admin routes: an import after a review", () => {
     });
     await before.close();
 
-    // The next deploy's artists.yml no longer has artist-41.
-    const after = buildTestApp(db.url, {}, { catalog: testCatalog(40) });
+    // The next deploy's artists.yml no longer has artist-81.
+    const after = buildTestApp(db.url, {}, { catalog: testCatalog(80) });
     const list = await call(after, admin, "GET", "/api/admin/artist-suggestions?status=accepted");
     expect(list.json<ArtistSuggestionView[]>()[0]!.effect).toEqual({ inEffect: false, tier: null });
     await after.close();
