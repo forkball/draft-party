@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { browserFor, guest, lobby, playDraft } from "./helpers.ts";
 
 async function player(browser: Browser): Promise<Page> {
   const context = await browser.newContext();
@@ -85,13 +86,13 @@ test("two players play a lot, and both screens show the same winner, price and b
   for (const page of [ana, ben]) await expect(lot(page)).toContainText("$3");
 
   // Nobody bids again, so the countdown runs out and the bidder wins for $3. Both
-  // screens are checked at once: the break the config sets is short.
+  // screens are checked at once, and each waits for the break screen to appear
+  // before reading it: the break the config sets is shorter than a retry of `expect`.
   await Promise.all(
     [ana, ben].map(async (page) => {
       const brk = page.getByRole("region", { name: "Between artists" });
-      await expect(brk).toContainText(new RegExp(`(${bidderName}|You) won .* for \\$3`), {
-        timeout: 15_000,
-      });
+      await brk.waitFor({ timeout: 15_000 });
+      await expect(brk).toContainText(new RegExp(`(${bidderName}|You) won .* for \\$3`));
       const strip = page.getByRole("list", { name: "Players, in draft order" });
       const winner = strip.getByRole("listitem").filter({ hasText: bidderName });
       await expect(winner).toContainText("$27");
@@ -100,26 +101,22 @@ test("two players play a lot, and both screens show the same winner, price and b
   );
 });
 
-test("when the draft finishes, both players are taken to the voting page", async ({ browser }) => {
-  // 10 lots, each ending when the other player passes, plus a 5s break between lots.
-  test.setTimeout(180_000);
-  const ana = await player(browser);
-  const ben = await player(browser);
-  await startDraft(ana, ben, 5);
+test("when the draft finishes, both players are taken to the voting page", async ({
+  browser,
+  request,
+}) => {
+  // 10 lots, played over the room server so the test only waits for the breaks.
+  // The browsers watch, the way a player would.
+  test.setTimeout(60_000);
+  const [ana, ben] = await Promise.all(["Ana", "Ben"].map((name) => guest(request, name)));
+  const code = await lobby(request, [ana!, ben!]);
+  const pages = await Promise.all([ana, ben].map((player) => browserFor(browser, player)));
+  await Promise.all(pages.map((page) => page.goto(`/r/${code}`)));
+  // Both online on both pages: their live connections are up, so they see the draft start.
+  for (const page of pages) await expect(page.locator('[title="Online"]')).toHaveCount(2);
 
-  // Whoever opens opens at $0, and the other player passes, which ends the lot.
-  const play = async (page: Page) => {
-    for (const name of [/^Open at/, /^Pass$/]) {
-      const button = page.getByRole("button", { name });
-      if ((await button.count()) > 0) await button.click({ timeout: 1000 }).catch(() => {});
-    }
-  };
-  const voting = /\/vote\/[A-Z0-9]{6}$/;
-  const deadline = Date.now() + 150_000;
-  while (Date.now() < deadline && !(voting.test(ana.url()) && voting.test(ben.url()))) {
-    await Promise.all([play(ana), play(ben)]);
-    await ana.waitForTimeout(300);
-  }
+  await playDraft(code, [ana!, ben!]);
 
-  for (const page of [ana, ben]) await expect(page).toHaveURL(voting);
+  // The draft-over card shows for a few seconds before the page moves on.
+  for (const page of pages) await expect(page).toHaveURL(`/vote/${code}`, { timeout: 10_000 });
 });

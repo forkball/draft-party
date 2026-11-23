@@ -50,11 +50,6 @@
         <DropdownMenu.Item class={item}>
           {#snippet child({ props })}<a {...props} href={resolve("/account")}>Account</a>{/snippet}
         </DropdownMenu.Item>
-        <DropdownMenu.Item class={item}>
-          {#snippet child({ props })}
-            <a {...props} href={resolve("/account/settings")}>Settings</a>
-          {/snippet}
-        </DropdownMenu.Item>
       {/if}
       <DropdownMenu.Item class={item}>
         {#snippet child({ props })}<a {...props} href={resolve("/submissions")}>Feedback</a

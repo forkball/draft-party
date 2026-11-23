@@ -1,94 +1,9 @@
-import type {
-  ClientToServerEvents,
-  DraftView,
-  GuestResponse,
-  RoomJoinAck,
-  ServerToClientEvents,
-} from "@draft/api";
-import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
-import { io, type Socket } from "socket.io-client";
+import { expect, test, type Page } from "@playwright/test";
+import { browserFor, guest, lobby, playDraft } from "./helpers.ts";
 
 // Three players draft (quickly, over the room server, the way the web app does),
 // then vote on the vote page with one outsider. The owner closes voting, and both
 // picks must match the ballots cast.
-
-const API_URL = "http://localhost:8080";
-const WEB_URL = "http://localhost:5173";
-
-type RoomSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
-
-interface Player extends GuestResponse {
-  name: string;
-}
-
-async function guest(request: APIRequestContext, name: string): Promise<Player> {
-  const response = await request.post(`${API_URL}/api/guests`);
-  expect(response.ok()).toBe(true);
-  return { ...(await response.json()), name };
-}
-
-function connect(player: Player): RoomSocket {
-  // The room server checks the Origin header, as it does for browsers.
-  return io(API_URL, {
-    auth: { token: player.token },
-    transports: ["websocket"],
-    extraHeaders: { origin: WEB_URL },
-  });
-}
-
-/**
- * Plays the whole draft as fast as the rules allow: each opener opens at $1, and
- * everyone else folds, or passes when folding isn't offered, so every lot ends at
- * once and the draft only waits for the breaks between lots.
- */
-async function playDraft(code: string, players: Player[]) {
-  const sockets = players.map(connect);
-  const done = new Promise<void>((resolve) => {
-    sockets.forEach((socket, i) => {
-      const me = players[i]!.playerId;
-      const act = (view: DraftView) => {
-        if (view.phase === "complete") return resolve();
-        const lot = view.lot;
-        if (!lot) return;
-        if (lot.phase === "opening" && lot.openerId === me) {
-          socket.emit("draft:open", { code, amount: 1 }, () => {});
-        } else if (
-          lot.phase === "bidding" &&
-          lot.highBid?.playerId !== me &&
-          !lot.passed.includes(me) &&
-          !lot.folded.includes(me)
-        ) {
-          socket.emit("draft:fold", { code }, (ack) => {
-            if (!ack.ok) socket.emit("draft:pass", { code }, () => {});
-          });
-        }
-      };
-      socket.on("draft:started", ({ draft }) => act(draft.view));
-      socket.on("draft:update", ({ view }) => act(view));
-    });
-  });
-  await Promise.all(
-    sockets.map(
-      (socket) =>
-        new Promise<RoomJoinAck>((resolve) => socket.emit("room:join", { code }, resolve)),
-    ),
-  );
-  await new Promise((resolve) => sockets[0]!.emit("room:start", { code }, resolve));
-  await done;
-  sockets.forEach((socket) => socket.disconnect());
-}
-
-/** A browser for `player`, signed in with their guest token. */
-async function browserFor(browser: Browser, player?: Player): Promise<Page> {
-  const context = await browser.newContext();
-  if (player) {
-    await context.addInitScript(
-      (token) => localStorage.setItem("draft-party:guest-token", token),
-      player.token,
-    );
-  }
-  return context.newPage();
-}
 
 const ranking = (page: Page) => page.getByRole("list", { name: "Your ranking, best first" });
 const rowNames = async (page: Page) =>
@@ -132,27 +47,13 @@ test("three players and an outsider vote, the owner closes voting, and both pick
   browser,
   request,
 }) => {
-  // 15 lots, each followed by the break, which the config shortens to 2 seconds.
+  // 15 lots, each followed by the break, which the config shortens.
   test.setTimeout(90_000);
 
   const [ana, ben, cal] = await Promise.all(
     ["Ana", "Ben", "Cal"].map((name) => guest(request, name)),
   );
-  const created = await request.post(`${API_URL}/api/rooms`, {
-    headers: { authorization: `Bearer ${ana!.token}` },
-    data: { displayName: "Ana", settings: { votingAudience: "link" } },
-  });
-  const { code } = await created.json();
-  for (const player of [ben!, cal!]) {
-    await request.post(`${API_URL}/api/rooms/${code}/players`, {
-      headers: { authorization: `Bearer ${player.token}` },
-      data: { displayName: player.name },
-    });
-    await request.patch(`${API_URL}/api/rooms/${code}/players/me`, {
-      headers: { authorization: `Bearer ${player.token}` },
-      data: { ready: true },
-    });
-  }
+  const code = await lobby(request, [ana!, ben!, cal!], { votingAudience: "link" });
   await playDraft(code, [ana!, ben!, cal!]);
 
   // Ana ranks Cal over Ben, from the keyboard. Cal: 2 points, Ben: 1.

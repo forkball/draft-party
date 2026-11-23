@@ -18,6 +18,8 @@
   // The page is prerendered, and a dialog can only open once it hydrates.
   // Until then the buttons are off, rather than doing nothing when tapped.
   let ready = $state(false);
+  // Bumped on signing out from the menu: the lists belong to the old player, so they reload.
+  let signOuts = $state(0);
   onMount(() => {
     ready = true;
     void roomGenres.load();
@@ -35,7 +37,10 @@
       <SiteMenu
         account={accountState.account}
         loaded={accountState.loaded}
-        signOut={() => accountState.signOut()}
+        signOut={async () => {
+          await accountState.signOut();
+          signOuts++;
+        }}
       />
     </nav>
   </div>
@@ -78,9 +83,11 @@
 
 <!-- Prerendered without the lists: they belong to this browser's guest, so they load here. -->
 {#if browser}
-  <HomeRooms
-    loadMine={() => rooms().mine()}
-    loadResults={() => voting().finished()}
-    loadLobbies={() => rooms().lobbies()}
-  />
+  {#key signOuts}
+    <HomeRooms
+      loadMine={() => rooms().mine()}
+      loadResults={() => voting().finished()}
+      loadLobbies={() => rooms().lobbies()}
+    />
+  {/key}
 {/if}
