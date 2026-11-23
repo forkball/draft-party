@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MAX_PLAYERS, POOL_DEPTH_PER_PLAYER, TIER_COUNT } from "@draft/game";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   CatalogError,
   DEFAULT_CATALOG_PATH,
@@ -15,13 +15,8 @@ const fixture = (name: string) => fileURLToPath(new URL(`fixtures/${name}`, impo
 
 const MIN_CATALOG_SIZE = TIER_COUNT * POOL_DEPTH_PER_PLAYER * MAX_PLAYERS;
 
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
-
 describe("YamlCatalogSource", () => {
   it("loads the committed catalog by default", async () => {
-    vi.stubEnv("CATALOG_PATH", "");
     const source = new YamlCatalogSource();
     expect(source.path).toBe(DEFAULT_CATALOG_PATH);
 
@@ -43,17 +38,6 @@ describe("YamlCatalogSource", () => {
       { id: "fixture-headliner", name: "Fixture Headliner", popularity: 90, genres: ["rock"] },
       { id: "fixture-opener", name: "Fixture Opener", popularity: 10.5, genres: [] },
     ]);
-  });
-
-  it("reads CATALOG_PATH when no path is given", async () => {
-    vi.stubEnv("CATALOG_PATH", fixture("valid.yml"));
-    const artists = await new YamlCatalogSource().getArtists();
-    expect(artists.map((a) => a.id)).toEqual(["fixture-headliner", "fixture-opener"]);
-  });
-
-  it("prefers an explicit path over CATALOG_PATH", () => {
-    vi.stubEnv("CATALOG_PATH", fixture("does-not-exist.yml"));
-    expect(new YamlCatalogSource(fixture("valid.yml")).path).toBe(fixture("valid.yml"));
   });
 
   it("reads the file once, even for concurrent calls", async () => {

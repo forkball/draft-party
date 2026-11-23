@@ -11,6 +11,10 @@ function fakeFetch(response: Response | Error) {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
+/** An error response shaped like the API's: `{ error: { code, message } }`. */
+const apiError = (code: string, status: number) =>
+  json({ error: { code, message: `${code} message` } }, status);
+
 describe("createApiClient", () => {
   test("joins the base URL and path, and parses JSON", async () => {
     const fetch = fakeFetch(json({ status: "ok" }));
@@ -48,12 +52,10 @@ describe("createApiClient", () => {
   });
 
   test.each([
-    { response: json({ error: "unauthorized" }, 401), status: 401, code: "unauthorized" },
-    {
-      response: json({ error: { code: "room_full", message: "The room is full" } }, 409),
-      status: 409,
-      code: "room_full",
-    },
+    { response: apiError("unauthorized", 401), status: 401, code: "unauthorized" },
+    { response: apiError("room_full", 409), status: 409, code: "room_full" },
+    // Not the API's error shape (a proxy's JSON, say): fall back to the status.
+    { response: json({ error: "unauthorized" }, 401), status: 401, code: "http_401" },
     { response: new Response("oops", { status: 500 }), status: 500, code: "http_500" },
     { response: new Response(null, { status: 503 }), status: 503, code: "http_503" },
     { response: new TypeError("fetch failed"), status: 0, code: "network_error" },
@@ -85,7 +87,7 @@ describe("createApiClient", () => {
       new Headers(fetch.mock.calls[call]?.[1]?.headers).get("authorization");
 
     test("renews the token and retries once", async () => {
-      const fetch = responses(json({ error: "unauthorized" }, 401), json({ playerId: "g" }));
+      const fetch = responses(apiError("unauthorized", 401), json({ playerId: "g" }));
       const api = createApiClient({
         baseUrl: "https://api.example.com",
         fetch,
@@ -99,10 +101,7 @@ describe("createApiClient", () => {
     });
 
     test("gives up after one retry", async () => {
-      const fetch = responses(
-        json({ error: "unauthorized" }, 401),
-        json({ error: "unauthorized" }, 401),
-      );
+      const fetch = responses(apiError("unauthorized", 401), apiError("unauthorized", 401));
       const renewToken = vi.fn(async () => "fresh");
       const api = createApiClient({
         baseUrl: "https://api.example.com",
@@ -117,7 +116,7 @@ describe("createApiClient", () => {
     });
 
     test("doesn't retry a request that had no token", async () => {
-      const fetch = responses(json({ error: "unauthorized" }, 401));
+      const fetch = responses(apiError("unauthorized", 401));
       const renewToken = vi.fn(async () => "fresh");
       const api = createApiClient({ baseUrl: "https://api.example.com", fetch, renewToken });
 
@@ -126,7 +125,7 @@ describe("createApiClient", () => {
     });
 
     test("resends the body on the retry", async () => {
-      const fetch = responses(json({ error: "unauthorized" }, 401), json({}, 201));
+      const fetch = responses(apiError("unauthorized", 401), json({}, 201));
       const api = createApiClient({
         baseUrl: "https://api.example.com",
         fetch,

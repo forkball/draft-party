@@ -22,6 +22,7 @@ export function createPool(databaseUrl: string): Pool {
   });
   // An idle client losing its connection emits "error" on the pool. Without a
   // listener that would crash the process; the next query reconnects instead.
+  // The HTTP app adds a listener that logs it.
   pool.on("error", () => {});
   return pool;
 }

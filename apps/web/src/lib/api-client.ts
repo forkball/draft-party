@@ -35,7 +35,7 @@ export interface ApiClientOptions {
 
 type MaybePromise<T> = T | Promise<T>;
 
-type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
 export interface ApiClient {
   request<T>(method: Method, path: string, body?: unknown): Promise<T>;
@@ -120,13 +120,13 @@ async function readJson(response: Response): Promise<unknown> {
 }
 
 /**
- * Reads `{ error: "code" }` or `{ error: { code: "code" } }`. Trusts the API to
- * send only codes from `@draft/api`: an unknown one still reaches the UI, which
- * shows a generic message for it.
+ * Reads the API's `{ error: { code } }`. Trusts the API to send only codes from
+ * `@draft/api`: an unknown one still reaches the UI, which shows a generic
+ * message for it.
  */
 function errorCode(data: unknown): ErrorCode | undefined {
-  if (!isRecord(data)) return undefined;
-  const code = isRecord(data.error) ? data.error.code : data.error;
+  if (!isRecord(data) || !isRecord(data.error)) return undefined;
+  const { code } = data.error;
   return typeof code === "string" ? (code as ErrorCode) : undefined;
 }
 
