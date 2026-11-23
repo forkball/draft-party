@@ -1,0 +1,164 @@
+# Music festival theme
+
+Draft Party's first theme: players draft artists into a festival lineup. This page covers where the artists come from and how a room's pool is built.
+
+## Artist pool
+
+The system decides which artist comes up each round. Players never choose, so nobody knows exactly who's coming next. The system isn't purely random, though. It works down the popularity ladder so every lineup gets built from the top down.
+
+Every artist plays **at their peak**, as if it were their prime. Artists who have died or split up are fair game.
+
+### Popularity tiers
+
+Every artist in the pool belongs to one of 5 tiers, one for each lineup slot:
+
+| Tier             | Example                            |
+| ---------------- | ---------------------------------- |
+| 1. Headliner     | Closes the main stage              |
+| 2. Sub-headliner | The set right before the headliner |
+| 3. Mid-card      | A strong afternoon slot            |
+| 4. Undercard     | An early-afternoon slot            |
+| 5. Opener        | Opens the day                      |
+
+### How artists are picked
+
+1. The draft starts in **tier 1**. The system keeps putting up **headliners only** until **every player has at least 1 artist**.
+2. Then it drops to **tier 2** and keeps going until every player has at least 2 artists.
+3. It repeats this at each tier until every lineup has 5 artists.
+
+Within a tier, the system picks at random from the artists that match the room's settings. If a tier runs out of artists, it moves on to the next tier down.
+
+Every player with an open lineup slot can bid in every tier, even if they already have an artist from that tier. A player can win as many artists from the same tier as they can afford, such as two or three headliners. The tier still doesn't drop until everyone else has caught up.
+
+### Pool depth
+
+Each tier must hold enough artists to cover every player. In practice, a tier needs at least **2× the number of players**, so a 4-player room needs 8 or more artists in each tier. The catalog holds enough artists for a full room, and a test fails the build if an edit cuts it below that (5 tiers × 2 × 4 players = 40 artists).
+
+### Room settings
+
+**Genres** are the one pool parameter. The room owner picks any of the catalog's genres (see [The catalog](#the-catalog)), and the pool is every artist with at least one of them. With none picked, the default, the pool is the whole catalog. The settings only offer genres with enough artists on their own for a full room (`GET /api/genres`), so any choice of them can start whatever the player limit. A genre the room already has stays on offer until it's cleared, and with no genre to offer, the setting is hidden.
+
+Tiers are assigned within the pool (see [Assigning tiers](#assigning-tiers)), so a jazz room gets the biggest jazz acts as its headliners, even though they'd rank below today's pop stars across the whole catalog. Artists keep their catalog tier everywhere else, such as the catalog page.
+
+The API checks too: the genres must hold enough artists for the player limit (see [Pool depth](#pool-depth)), so a room can't be created with genres that don't, and the owner can't change the genres or the player limit to ones that don't (`too_few_artists`). The catalog can still shrink after that, so starting the draft checks again (`pool_too_small`).
+
+## Artist data
+
+Artists come from **our own catalog**, the `artists` table in the database. An import of what a group of players listen to on Last.fm fills it (see [Importing from Last.fm](#importing-from-lastfm)), and admins change it by accepting suggestions (see [Reviewing](#reviewing)). The game never calls an API in the middle of a draft, so rate limits, slow responses and bad data can't break a game, and a draft copies its pool when it starts, so nothing changes under it.
+
+### The catalog
+
+Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity` and `genres`. The import writes them to `packages/catalog/artists.yml`:
+
+```yaml
+- id: radiohead
+  name: Radiohead
+  popularity: 8522662 # Last.fm listeners; bigger = more popular, only the order matters
+  genres: [rock, indie] # most fitting first; optional
+```
+
+- **Popularity is a ranking, not a tier.** It's the artist's Last.fm listener count, and only the order matters.
+- **Genres** come from a fixed list in `packages/catalog/src/genres.ts`: pop, rock, indie, hip-hop, rnb, electronic, folk and jazz, the eight the import's Last.fm users listen to most. Tags for other genres map to the nearest of them: metal and punk to rock, country to folk, and K-pop and Latin pop to pop. An artist can have up to three, or none. Rooms draft from the genres their owner picks (see [Room settings](#room-settings)). The list is also exported as `@draft/catalog/genres`, which `@draft/api` builds the room setting from, so `genres.ts` runs in the browser too and imports nothing.
+- **Rules:** ids and names are unique (names ignoring case), popularity is greater than 0, and genres are from the list, without repeats. Loading fails if the file breaks one, with an error naming each bad entry.
+- **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A 4-player room needs 40.
+- **Editing:** never change an `id`: lineups and votes refer to it. Hand edits to the file are lost the next time the import runs, so change the catalog by accepting suggestions instead (see [Reviewing](#reviewing)). `pnpm --filter @draft/catalog test` checks the file.
+
+Code reads the catalog through the `CatalogSource` interface in `@draft/catalog`. `YamlCatalogSource` reads the import file it's given, or the package's own `artists.yml` by default, validates it once and keeps it in memory. The server passes it `CATALOG_PATH` from its config; the package itself reads no environment variables. The API checks it on boot and refuses to start if it's invalid. Drafts and the catalog page read the database through the server's `Catalog` (`apps/server/src/artists/catalog.ts`), which is a `CatalogSource` too.
+
+### Catalog edits
+
+The catalog is the `artists` table. Each row has two kinds of columns:
+
+- **What the import says:** `lastfm_name`, `listeners`, `lastfm_genres`, and `imported`, whether the latest import has the artist.
+- **What admins decided:** `name` and `genres` when they differ from the import's, a pinned `tier`, `added` (in the catalog even when no import has them) and `removed` (out of it even when the import has them).
+
+An artist is in the catalog when they're imported or added, and not removed. Their name and genres are the admins' if set, or else the import's. Tiers come from popularity (listeners), so an artist pinned to a tier gets the popularity of the artist in the middle of it, and keeps landing there as imports change the numbers. Game code still reads tiers from popularity alone. Rows are never deleted, because lineups and votes refer to artists by `id`.
+
+**Applying the import.** The first time the server reads the catalog after starting, it applies `artists.yml` to the table if the file differs from the last one applied (`catalog_imports` keeps a hash of each). It writes only the import's columns, so it never undoes an admin's change, and an artist the file no longer has stays in the table with `imported` off. So a new import reaches production by merging it: the deploy restarts the server, which applies it. The first import also brought over the edits admins made while the catalog was only the file (the `catalog_edits` table).
+
+**Edits.** Every change an admin makes is a row in `artist_edits`: the artist, the admin, the suggestion it accepted if any, and each field it changed, before and after. Admins make them on the artist's page (see [Editing artists](#editing-artists)), or by accepting a suggestion:
+
+- **Tier:** pins the artist to that tier.
+- **Add:** adds the artist, with an `id` made from their name the way the import makes one, in the tier the admin picks. An artist the table already has, because an import dropped them or an admin removed them, comes back with the import's data. Anyone else is new, with no genres.
+- **Remove:** removes the artist.
+
+Undoing an edit is another edit, which puts back what each field was before. It's refused while one of those fields has been changed again since, because that later change would be lost: undo the later one first. Imports don't count, since they don't write these fields.
+
+`createCatalog` in `apps/server/src/artists/catalog.ts` reads the table on first use and keeps the catalog in memory until the next edit. Edits and imports take the same advisory lock, so they run one at a time.
+
+### Importing from Last.fm
+
+```sh
+pnpm --filter @draft/catalog import:lastfm [count] [--chart]
+```
+
+This replaces `artists.yml` with the artists a group of players listen to: the Last.fm users in `USERS` at the top of `packages/catalog/scripts/import-lastfm.ts`. `popularity` is each artist's global listener count and `genres` come from their Last.fm tags. It needs a Last.fm API key (free, from last.fm/api/account/create) in `LASTFM_API_KEY`, set in `.env` or the environment. It runs by hand, not in CI: libraries keep growing, so review the diff before committing. The server applies the file to the database when it next starts, so merging it deploys it (see [Catalog edits](#catalog-edits)). The catalog currently holds 328 artists: the group's top 200, and 128 more that fill out the genres.
+
+- **Who's in:** it fetches every artist each user has ever played, all time rather than recent listening, and ranks them by the share of each user's plays they got, added up. Each user counts equally, so one heavy listener can't outweigh the rest. It takes the top `count` (default 200, at least 60), then keeps going down the ranking for artists in any genre with fewer than 50, until every genre has 50 or it has looked up 1,500 artists. It prints how many artists each genre ended up with.
+- **Tiers** still come from global listeners, so they say how big an artist is, not how much the group plays them.
+- `--chart` builds the catalog from the top `count` of Last.fm's global top-artists chart instead, with popularity from the chart's listener counts.
+- Names with the same slug are one artist under different spellings, like `JAY-Z` and `JAŸ-Z`: the one with the most listeners stays (listeners overlap, so they aren't added up). A short list in `lastfm.ts` corrects Last.fm spellings that would otherwise show, such as `JAŸ-Z`, and the listener count comes from the corrected name, because the chart only counts the misspelling's.
+- An artist already in the catalog under a name with the same slug keeps its `id`. New artists get a slug of their name, numbered if it's already an existing artist's id.
+- It skips entries without a listener count, and names with no Latin letters to make an id from, and prints what it skipped and which artists left the catalog.
+- Removing an artist is safe: a room copies its pool when the draft starts, so finished lineups keep their names.
+- **Requests:** each artist it looks up takes two, for listeners and for tags. They start 250 ms apart, to stay under Last.fm's limit of 5 a second, without waiting for the answer to the one before. A request gives up after 10 seconds, because Last.fm now and then never answers, and a failed one is retried four times, waiting longer each time. A full run takes about 7 minutes. On a laptop, keep it awake for that long (on a Mac, prefix the command with `caffeinate -i`): if it sleeps, every request in flight fails and the import stops without writing anything.
+- **Genres:** tags map to genres through `TAG_GENRES` in `packages/catalog/src/lastfm.ts`, and tags that aren't genres, like "seen live" or "female vocalists", are ignored. Only tags used at least 20 on Last.fm's 0–100 scale count, and an artist keeps at most three genres, in tag order.
+- It prints the artists that got no genres and the most common tags that didn't map to one, so you can add a mapping when a real genre is missing.
+
+### Assigning tiers
+
+When a draft starts:
+
+1. Take the room's pool: the artists in its genres, or the whole catalog (see [Room settings](#room-settings)). Sort it by popularity, breaking ties by `id` so tier boundaries are always the same.
+2. Split it by percentile into the 5 tiers. The top slice becomes headliners, the next slice sub-headliners, and so on. When the total doesn't divide by 5, the slices differ by at most one artist, and the top tiers get the extras.
+
+### Suggestions
+
+Players send suggestions from **Submissions** (`/submissions`), a theme-neutral page linked as **Feedback** from the site menu. It has a section per theme, and each theme adds its own. The festival section links to the catalog at `/festival/artists`, which lists every artist in the tier a draft would put them in, and to the form at `/festival/artists/suggest` (`/festival/artists/suggest/remove`, `/festival/artists/suggest/genres` and `/festival/artists/suggest/other` open it on "remove an artist", "change an artist's genres" and "something else"). There are five kinds:
+
+- **Move an artist to another tier:** they think someone's bigger or smaller than they're listed.
+- **Add an artist:** someone missing, optionally with the tier they'd fit in. Names already in the catalog (ignoring case) are turned away.
+- **Remove an artist:** someone who shouldn't be in the catalog, with an optional note.
+- **Change an artist's genres:** 1 to 3 genres from the list, most fitting first, so genre rooms get them right. The form starts from the artist's genres, and the same genres again, in any order, are turned away.
+- **Something else:** a free-text note, optionally about one artist: a wrong name, a duplicate.
+
+The site menu links only to Submissions, never to one theme's pages. During a draft, the lot card also has a **Wrong tier?** link that opens the form for that artist in a new tab, so the draft keeps running.
+
+#### Reviewing
+
+Suggestions don't change anything until an admin accepts them. Each is a row in `artist_suggestions`, with the artist's tier when it was made (the catalog moves on), and a `status` of `open`, `accepted` or `declined`.
+
+Admins review them at `/admin/submissions`, reached from a **Review submissions** entry at the top of the Feedback page that only admins see, so the site menu is the same for everyone. It has a tab per status, newest first. Each submission says what it asks for, the note, and who sent it (a username, or "a guest"), with **Accept** and **Decline**, or **Reopen** once it's handled.
+
+Accepting a tier change, an addition, a removal or a genre change changes the catalog at once (see [Catalog edits](#catalog-edits)). A genre change sets the artist's genres over the import's, or goes back to the import's when they're the same. Tier changes and additions have a tier picker, set to the suggested tier: the admin can pick another, and must pick one for an addition suggested without a tier. Reopening or declining an accepted suggestion undoes its change, unless the artist has been changed again since: undo the later change first. Accepting "something else" only marks it handled. Accepting is refused when:
+
+- the artist isn't in the catalog anymore,
+- an addition's artist already is (by `id`, so `Big  Thief` matches `Big Thief`), or
+- a removal, or undoing an addition, would leave a tier with fewer artists than a full room needs (8). Add artists to that tier first.
+
+Reviews run one at a time, so two removals can't both pass that check. Suggestions accepted before catalog edits existed have no edit, so reopening them changes nothing.
+
+On the **Accepted** tab, each tier change, addition and removal says whether its change is still in effect, and where the artist is now: "In effect: Headliner now", or "No longer in effect: not in the catalog". A change stops being in effect when a later edit changes the same thing, or when an import drops the artist.
+
+Admins are accounts with `is_admin` set. There's no UI to grant it, so it's set in the database, and every admin request checks it again, so unsetting it takes effect at once:
+
+```sql
+update accounts set is_admin = true where lower(username) = lower('…');
+```
+
+#### Editing artists
+
+Admins can also change any artist directly at `/admin/artists`, linked as **Edit artists** under Review submissions on the Feedback page and from the review page. It lists every artist, in the catalog or out of it (behind a checkbox), with what admins have changed about each (pinned, renamed, own genres, added, removed), and has a form to add an artist in a tier, with the same rules as accepting a suggestion to add them.
+
+Each artist's page (`/admin/artists/<id>`) shows what the import says about them, a form, and their history: every change, newest first, with who made it and whether it came from a suggestion. The form changes:
+
+- **Name:** the admins' own, or empty for the import's. It can't be another catalog artist's name (ignoring case).
+- **Genres:** the import's, or up to three picked from the list.
+- **Tier:** a pinned one, or "Set by listeners".
+- **In the catalog:** taking an artist out sets `removed`. Putting back one the latest import doesn't have also sets `added`.
+
+Saving sends only the fields the form changed, as one edit (see [Catalog edits](#catalog-edits)). It's refused when it would leave a tier with fewer artists than a full room needs, and when it would leave an artist in the catalog with neither a listener count nor a tier, such as an added artist without a pinned tier.
+
+### Planned
+
+- **Bigger Last.fm import:** a scheduled job that builds a catalog of a few thousand artists with genre tags, and refreshes it weekly or monthly, instead of the hand-run import.
