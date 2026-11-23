@@ -1,4 +1,12 @@
-import type { Ballot, BallotResponse, Pick, RoomView, VotesResponse, VotingView } from "@draft/api";
+import type {
+  Ballot,
+  BallotResponse,
+  Pick,
+  ResultsResponse,
+  RoomView,
+  VotesResponse,
+  VotingView,
+} from "@draft/api";
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
@@ -435,6 +443,39 @@ test("a pick with no ballots says so, instead of crowning a winner on spend", as
   expect(await screen.findByText("No votes from outside the group yet.")).toBeTruthy();
   expect(screen.queryByRole("list", { name: "Crowd pick standings" })).toBeNull();
   expect(screen.getByRole("list", { name: "Players' pick standings" })).toBeTruthy();
+});
+
+describe("puts the lineups", () => {
+  const results = async (): Promise<ResultsResponse> => ({
+    code: "K7MPQ2",
+    status: "voting",
+    votingAudience: "link",
+    players: [
+      { playerId: "ana", displayName: "Ana", spent: 20, remaining: 10, lineup: [] },
+      { playerId: "ben", displayName: "Ben", spent: 20, remaining: 10, lineup: [] },
+    ],
+  });
+  const lineupsFirst = () =>
+    !!(
+      screen
+        .getByRole("heading", { name: "The lineups" })
+        .compareDocumentPosition(
+          screen.getByRole("heading", { level: 2, name: /Your vote|Live standings|Results/ }),
+        ) & Node.DOCUMENT_POSITION_FOLLOWING
+    );
+
+  test("before the ballot while it's still to fill in", async () => {
+    show(fakeApi({ results }));
+    await screen.findByRole("heading", { name: "The lineups" });
+    expect(lineupsFirst()).toBe(true);
+  });
+
+  test("after the standings once they've voted", async () => {
+    const ballot = async () => ballotResponse({ ballot: { ranking: ["ben"], createdAt: "x" } });
+    show(fakeApi({ results, ballot }));
+    await screen.findByRole("heading", { name: "The lineups" });
+    expect(lineupsFirst()).toBe(false);
+  });
 });
 
 describe("abstaining", () => {

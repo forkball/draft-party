@@ -191,7 +191,20 @@
   {/if}
 {/snippet}
 
+{#snippet lineups()}
+  <!-- Outside the vote's loading state, so the server renders the lineups for link previews and no-JS readers. -->
+  {#if access !== "not_finished" && results}
+    <section class="flex flex-col gap-3" aria-labelledby="lineups-heading">
+      <h2 id="lineups-heading" class="text-xl font-semibold">The lineups</h2>
+      <Lineups players={results.players} />
+    </section>
+  {/if}
+{/snippet}
+
 <h1 class="text-2xl font-bold tracking-tight">Vote on room {code}</h1>
+
+<!-- Lineups first while there's a ballot to fill in, so voters judge them before ranking; the standings or results first after. -->
+{#if !settled}{@render lineups()}{/if}
 
 {#if access === "not_finished"}
   <p>Voting opens when the draft ends.</p>
@@ -287,10 +300,4 @@
   {/if}
 {/if}
 
-<!-- Outside the vote's loading state, so the server renders the lineups for link previews and no-JS readers. -->
-{#if access !== "not_finished" && results}
-  <section class="flex flex-col gap-3" aria-labelledby="lineups-heading">
-    <h2 id="lineups-heading" class="text-xl font-semibold">The lineups</h2>
-    <Lineups players={results.players} />
-  </section>
-{/if}
+{#if settled}{@render lineups()}{/if}
