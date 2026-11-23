@@ -12,6 +12,7 @@
   import { errorMessage } from "#lib/errors.ts";
   import { AUDIENCE_LABELS } from "#lib/settings.ts";
   import { timeLeft, type VoteApi } from "#lib/voting.ts";
+  import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
   import ErrorAlert from "../ErrorAlert.svelte";
   import Lineups from "../Lineups.svelte";
   import * as Card from "../ui/card/index.ts";
@@ -25,6 +26,7 @@
     results: serverResults,
     shareUrl,
     api,
+    guest = false,
     clock = Date.now,
     pollMs = 15_000,
   }: {
@@ -34,6 +36,8 @@
     results: ResultsResponse | null;
     shareUrl: string;
     api: VoteApi;
+    /** Known to be a guest, not signed in: a player is offered an account to keep the draft. */
+    guest?: boolean;
     clock?: () => number;
     /** How often the page checks for other people's votes and the owner's changes. */
     pollMs?: number;
@@ -264,6 +268,10 @@
     />
   {:else}
     <p>Only the players in this room can vote.</p>
+  {/if}
+
+  {#if guest && you.voterKind === "player"}
+    <SaveDraftPrompt {code} />
   {/if}
 
   {#if isOwner && !closed}
