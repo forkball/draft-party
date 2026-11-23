@@ -1,28 +1,29 @@
 <script lang="ts">
   import type { AccountView } from "@draft/api";
   import { resolve } from "$app/paths";
-  import AccountLink from "./account/AccountLink.svelte";
+  import SiteMenu from "./SiteMenu.svelte";
 
   let {
     title = "Draft Party",
     account = null,
     accountLoaded = false,
     nav = true,
+    signOut = async () => {},
   }: {
     title?: string;
     account?: AccountView | null;
     accountLoaded?: boolean;
-    /** Whether to show the links. Off during a draft. */
+    /** Whether to show the menu. Off during a draft. */
     nav?: boolean;
+    signOut?: () => Promise<void>;
   } = $props();
 </script>
 
-<header class="mx-auto flex max-w-lg items-baseline justify-between gap-4 px-4 pt-4">
+<header class="mx-auto flex max-w-lg items-center justify-between gap-4 px-4 pt-4">
   <a href={resolve("/")} class="font-bold hover:no-underline">{title}</a>
   {#if nav}
-    <nav aria-label="Site" class="flex items-baseline gap-4">
-      <a href={resolve("/submissions")} class="text-sm">Feedback</a>
-      <AccountLink {account} loaded={accountLoaded} />
+    <nav aria-label="Site" class="-mr-2">
+      <SiteMenu {account} loaded={accountLoaded} {signOut} />
     </nav>
   {/if}
 </header>

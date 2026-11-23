@@ -9,7 +9,7 @@
   import HomeRooms from "#lib/components/HomeRooms.svelte";
   import { accountState } from "#lib/account.svelte.ts";
   import { roomGenres } from "#lib/genres.svelte.ts";
-  import AccountLink from "#lib/components/account/AccountLink.svelte";
+  import SiteMenu from "#lib/components/SiteMenu.svelte";
   import { buttonVariants } from "#lib/components/ui/button/index.ts";
   import * as Dialog from "#lib/components/ui/dialog/index.ts";
 
@@ -29,11 +29,14 @@
 </svelte:head>
 
 <header class="pt-4 pb-2">
-  <div class="flex items-baseline justify-between gap-4">
+  <div class="flex items-center justify-between gap-4">
     <h1 class="text-3xl leading-tight font-bold tracking-tight">Draft Party</h1>
-    <nav aria-label="Site" class="flex items-baseline gap-4">
-      <a href={resolve("/submissions")} class="text-sm">Feedback</a>
-      <AccountLink account={accountState.account} loaded={accountState.loaded} />
+    <nav aria-label="Site" class="-mr-2">
+      <SiteMenu
+        account={accountState.account}
+        loaded={accountState.loaded}
+        signOut={() => accountState.signOut()}
+      />
     </nav>
   </div>
   <p class="mt-2 text-muted-foreground">
