@@ -48,6 +48,8 @@ Apps may import packages, and packages may import each other. Packages never imp
 | `index.ts`                                                                 | Creates the services, checks the catalog, builds the app, listens, and on shutdown closes the app before the services                                                                                                                                        |
 | `test/`                                                                    | Test helpers: `database.ts` (a database per test file), `services.ts`, `http.ts` (`buildTestApp`), `socket.ts`, `catalog.ts`, `time.ts` (a fake clock and scheduler) and `voting.ts` (`finishDraft`, which moves a room to voting without playing the draft) |
 
+ESLint is type-aware (typescript-eslint's `projectService`) for `no-floating-promises`, `no-misused-promises` and `await-thenable`, so a promise nobody awaits or handles fails the lint. That makes `pnpm lint` take about 25 seconds instead of 6.
+
 A lint rule keeps `fastify` imports inside `http/` (and test helpers). Route plugins get the services and the HTTP pieces as their options (`RouteDeps`). `buildApp` also attaches the room server to Fastify's HTTP server, so both share one port.
 
 ## Commands
