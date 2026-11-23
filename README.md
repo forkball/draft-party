@@ -620,7 +620,7 @@ Ballots are stored in `ballots`, whose primary key is `(room_id, voter_player_id
 
 - **Rooms:** every room the player drafted in, newest draft first, with the date the draft finished, everyone's names in draft order, and the player's own name. A cancelled draft deletes its room, so it never shows. The page shows each room as one card linked to its voting page, which has the lineups.
 - **Winners:** once a room's vote has ended (see [When voting ends](#when-voting-ends)), each room says who won the players' pick and the crowd pick, and whether the player won or shared each. While voting is open, both are `null`, so a win can't be taken back. With no ballots, the players' pick goes to the cheapest lineup, the same as on the home page, but the crowd pick is `null` unless someone from the crowd voted.
-- **Totals:** finished drafts, and wins of each pick, shared wins included.
+- **Totals:** finished drafts, and wins: rooms where the player won or shared either pick, counted once even when they won both.
 - **Cost:** three queries per request, one for each kind of row (rooms, lineups, ballots), however many rooms the player has.
 
 ### Room server

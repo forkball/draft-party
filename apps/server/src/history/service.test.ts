@@ -63,7 +63,7 @@ describeWithDatabase("history service", () => {
     const ana = randomUUID();
     await rooms.createRoom(ana, "Ana");
     expect(await history.getHistory(ana)).toEqual({
-      totals: { drafts: 0, playersPickWins: 0, crowdPickWins: 0 },
+      totals: { drafts: 0, wins: 0 },
       rooms: [],
     });
   });
@@ -74,7 +74,7 @@ describeWithDatabase("history service", () => {
     const code = await drafted({ Ana: { id: ana, spent: 12 }, Ben: { id: ben, spent: 20 } });
 
     const { totals, rooms: listed } = await history.getHistory(ben);
-    expect(totals).toEqual({ drafts: 1, playersPickWins: 0, crowdPickWins: 0 });
+    expect(totals).toEqual({ drafts: 1, wins: 0 });
     expect(listed).toEqual([
       {
         code,
@@ -106,12 +106,28 @@ describeWithDatabase("history service", () => {
       playersPick: { winners: ["Ben"], youWon: true },
       crowdPick: { winners: ["Ana"], youWon: false },
     });
-    expect(forBen.totals).toEqual({ drafts: 1, playersPickWins: 1, crowdPickWins: 0 });
-    expect((await history.getHistory(ana)).totals).toEqual({
-      drafts: 1,
-      playersPickWins: 0,
-      crowdPickWins: 1,
+    // Either pick is a win.
+    expect(forBen.totals).toEqual({ drafts: 1, wins: 1 });
+    expect((await history.getHistory(ana)).totals).toEqual({ drafts: 1, wins: 1 });
+  });
+
+  test("counts a room once when you win both picks", async () => {
+    const ana = randomUUID();
+    const ben = randomUUID();
+    const code = await drafted(
+      { Ana: { id: ana, spent: 20 }, Ben: { id: ben, spent: 20 } },
+      { settings: { votingAudience: "link" } },
+    );
+    value(await voting.submitBallot(code, ben, [ana]));
+    value(await voting.submitBallot(code, randomUUID(), [ana]));
+    value(await voting.closeVoting(code, ana));
+
+    const { totals, rooms: listed } = await history.getHistory(ana);
+    expect(listed[0]).toMatchObject({
+      playersPick: { youWon: true },
+      crowdPick: { youWon: true },
     });
+    expect(totals).toEqual({ drafts: 1, wins: 1 });
   });
 
   test("counts a vote whose window ran out as closed, and leaves out a crowd pick nobody voted in", async () => {
@@ -159,7 +175,7 @@ describeWithDatabase("history service", () => {
       const [room] = (await history.getHistory(cal)).rooms;
       expect([...room!.playersPick!.winners].sort()).toEqual(["Ana", "Ben"]);
       expect(room!.playersPick!.youWon).toBe(false);
-      expect((await history.getHistory(ben)).totals.playersPickWins).toBe(1);
+      expect((await history.getHistory(ben)).totals.wins).toBe(1);
     });
   });
 });

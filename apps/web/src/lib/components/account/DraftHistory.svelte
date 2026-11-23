@@ -49,29 +49,19 @@
       <span class="sr-only">Loading your drafts…</span>
     </div>
   {:then { totals, rooms }}
-    <div class="grid grid-cols-3 gap-2 text-center">
-      <dl class="flex flex-col rounded-xl bg-card px-2 py-3 ring-1 ring-foreground/10">
-        <dt class="text-xs text-muted-foreground">Drafts</dt>
-        <dd class="order-first font-mono text-2xl font-semibold tabular-nums">{totals.drafts}</dd>
-      </dl>
-      <!-- One box for both picks: they're two ways of winning the same thing. -->
-      <dl
-        class="col-span-2 grid grid-cols-2 divide-x rounded-xl bg-card py-3 ring-1 ring-foreground/10"
-        aria-label="Wins"
-      >
-        {#each [{ label: "Players' pick wins", value: totals.playersPickWins }, { label: "Crowd pick wins", value: totals.crowdPickWins }] as stat (stat.label)}
-          <div class="flex flex-col px-2">
-            <dt class="text-xs text-muted-foreground">{stat.label}</dt>
-            <dd class="order-first font-mono text-2xl font-semibold tabular-nums">
-              <TrophyIcon
+    <dl class="grid grid-cols-2 gap-2 text-center">
+      {#each [{ label: "Drafts", value: totals.drafts, trophy: false }, { label: "Wins", value: totals.wins, trophy: true }] as stat (stat.label)}
+        <div class="flex flex-col rounded-xl bg-card px-2 py-3 ring-1 ring-foreground/10">
+          <dt class="text-xs text-muted-foreground">{stat.label}</dt>
+          <dd class="order-first font-mono text-2xl font-semibold tabular-nums">
+            {#if stat.trophy}<TrophyIcon
                 class="mr-1 inline size-5 align-[-2px] text-muted-foreground"
                 aria-hidden="true"
-              />{stat.value}
-            </dd>
-          </div>
-        {/each}
-      </dl>
-    </div>
+              />{/if}{stat.value}
+          </dd>
+        </div>
+      {/each}
+    </dl>
 
     {#if rooms.length === 0}
       <p class="text-sm text-muted-foreground">

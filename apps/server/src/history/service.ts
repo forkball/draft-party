@@ -93,8 +93,8 @@ export function createHistoryService({ db, clock }: HistoryServiceOptions) {
       return {
         totals: {
           drafts: history.length,
-          playersPickWins: history.filter((room) => room.playersPick?.youWon).length,
-          crowdPickWins: history.filter((room) => room.crowdPick?.youWon).length,
+          // A room counts once, so winning both picks there isn't two wins.
+          wins: history.filter((room) => room.playersPick?.youWon || room.crowdPick?.youWon).length,
         },
         rooms: history,
       };

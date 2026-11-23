@@ -16,7 +16,7 @@ const room = (overrides: Partial<HistoryRoom>): HistoryRoom => ({
 });
 
 const history =
-  (rooms: HistoryRoom[], totals = { drafts: rooms.length, playersPickWins: 1, crowdPickWins: 0 }) =>
+  (rooms: HistoryRoom[], totals = { drafts: rooms.length, wins: 1 }) =>
   async (): Promise<HistoryResponse> => ({ totals, rooms });
 
 /** The card for the room with `code`: one link. */
@@ -27,11 +27,7 @@ test("shows the totals, and links each draft's card to its room", async () => {
 
   const link = await card("K7MPQ2");
   const stat = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
-  expect([stat("Drafts"), stat("Players' pick wins"), stat("Crowd pick wins")]).toEqual([
-    "1",
-    "1",
-    "0",
-  ]);
+  expect([stat("Drafts"), stat("Wins")]).toEqual(["1", "1"]);
   expect(link.getAttribute("href")).toBe("/vote/K7MPQ2");
   expect(within(link).getByText("With Ben and Cal")).toBeTruthy();
   expect(within(link).getByText("You won")).toBeTruthy();
@@ -75,7 +71,7 @@ test("says voting is open until it ends", async () => {
 
 test("says what will show before any draft finishes", async () => {
   render(DraftHistory, {
-    load: history([], { drafts: 0, playersPickWins: 0, crowdPickWins: 0 }),
+    load: history([], { drafts: 0, wins: 0 }),
   });
 
   expect(await screen.findByText(/Your finished drafts show here/)).toBeTruthy();

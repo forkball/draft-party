@@ -30,10 +30,8 @@ export interface HistoryResponse {
   totals: {
     /** Finished drafts, whether or not their vote has ended. */
     drafts: number;
-    /** Rooms whose players' pick you won, or shared. */
-    playersPickWins: number;
-    /** Rooms whose crowd pick you won, or shared. */
-    crowdPickWins: number;
+    /** Rooms where you won or shared the players' pick, the crowd pick, or both. */
+    wins: number;
   };
   rooms: HistoryRoom[];
 }

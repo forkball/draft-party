@@ -257,7 +257,7 @@ describeWithDatabase("account routes", () => {
       const response = await call(app, me, "GET", "/api/me/history");
       expect(response.statusCode).toBe(200);
       expect(response.json<HistoryResponse>()).toEqual({
-        totals: { drafts: 0, playersPickWins: 0, crowdPickWins: 0 },
+        totals: { drafts: 0, wins: 0 },
         rooms: [],
       });
     });
