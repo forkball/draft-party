@@ -136,7 +136,7 @@
         Go back
       </Button>
       <Button size="lg" disabled={submitting} onclick={confirm}>
-        {submitting ? "Abstaining…" : "Confirm abstain"}
+        {submitting ? "Abstaining…" : "Confirm"}
       </Button>
     </div>
   {:else}

@@ -506,7 +506,7 @@ describe("abstaining", () => {
     expect(screen.getByRole("button", { name: /^Vote$/ })).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Abstain" }));
-    await user.click(screen.getByRole("button", { name: "Confirm abstain" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     expect(api.abstain).toHaveBeenCalledOnce();
     expect(await screen.findByText(/You abstained/)).toBeTruthy();
@@ -547,9 +547,9 @@ describe("abstaining", () => {
     show(api);
 
     await user.click(await screen.findByRole("button", { name: "Abstain" }));
-    await user.click(screen.getByRole("button", { name: "Confirm abstain" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Confirm abstain" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeTruthy();
   });
 });
 
