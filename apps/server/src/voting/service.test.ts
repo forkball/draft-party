@@ -318,15 +318,17 @@ describeWithDatabase("voting service", () => {
       expect(value(await voting.getBallot(code, ana)).you.abstained).toBe(true);
     });
 
-    test("isn't final: a player who abstained can still vote, and the ballot replaces it", async () => {
+    test("is final: a player who abstained can't vote afterwards", async () => {
       const { code, ana, ben, cal } = await voted(3);
       value(await voting.abstain(code, ana));
-      value(await voting.submitBallot(code, ana, [cal, ben]));
+      expect(await voting.submitBallot(code, ana, [cal, ben])).toEqual(
+        failure("already_abstained"),
+      );
       expect(value(await voting.getBallot(code, ana)).you).toMatchObject({
-        ballot: { ranking: [cal, ben] },
-        abstained: false,
+        ballot: null,
+        abstained: true,
       });
-      expect(await ballotCount(code)).toBe(1);
+      expect(await ballotCount(code)).toBe(0);
     });
 
     test("a player who has voted can't abstain, since ballots are final", async () => {

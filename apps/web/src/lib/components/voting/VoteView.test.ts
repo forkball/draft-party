@@ -7,7 +7,7 @@ import type {
   VotesResponse,
   VotingView,
 } from "@draft/api";
-import { render, screen, within } from "@testing-library/svelte";
+import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import type { VoteApi } from "#lib/voting.ts";
@@ -478,6 +478,22 @@ describe("puts the lineups", () => {
   });
 });
 
+test("after voting, the page goes back up to the card, now at the top, and focuses it", async () => {
+  const user = userEvent.setup();
+  const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  show(fakeApi({ ballot: async () => ballotResponse({ candidates: ["ben", "cal"] }) }));
+
+  await user.click(await screen.findByRole("button", { name: /^Vote$/ }));
+  expect(scrollTo).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Confirm vote" }));
+
+  await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 })));
+  expect(document.activeElement).toBe(
+    screen.getByRole("heading", { level: 2, name: /Your vote|Live standings/ }),
+  );
+  scrollTo.mockRestore();
+});
+
 describe("abstaining", () => {
   const live: VotesResponse = {
     final: false,
@@ -485,7 +501,7 @@ describe("abstaining", () => {
     tallies: { players: pick({ ben: 2, cal: 1 }, { ballots: 1 }), crowd: null },
   };
 
-  test("a player abstains without confirming, sees the live standings, and can still vote", async () => {
+  test("a player confirms abstaining, which is final, and sees the live standings", async () => {
     const user = userEvent.setup();
     const votes = vi
       .fn<VoteApi["votes"]>()
@@ -498,17 +514,21 @@ describe("abstaining", () => {
     show(api);
 
     await user.click(await screen.findByRole("button", { name: "Abstain" }));
+    // Final, so there's a confirmation step, and a way back.
+    const confirm = screen.getByRole("group", { name: "Confirm abstaining" });
+    expect(confirm.textContent).toMatch(/Abstaining is final/);
+    expect(api.abstain).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Go back" }));
+    expect(screen.getByRole("button", { name: /^Vote$/ })).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Abstain" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     expect(api.abstain).toHaveBeenCalledOnce();
     expect(await screen.findByText(/You abstained/)).toBeTruthy();
     expect(await screen.findByRole("heading", { name: "Live standings" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Vote$/ })).toBeNull();
-
-    await user.click(screen.getByRole("button", { name: "Vote instead" }));
-    await user.click(screen.getByRole("button", { name: /^Vote$/ }));
-    await user.click(screen.getByRole("button", { name: "Confirm vote" }));
-    expect(api.submit).toHaveBeenCalledWith(["ben", "cal"]);
-    expect(await screen.findByRole("list", { name: "Your ballot" })).toBeTruthy();
+    // Nothing to vote with any more.
+    expect(screen.queryByRole("button", { name: /^Vote$|Abstain|Vote instead/ })).toBeNull();
   });
 
   test("a player who abstained earlier sees that, not the ballot", async () => {
@@ -543,8 +563,9 @@ describe("abstaining", () => {
     show(api);
 
     await user.click(await screen.findByRole("button", { name: "Abstain" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Abstain" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeTruthy();
   });
 });
 

@@ -170,34 +170,6 @@ const insertAbstentionIR: any = {"usedParamSet":{"room_id":true,"player_id":true
 export const insertAbstention = new PreparedQuery<IInsertAbstentionParams,IInsertAbstentionResult>(insertAbstentionIR);
 
 
-/** 'DeleteAbstention' parameters type */
-export interface IDeleteAbstentionParams {
-  player_id: string;
-  room_id: string;
-}
-
-/** 'DeleteAbstention' return type */
-export type IDeleteAbstentionResult = void;
-
-/** 'DeleteAbstention' query type */
-export interface IDeleteAbstentionQuery {
-  params: IDeleteAbstentionParams;
-  result: IDeleteAbstentionResult;
-}
-
-const deleteAbstentionIR: any = {"usedParamSet":{"room_id":true,"player_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":76,"b":84}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":102,"b":112}]}],"statement":"-- A ballot replaces an abstention.\nDELETE FROM abstentions\nWHERE room_id = :room_id! AND player_id = :player_id!"};
-
-/**
- * Query generated from SQL:
- * ```
- * -- A ballot replaces an abstention.
- * DELETE FROM abstentions
- * WHERE room_id = :room_id! AND player_id = :player_id!
- * ```
- */
-export const deleteAbstention = new PreparedQuery<IDeleteAbstentionParams,IDeleteAbstentionResult>(deleteAbstentionIR);
-
-
 /** 'ListBallots' parameters type */
 export interface IListBallotsParams {
   room_id: string;
