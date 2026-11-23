@@ -30,12 +30,15 @@
     return pick.winners.length > 1 ? "Shared the crowd pick" : "Won the crowd pick";
   }
 
-  const drafted = (iso: string) =>
-    new Date(iso).toLocaleDateString(undefined, {
-      year: "numeric",
+  /** Short, so it fits beside a crowd pick tag: the year only when it isn't this one. */
+  function drafted(iso: string): string {
+    const date = new Date(iso);
+    return date.toLocaleDateString(undefined, {
       month: "short",
       day: "numeric",
+      ...(date.getFullYear() !== new Date().getFullYear() && { year: "numeric" }),
     });
+  }
 </script>
 
 <section class="flex flex-col gap-3" aria-labelledby="history-heading">
@@ -46,14 +49,29 @@
       <span class="sr-only">Loading your drafts…</span>
     </div>
   {:then { totals, rooms }}
-    <dl class="grid grid-cols-3 gap-2 text-center">
-      {#each [{ label: "Drafts", value: totals.drafts }, { label: "Players' pick wins", value: totals.playersPickWins }, { label: "Crowd pick wins", value: totals.crowdPickWins }] as stat (stat.label)}
-        <div class="flex flex-col-reverse rounded-xl bg-card px-2 py-3 ring-1 ring-foreground/10">
-          <dt class="text-xs text-muted-foreground">{stat.label}</dt>
-          <dd class="font-mono text-2xl font-semibold tabular-nums">{stat.value}</dd>
-        </div>
-      {/each}
-    </dl>
+    <div class="grid grid-cols-3 gap-2 text-center">
+      <dl class="flex flex-col-reverse rounded-xl bg-card px-2 py-3 ring-1 ring-foreground/10">
+        <dt class="text-xs text-muted-foreground">Drafts</dt>
+        <dd class="font-mono text-2xl font-semibold tabular-nums">{totals.drafts}</dd>
+      </dl>
+      <!-- One box for both picks: they're two ways of winning the same thing. -->
+      <dl
+        class="col-span-2 grid grid-cols-2 divide-x rounded-xl bg-card py-3 ring-1 ring-foreground/10"
+        aria-label="Wins"
+      >
+        {#each [{ label: "Players' pick wins", value: totals.playersPickWins }, { label: "Crowd pick wins", value: totals.crowdPickWins }] as stat (stat.label)}
+          <div class="flex flex-col-reverse px-2">
+            <dt class="text-xs text-muted-foreground">{stat.label}</dt>
+            <dd class="font-mono text-2xl font-semibold tabular-nums">
+              <TrophyIcon
+                class="mr-1 inline size-5 align-[-2px] text-muted-foreground"
+                aria-hidden="true"
+              />{stat.value}
+            </dd>
+          </div>
+        {/each}
+      </dl>
+    </div>
 
     {#if rooms.length === 0}
       <p class="text-sm text-muted-foreground">
@@ -66,31 +84,42 @@
           {@const crowd = crowdOutcome(room.crowdPick)}
           <li>
             <!-- The vote page is the room once its draft is over: lineups, ballot and results. -->
+            <!-- Every card is two lines on each side, cut short rather than wrapped, so they're all the same height. -->
             <a
               href={resolve("/vote/[code]", { code: room.code })}
-              class="flex items-center justify-between gap-3 rounded-xl bg-card px-4 py-3 text-card-foreground shadow-xs ring-1 ring-foreground/10 transition-colors hover:bg-muted hover:no-underline"
+              class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl bg-card px-4 py-3 text-sm text-card-foreground shadow-xs ring-1 ring-foreground/10 transition-colors hover:bg-muted hover:no-underline"
             >
               <span class="flex min-w-0 flex-col">
-                <span class="font-mono font-semibold tracking-widest">{room.code}</span>
-                <span class="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                <span class="font-mono text-base font-semibold tracking-widest">{room.code}</span>
+                <span class="truncate text-muted-foreground" title={opponents(room)}>
                   {opponents(room)}
                 </span>
               </span>
-              <span class="flex flex-col items-end text-right text-sm text-muted-foreground">
-                <span class:font-semibold={won} class:text-foreground={won}>
+              <span class="flex max-w-[60vw] min-w-0 flex-col items-end text-muted-foreground">
+                <span
+                  class="max-w-full truncate"
+                  class:font-semibold={won}
+                  class:text-foreground={won}
+                >
                   {#if won}<TrophyIcon
                       class="mr-1 inline size-4 align-[-3px]"
                       aria-hidden="true"
                     />{/if}{#if room.playersPick}{playersOutcome(room.playersPick)}{:else}Voting
                     open{/if}
                 </span>
-                {#if crowd}<span class="font-semibold text-foreground"
-                    ><TrophyIcon
-                      class="mr-1 inline size-4 align-[-3px]"
-                      aria-hidden="true"
-                    />{crowd}</span
-                  >{/if}
-                <span class="whitespace-nowrap">{drafted(room.draftedAt)}</span>
+                <span class="flex items-center gap-1.5 whitespace-nowrap">
+                  {#if crowd}
+                    <span
+                      class="inline-flex items-center gap-1 rounded-full bg-muted px-1.5 text-xs font-semibold text-foreground"
+                      title={crowd}
+                    >
+                      <TrophyIcon class="size-3" aria-hidden="true" />
+                      <span aria-hidden="true">Crowd pick</span>
+                      <span class="sr-only">{crowd}</span>
+                    </span>
+                  {/if}
+                  {drafted(room.draftedAt)}
+                </span>
               </span>
             </a>
           </li>
