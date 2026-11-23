@@ -186,6 +186,28 @@ describeWithDatabase("account routes", () => {
       expect(await roomCodes(guest)).toEqual([]);
     });
 
+    test("still signs in when the rooms can't move, and says so", async () => {
+      const names = fresh();
+      const { me } = await signUp(await newGuest(app), { ...names, password: PASSWORD });
+      const guest = await newGuest(app);
+      const code = await finishedRoom(guest, await newGuest(app));
+      await db.pool.query(`
+        create function fail_move() returns trigger language plpgsql as
+          $$ begin raise exception 'move failed'; end $$;
+        create trigger fail_move before update on room_players
+          for each row execute function fail_move();`);
+      try {
+        const response = await signIn(names.username, PASSWORD, guest.token);
+        expect(response.statusCode).toBe(200);
+        const body = response.json<AuthResponse>();
+        expect(body.me).toEqual(me);
+        expect(body.guestRoomsMoved).toBe(false);
+      } finally {
+        await db.pool.query("drop trigger fail_move on room_players; drop function fail_move();");
+      }
+      expect(await roomCodes(guest)).toEqual([code]);
+    });
+
     test("signs in, moving nothing, with a bad token or another account's", async () => {
       const names = fresh();
       await signUp(await newGuest(app), { ...names, password: PASSWORD });

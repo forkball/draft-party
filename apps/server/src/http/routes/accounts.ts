@@ -101,7 +101,15 @@ export async function accountRoutes(
       const identity = identityFromRequest(request, tokens);
       const guest = identity && !identity.signedIn ? identity.playerId : null;
       const result = await accounts.signIn(body.data, guest);
-      return result.ok ? signedIn(result.value) : sendAccountError(reply, result.error);
+      if (!result.ok) return sendAccountError(reply, result.error);
+      const { guestRoomsError, ...account } = result.value;
+      if (guestRoomsError === undefined) return signedIn(account);
+      // Both IDs, so the rooms can be moved by hand until retrying is built (#127).
+      request.log.error(
+        { err: guestRoomsError, guestPlayerId: guest, playerId: account.playerId },
+        "moving a guest's rooms on sign-in failed",
+      );
+      return { ...signedIn(account), guestRoomsMoved: false };
     },
   );
 }

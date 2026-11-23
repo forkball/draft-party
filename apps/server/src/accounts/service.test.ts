@@ -201,7 +201,28 @@ describeWithDatabase("account service", () => {
       expect((await footprint(guest)).ballots).toBe(1);
     });
 
-    test("moves the guest's suggestions", async () => {
+    test("still signs in when the move fails, leaving the rooms with the guest", async () => {
+      const { login, playerId } = await newAccount();
+      const [guest, ben] = [randomUUID(), randomUUID()];
+      await finished([guest, ben]);
+      const before = await footprint(guest);
+      // Any failure inside the move's transaction will do.
+      await db.pool.query(`
+        create function fail_move() returns trigger language plpgsql as
+          $$ begin raise exception 'move failed'; end $$;
+        create trigger fail_move before update on room_players
+          for each row execute function fail_move();`);
+      try {
+        const signedIn = value(await signIn(login, guest));
+        expect(signedIn.playerId).toBe(playerId);
+        expect(signedIn.guestRoomsError).toBeInstanceOf(Error);
+      } finally {
+        await db.pool.query("drop trigger fail_move on room_players; drop function fail_move();");
+      }
+      expect(await footprint(guest)).toEqual(before);
+    });
+
+    test("leaves the guest's artist suggestions with the guest", async () => {
       const { login, playerId } = await newAccount();
       const guest = randomUUID();
       await db.pool.query(
@@ -211,8 +232,8 @@ describeWithDatabase("account service", () => {
 
       value(await signIn(login, guest));
 
-      expect((await footprint(playerId)).suggestions).toBe(1);
-      expect((await footprint(guest)).suggestions).toBe(0);
+      expect((await footprint(playerId)).suggestions).toBe(0);
+      expect((await footprint(guest)).suggestions).toBe(1);
     });
 
     test("moves nothing for a wrong password", async () => {

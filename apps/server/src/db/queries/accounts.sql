@@ -87,7 +87,4 @@ UPDATE room_events
 SET payload = replace(payload::text, '"' || :from! || '"', '"' || :to! || '"')::jsonb
 WHERE room_id = ANY(:room_ids!) AND strpos(payload::text, :from!) > 0;
 
-/* @name MoveSuggestions */
-UPDATE artist_suggestions
-SET player_id = :to!
-WHERE player_id = :from!;
+

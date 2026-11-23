@@ -62,3 +62,19 @@ test("goes home otherwise, and for anything that isn't a room code", async () =>
     goto.mockReset();
   }
 });
+
+test("says so, and waits, when the guest's rooms couldn't be moved", async () => {
+  signIn.mockResolvedValue({ ...signedIn, guestRoomsMoved: false });
+  url.current = new URL("https://draft.example/sign-in?room=K7MPQ2");
+  render(Page);
+  const user = userEvent.setup();
+  const login = await screen.findByLabelText("Username or email");
+  await vi.waitFor(() => expect(login.hasAttribute("disabled")).toBe(false));
+  await user.type(login, "ana");
+  await user.type(screen.getByLabelText("Password"), "correct horse");
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+  expect(await screen.findByText(/your guest rooms didn't come with you/)).toBeTruthy();
+  expect(goto).not.toHaveBeenCalled();
+  expect(screen.getByRole("link", { name: "Continue" }).getAttribute("href")).toBe("/vote/K7MPQ2");
+});

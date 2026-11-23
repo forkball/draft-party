@@ -452,31 +452,3 @@ const moveDraftEventsIR: any = {"usedParamSet":{"from":true,"to":true,"room_ids"
 export const moveDraftEvents = new PreparedQuery<IMoveDraftEventsParams,IMoveDraftEventsResult>(moveDraftEventsIR);
 
 
-/** 'MoveSuggestions' parameters type */
-export interface IMoveSuggestionsParams {
-  from: string;
-  to: string;
-}
-
-/** 'MoveSuggestions' return type */
-export type IMoveSuggestionsResult = void;
-
-/** 'MoveSuggestions' query type */
-export interface IMoveSuggestionsQuery {
-  params: IMoveSuggestionsParams;
-  result: IMoveSuggestionsResult;
-}
-
-const moveSuggestionsIR: any = {"usedParamSet":{"to":true,"from":true},"params":[{"name":"to","required":true,"transform":{"type":"scalar"},"locs":[{"a":42,"b":45}]},{"name":"from","required":true,"transform":{"type":"scalar"},"locs":[{"a":65,"b":70}]}],"statement":"UPDATE artist_suggestions\nSET player_id = :to!\nWHERE player_id = :from!"};
-
-/**
- * Query generated from SQL:
- * ```
- * UPDATE artist_suggestions
- * SET player_id = :to!
- * WHERE player_id = :from!
- * ```
- */
-export const moveSuggestions = new PreparedQuery<IMoveSuggestionsParams,IMoveSuggestionsResult>(moveSuggestionsIR);
-
-
