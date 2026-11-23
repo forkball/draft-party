@@ -864,7 +864,7 @@ To deploy by hand, from the repo root. Keep `--ha=false`, or Fly creates a secon
 fly deploy . --config apps/server/fly.toml --dockerfile apps/server/Dockerfile --ha=false
 ```
 
-To test the production image locally:
+CI's `image` job builds this image on every pull request, runs the release command against a test database, starts the server and waits for `/health`, so a broken image fails the pull request rather than the deploy. To test the production image locally:
 
 ```sh
 docker build -f apps/server/Dockerfile -t draft-party-api .
