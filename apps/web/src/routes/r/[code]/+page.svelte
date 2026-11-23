@@ -77,7 +77,9 @@
     const timer = setInterval(() => {
       if (!document.hidden && live?.status !== "live") void refresh();
     }, REFRESH_MS);
-    const onVisible = () => !document.hidden && live?.status !== "live" && refresh();
+    const onVisible = () => {
+      if (!document.hidden && live?.status !== "live") void refresh();
+    };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       clearInterval(timer);
