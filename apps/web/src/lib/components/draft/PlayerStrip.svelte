@@ -47,6 +47,8 @@
     <li
       class={cn(
         "flex min-w-0 flex-col gap-0.5 rounded-md border bg-card px-2 py-1.5 text-xs text-card-foreground transition-opacity",
+        // Thinner for whose turn it is than for who's winning.
+        playerId === opener && "ring-1 ring-primary",
         playerId === highBidder && "ring-2 ring-primary",
         out && "opacity-55",
       )}
