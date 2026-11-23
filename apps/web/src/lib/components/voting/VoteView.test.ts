@@ -511,12 +511,15 @@ describe("offers a guest an account to save the draft", () => {
   const prompt = () => screen.queryByText("Save this draft");
   const voted = { ballot: { ranking: ["ben", "cal"], createdAt: "x" } };
 
-  test("once they've voted, linking to sign-up and back", async () => {
+  test("once they've voted, linking to sign-up or sign-in and back", async () => {
     show(fakeApi({ ballot: async () => ballotResponse(voted) }), undefined, true);
 
     expect(await screen.findByText("Save this draft")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Create an account" }).getAttribute("href")).toBe(
       "/sign-up?room=K7MPQ2",
+    );
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe(
+      "/sign-in?room=K7MPQ2",
     );
   });
 

@@ -1,4 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+/** Opens the site menu and picks `item` from it. */
+async function fromMenu(page: Page, item: string) {
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}
 
 test("a guest signs up and keeps their room, signs out, and signs back in", async ({ page }) => {
   const username = `e2e${Date.now() % 1e9}`;
@@ -12,28 +18,25 @@ test("a guest signs up and keeps their room, signs out, and signs back in", asyn
   const code = page.url().split("/r/")[1]!;
 
   // They sign up, and the room comes with them.
-  await page.getByRole("link", { name: "Sign in" }).click();
-  await page.getByRole("link", { name: "Create an account" }).click();
+  await fromMenu(page, "Create an account");
   await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
   await page.getByLabel("Username", { exact: true }).fill(username);
   await page.getByLabel("Email", { exact: true }).fill(`${username}@example.com`);
   await page.getByLabel("Password", { exact: true }).fill("correct horse");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("link", { name: "Account" })).toBeVisible();
   await expect(page.getByText(code)).toBeVisible();
 
-  // Signing out leaves a fresh guest, without the room.
-  await page.getByRole("link", { name: "Account" }).click();
-  await page.getByRole("button", { name: "Sign out" }).click();
-  // The account page shows its guest view for a moment before going home.
+  // Signing out leaves a fresh guest, without the room. From the account page,
+  // which goes home afterwards: the home page doesn't reload its rooms in place.
+  await fromMenu(page, "Account");
+  await expect(page).toHaveURL(/\/account$/);
+  await fromMenu(page, "Sign out");
   await expect(page).toHaveURL(/\/$/);
-  const nav = page.getByRole("navigation", { name: "Site" });
-  await expect(nav.getByRole("link", { name: "Sign in" })).toBeVisible();
   await expect(page.getByText(code)).toHaveCount(0);
 
   // A wrong password says so; the right one, with the email, brings the room back.
-  await nav.getByRole("link", { name: "Sign in" }).click();
+  await fromMenu(page, "Sign in");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await page.getByLabel("Username or email").fill(username);
   await page.getByLabel("Password").fill("wrong password");
@@ -43,5 +46,6 @@ test("a guest signs up and keeps their room, signs out, and signs back in", asyn
   await page.getByLabel("Username or email").fill(`${username.toUpperCase()}@EXAMPLE.COM`);
   await page.getByLabel("Password").fill("correct horse");
   await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText(code)).toBeVisible();
 });

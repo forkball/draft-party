@@ -1,9 +1,16 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
+  import { page } from "$app/state";
   import { accountState } from "#lib/account.svelte.ts";
   import { account } from "#lib/api.ts";
   import SignInForm from "#lib/components/account/SignInForm.svelte";
+  import { afterSignIn, authPage, returnRoom } from "#lib/return-room.ts";
+
+  /** The room the player came to save. Read in the browser: the page is prerendered. */
+  let room = $state<string | null>(null);
+  onMount(() => (room = returnRoom(page.url)));
 </script>
 
 <svelte:head>
@@ -22,10 +29,13 @@
     signIn={(body) => account().signIn(body)}
     onsignedin={({ token, me }) => {
       accountState.signedIn(token, me);
-      void goto(resolve("/"));
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- afterSignIn uses resolve()
+      void goto(afterSignIn(room));
     }}
   />
   <p class="text-sm text-muted-foreground">
-    New here? <a href={resolve("/sign-up")}>Create an account</a> to play as the same player on any device.
+    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- authPage uses resolve(), with ?room= added -->
+    New here? <a href={authPage("/sign-up", room)}>Create an account</a> to play as the same player on
+    any device.
   </p>
 {/if}
