@@ -5,7 +5,6 @@
   import { accountState } from "#lib/account.svelte.ts";
   import DraftHistory from "#lib/components/account/DraftHistory.svelte";
   import GuestPrompt from "#lib/components/account/GuestPrompt.svelte";
-  import { buttonVariants } from "#lib/components/ui/button/index.ts";
 </script>
 
 <svelte:head>
@@ -20,13 +19,8 @@
     <h1 class="min-w-0 text-2xl font-bold tracking-tight [overflow-wrap:anywhere]">
       {accountState.account.username}
     </h1>
-    <a
-      href={resolve("/account/settings")}
-      class={buttonVariants({ variant: "ghost", size: "icon" })}
-      aria-label="Settings"
-      title="Settings"
-    >
-      <SettingsIcon class="size-5" aria-hidden="true" />
+    <a href={resolve("/account/settings")} class="shrink-0 text-sm">
+      <SettingsIcon class="mr-1 inline size-4 align-[-3px]" aria-hidden="true" />Settings
     </a>
   </div>
   <DraftHistory load={() => accountApi().history()} />
