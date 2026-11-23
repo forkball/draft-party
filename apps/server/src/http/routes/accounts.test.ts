@@ -1,4 +1,4 @@
-import type { AuthResponse, MeResponse, RoomView } from "@draft/api";
+import type { AuthResponse, HistoryResponse, MeResponse, RoomView } from "@draft/api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
@@ -243,6 +243,27 @@ describeWithDatabase("account routes", () => {
       const response = await call(app, await newGuest(app), "PATCH", "/api/me", {
         displayName: "Ana",
       });
+      expect(response.statusCode).toBe(403);
+      expect(response.json().error.code).toBe("not_signed_in");
+    });
+  });
+
+  describe("GET /api/me/history", () => {
+    test("returns the account's history, empty before any draft finishes", async () => {
+      const guest = await newGuest(app);
+      const me = asAccount(guest, (await signUp(guest)).token);
+      await createRoom(app, me, { displayName: "Ana" });
+
+      const response = await call(app, me, "GET", "/api/me/history");
+      expect(response.statusCode).toBe(200);
+      expect(response.json<HistoryResponse>()).toEqual({
+        totals: { drafts: 0, wins: 0 },
+        rooms: [],
+      });
+    });
+
+    test("returns 403 for a guest", async () => {
+      const response = await call(app, await newGuest(app), "GET", "/api/me/history");
       expect(response.statusCode).toBe(403);
       expect(response.json().error.code).toBe("not_signed_in");
     });

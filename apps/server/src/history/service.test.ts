@@ -1,0 +1,183 @@
+import { randomUUID } from "node:crypto";
+import type { RoomSettingsPatch } from "@draft/api";
+import { beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { RoomEvents } from "../rooms/events.ts";
+import { createRoomService, type Result, type RoomService } from "../rooms/service.ts";
+import { testCatalog } from "../test/catalog.ts";
+import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
+import { finishDraft } from "../test/voting.ts";
+import { createVotingService, type VotingService } from "../voting/service.ts";
+import { createHistoryService, type HistoryService } from "./service.ts";
+
+function value<T, E extends string>(result: Result<T, E>): T {
+  if (!result.ok) throw new Error(`expected ok, got ${result.error}`);
+  return result.value;
+}
+
+const HOUR = 3_600_000;
+/** When the first draft in these tests finishes. */
+const DONE = Date.parse("2026-11-18T12:00:00Z");
+
+describeWithDatabase("history service", () => {
+  const db = useTestDatabase();
+  let now: number;
+  let rooms: RoomService;
+  let voting: VotingService;
+  let history: HistoryService;
+
+  beforeAll(() => {
+    const events = new RoomEvents();
+    const clock = () => now;
+    rooms = createRoomService({ db: db.pool, events, catalog: testCatalog(), clock });
+    voting = createVotingService({ db: db.pool, events, clock });
+    history = createHistoryService({ db: db.pool, clock });
+  });
+  beforeEach(() => {
+    now = DONE + HOUR;
+  });
+
+  /** A finished room with Ana (the owner) and the others named, each spending what's given. */
+  async function drafted(
+    players: Record<string, { id: string; spent: number }>,
+    {
+      settings = {},
+      completedAt = DONE,
+    }: { settings?: RoomSettingsPatch; completedAt?: number } = {},
+  ) {
+    const [[ownerName, owner], ...others] = Object.entries(players) as [
+      [string, { id: string; spent: number }],
+      ...[string, { id: string; spent: number }][],
+    ];
+    const { code } = value(await rooms.createRoom(owner.id, ownerName, settings));
+    for (const [name, { id }] of others) value(await rooms.joinRoom(code, id, name));
+    await finishDraft(db.pool, rooms, {
+      code,
+      ownerId: owner.id,
+      spent: Object.fromEntries(Object.values(players).map(({ id, spent }) => [id, spent])),
+      completedAt,
+    });
+    return code;
+  }
+
+  test("is empty for a player who hasn't finished a draft", async () => {
+    const ana = randomUUID();
+    await rooms.createRoom(ana, "Ana");
+    expect(await history.getHistory(ana)).toEqual({
+      totals: { drafts: 0, wins: 0 },
+      rooms: [],
+    });
+  });
+
+  test("lists a draft with its players, your name and its visibility, without results while voting is open", async () => {
+    const ana = randomUUID();
+    const ben = randomUUID();
+    const code = await drafted({ Ana: { id: ana, spent: 12 }, Ben: { id: ben, spent: 20 } });
+
+    const { totals, rooms: listed } = await history.getHistory(ben);
+    expect(totals).toEqual({ drafts: 1, wins: 0 });
+    expect(listed).toEqual([
+      {
+        code,
+        visibility: "private",
+        draftedAt: new Date(DONE).toISOString(),
+        status: "voting",
+        players: expect.arrayContaining(["Ana", "Ben"]),
+        displayName: "Ben",
+        playersPick: null,
+      },
+    ]);
+  });
+
+  test("says when a room was public", async () => {
+    const ana = randomUUID();
+    await drafted(
+      { Ana: { id: ana, spent: 5 }, Ben: { id: randomUUID(), spent: 5 } },
+      { settings: { visibility: "public" } },
+    );
+    expect((await history.getHistory(ana)).rooms[0]!.visibility).toBe("public");
+  });
+
+  test("once voting closes, says who won the players' pick and counts it as a win", async () => {
+    const ana = randomUUID();
+    const ben = randomUUID();
+    const code = await drafted(
+      { Ana: { id: ana, spent: 20 }, Ben: { id: ben, spent: 20 } },
+      { settings: { votingAudience: "link" } },
+    );
+    value(await voting.submitBallot(code, ana, [ben]));
+    value(await voting.closeVoting(code, ana));
+
+    const forBen = await history.getHistory(ben);
+    expect(forBen.rooms[0]).toMatchObject({
+      status: "closed",
+      playersPick: { winners: ["Ben"], youWon: true },
+    });
+    expect(forBen.totals).toEqual({ drafts: 1, wins: 1 });
+    expect((await history.getHistory(ana)).totals).toEqual({ drafts: 1, wins: 0 });
+  });
+
+  test("leaves out the crowd's ballots, so a crowd pick win isn't a win", async () => {
+    const ana = randomUUID();
+    const ben = randomUUID();
+    const code = await drafted(
+      { Ana: { id: ana, spent: 20 }, Ben: { id: ben, spent: 20 } },
+      { settings: { votingAudience: "link" } },
+    );
+    value(await voting.submitBallot(code, ana, [ben]));
+    value(await voting.submitBallot(code, randomUUID(), [ana]));
+    value(await voting.submitBallot(code, randomUUID(), [ana]));
+    value(await voting.closeVoting(code, ana));
+
+    const { totals, rooms: listed } = await history.getHistory(ana);
+    expect(listed[0]!.playersPick).toEqual({ winners: ["Ben"], youWon: false });
+    expect(totals).toEqual({ drafts: 1, wins: 0 });
+  });
+
+  test("counts a vote whose window ran out as closed", async () => {
+    const ana = randomUUID();
+    const ben = randomUUID();
+    await drafted({ Ana: { id: ana, spent: 10 }, Ben: { id: ben, spent: 25 } });
+    now = DONE + 24 * HOUR;
+
+    const [room] = (await history.getHistory(ana)).rooms;
+    // No ballots: the cheaper lineup wins the players' pick on spend.
+    expect(room).toMatchObject({
+      status: "closed",
+      playersPick: { winners: ["Ana"], youWon: true },
+    });
+  });
+
+  test("lists every draft newest first, and only the player's own", async () => {
+    const ana = randomUUID();
+    const first = await drafted({
+      Ana: { id: ana, spent: 5 },
+      Ben: { id: randomUUID(), spent: 5 },
+    });
+    const second = await drafted(
+      { Ana: { id: ana, spent: 5 }, Cal: { id: randomUUID(), spent: 5 } },
+      { completedAt: DONE + HOUR },
+    );
+    // Another room Ana isn't in.
+    await drafted({ Dee: { id: randomUUID(), spent: 5 }, Eve: { id: randomUUID(), spent: 5 } });
+
+    const { totals, rooms: listed } = await history.getHistory(ana);
+    expect(listed.map((room) => room.code)).toEqual([second, first]);
+    expect(totals.drafts).toBe(2);
+  });
+
+  describe("names the winners in draft order", () => {
+    test("when they share the win", async () => {
+      const [ana, ben, cal] = [randomUUID(), randomUUID(), randomUUID()];
+      const code = await drafted({
+        Ana: { id: ana, spent: 10 },
+        Ben: { id: ben, spent: 10 },
+        Cal: { id: cal, spent: 25 },
+      });
+      value(await voting.closeVoting(code, ana));
+      const [room] = (await history.getHistory(cal)).rooms;
+      expect([...room!.playersPick!.winners].sort()).toEqual(["Ana", "Ben"]);
+      expect(room!.playersPick!.youWon).toBe(false);
+      expect((await history.getHistory(ben)).totals.wins).toBe(1);
+    });
+  });
+});

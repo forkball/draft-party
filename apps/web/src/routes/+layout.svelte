@@ -1,6 +1,8 @@
 <script lang="ts">
   import "../app.css";
   import { onMount } from "svelte";
+  import { goto } from "$app/navigation";
+  import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { accountState } from "#lib/account.svelte.ts";
   import favicon from "#lib/assets/favicon.svg";
@@ -24,6 +26,10 @@
     account={accountState.account}
     accountLoaded={accountState.loaded}
     nav={!headerState.hideNav}
+    signOut={async () => {
+      await accountState.signOut();
+      await goto(resolve("/"));
+    }}
   />
 {/if}
 

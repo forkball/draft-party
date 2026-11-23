@@ -12,40 +12,15 @@ test("shows a custom title", () => {
   expect(screen.getByRole("link", { name: "Friday draft" }).getAttribute("href")).toBe("/");
 });
 
-test("links to feedback, and nothing that belongs to one theme", () => {
+test("puts its links in a menu", () => {
   render(SiteHeader, { accountLoaded: true });
-  expect(screen.getByRole("link", { name: "Feedback" }).getAttribute("href")).toBe("/submissions");
-  expect(screen.queryByRole("link", { name: "Artists" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Menu" })).toBeTruthy();
+  // The links are in the menu, not the bar.
+  expect(screen.queryByRole("link", { name: "Feedback" })).toBeNull();
 });
 
-test("offers to sign in to a guest, once it knows", () => {
-  const { rerender } = render(SiteHeader, { accountLoaded: false });
-  expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
-
-  rerender({ accountLoaded: true });
-  expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in");
-});
-
-test("links a signed-in player to their account", () => {
-  render(SiteHeader, {
-    accountLoaded: true,
-    account: { username: "ana", email: "ana@example.com", displayName: "Ana", isAdmin: false },
-  });
-  expect(screen.getByRole("link", { name: "Account" }).getAttribute("href")).toBe("/account");
-});
-
-test("hides the links when asked, but keeps the title", () => {
+test("hides the menu when asked, but keeps the title", () => {
   render(SiteHeader, { accountLoaded: true, nav: false });
   expect(screen.getByRole("link", { name: "Draft Party" })).toBeTruthy();
-  expect(screen.queryByRole("link", { name: "Feedback" })).toBeNull();
-  expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
-});
-
-test("shows admins the same links as everyone: review is on the Feedback page", () => {
-  render(SiteHeader, {
-    accountLoaded: true,
-    account: { username: "ana", email: "ana@example.com", displayName: null, isAdmin: true },
-  });
-  expect(screen.queryByRole("link", { name: "Review" })).toBeNull();
-  expect(screen.getByRole("link", { name: "Feedback" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Menu" })).toBeNull();
 });

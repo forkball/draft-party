@@ -1,0 +1,102 @@
+import type { HistoryResponse, HistoryRoom, PickOutcome } from "@draft/api";
+import { tallyVotes, type VoterKind } from "@draft/game";
+import type { Pool } from "../db/pool.ts";
+import {
+  listBallotsInRoomsOfPlayer,
+  listDraftedRoomsForPlayer,
+  listLineupsInRoomsOfPlayer,
+} from "../db/queries/history.queries.ts";
+import { readSettings } from "../rooms/service.ts";
+import { roomStatus } from "../voting/window.ts";
+
+export interface HistoryServiceOptions {
+  db: Pool;
+  /** Epoch milliseconds. */
+  clock: () => number;
+}
+
+/** Group rows by room, keeping their order. */
+function byRoom<T extends { room_id: string }>(rows: T[]): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const group = groups.get(row.room_id);
+    if (group) group.push(row);
+    else groups.set(row.room_id, [row]);
+  }
+  return groups;
+}
+
+/** A signed-in player's drafts across devices, and how their votes went. */
+export function createHistoryService({ db, clock }: HistoryServiceOptions) {
+  return {
+    /**
+     * Every room the player drafted in, newest first, with who played and,
+     * once each vote has ended, who won it. One query per kind of row, not per
+     * room, since the list only grows.
+     */
+    async getHistory(playerId: string): Promise<HistoryResponse> {
+      const params = { player_id: playerId };
+      const [rooms, lineups, ballots] = await Promise.all([
+        listDraftedRoomsForPlayer.run(params, db),
+        listLineupsInRoomsOfPlayer.run(params, db),
+        listBallotsInRoomsOfPlayer.run(params, db),
+      ]);
+      const lineupsByRoom = byRoom(lineups);
+      const ballotsByRoom = byRoom(ballots);
+      const now = clock();
+
+      const history = rooms.map((room): HistoryRoom => {
+        const roomLineups = (lineupsByRoom.get(room.id) ?? []).map((row) => ({
+          playerId: row.player_id,
+          displayName: row.display_name,
+          spent: row.spent,
+        }));
+        const you = roomLineups.find((lineup) => lineup.playerId === playerId);
+        const status = roomStatus(room, now);
+
+        let playersPick: PickOutcome | null = null;
+        // Tallies only count once they're final, so a win can't be taken back.
+        if (status === "closed") {
+          const tally = tallyVotes(
+            roomLineups,
+            (ballotsByRoom.get(room.id) ?? []).map((ballot) => ({
+              voterKind: ballot.voter_kind as VoterKind,
+              ranking: ballot.ranking as string[],
+            })),
+          );
+          // With no ballots, the players' pick goes to the cheapest lineup, as
+          // the home page's recent results say.
+          const { winners } = tally.players;
+          playersPick = {
+            // Lineups are in draft order, so the winners are too.
+            winners: roomLineups
+              .filter((lineup) => winners.includes(lineup.playerId))
+              .map((lineup) => lineup.displayName),
+            youWon: winners.includes(playerId),
+          };
+        }
+
+        return {
+          code: room.code,
+          visibility: readSettings(room.settings).visibility,
+          draftedAt: room.draft_completed_at.toISOString(),
+          status,
+          players: roomLineups.map((lineup) => lineup.displayName),
+          // The query only lists rooms the player is in.
+          displayName: you?.displayName ?? "",
+          playersPick,
+        };
+      });
+
+      return {
+        totals: {
+          drafts: history.length,
+          wins: history.filter((room) => room.playersPick?.youWon).length,
+        },
+        rooms: history,
+      };
+    },
+  };
+}
+
+export type HistoryService = ReturnType<typeof createHistoryService>;

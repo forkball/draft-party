@@ -9,7 +9,7 @@
   import HomeRooms from "#lib/components/HomeRooms.svelte";
   import { accountState } from "#lib/account.svelte.ts";
   import { roomGenres } from "#lib/genres.svelte.ts";
-  import AccountLink from "#lib/components/account/AccountLink.svelte";
+  import SiteMenu from "#lib/components/SiteMenu.svelte";
   import { buttonVariants } from "#lib/components/ui/button/index.ts";
   import * as Dialog from "#lib/components/ui/dialog/index.ts";
 
@@ -18,6 +18,8 @@
   // The page is prerendered, and a dialog can only open once it hydrates.
   // Until then the buttons are off, rather than doing nothing when tapped.
   let ready = $state(false);
+  // Bumped on signing out from the menu: the lists belong to the old player, so they reload.
+  let signOuts = $state(0);
   onMount(() => {
     ready = true;
     void roomGenres.load();
@@ -29,11 +31,17 @@
 </svelte:head>
 
 <header class="pt-4 pb-2">
-  <div class="flex items-baseline justify-between gap-4">
+  <div class="flex items-center justify-between gap-4">
     <h1 class="text-3xl leading-tight font-bold tracking-tight">Draft Party</h1>
-    <nav aria-label="Site" class="flex items-baseline gap-4">
-      <a href={resolve("/submissions")} class="text-sm">Feedback</a>
-      <AccountLink account={accountState.account} loaded={accountState.loaded} />
+    <nav aria-label="Site" class="-mr-2">
+      <SiteMenu
+        account={accountState.account}
+        loaded={accountState.loaded}
+        signOut={async () => {
+          await accountState.signOut();
+          signOuts++;
+        }}
+      />
     </nav>
   </div>
   <p class="mt-2 text-muted-foreground">
@@ -75,9 +83,11 @@
 
 <!-- Prerendered without the lists: they belong to this browser's guest, so they load here. -->
 {#if browser}
-  <HomeRooms
-    loadMine={() => rooms().mine()}
-    loadResults={() => voting().finished()}
-    loadLobbies={() => rooms().lobbies()}
-  />
+  {#key signOuts}
+    <HomeRooms
+      loadMine={() => rooms().mine()}
+      loadResults={() => voting().finished()}
+      loadLobbies={() => rooms().lobbies()}
+    />
+  {/key}
 {/if}

@@ -233,7 +233,7 @@ When a draft starts:
 
 ### Suggestions
 
-Players send suggestions from **Submissions** (`/submissions`), a theme-neutral page linked as **Feedback** from the header and the home page. It has a section per theme, and each theme adds its own. The festival section links to the catalog at `/festival/artists`, which lists every artist in the tier a draft would put them in, and to the form at `/festival/artists/suggest` (`/festival/artists/suggest/remove`, `/festival/artists/suggest/genres` and `/festival/artists/suggest/other` open it on "remove an artist", "change an artist's genres" and "something else"). There are five kinds:
+Players send suggestions from **Submissions** (`/submissions`), a theme-neutral page linked as **Feedback** from the site menu. It has a section per theme, and each theme adds its own. The festival section links to the catalog at `/festival/artists`, which lists every artist in the tier a draft would put them in, and to the form at `/festival/artists/suggest` (`/festival/artists/suggest/remove`, `/festival/artists/suggest/genres` and `/festival/artists/suggest/other` open it on "remove an artist", "change an artist's genres" and "something else"). There are five kinds:
 
 - **Move an artist to another tier:** they think someone's bigger or smaller than they're listed.
 - **Add an artist:** someone missing, optionally with the tier they'd fit in. Names already in the catalog (ignoring case) are turned away.
@@ -241,13 +241,13 @@ Players send suggestions from **Submissions** (`/submissions`), a theme-neutral 
 - **Change an artist's genres:** 1 to 3 genres from the list, most fitting first, so genre rooms get them right. The form starts from the artist's genres, and the same genres again, in any order, are turned away.
 - **Something else:** a free-text note, optionally about one artist: a wrong name, a duplicate.
 
-The header and home page link only to Submissions, never to one theme's pages. During a draft, the lot card also has a **Wrong tier?** link that opens the form for that artist in a new tab, so the draft keeps running.
+The site menu links only to Submissions, never to one theme's pages. During a draft, the lot card also has a **Wrong tier?** link that opens the form for that artist in a new tab, so the draft keeps running.
 
 #### Reviewing
 
 Suggestions don't change anything until an admin accepts them. Each is a row in `artist_suggestions`, with the artist's tier when it was made (the catalog moves on), and a `status` of `open`, `accepted` or `declined`.
 
-Admins review them at `/admin/submissions`, reached from a **Review submissions** entry at the top of the Feedback page that only admins see, so the nav bar is the same for everyone. It has a tab per status, newest first. Each submission says what it asks for, the note, and who sent it (a username, or "a guest"), with **Accept** and **Decline**, or **Reopen** once it's handled.
+Admins review them at `/admin/submissions`, reached from a **Review submissions** entry at the top of the Feedback page that only admins see, so the site menu is the same for everyone. It has a tab per status, newest first. Each submission says what it asks for, the note, and who sent it (a username, or "a guest"), with **Accept** and **Decline**, or **Reopen** once it's handled.
 
 Accepting a tier change, an addition, a removal or a genre change changes the catalog at once (see [Catalog edits](#catalog-edits)). A genre change sets the artist's genres over the import's, or goes back to the import's when they're the same. Tier changes and additions have a tier picker, set to the suggested tier: the admin can pick another, and must pick one for an addition suggested without a tier. Reopening or declining an accepted suggestion undoes its change, unless the artist has been changed again since: undo the later change first. Accepting "something else" only marks it handled. Accepting is refused when:
 
@@ -373,13 +373,14 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 - Browsing the artist catalog, suggesting tier changes, new artists and removals, and applying accepted ones
 - Opening voting beyond the group, if the room owner chooses (set before the draft, can change after)
 - Playing as a guest, or creating an account (username, email and password) to be the same player on any device
+- A draft history for accounts: every room drafted in, with lineups and wins
 
 **Out (for now)**
 
 - Themes other than music
 - Player nomination of artists
 - Resetting a forgotten password (it needs a way to send email), and signing in with Google or other providers
-- Leagues, seasons and stats over time
+- Leagues and seasons, and public profiles
 - A scheduled Last.fm import (see [Planned](#planned))
 - Era or decade filters. Last.fm measures today's listening, so it can't rank how big an artist was in past decades.
 
@@ -539,6 +540,7 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `POST /api/admin/artists`                 | Admin    | Adds an artist (`{ name, tier }`), returning them                                                                                                                       |
 | `GET /api/me`                             | Required | `{ playerId, account }`. `account` is null for a guest                                                                                                                  |
 | `PATCH /api/me`                           | Account  | Sets the display name (`{ displayName }`, or `null` to clear it)                                                                                                        |
+| `GET /api/me/history`                     | Account  | Every room you drafted in, newest first, with who played and the vote's winners. See [Draft history](#draft-history)                                                    |
 | `POST /api/auth/sign-up`                  | Required | Turns the guest into an account (`{ username, email, password }`). 5 per guest per hour                                                                                 |
 | `POST /api/auth/sign-in`                  | None     | `{ login, password }`, where `login` is the username or email. 10 tries per account and 20 per IP per 15 minutes                                                        |
 
@@ -611,6 +613,16 @@ Ballots are stored in `ballots`, whose primary key is `(room_id, voter_player_id
 | `already_voted`      | 409    | A second ballot from the same voter                         |
 | `opponent_conceded`  | 409    | A head-to-head player voting after their opponent conceded  |
 | `voting_closed`      | 409    | Voting, or changing it, after it closed                     |
+
+### Draft history
+
+`GET /api/me/history` (a `HistoryResponse` from `@draft/api`, `src/history.ts`) is the signed-in player's record, shown under **Your drafts** on `/account`. A guest gets `not_signed_in`: their rooms only live on one device, where the home page already lists them. The service is `apps/server/src/history/service.ts`.
+
+- **Rooms:** every room the player drafted in, newest draft first, with the date the draft finished, everyone's names in draft order, and the player's own name. A cancelled draft deletes its room, so it never shows. The page shows each room as one card linked to its voting page, which has the lineups.
+- **Winners:** once a room's vote has ended (see [When voting ends](#when-voting-ends)), each room says who won the players' pick, and whether the player won or shared it. While voting is open, it's `null`, so a win can't be taken back. With no ballots, it goes to the cheapest lineup, the same as on the home page. The history leaves out the crowd pick.
+- **Visibility:** whether the room was public or private, shown as an icon beside its code.
+- **Totals:** finished drafts, and wins: rooms where the player won or shared the players' pick.
+- **Cost:** three queries per request, one for each kind of row (rooms, lineups, the players' ballots), however many rooms the player has.
 
 ### Room server
 
@@ -730,13 +742,15 @@ The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the dra
 
 `apps/web` is a SvelteKit app with Svelte 5 runes.
 
-| Route               | Rendering                                      | What's there                                                                                                                                                       |
-| ------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/`                 | Prerendered, served by the CDN                 | Create a room, join one by code, and the lists of your rooms, recent results and open lobbies                                                                      |
-| `/r/[code]`         | In the browser only                            | The join form, the lobby (code and share link, players with the Ready or Start button under them, a rundown of how the draft works, settings), or the draft screen |
-| `/r/[code]/results` | On the server                                  | Every finished lineup, for sharing. In players-only rooms, a shell that loads the lineups in the browser                                                           |
-| `/vote/[code]`      | Lineups on the server, the vote in the browser | The ballot, then your vote and the standings you may see, then the results. The owner's voting controls                                                            |
-| `/dev/draft`        | In the browser only                            | The draft screen's fixtures. Only in development and Vercel preview builds: a 404 in production                                                                    |
+| Route               | Rendering                                      | What's there                                                                                                                                                                                       |
+| ------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                 | Prerendered, served by the CDN                 | Create a room, join one by code, and the lists of your rooms, recent results and open lobbies                                                                                                      |
+| `/r/[code]`         | In the browser only                            | The join form, the lobby (code and share link, players with the Ready or Start button under them, a rundown of how the draft works, settings), or the draft screen                                 |
+| `/r/[code]/results` | On the server                                  | Every finished lineup, for sharing. In players-only rooms, a shell that loads the lineups in the browser                                                                                           |
+| `/vote/[code]`      | Lineups on the server, the vote in the browser | The ballot, then your vote and the standings you may see, then the results. The owner's voting controls                                                                                            |
+| `/account`          | In the browser only                            | Your username, a Settings link, and **Your drafts**: totals, then a card per finished draft with who won and whether it was public, linked to its voting page. A guest gets links to sign up or in |
+| `/account/settings` | In the browser only                            | Your display name, and signing out. A guest gets links to sign up or in                                                                                                                            |
+| `/dev/draft`        | In the browser only                            | The draft screen's fixtures. Only in development and Vercel preview builds: a 404 in production                                                                                                    |
 
 - **Calling the API:** `#lib/api.ts` has a typed function for each endpoint, like `rooms().get(code)`, which returns a `RoomView`. It's built on `#lib/api-client.ts`, which sends requests, adds the guest token, and throws an `ApiError` whose `code` is an `ErrorCode` from `@draft/api`. Per-user data, such as your rooms, loads in the browser, because the server side has no guest token.
 - **Error messages:** `#lib/errors.ts` turns any API error into a sentence for players. It maps every `ErrorCode`, so a new code fails the typecheck until it has a message. The room server's codes (`SocketErrorCode`, and `unauthorized` on connect) get theirs from `socketErrorMessage` in `#lib/draft/messages.ts`, and `errorMessage` uses it for a `RoomSocketError`. A test checks that every code of both kinds has its own sentence.
@@ -744,6 +758,7 @@ The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the dra
 - **Live connection:** a player's room page connects to the room server with Socket.IO (`#lib/draft/connect.ts`) and keeps the room, the draft, presence and the clock offset in a `LiveRoom` (`#lib/draft/live-room.svelte.ts`). It calls `room:join` on every connect, so a reconnect picks up the current snapshot, and it skips stale versions: a snapshot older than the draft it has, or an update that isn't newer, so a late message can't roll the draft back. `#lib/draft/live-draft-events.ts` sends the draft actions and waits up to 10 seconds for each acknowledgement. Until the connection is up, the page asks for the room over HTTP every 3 seconds while the tab is visible.
 - **Results page:** `/r/[code]/results` is rendered on the server, so a shared link previews in chat apps: `og:title`, and an `og:description` built from each player's headliner (`#lib/results.ts`). The server has no guest token, so for a players-only room the API answers `not_a_player`, and the page renders a shell whose `ResultsView` loads the lineups in the browser with the player's token. Every room but a `public` one gets `noindex`.
 - **Vote page:** `/vote/[code]` renders the lineups and meta tags on the server, the same way as the results page (both use `loadResults` in `#lib/load-results.ts`). `VoteView` (`#lib/components/voting/`) then loads the ballot, the votes and the room in the browser with the guest token. It shows the ballot, with a "Votes are final" confirmation before submitting. After you vote, your ballot is read-only: players see the live standings, and everyone else sees the ballot count. A head-to-head player whose opponent conceded gets no ballot, only the live standings. While voting is open, the page checks the ballot and the votes every 15 seconds, and when the tab comes back into view, so other people's ballots and the owner's changes show up without a reload. A ballot that turns out to be stale, like conceding after your opponent did, refreshes the page's view at once. Once voting closes, everyone sees the players' pick and the crowd pick, and how any tie was broken. The owner also gets `OwnerVotingPanel`: who can vote, the window, sharing, and closing voting early. A ranked ballot (`RankedBallot`) reorders by dragging a row's handle, using pointer events, so touch works, or with each row's up and down buttons, and announces each move to screen readers. Its API calls come in as a `VoteApi` (`#lib/voting.ts`), so tests pass fakes.
+- **Site menu:** the header, and the home page's own header, have one menu button instead of links (`SiteMenu`, built on bits-ui's `DropdownMenu`). It holds Feedback, plus Account, Settings and Sign out for an account, or Sign in and Create an account for a guest. The account items wait until it's known who the browser is, so "Sign in" never flashes for a signed-in player. A draft hides the menu.
 - **Mobile first:** pages work from 320px wide, in light and dark mode (dark follows the system setting).
 
 #### Draft screen

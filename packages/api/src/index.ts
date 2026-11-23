@@ -6,6 +6,7 @@ export * from "./accounts.ts";
 export * from "./artists.ts";
 export * from "./draft.ts";
 export * from "./errors.ts";
+export * from "./history.ts";
 export * from "./results.ts";
 export * from "./rooms.ts";
 export * from "./socket.ts";

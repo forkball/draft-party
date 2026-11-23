@@ -6,6 +6,7 @@ import { YamlCatalogSource, type CatalogSource } from "@draft/catalog";
 import { createGuestTokens, type GuestTokens } from "./auth/guest-token.ts";
 import type { Config } from "./config.ts";
 import { createPool, type Pool } from "./db/pool.ts";
+import { createHistoryService, type HistoryService } from "./history/service.ts";
 import type { LiveRooms } from "./live/registry.ts";
 import { realScheduler, type Scheduler } from "./live/room.ts";
 import { createDraftStore, type DraftStore } from "./live/store.ts";
@@ -43,6 +44,8 @@ export interface Services {
   results: ResultsService;
   /** Ballots, tallies and the owner's voting controls, once a draft has finished. */
   voting: VotingService;
+  /** A signed-in player's drafts, and how their votes went. */
+  history: HistoryService;
   /** `roomChanged` after joins, leaves, settings changes and voting changes. */
   roomEvents: RoomEvents;
   /** The drafts running on this machine, by room code. */
@@ -92,6 +95,7 @@ export function createServices(
     }),
     voting: createVotingService({ db, events: roomEvents, clock }),
     results: createResultsService({ db, clock }),
+    history: createHistoryService({ db, clock }),
     roomEvents,
     liveRooms: new Map(),
     draftStore: createDraftStore(db),
