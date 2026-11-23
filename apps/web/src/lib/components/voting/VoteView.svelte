@@ -131,7 +131,7 @@
   const polling = $derived(!!ballot && !closed);
   $effect(() => {
     if (!polling) return;
-    const timer = setInterval(poll, pollMs);
+    const timer = setInterval(() => void poll(), pollMs);
     const onVisible = () => document.visibilityState === "visible" && void poll();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
