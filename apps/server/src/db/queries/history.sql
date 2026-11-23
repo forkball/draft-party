@@ -21,15 +21,6 @@ WHERE me.player_id = :player_id! AND r.status IN ('voting', 'closed')
 GROUP BY rp.room_id, rp.player_id, rp.display_name, rp.draft_position, rp.joined_at
 ORDER BY rp.room_id, rp.draft_position NULLS LAST, rp.joined_at, rp.player_id;
 
-/* @name ListPicksOfPlayer */
--- The artists the player won in those rooms, with their names.
-SELECT lp.room_id, lp.artist_id, ra.name, lp.tier, lp.price
-FROM lineup_picks lp
-JOIN rooms r ON r.id = lp.room_id
-JOIN room_artists ra ON ra.room_id = lp.room_id AND ra.artist_id = lp.artist_id
-WHERE lp.player_id = :player_id! AND r.status IN ('voting', 'closed')
-ORDER BY lp.lot_number;
-
 /* @name ListBallotsInRoomsOfPlayer */
 -- Every ballot in those rooms, for the tallies.
 SELECT b.room_id, b.voter_kind, b.ranking

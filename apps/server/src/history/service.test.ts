@@ -68,7 +68,7 @@ describeWithDatabase("history service", () => {
     });
   });
 
-  test("lists a draft with the players and your lineup, without results while voting is open", async () => {
+  test("lists a draft with its players and your name, without results while voting is open", async () => {
     const ana = randomUUID();
     const ben = randomUUID();
     const code = await drafted({ Ana: { id: ana, spent: 12 }, Ben: { id: ben, spent: 20 } });
@@ -82,15 +82,6 @@ describeWithDatabase("history service", () => {
         status: "voting",
         players: expect.arrayContaining(["Ana", "Ben"]),
         displayName: "Ben",
-        spent: 20,
-        lineup: [
-          {
-            artistId: expect.any(String),
-            name: expect.any(String),
-            tier: expect.any(Number),
-            price: 20,
-          },
-        ],
         playersPick: null,
         crowdPick: null,
       },

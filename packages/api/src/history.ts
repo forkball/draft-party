@@ -1,4 +1,3 @@
-import type { ResultsEntry } from "./results.ts";
 import type { RoomStatus } from "./rooms.ts";
 
 /** How one of a room's picks went, once its vote has ended. */
@@ -20,10 +19,6 @@ export interface HistoryRoom {
   players: string[];
   /** Your name in this room. */
   displayName: string;
-  /** What your lineup cost. */
-  spent: number;
-  /** Your lineup, as it's billed on the poster. */
-  lineup: ResultsEntry[];
   /** Null until the vote ends. */
   playersPick: PickOutcome | null;
   /** Null until the vote ends, and when nobody from the crowd voted. */

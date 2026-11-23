@@ -10,11 +10,6 @@ const room = (overrides: Partial<HistoryRoom>): HistoryRoom => ({
   status: "closed",
   players: ["Ana", "Ben", "Cal"],
   displayName: "Ana",
-  spent: 27,
-  lineup: [
-    { artistId: "radiohead", name: "Radiohead", tier: 1, price: 18 },
-    { artistId: "khruangbin", name: "Khruangbin", tier: 3, price: 9 },
-  ],
   playersPick: { winners: ["Ana"], youWon: true },
   crowdPick: { winners: ["Ben"], youWon: false },
   ...overrides,
@@ -24,11 +19,13 @@ const history =
   (rooms: HistoryRoom[], totals = { drafts: rooms.length, playersPickWins: 1, crowdPickWins: 0 }) =>
   async (): Promise<HistoryResponse> => ({ totals, rooms });
 
-test("shows the totals and each draft's players, results and lineup", async () => {
+/** The card for the room with `code`: one link. */
+const card = (code: string) => screen.findByRole("link", { name: new RegExp(code) });
+
+test("shows the totals, and links each draft's card to its room", async () => {
   render(DraftHistory, { load: history([room({})]) });
 
-  const link = await screen.findByRole("link", { name: "K7MPQ2" });
-  const item = link.closest("li")!;
+  const link = await card("K7MPQ2");
   const stat = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
   expect([stat("Drafts"), stat("Players' pick wins"), stat("Crowd pick wins")]).toEqual([
     "1",
@@ -36,48 +33,50 @@ test("shows the totals and each draft's players, results and lineup", async () =
     "0",
   ]);
   expect(link.getAttribute("href")).toBe("/vote/K7MPQ2");
-  expect(within(item).getByText("With Ben and Cal")).toBeTruthy();
-  expect(within(item).getByText("You won")).toBeTruthy();
-  expect(within(item).getByText("Ben won")).toBeTruthy();
-  const lineup = within(item).getByRole("list", { name: "Your lineup in K7MPQ2" });
-  expect(
-    within(lineup)
-      .getAllByRole("listitem")
-      .map((li) => li.textContent),
-  ).toEqual([
-    expect.stringMatching(/Headliner\s*Radiohead\s*\$18/),
-    expect.stringMatching(/Mid-card\s*Khruangbin\s*\$9/),
-  ]);
+  expect(within(link).getByText("With Ben and Cal")).toBeTruthy();
+  expect(within(link).getByText("You won")).toBeTruthy();
+  // Someone else's crowd pick isn't worth a mention.
+  expect(within(link).queryByText(/crowd pick/)).toBeNull();
 });
 
 test.each([
-  { pick: { winners: ["Ana", "Ben"], youWon: true }, text: "You shared it" },
-  { pick: { winners: ["Ben", "Cal"], youWon: false }, text: "Ben and Cal shared it" },
-])("says $text", async ({ pick, text }) => {
-  render(DraftHistory, { load: history([room({ playersPick: pick })]) });
+  { playersPick: { winners: ["Ben"], youWon: false }, text: "Ben won" },
+  { playersPick: { winners: ["Ana", "Ben"], youWon: true }, text: "You shared the win" },
+  { playersPick: { winners: ["Ben", "Cal"], youWon: false }, text: "Ben and Cal shared the win" },
+])("says $text", async ({ playersPick, text }) => {
+  render(DraftHistory, { load: history([room({ playersPick })]) });
 
-  expect(await screen.findByText(text)).toBeTruthy();
+  expect(within(await card("K7MPQ2")).getByText(text)).toBeTruthy();
 });
 
-test("says when nobody from the crowd voted", async () => {
-  render(DraftHistory, { load: history([room({ crowdPick: null })]) });
+test.each([
+  { winners: ["Ana"], text: "Won the crowd pick" },
+  { winners: ["Ana", "Ben"], text: "Shared the crowd pick" },
+])("says $text when it's yours", async ({ winners, text }) => {
+  render(DraftHistory, {
+    load: history([
+      room({
+        playersPick: { winners: ["Ben"], youWon: false },
+        crowdPick: { winners, youWon: true },
+      }),
+    ]),
+  });
 
-  expect(await screen.findByText("No crowd votes")).toBeTruthy();
+  expect(within(await card("K7MPQ2")).getByText(text)).toBeTruthy();
 });
 
-test("links to the vote while it's still open, without results", async () => {
+test("says voting is open until it ends", async () => {
   render(DraftHistory, {
     load: history([room({ status: "voting", playersPick: null, crowdPick: null })]),
   });
 
-  expect((await screen.findByRole("link", { name: "Go to the vote" })).getAttribute("href")).toBe(
-    "/vote/K7MPQ2",
-  );
-  expect(screen.queryByText("Players' pick")).toBeNull();
+  expect(within(await card("K7MPQ2")).getByText(/Voting\s+open/)).toBeTruthy();
 });
 
 test("says what will show before any draft finishes", async () => {
-  render(DraftHistory, { load: history([], { drafts: 0, playersPickWins: 0, crowdPickWins: 0 }) });
+  render(DraftHistory, {
+    load: history([], { drafts: 0, playersPickWins: 0, crowdPickWins: 0 }),
+  });
 
   expect(await screen.findByText(/Your finished drafts show here/)).toBeTruthy();
 });

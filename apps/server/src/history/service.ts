@@ -1,11 +1,10 @@
 import type { HistoryResponse, HistoryRoom, PickOutcome } from "@draft/api";
-import { compareBilling, tallyVotes, type Pick, type VoterKind } from "@draft/game";
+import { tallyVotes, type Pick, type VoterKind } from "@draft/game";
 import type { Pool } from "../db/pool.ts";
 import {
   listBallotsInRoomsOfPlayer,
   listDraftedRoomsForPlayer,
   listLineupsInRoomsOfPlayer,
-  listPicksOfPlayer,
 } from "../db/queries/history.queries.ts";
 import { roomStatus } from "../voting/window.ts";
 
@@ -30,20 +29,18 @@ function byRoom<T extends { room_id: string }>(rows: T[]): Map<string, T[]> {
 export function createHistoryService({ db, clock }: HistoryServiceOptions) {
   return {
     /**
-     * Every room the player drafted in, newest first, with their lineup and,
+     * Every room the player drafted in, newest first, with who played and,
      * once each vote has ended, who won it. One query per kind of row, not per
      * room, since the list only grows.
      */
     async getHistory(playerId: string): Promise<HistoryResponse> {
       const params = { player_id: playerId };
-      const [rooms, lineups, picks, ballots] = await Promise.all([
+      const [rooms, lineups, ballots] = await Promise.all([
         listDraftedRoomsForPlayer.run(params, db),
         listLineupsInRoomsOfPlayer.run(params, db),
-        listPicksOfPlayer.run(params, db),
         listBallotsInRoomsOfPlayer.run(params, db),
       ]);
       const lineupsByRoom = byRoom(lineups);
-      const picksByRoom = byRoom(picks);
       const ballotsByRoom = byRoom(ballots);
       const now = clock();
 
@@ -88,10 +85,6 @@ export function createHistoryService({ db, clock }: HistoryServiceOptions) {
           players: roomLineups.map((lineup) => lineup.displayName),
           // The query only lists rooms the player is in.
           displayName: you?.displayName ?? "",
-          spent: you?.spent ?? 0,
-          lineup: (picksByRoom.get(room.id) ?? [])
-            .map(({ artist_id, name, tier, price }) => ({ artistId: artist_id, name, tier, price }))
-            .sort(compareBilling),
           playersPick,
           crowdPick,
         };

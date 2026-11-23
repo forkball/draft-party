@@ -3,10 +3,8 @@
   import { resolve } from "$app/paths";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import TrophyIcon from "@lucide/svelte/icons/trophy";
-  import { tierLabel } from "#lib/draft/tiers.ts";
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
-  import * as Card from "../ui/card/index.ts";
 
   let { load }: { load: () => Promise<HistoryResponse> } = $props();
 
@@ -19,10 +17,17 @@
     return others.length > 0 ? `With ${names.format(others)}` : "";
   }
 
-  function outcome({ winners, youWon }: PickOutcome): string {
-    if (youWon) return winners.length > 1 ? "You shared it" : "You won";
-    if (winners.length > 1) return `${names.format(winners)} shared it`;
+  /** The players' pick, worded as on the home page's recent results. */
+  function playersOutcome({ winners, youWon }: PickOutcome): string {
+    if (youWon) return winners.length > 1 ? "You shared the win" : "You won";
+    if (winners.length > 1) return `${names.format(winners)} shared the win`;
     return `${winners[0]} won`;
+  }
+
+  /** Only worth a mention when it's yours. */
+  function crowdOutcome(pick: PickOutcome | null): string | null {
+    if (!pick?.youWon) return null;
+    return pick.winners.length > 1 ? "Shared the crowd pick" : "Won the crowd pick";
   }
 
   const drafted = (iso: string) =>
@@ -51,79 +56,43 @@
     </dl>
 
     {#if rooms.length === 0}
-      <p class="text-muted-foreground">
+      <p class="text-sm text-muted-foreground">
         Your finished drafts show here, on any device you sign in on.
       </p>
     {:else}
-      <ul class="flex flex-col gap-3">
+      <ul class="flex flex-col gap-2">
         {#each rooms as room (room.code)}
+          {@const won = room.playersPick?.youWon}
+          {@const crowd = crowdOutcome(room.crowdPick)}
           <li>
-            <Card.Root>
-              <Card.Header>
-                <Card.Title>
-                  <h3 class="flex items-baseline justify-between gap-3">
-                    <a
-                      href={resolve("/vote/[code]", { code: room.code })}
-                      class="font-mono tracking-widest">{room.code}</a
-                    >
-                    <span class="text-sm font-normal text-muted-foreground">
-                      {drafted(room.draftedAt)}
-                    </span>
-                  </h3>
-                </Card.Title>
-                <Card.Description class="[overflow-wrap:anywhere]">
+            <!-- The vote page is the room once its draft is over: lineups, ballot and results. -->
+            <a
+              href={resolve("/vote/[code]", { code: room.code })}
+              class="flex items-center justify-between gap-3 rounded-xl bg-card px-4 py-3 text-card-foreground shadow-xs ring-1 ring-foreground/10 transition-colors hover:bg-muted hover:no-underline"
+            >
+              <span class="flex min-w-0 flex-col">
+                <span class="font-mono font-semibold tracking-widest">{room.code}</span>
+                <span class="text-sm text-muted-foreground [overflow-wrap:anywhere]">
                   {opponents(room)}
-                </Card.Description>
-              </Card.Header>
-              <Card.Content class="flex flex-col gap-3">
-                {#if room.playersPick}
-                  <dl class="flex flex-col gap-1 text-sm">
-                    {#each [{ label: "Players' pick", pick: room.playersPick }, { label: "Crowd pick", pick: room.crowdPick }] as { label, pick } (label)}
-                      <div class="flex justify-between gap-3">
-                        <dt class="text-muted-foreground">{label}</dt>
-                        <dd
-                          class="text-right [overflow-wrap:anywhere]"
-                          class:font-semibold={pick?.youWon}
-                        >
-                          {#if pick}
-                            {#if pick.youWon}<TrophyIcon
-                                class="mr-1 inline size-4 align-[-3px]"
-                                aria-hidden="true"
-                              />{/if}{outcome(pick)}
-                          {:else}
-                            <span class="text-muted-foreground">No crowd votes</span>
-                          {/if}
-                        </dd>
-                      </div>
-                    {/each}
-                  </dl>
-                {:else}
-                  <p class="text-sm">
-                    Voting's still open.
-                    <a href={resolve("/vote/[code]", { code: room.code })}>Go to the vote</a>
-                  </p>
-                {/if}
-                <div class="flex flex-col gap-1">
-                  <p class="text-sm text-muted-foreground">
-                    As {room.displayName} · Spent ${room.spent}
-                  </p>
-                  <ol class="flex flex-col divide-y" aria-label="Your lineup in {room.code}">
-                    {#each room.lineup as entry (entry.artistId)}
-                      <li class="flex items-center gap-3 py-1.5">
-                        <span class="w-24 shrink-0 text-xs text-muted-foreground">
-                          {tierLabel(entry.tier)}
-                        </span>
-                        <span class="flex-1 font-medium [overflow-wrap:anywhere]">{entry.name}</span
-                        >
-                        <span class="font-mono text-sm tabular-nums">${entry.price}</span>
-                      </li>
-                    {:else}
-                      <li class="text-sm text-muted-foreground italic">No artists</li>
-                    {/each}
-                  </ol>
-                </div>
-              </Card.Content>
-            </Card.Root>
+                </span>
+              </span>
+              <span class="flex flex-col items-end text-right text-sm text-muted-foreground">
+                <span class:font-semibold={won} class:text-foreground={won}>
+                  {#if won}<TrophyIcon
+                      class="mr-1 inline size-4 align-[-3px]"
+                      aria-hidden="true"
+                    />{/if}{#if room.playersPick}{playersOutcome(room.playersPick)}{:else}Voting
+                    open{/if}
+                </span>
+                {#if crowd}<span class="font-semibold text-foreground"
+                    ><TrophyIcon
+                      class="mr-1 inline size-4 align-[-3px]"
+                      aria-hidden="true"
+                    />{crowd}</span
+                  >{/if}
+                <span class="whitespace-nowrap">{drafted(room.draftedAt)}</span>
+              </span>
+            </a>
           </li>
         {/each}
       </ul>

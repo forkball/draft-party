@@ -83,43 +83,6 @@ const listLineupsInRoomsOfPlayerIR: any = {"usedParamSet":{"player_id":true},"pa
 export const listLineupsInRoomsOfPlayer = new PreparedQuery<IListLineupsInRoomsOfPlayerParams,IListLineupsInRoomsOfPlayerResult>(listLineupsInRoomsOfPlayerIR);
 
 
-/** 'ListPicksOfPlayer' parameters type */
-export interface IListPicksOfPlayerParams {
-  player_id: string;
-}
-
-/** 'ListPicksOfPlayer' return type */
-export interface IListPicksOfPlayerResult {
-  artist_id: string;
-  name: string;
-  price: number;
-  room_id: string;
-  tier: number;
-}
-
-/** 'ListPicksOfPlayer' query type */
-export interface IListPicksOfPlayerQuery {
-  params: IListPicksOfPlayerParams;
-  result: IListPicksOfPlayerResult;
-}
-
-const listPicksOfPlayerIR: any = {"usedParamSet":{"player_id":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":280,"b":290}]}],"statement":"-- The artists the player won in those rooms, with their names.\nSELECT lp.room_id, lp.artist_id, ra.name, lp.tier, lp.price\nFROM lineup_picks lp\nJOIN rooms r ON r.id = lp.room_id\nJOIN room_artists ra ON ra.room_id = lp.room_id AND ra.artist_id = lp.artist_id\nWHERE lp.player_id = :player_id! AND r.status IN ('voting', 'closed')\nORDER BY lp.lot_number"};
-
-/**
- * Query generated from SQL:
- * ```
- * -- The artists the player won in those rooms, with their names.
- * SELECT lp.room_id, lp.artist_id, ra.name, lp.tier, lp.price
- * FROM lineup_picks lp
- * JOIN rooms r ON r.id = lp.room_id
- * JOIN room_artists ra ON ra.room_id = lp.room_id AND ra.artist_id = lp.artist_id
- * WHERE lp.player_id = :player_id! AND r.status IN ('voting', 'closed')
- * ORDER BY lp.lot_number
- * ```
- */
-export const listPicksOfPlayer = new PreparedQuery<IListPicksOfPlayerParams,IListPicksOfPlayerResult>(listPicksOfPlayerIR);
-
-
 /** 'ListBallotsInRoomsOfPlayer' parameters type */
 export interface IListBallotsInRoomsOfPlayerParams {
   player_id: string;
