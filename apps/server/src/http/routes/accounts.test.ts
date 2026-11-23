@@ -2,7 +2,7 @@ import type { AuthResponse, HistoryResponse, MeResponse, RoomView } from "@draft
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
-import { buildTestApp, call, createRoom, newGuest, type TestGuest } from "../../test/http.ts";
+import { buildTestApp, call, createRoom, join, newGuest, type TestGuest } from "../../test/http.ts";
 
 describeWithDatabase("account routes", () => {
   const db = useTestDatabase();
@@ -30,13 +30,30 @@ describeWithDatabase("account routes", () => {
 
   /** Signs in from a new IP, so per-IP limits don't carry between tests. */
   let ip = 0;
-  const signIn = (login: string, password: string) =>
+  const signIn = (login: string, password: string, token?: string) =>
     app.inject({
       method: "POST",
       url: "/api/auth/sign-in",
       remoteAddress: `10.9.${Math.floor(++ip / 250)}.${ip % 250}`,
+      headers: token ? { authorization: `Bearer ${token}` } : {},
       payload: { login, password },
     });
+
+  /** A room `owner` created and `other` joined, as if its draft had just finished. */
+  async function finishedRoom(owner: TestGuest, other: TestGuest) {
+    const { code } = await createRoom(app, owner, { displayName: "Ana" });
+    await join(app, other, code, "Ben");
+    await db.pool.query(
+      `update rooms set status = 'voting', draft_completed_at = now(),
+         voting_closes_at = now() + interval '1 day'
+       where code = $1`,
+      [code],
+    );
+    return code;
+  }
+
+  const roomCodes = async (guest: TestGuest) =>
+    (await call(app, guest, "GET", "/api/me/rooms")).json<{ code: string }[]>().map((r) => r.code);
 
   /** `guest`, calling with an account token instead. */
   const asAccount = (guest: TestGuest, token: string): TestGuest => ({ ...guest, token });
@@ -145,6 +162,65 @@ describeWithDatabase("account routes", () => {
         });
         expect(asThem.json<MeResponse>().account?.username).toBe(names.username);
       }
+    });
+
+    test("keeps the finished rooms of the guest whose token comes along", async () => {
+      const names = fresh();
+      const { me } = await signUp(await newGuest(app), { ...names, password: PASSWORD });
+      const guest = await newGuest(app);
+      const code = await finishedRoom(guest, await newGuest(app));
+
+      const response = await signIn(names.username, PASSWORD, guest.token);
+      expect(response.statusCode).toBe(200);
+      const body = response.json<AuthResponse>();
+      expect(body.me).toEqual(me);
+
+      const account = asAccount(guest, body.token);
+      expect(await roomCodes(account)).toEqual([code]);
+      const view = await call(app, account, "GET", `/api/rooms/${code}`);
+      expect(view.json<RoomView>().you).toEqual({
+        playerId: me.playerId,
+        joined: true,
+        isOwner: true,
+      });
+      expect(await roomCodes(guest)).toEqual([]);
+    });
+
+    test("still signs in when the rooms can't move, and says so", async () => {
+      const names = fresh();
+      const { me } = await signUp(await newGuest(app), { ...names, password: PASSWORD });
+      const guest = await newGuest(app);
+      const code = await finishedRoom(guest, await newGuest(app));
+      await db.pool.query(`
+        create function fail_move() returns trigger language plpgsql as
+          $$ begin raise exception 'move failed'; end $$;
+        create trigger fail_move before update on room_players
+          for each row execute function fail_move();`);
+      try {
+        const response = await signIn(names.username, PASSWORD, guest.token);
+        expect(response.statusCode).toBe(200);
+        const body = response.json<AuthResponse>();
+        expect(body.me).toEqual(me);
+        expect(body.guestRoomsMoved).toBe(false);
+      } finally {
+        await db.pool.query("drop trigger fail_move on room_players; drop function fail_move();");
+      }
+      expect(await roomCodes(guest)).toEqual([code]);
+    });
+
+    test("signs in, moving nothing, with a bad token or another account's", async () => {
+      const names = fresh();
+      await signUp(await newGuest(app), { ...names, password: PASSWORD });
+      const other = await newGuest(app);
+      const otherAccount = asAccount(other, (await signUp(other)).token);
+      const code = await finishedRoom(other, await newGuest(app));
+
+      expect((await signIn(names.username, PASSWORD, "not-a-token")).statusCode).toBe(200);
+      const response = await signIn(names.email, PASSWORD, otherAccount.token);
+      expect(response.statusCode).toBe(200);
+      const account = asAccount(other, response.json<AuthResponse>().token);
+      expect(await roomCodes(account)).toEqual([]);
+      expect(await roomCodes(otherAccount)).toEqual([code]);
     });
 
     test("gives the same 400 for a wrong password and an unknown account", async () => {

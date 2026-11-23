@@ -60,6 +60,11 @@ export interface AuthResponse {
   /** The account token, which replaces the browser's guest token. */
   token: string;
   me: MeResponse & { account: AccountView };
+  /**
+   * Sign-in only: `false` when the browser's guest rooms couldn't be moved to
+   * the account. The sign-in still worked, and the rooms stay with the guest.
+   */
+  guestRoomsMoved?: false;
 }
 
 /** `null` clears the display name. */
