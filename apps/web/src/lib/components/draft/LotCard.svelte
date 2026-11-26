@@ -32,7 +32,7 @@
       <!-- The high bid sits to the right of the artist rather than on its own
            line, so short screens keep room for the bid controls. -->
       <div class="flex items-center justify-between gap-3">
-        <div class="flex min-w-0 flex-col items-start gap-1">
+        <div class="flex min-w-0 flex-col items-start">
           <h2
             class="text-3xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere] short:text-2xl"
           >
