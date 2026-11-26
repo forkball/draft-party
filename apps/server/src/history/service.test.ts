@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { RoomSettingsPatch } from "@draft/api";
+import type { Genre, RoomSettingsPatch } from "@draft/api";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { RoomEvents } from "../rooms/events.ts";
 import { createRoomService, type Result, type RoomService } from "../rooms/service.ts";
@@ -28,7 +28,11 @@ describeWithDatabase("history service", () => {
   beforeAll(() => {
     const events = new RoomEvents();
     const clock = () => now;
-    rooms = createRoomService({ db: db.pool, events, catalog: testCatalog(), clock });
+    // Every artist is in both genres, so a room drafting from them has enough to start.
+    const genres: Genre[] = ["rock", "folk"];
+    const artists = testCatalog().artists.map((artist) => ({ ...artist, genres }));
+    const catalog = { getArtists: async () => artists };
+    rooms = createRoomService({ db: db.pool, events, catalog, clock });
     voting = createVotingService({ db: db.pool, events, clock });
     history = createHistoryService({ db: db.pool, clock });
   });
@@ -79,6 +83,7 @@ describeWithDatabase("history service", () => {
       {
         code,
         visibility: "private",
+        genres: [],
         draftedAt: new Date(DONE).toISOString(),
         status: "voting",
         players: expect.arrayContaining(["Ana", "Ben"]),
@@ -95,6 +100,15 @@ describeWithDatabase("history service", () => {
       { settings: { visibility: "public" } },
     );
     expect((await history.getHistory(ana)).rooms[0]!.visibility).toBe("public");
+  });
+
+  test("says which genres a room drafted from", async () => {
+    const ana = randomUUID();
+    await drafted(
+      { Ana: { id: ana, spent: 5 }, Ben: { id: randomUUID(), spent: 5 } },
+      { settings: { genres: ["rock", "folk"] } },
+    );
+    expect((await history.getHistory(ana)).rooms[0]!.genres).toEqual(["rock", "folk"]);
   });
 
   test("once voting closes, says who won the players' pick and counts it as a win", async () => {

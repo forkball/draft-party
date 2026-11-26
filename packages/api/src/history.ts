@@ -13,6 +13,8 @@ export interface HistoryRoom {
   code: string;
   /** Whether the room was listed as an open lobby, or only reachable by its link or code. */
   visibility: RoomSettings["visibility"];
+  /** The genres the room drafted from: empty when it drafted from the whole catalog. */
+  genres: RoomSettings["genres"];
   /** ISO 8601. When the draft finished. */
   draftedAt: string;
   /** `voting` while the vote is open, `closed` once it has ended. */

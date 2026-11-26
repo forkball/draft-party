@@ -1,6 +1,6 @@
 import { DEFAULT_ROOM_SETTINGS } from "@draft/api";
 import { expect, test } from "vitest";
-import { changedSettings, genresLabel } from "./settings.ts";
+import { changedSettings, genresLabel, shortGenres } from "./settings.ts";
 
 test("returns only the settings that changed", () => {
   const after = { ...DEFAULT_ROOM_SETTINGS, budget: 50, visibility: "public" as const };
@@ -24,4 +24,11 @@ test("compares genres by value", () => {
 test("labels the genres, or any genre when there are none", () => {
   expect(genresLabel([])).toBe("Any genre");
   expect(genresLabel(["hip-hop", "rnb"])).toBe("Hip-hop, R&B");
+});
+
+test("shortens a genre list to the first and a count", () => {
+  expect(shortGenres([])).toEqual({ label: "Any genre", more: 0 });
+  expect(shortGenres(["rock"])).toEqual({ label: "Rock", more: 0 });
+  expect(shortGenres(["pop", "rock", "indie", "jazz"])).toEqual({ label: "Pop", more: 3 });
+  expect(shortGenres(["pop", "rock", "indie"], 2)).toEqual({ label: "Pop, Rock", more: 1 });
 });

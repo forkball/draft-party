@@ -35,6 +35,16 @@ export function genresLabel(genres: readonly Genre[]): string {
   return genres.length === 0 ? "Any genre" : genres.map((g) => GENRE_LABELS[g]).join(", ");
 }
 
+/**
+ * The room's genres in a line too narrow for all of them: the first `shown`, and how many
+ * more there are. `more` is 0 when they all fit. One by default, because a phone's line can
+ * cut even two names short, and the count is what says there are more.
+ */
+export function shortGenres(genres: readonly Genre[], shown = 1): { label: string; more: number } {
+  if (genres.length <= shown) return { label: genresLabel(genres), more: 0 };
+  return { label: genresLabel(genres.slice(0, shown)), more: genres.length - shown };
+}
+
 type SettingValue = RoomSettings[keyof RoomSettings];
 
 function sameValue(a: SettingValue, b: SettingValue): boolean {

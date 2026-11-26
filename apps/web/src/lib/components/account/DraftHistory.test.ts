@@ -7,6 +7,7 @@ import DraftHistory from "./DraftHistory.svelte";
 const room = (overrides: Partial<HistoryRoom>): HistoryRoom => ({
   code: "K7MPQ2",
   visibility: "private",
+  genres: [],
   draftedAt: "2026-11-18T12:00:00Z",
   status: "closed",
   players: ["Ana", "Ben", "Cal"],
@@ -50,6 +51,18 @@ test.each([
   render(DraftHistory, { load: history([room({ visibility })]) });
 
   expect(within(await card("K7MPQ2")).getByText(label)).toBeTruthy();
+});
+
+test.each([
+  { genres: [], text: "Any genre", title: "Any genre" },
+  { genres: ["rock"], text: "Rock", title: "Rock" },
+  { genres: ["pop", "rock", "folk"], text: "Pop +2", title: "Pop, Rock, Folk" },
+] as const)("shows a room's genres as $text", async ({ genres, text, title }) => {
+  render(DraftHistory, { load: history([room({ genres: [...genres] })]) });
+
+  // The title has every genre, for when the line cuts them short.
+  const shown = within(await card("K7MPQ2")).getByTitle(title);
+  expect(shown.textContent?.replace(/\s+/g, " ").trim()).toBe(`Genres: ${text}`);
 });
 
 test("says voting is open until it ends", async () => {

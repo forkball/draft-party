@@ -76,9 +76,11 @@ export function createHistoryService({ db, clock }: HistoryServiceOptions) {
           };
         }
 
+        const { visibility, genres } = readSettings(room.settings);
         return {
           code: room.code,
-          visibility: readSettings(room.settings).visibility,
+          visibility,
+          genres,
           draftedAt: room.draft_completed_at.toISOString(),
           status,
           players: roomLineups.map((lineup) => lineup.displayName),

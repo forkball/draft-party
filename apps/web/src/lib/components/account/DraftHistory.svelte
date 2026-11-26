@@ -6,6 +6,7 @@
   import LockIcon from "@lucide/svelte/icons/lock";
   import TrophyIcon from "@lucide/svelte/icons/trophy";
   import { errorMessage } from "#lib/errors.ts";
+  import { genresLabel, shortGenres } from "#lib/settings.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
 
   let { load }: { load: () => Promise<HistoryResponse> } = $props();
@@ -67,6 +68,7 @@
       <ul class="flex flex-col gap-2">
         {#each rooms as room (room.code)}
           {@const won = room.playersPick?.youWon}
+          {@const genres = shortGenres(room.genres)}
           <li>
             <!-- The vote page is the room once its draft is over: lineups, ballot and results. -->
             <!-- Every card is two lines on each side, cut short rather than wrapped, so they're all the same height. -->
@@ -75,15 +77,28 @@
               class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl bg-card px-4 py-3 text-sm text-card-foreground shadow-xs ring-1 ring-foreground/10 transition-colors hover:bg-muted hover:no-underline"
             >
               <span class="flex min-w-0 flex-col">
-                <span class="flex items-center gap-1.5">
-                  <span class="font-mono text-base font-semibold tracking-widest">{room.code}</span>
+                <span class="flex min-w-0 items-center gap-1.5">
+                  <span class="shrink-0 font-mono text-base font-semibold tracking-widest"
+                    >{room.code}</span
+                  >
                   {#if room.visibility === "public"}
-                    <GlobeIcon class="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    <GlobeIcon class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span class="sr-only">Public</span>
                   {:else}
-                    <LockIcon class="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    <LockIcon class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span class="sr-only">Private</span>
                   {/if}
+                  <!-- The count sits outside the cut, so a long list still says how many it hides. -->
+                  <span
+                    class="flex min-w-0 text-xs text-muted-foreground"
+                    title={genresLabel(room.genres)}
+                  >
+                    <span class="sr-only">Genres:</span>
+                    <span class="truncate">{genres.label}</span>
+                    {#if genres.more > 0}
+                      <span class="ml-1 shrink-0">+{genres.more}</span>
+                    {/if}
+                  </span>
                 </span>
                 <span class="truncate text-muted-foreground" title={opponents(room)}>
                   {opponents(room)}
