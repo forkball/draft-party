@@ -33,13 +33,13 @@
       <!-- The high bid sits to the right of the artist rather than on its own
            line, so short screens keep room for the bid controls. -->
       <div class="flex items-center justify-between gap-3">
-        <div class="flex min-w-0 flex-col items-start gap-3 short:gap-2">
-          <Badge variant="secondary">{tierLabel(lot.tier)}</Badge>
+        <div class="flex min-w-0 flex-col items-start gap-2 short:gap-1.5">
           <h2
             class="text-3xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere] short:text-2xl"
           >
             {artist?.name ?? "Unknown artist"}
           </h2>
+          <Badge variant="secondary">{tierLabel(lot.tier)}</Badge>
         </div>
         {#if lot.highBid}
           <!-- Just the amount: the crown on the player cards shows who holds it. -->
