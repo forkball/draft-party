@@ -1,8 +1,8 @@
 <script lang="ts">
   import { GENRES, type Genre } from "@draft/api";
   import { GENRE_LABELS } from "#lib/settings.ts";
-  import { cn } from "#lib/utils.ts";
-  import { Button, buttonVariants } from "./ui/button/index.ts";
+  import { badgeVariants } from "./ui/badge/index.ts";
+  import { Button } from "./ui/button/index.ts";
 
   // The owner's genre picker, and the same chips read-only wherever players see the room's genres.
   let {
@@ -22,9 +22,8 @@
     describedby?: string;
   } = $props();
 
-  // Read-only chips look like the picked buttons, but aren't controls.
-  const chip = (variant: "default" | "outline") =>
-    cn(buttonVariants({ variant, size: "sm" }), "pointer-events-none");
+  // Read-only, they're small outline badges: quieter than buttons, and unlike the tier badges.
+  const chip = badgeVariants({ variant: "outline" });
   const shown = $derived(GENRES.filter((g) => selected.includes(g)));
 </script>
 
@@ -45,11 +44,11 @@
     {/each}
   </div>
 {:else}
-  <ul class="flex flex-wrap gap-2" aria-label="Genres" data-testid="room-genres">
+  <ul class="flex flex-wrap gap-1.5" aria-label="Genres" data-testid="room-genres">
     {#each shown as genre (genre)}
-      <li class={chip("default")}>{GENRE_LABELS[genre]}</li>
+      <li class={chip}>{GENRE_LABELS[genre]}</li>
     {:else}
-      <li class={chip("outline")}>Any genre</li>
+      <li class={chip}>Any genre</li>
     {/each}
   </ul>
 {/if}

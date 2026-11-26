@@ -8,9 +8,9 @@
 </script>
 
 {#if genres}
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="flex flex-wrap items-center gap-1.5">
     <!-- The list is labelled "Genres" for screen readers already. -->
-    <span class="text-sm text-muted-foreground" aria-hidden="true">Genres</span>
+    <span class="text-xs text-muted-foreground" aria-hidden="true">Genres</span>
     <GenreChips selected={genres} />
   </div>
 {/if}
