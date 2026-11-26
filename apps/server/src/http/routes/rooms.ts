@@ -7,17 +7,15 @@ import {
   type RoomSummary,
   type RoomView,
 } from "@draft/api";
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { deleteRoom } from "../../live/registry.ts";
-import { ROOM_ERROR_MESSAGES, type RoomError } from "../../rooms/errors.ts";
+import { ROOM_ERROR_MESSAGES } from "../../rooms/errors.ts";
 import { requirePlayer } from "../auth.ts";
-import { sendError } from "../errors.ts";
+import { errorSender } from "../errors.ts";
 import type { RouteDeps } from "../route-deps.ts";
 import { parse } from "../validate.ts";
 
-function sendRoomError(reply: FastifyReply, error: RoomError) {
-  return sendError(reply, error, ROOM_ERROR_MESSAGES[error]);
-}
+const sendRoomError = errorSender(ROOM_ERROR_MESSAGES);
 
 interface CodeParams {
   code: string;
@@ -50,8 +48,7 @@ export async function roomRoutes(
     },
     async (request, reply) => {
       const body = parse(CreateRoomRequestSchema, request.body);
-      if (!body.ok) return sendError(reply, "validation_failed", body.message);
-      const { displayName, settings } = body.data;
+      const { displayName, settings } = body;
       const result = await rooms.createRoom(requirePlayer(request), displayName, settings);
       return result.ok ? reply.code(201).send(result.value) : sendRoomError(reply, result.error);
     },
@@ -85,8 +82,7 @@ export async function roomRoutes(
       const code = codeFrom(request.params);
       if (!code) return sendRoomError(reply, "room_not_found");
       const body = parse(JoinRoomRequestSchema, request.body);
-      if (!body.ok) return sendError(reply, "validation_failed", body.message);
-      const result = await rooms.joinRoom(code, requirePlayer(request), body.data.displayName);
+      const result = await rooms.joinRoom(code, requirePlayer(request), body.displayName);
       return result.ok ? result.value : sendRoomError(reply, result.error);
     },
   );
@@ -109,8 +105,7 @@ export async function roomRoutes(
       const code = codeFrom(request.params);
       if (!code) return sendRoomError(reply, "room_not_found");
       const body = parse(SetReadyRequestSchema, request.body);
-      if (!body.ok) return sendError(reply, "validation_failed", body.message);
-      const result = await rooms.setReady(code, requirePlayer(request), body.data.ready);
+      const result = await rooms.setReady(code, requirePlayer(request), body.ready);
       return result.ok ? result.value : sendRoomError(reply, result.error);
     },
   );
@@ -133,8 +128,7 @@ export async function roomRoutes(
       const code = codeFrom(request.params);
       if (!code) return sendRoomError(reply, "room_not_found");
       const body = parse(UpdateRoomSettingsRequestSchema, request.body);
-      if (!body.ok) return sendError(reply, "validation_failed", body.message);
-      const result = await rooms.updateSettings(code, requirePlayer(request), body.data);
+      const result = await rooms.updateSettings(code, requirePlayer(request), body);
       return result.ok ? result.value : sendRoomError(reply, result.error);
     },
   );

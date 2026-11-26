@@ -1,13 +1,15 @@
 import type { z } from "zod";
+import { HttpError } from "./errors.ts";
 
-export type Parsed<T> = { ok: true; data: T } | { ok: false; message: string };
-
-/** Validates a request part against a contract schema. The message names every bad field. */
-export function parse<S extends z.ZodType>(schema: S, value: unknown): Parsed<z.output<S>> {
+/**
+ * Validates a request part against a contract schema. If it doesn't match, the request ends with
+ * `validation_failed`, and a message that names every bad field.
+ */
+export function parse<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
   const result = schema.safeParse(value);
-  if (result.success) return { ok: true, data: result.data };
+  if (result.success) return result.data;
   const message = result.error.issues
     .map((issue) => `${issue.path.length ? issue.path.join(".") : "body"}: ${issue.message}`)
     .join("; ");
-  return { ok: false, message };
+  throw new HttpError("validation_failed", message);
 }
