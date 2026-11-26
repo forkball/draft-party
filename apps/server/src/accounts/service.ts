@@ -18,6 +18,7 @@ import {
   updatePasswordHash,
 } from "../db/queries/accounts.queries.ts";
 import { isUniqueViolation, withTransaction } from "../db/transaction.ts";
+import type { RoomEvents } from "../rooms/events.ts";
 import type { Result } from "../rooms/service.ts";
 import { hashPassword, needsRehash, verifyDecoy, verifyPassword } from "./password.ts";
 
@@ -77,26 +78,32 @@ const toAccount = (row: {
   isAdmin: row.is_admin,
 });
 
-export function createAccountService({ db }: { db: Pool }): AccountService {
+export interface AccountServiceOptions {
+  db: Pool;
+  /** Told when a lobby room's players change, so the room server pushes it. */
+  events: RoomEvents;
+}
+
+export function createAccountService({ db, events }: AccountServiceOptions): AccountService {
   async function getAccount(playerId: string) {
     const [row] = await findAccountByPlayerId.run({ player_id: playerId }, db);
     return row ? toAccount(row) : null;
   }
 
   /**
-   * Moves the guest's finished rooms (voting or closed) to the account's
-   * player: their seat, lineup, ownership, ballots and abstentions, and their
+   * Moves the guest's rooms in the lobby or finished (voting or closed) to the
+   * account's player: their seat, lineup, ownership, ballots and abstentions, and their
    * player ID in everyone's ballots and in the draft's state and log. Rooms
-   * still in the lobby or drafting stay with the guest, because the room
-   * server holds those in memory by player ID. A room the account is already
+   * mid-draft stay with the guest, because the room server holds those in
+   * memory by player ID. Returns the codes of the lobby rooms that moved. A room the account is already
    * in, as a player or a voter, stays with the guest too, so nobody gets two
    * seats, two ballots, or a ballot for their own lineup. The guest's artist
    * suggestions stay with the guest. One transaction, so a failure moves nothing.
    */
-  async function keepGuestRooms(guestPlayerId: string, playerId: string) {
+  async function keepGuestRooms(guestPlayerId: string, playerId: string): Promise<string[]> {
     // A guest token whose player signed up is the account's own player.
-    if (guestPlayerId === playerId || (await getAccount(guestPlayerId))) return;
-    await withTransaction(db, async (client) => {
+    if (guestPlayerId === playerId || (await getAccount(guestPlayerId))) return [];
+    return withTransaction(db, async (client) => {
       const locked = await lockGuestRooms.run({ guest_player_id: guestPlayerId }, client);
       const rooms = locked.length
         ? await selectRoomsWithoutPlayer.run(
@@ -105,7 +112,7 @@ export function createAccountService({ db }: { db: Pool }): AccountService {
           )
         : [];
       const move = { room_ids: rooms.map((room) => room.id), from: guestPlayerId, to: playerId };
-      if (!move.room_ids.length) return;
+      if (!move.room_ids.length) return [];
       await moveRoomOwner.run(move, client);
       await moveSeats.run(move, client);
       await moveBallots.run(move, client);
@@ -113,6 +120,9 @@ export function createAccountService({ db }: { db: Pool }): AccountService {
       await moveAbstentions.run(move, client);
       await moveDraftState.run(move, client);
       await moveDraftEvents.run(move, client);
+      return locked
+        .filter((room) => room.status === "lobby" && move.room_ids.includes(room.id))
+        .map((room) => room.code);
     });
   }
 
@@ -156,12 +166,15 @@ export function createAccountService({ db }: { db: Pool }): AccountService {
       const account = toAccount(row);
       if (!guestPlayerId) return { ok: true, value: account };
       // The password was right, so the sign-in stands even if the rooms can't come along.
+      let movedLobbies: string[];
       try {
-        await keepGuestRooms(guestPlayerId, row.player_id);
-        return { ok: true, value: account };
+        movedLobbies = await keepGuestRooms(guestPlayerId, row.player_id);
       } catch (error) {
         return { ok: true, value: { ...account, guestRoomsError: error } };
       }
+      // After the commit, so the room server reads the new players.
+      for (const code of movedLobbies) events.emit("roomChanged", code);
+      return { ok: true, value: account };
     },
 
     async setDisplayName(playerId, displayName) {
