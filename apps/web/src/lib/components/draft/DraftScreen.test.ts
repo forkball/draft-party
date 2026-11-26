@@ -135,13 +135,13 @@ test("your budget shows above the controls while the opening offer is due", () =
 test("while bidding, the bid control says what you'd have left instead", () => {
   renderScenario("Bidding");
   expect(screen.queryByTestId("your-budget")).toBeNull();
-  expect(screen.getByTestId("left-after-bid").textContent).toBe("$26 left");
+  expect(screen.getByTestId("amount-left").textContent).toBe("$26 left");
 });
 
 test("broke: the bid control says you can't beat the high bid, and what you have", () => {
   renderScenario("Broke");
-  expect(screen.getByTestId("bid-status").textContent).toMatch("Can't beat $2");
-  expect(screen.getByTestId("left-after-bid").textContent).toBe("$0 left");
+  expect(screen.getByTestId("amount-status").textContent).toMatch("Can't beat $2");
+  expect(screen.getByTestId("amount-left").textContent).toBe("$0 left");
 });
 
 test("your budget isn't shown once your lineup is full", () => {

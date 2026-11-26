@@ -52,7 +52,7 @@ describe("the dial", () => {
     slider().focus();
     await userEvent.keyboard("{ArrowRight}");
     // Cal has $30, so a $5 bid would leave her $25.
-    expect(screen.getByTestId("left-after-bid").textContent).toBe("$25 left");
+    expect(screen.getByTestId("amount-left").textContent).toBe("$25 left");
     await userEvent.click(submit());
 
     expect(bid.mock.calls).toEqual([[5]]);
@@ -182,8 +182,8 @@ describe("when there's no bid to make", () => {
     ["after passing", passedOn, BEN, "You passed"],
   ])("%s, it says so, with no amount to drag", (_, build, viewer, text) => {
     renderPanel(build, viewer);
-    expect(screen.getByTestId("bid-status").textContent).toMatch(text);
-    expect(screen.getByTestId("left-after-bid").textContent).toBe("$30 left");
+    expect(screen.getByTestId("amount-status").textContent).toMatch(text);
+    expect(screen.getByTestId("amount-left").textContent).toBe("$30 left");
     expect(screen.queryByRole("slider")).toBeNull();
     expect(submit().getAttribute("aria-label")).toBe("Bid");
   });
