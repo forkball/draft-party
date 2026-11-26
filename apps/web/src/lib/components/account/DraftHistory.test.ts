@@ -56,15 +56,26 @@ test.each([
 });
 
 test.each([
-  { genres: [], text: "Any genre", title: "Any genre" },
-  { genres: ["rock"], text: "Rock", title: "Rock" },
-  { genres: ["pop", "rock", "folk"], text: "Pop +2", title: "Pop, Rock, Folk" },
-] as const)("shows a room's genres as $text", async ({ genres, text, title }) => {
+  { genres: [], pills: ["Any genre"] },
+  { genres: ["rock"], pills: ["Rock"] },
+  { genres: ["pop", "rock"], pills: ["Pop", "Rock"] },
+  { genres: ["pop", "rock", "folk", "jazz"], pills: ["Pop", "Rock", "+2"] },
+] as const)("shows a room's genres as $pills", async ({ genres, pills }) => {
   render(DraftHistory, { load: history([room({ genres: [...genres] })]) });
 
-  // The title has every genre, for when the line cuts them short.
-  const shown = within(await card("K7MPQ2")).getByTitle(title);
-  expect(shown.textContent?.replace(/\s+/g, " ").trim()).toBe(`Genres: ${text}`);
+  const list = within(await card("K7MPQ2")).getByRole("list", { name: "Genres" });
+  expect(
+    within(list)
+      .getAllByRole("listitem")
+      .map((pill) => pill.textContent?.trim()),
+  ).toEqual(pills);
+});
+
+test("lists every genre in the pills' tooltip", async () => {
+  render(DraftHistory, { load: history([room({ genres: ["pop", "rock", "folk"] })]) });
+
+  const list = within(await card("K7MPQ2")).getByRole("list", { name: "Genres" });
+  expect(list.getAttribute("title")).toBe("Pop, Rock, Folk");
 });
 
 test("says voting is open until it ends", async () => {

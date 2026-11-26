@@ -6,8 +6,8 @@
   import LockIcon from "@lucide/svelte/icons/lock";
   import TrophyIcon from "@lucide/svelte/icons/trophy";
   import { errorMessage } from "#lib/errors.ts";
-  import { genresLabel, shortGenres } from "#lib/settings.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
+  import HistoryGenres from "./HistoryGenres.svelte";
 
   let { load }: { load: () => Promise<HistoryResponse> } = $props();
 
@@ -70,7 +70,6 @@
       <ul class="flex flex-col gap-2">
         {#each rooms as room (room.code)}
           {@const won = room.playersPick?.place === 1}
-          {@const genres = shortGenres(room.genres)}
           <li>
             <!-- The vote page is the room once its draft is over: lineups, ballot and results. -->
             <!-- Every card is two lines on each side, cut short rather than wrapped, so they're all the same height. -->
@@ -90,17 +89,7 @@
                     <LockIcon class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span class="sr-only">Private</span>
                   {/if}
-                  <!-- The count sits outside the cut, so a long list still says how many it hides. -->
-                  <span
-                    class="flex min-w-0 text-xs text-muted-foreground"
-                    title={genresLabel(room.genres)}
-                  >
-                    <span class="sr-only">Genres:</span>
-                    <span class="truncate">{genres.label}</span>
-                    {#if genres.more > 0}
-                      <span class="ml-1 shrink-0">+{genres.more}</span>
-                    {/if}
-                  </span>
+                  <HistoryGenres genres={room.genres} />
                 </span>
                 <span class="truncate text-muted-foreground" title={opponents(room)}>
                   {opponents(room)}
