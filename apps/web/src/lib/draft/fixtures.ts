@@ -251,6 +251,10 @@ export function fullRoom(t0 = FIXTURE_T0): Moment {
   return { state: result.state, now: t0 + 3000, events: result.events, before: result.state };
 }
 
+/** Lot 1 of a full room: Ana opened at $3, and everyone else can bid. */
+export const fullRoomBidding = (t0 = FIXTURE_T0): Moment =>
+  act(fullRoom(t0), open(ANA, 3), t0 + 4000);
+
 /** Each state the draft screen has to show, and whose screen to show it on. */
 export const SCENARIOS = {
   "Opener during opening": { build: opening, viewer: ANA },
@@ -269,6 +273,7 @@ export const SCENARIOS = {
   "Only player left": { build: alone, viewer: ANA },
   "Draft complete": { build: complete, viewer: ANA },
   "Full room": { build: fullRoom, viewer: BEN },
+  "Full room, bidding": { build: fullRoomBidding, viewer: BEN },
 } satisfies Record<string, { build: (t0?: number) => Moment; viewer: PlayerId }>;
 
 export type ScenarioName = keyof typeof SCENARIOS;

@@ -51,7 +51,7 @@
   }
 </script>
 
-<section aria-label="Bid" class="flex flex-col gap-3">
+<section aria-label="Bid" class="flex flex-col gap-3 short:gap-2">
   <div class="grid grid-cols-2 gap-2">
     {#each quick as { step, amount } (step)}
       {@const reason = check(amount)}

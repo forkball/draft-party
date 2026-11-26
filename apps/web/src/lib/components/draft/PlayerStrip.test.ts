@@ -1,10 +1,13 @@
 import { render, screen, within } from "@testing-library/svelte";
-import { expect, test } from "vitest";
+import { MAX_PLAYERS } from "@draft/game";
+import { describe, expect, test } from "vitest";
 import {
+  act,
   ANA,
   BEN,
   CAL,
   foldedOn,
+  fullRoomBidding,
   fullLineup,
   holding,
   opening,
@@ -72,4 +75,26 @@ test("only offline players get a visible mark", () => {
 test("the lineup count is there for screen readers", () => {
   renderStrip(fullLineup);
   expect(card("Ana").textContent).toMatch(/5\/5 artists/);
+});
+
+describe("past 4 players, each card is one line", () => {
+  test("with the budget, and the lineup for screen readers", () => {
+    renderStrip(fullRoomBidding, BEN);
+    expect(screen.getAllByRole("listitem")).toHaveLength(MAX_PLAYERS);
+    expect(card("Cal").textContent).toMatch(/\$30/);
+    expect(card("Cal").textContent).toMatch(/0\/5 artists/);
+  });
+
+  test("where why they're out takes the budget's place", () => {
+    renderStrip(() => act(fullRoomBidding(), { type: "pass", playerId: CAL }), BEN);
+    expect(within(card("Cal")).getByText("Passed")).toBeTruthy();
+    // Still there for screen readers.
+    expect(card("Cal").textContent).toMatch(/\$30/);
+  });
+
+  test("an absent player keeps the dot, without the word", () => {
+    renderStrip(fullRoomBidding, BEN, new Set([ANA, BEN]));
+    expect(within(card("Cal")).queryByText("Away")).toBeNull();
+    expect(card("Cal").textContent).toMatch(/Offline,/);
+  });
 });
