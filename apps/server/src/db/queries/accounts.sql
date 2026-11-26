@@ -25,11 +25,12 @@ WHERE player_id = :player_id!
 RETURNING player_id, username, email, password_hash, display_name, is_admin;
 
 /* @name LockGuestRooms */
--- Signing in: the finished rooms the guest played or voted in, locked in one
--- order, so a ballot or a second sign-in can't change them partway through.
-SELECT r.id
+-- Signing in: the rooms in the lobby or finished that the guest played or voted
+-- in, locked in one order, so a ballot, a lobby change or a second sign-in can't
+-- change them partway through. A draft that started first leaves its room out.
+SELECT r.id, r.code, r.status
 FROM rooms r
-WHERE r.status IN ('voting', 'closed')
+WHERE r.status IN ('lobby', 'voting', 'closed')
   AND (
     EXISTS (SELECT 1 FROM room_players p WHERE p.room_id = r.id AND p.player_id = :guest_player_id!)
     OR EXISTS (SELECT 1 FROM ballots b WHERE b.room_id = r.id AND b.voter_player_id = :guest_player_id!)

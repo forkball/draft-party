@@ -81,7 +81,7 @@ export function createServices(
     scheduler,
     db,
     tokens: createGuestTokens(config.guestTokenSecret, clock),
-    accounts: createAccountService({ db }),
+    accounts: createAccountService({ db, events: roomEvents }),
     isAllowedOrigin: createOriginCheck(config),
     catalog,
     artists: createArtistService({ db, catalog }),

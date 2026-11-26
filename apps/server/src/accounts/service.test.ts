@@ -23,12 +23,15 @@ describeWithDatabase("account service", () => {
   let voting: VotingService;
   let accounts: AccountService;
 
+  /** The rooms the room server was told changed. */
+  let changed: string[] = [];
   beforeAll(() => {
     const events = new RoomEvents();
+    events.on("roomChanged", (code) => changed.push(code));
     const clock = () => DONE + 60_000;
     rooms = createRoomService({ db: db.pool, events, catalog: testCatalog(), clock });
     voting = createVotingService({ db: db.pool, events, clock });
-    accounts = createAccountService({ db: db.pool });
+    accounts = createAccountService({ db: db.pool, events });
   });
 
   let count = 0;
@@ -133,17 +136,64 @@ describeWithDatabase("account service", () => {
       expect(await footprint(guest)).toMatchObject({ seats: 0, abstentions: 0 });
     });
 
-    test("leaves rooms in the lobby or drafting with the guest", async () => {
+    test("moves a lobby room the guest owns, or is ready in, and tells the room server", async () => {
       const { login, playerId } = await newAccount();
-      const guest = randomUUID();
-      const waiting = await lobby([guest, randomUUID()]);
-      const drafting = await lobby([randomUUID(), guest]);
-      await db.pool.query("update rooms set status = 'drafting' where code = $1", [drafting]);
+      const [guest, ana] = [randomUUID(), randomUUID()];
+      const owned = await lobby([guest, randomUUID()]);
+      const joined = await lobby([ana, guest]);
+      value(await rooms.setReady(joined, guest, true));
+      changed = [];
 
       value(await signIn(login, guest));
 
-      expect(await roomCodesOf(guest)).toEqual([waiting, drafting].sort());
+      expect(await roomCodesOf(playerId)).toEqual([owned, joined].sort());
+      expect(await roomCodesOf(guest)).toEqual([]);
+      expect(value(await rooms.getRoom(owned, playerId)).you).toEqual({
+        playerId,
+        joined: true,
+        isOwner: true,
+      });
+      const room = value(await rooms.getRoom(joined, playerId));
+      expect(room.players.find((p) => p.playerId === playerId)).toMatchObject({ ready: true });
+      expect([...changed].sort()).toEqual([owned, joined].sort());
+    });
+
+    test("leaves a room mid-draft with the guest, and doesn't announce it", async () => {
+      const { login, playerId } = await newAccount();
+      const guest = randomUUID();
+      const drafting = await lobby([randomUUID(), guest]);
+      await db.pool.query("update rooms set status = 'drafting' where code = $1", [drafting]);
+      changed = [];
+
+      value(await signIn(login, guest));
+
+      expect(await roomCodesOf(guest)).toEqual([drafting]);
       expect(await roomCodesOf(playerId)).toEqual([]);
+      expect(changed).toEqual([]);
+    });
+
+    test("leaves a lobby the account is also in with the guest, both seats intact", async () => {
+      const { login, playerId } = await newAccount();
+      const guest = randomUUID();
+      const code = await lobby([playerId, guest]);
+      changed = [];
+
+      value(await signIn(login, guest));
+
+      expect(await roomCodesOf(guest)).toEqual([code]);
+      expect(await roomCodesOf(playerId)).toEqual([code]);
+      expect(changed).toEqual([]);
+    });
+
+    test("doesn't announce finished rooms: nobody is waiting in them", async () => {
+      const { login } = await newAccount();
+      const guest = randomUUID();
+      await finished([guest, randomUUID()]);
+      changed = [];
+
+      value(await signIn(login, guest));
+
+      expect(changed).toEqual([]);
     });
 
     test("leaves a room the account is also a player in with the guest, both seats intact", async () => {
