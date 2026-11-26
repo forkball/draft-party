@@ -2,7 +2,6 @@
   import type { DraftArtist, DraftView, LotView } from "@draft/api";
   import type { Snippet } from "svelte";
   import { tierLabel } from "#lib/draft/tiers.ts";
-  import { Badge } from "../ui/badge/index.ts";
   import * as Card from "../ui/card/index.ts";
 
   let {
@@ -33,13 +32,13 @@
       <!-- The high bid sits to the right of the artist rather than on its own
            line, so short screens keep room for the bid controls. -->
       <div class="flex items-center justify-between gap-3">
-        <div class="flex min-w-0 flex-col items-start gap-2 short:gap-1.5">
+        <div class="flex min-w-0 flex-col items-start gap-1">
           <h2
             class="text-3xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere] short:text-2xl"
           >
             {artist?.name ?? "Unknown artist"}
           </h2>
-          <Badge variant="secondary">{tierLabel(lot.tier)}</Badge>
+          <p class="text-sm text-muted-foreground">{tierLabel(lot.tier)}</p>
         </div>
         {#if lot.highBid}
           <!-- Just the amount: the crown on the player cards shows who holds it. -->
