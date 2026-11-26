@@ -63,6 +63,8 @@
     !!ballot &&
       (closed || !!ballot.you.ballot || ballot.you.abstained || ballot.you.opponentConceded),
   );
+  /** Filling in the ballot: the draft settings go next to it, where the lineups get ranked. */
+  const ranking = $derived(!settled && !!you?.voterKind);
   const nameOf = (playerId: string) =>
     ballot?.lineups.find((lineup) => lineup.playerId === playerId)?.displayName ?? "Unknown";
   const ballotCount = $derived(votes ? votes.ballots.players + votes.ballots.crowd : 0);
@@ -207,6 +209,10 @@
   {#if access !== "not_finished" && results}
     <section class="flex flex-col gap-3" aria-labelledby="lineups-heading">
       <h2 id="lineups-heading" class="text-xl font-semibold">The lineups</h2>
+      <!-- Waits for the ballot, so it doesn't show here and then jump into the ballot. -->
+      {#if ballot && !ranking}
+        <DraftSettings genres={results.genres} budget={results.budget} />
+      {/if}
       <Lineups players={results.players} />
     </section>
   {/if}
@@ -243,7 +249,7 @@
       </Card.Description>
     </Card.Header>
     <Card.Content class="flex flex-col gap-5">
-      {#if !settled && you.voterKind}
+      {#if ranking && you.voterKind}
         <!-- Next to the ranking, where the lineups get judged. -->
         <DraftSettings genres={results?.genres} budget={results?.budget} />
         <VoteBallot

@@ -491,6 +491,15 @@ describe("puts the lineups", () => {
     ).toEqual(["Indie", "Folk"]);
     expect(settings.getByText("$30 per player")).toBeTruthy();
   });
+
+  test("with the draft settings above them once they've voted", async () => {
+    const ballot = async () => ballotResponse({ ballot: { ranking: ["ben"], createdAt: "x" } });
+    show(fakeApi({ results, ballot }));
+    const settings = await screen.findByRole("region", { name: "Draft settings" });
+    expect(screen.getByRole("region", { name: "The lineups" }).contains(settings)).toBe(true);
+    expect(within(settings).getByText("$30 per player")).toBeTruthy();
+    expect(screen.getAllByRole("region", { name: "Draft settings" })).toHaveLength(1);
+  });
 });
 
 test("after voting, the page goes back up to the card, now at the top, and focuses it", async () => {
