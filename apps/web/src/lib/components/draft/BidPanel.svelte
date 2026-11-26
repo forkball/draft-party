@@ -43,6 +43,9 @@
   const passReason = $derived(passCheck(view, you, now));
 
   const max = $derived(Math.max(budget, min));
+  // Where the amount sits on the track, as a percentage from the lowest bid that
+  // wins to everything you have.
+  const position = $derived(max === min ? 100 : ((amount - min) / (max - min)) * 100);
   const set = (value: number) => (amount = Math.min(Math.max(value, min), max));
   const nudge = (step: number) => set(amount + step);
 
@@ -113,7 +116,7 @@
         aria-valuenow={amount}
         aria-valuetext="${amount}, {left}"
         aria-disabled={pending || undefined}
-        class="relative flex flex-1 cursor-ew-resize touch-none items-center justify-between gap-2 px-3 pb-1.5 outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+        class="relative flex flex-1 cursor-ew-resize touch-none items-center justify-between gap-2 px-3 pb-2.5 outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
         onpointerdown={grab}
         onpointermove={slide}
         onpointerup={letGo}
@@ -124,10 +127,11 @@
         <span class="text-sm text-muted-foreground tabular-nums" data-testid="left-after-bid"
           >{left}</span
         >
-        <span class="absolute inset-x-3 bottom-2 h-1 rounded-full bg-muted" aria-hidden="true">
+        <span class="absolute inset-x-3 bottom-2.5 h-1 rounded-full bg-muted" aria-hidden="true">
+          <span class="block h-full rounded-full bg-primary" style:width="{position}%"></span>
           <span
-            class="block h-full rounded-full bg-primary"
-            style:width="{max === min ? 100 : ((amount - min) / (max - min)) * 100}%"
+            class="absolute top-1/2 size-3.5 -translate-1/2 rounded-full border-2 border-primary bg-background shadow-sm"
+            style:left="{position}%"
           ></span>
         </span>
       </div>
