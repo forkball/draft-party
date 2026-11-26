@@ -74,7 +74,7 @@
 
 <section aria-label="Opening offer" class="flex flex-col gap-2">
   {#if claim}
-    <Button size="lg" class="h-14 text-base" disabled={pending} onclick={() => run(() => open(0))}>
+    <Button size="lg" class="h-16 text-base" disabled={pending} onclick={() => run(() => open(0))}>
       {pending ? "Claiming…" : "Claim for free"}
     </Button>
   {:else}
