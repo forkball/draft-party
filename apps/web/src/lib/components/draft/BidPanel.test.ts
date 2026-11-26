@@ -1,8 +1,8 @@
-import { render, screen } from "@testing-library/svelte";
+import { fireEvent, render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import { BID_CASES } from "#lib/draft/bid-cases.ts";
-import { ANA, BEN, CAL, foldedOn, holding, passedOn, viewOf } from "#lib/draft/fixtures.ts";
+import { ANA, BEN, CAL, foldedOn, holding, outbid, passedOn, viewOf } from "#lib/draft/fixtures.ts";
 import { BID_REASONS } from "#lib/draft/messages.ts";
 import { bidCheck } from "#lib/draft/view.ts";
 import BidPanel from "./BidPanel.svelte";
@@ -20,11 +20,14 @@ function renderPanel(build: typeof holding, viewer: string, bid = vi.fn()) {
   return bid;
 }
 
-// Why a quick bid is off is in its tooltip.
+// Why the bid button is off is in its tooltip.
 const why = (name: RegExp) => screen.getByRole<HTMLButtonElement>("button", { name }).title;
+const submit = () => screen.getByRole<HTMLButtonElement>("button", { name: /^Bid \$/ });
+const less = () => screen.getByRole<HTMLButtonElement>("button", { name: "$1 less" });
+const more = () => screen.getByRole<HTMLButtonElement>("button", { name: "$1 more" });
 
-// The panel only offers the high bid plus $1 or $5, so each moment in the table
-// checks the +$1 button against what the rules say about that amount.
+// The dial starts at the high bid plus $1, so each moment in the table checks
+// the bid button against what the rules say about that amount.
 describe("the controls follow canBid", () => {
   test.each(BID_CASES)("the moment for $expected", ({ build, viewer }) => {
     const { state, now } = build();
@@ -33,34 +36,95 @@ describe("the controls follow canBid", () => {
     const expected = bidCheck(view, viewer, plusOne, now);
     renderPanel(build, viewer);
 
-    const [button] = screen.getAllByRole<HTMLButtonElement>("button", { name: /^Bid \$/ });
-    expect(button!.disabled).toBe(expected !== "ok");
-    expect(button!.title).toBe(expected === "ok" ? "" : BID_REASONS[expected]);
+    expect(submit().disabled).toBe(expected !== "ok");
+    expect(submit().title).toBe(expected === "ok" ? "" : BID_REASONS[expected]);
   });
 });
 
-test("the quick buttons bid $1 and $5 over the high bid", async () => {
-  const bid = renderPanel(
-    holding,
-    CAL,
-    vi.fn(async () => ({ ok: true as const })),
-  );
+describe("the dial", () => {
+  test("starts $1 over the high bid, and bids what it's set to", async () => {
+    const bid = renderPanel(
+      holding,
+      CAL,
+      vi.fn(async () => ({ ok: true as const })),
+    );
+    expect(submit().textContent?.trim()).toBe("Bid $4");
 
-  await userEvent.click(screen.getByRole("button", { name: /Bid \$4/ }));
-  await userEvent.click(screen.getByRole("button", { name: /Bid \$8/ }));
+    await userEvent.click(more());
+    await userEvent.click(more());
+    await userEvent.click(less());
+    await userEvent.click(submit());
 
-  expect(bid.mock.calls).toEqual([[4], [8]]);
-});
+    expect(bid.mock.calls).toEqual([[5]]);
+  });
 
-test("a quick button the player can't afford is off, and its tooltip says why", () => {
-  const { state, now } = holding();
-  const view = viewOf(state, BEN);
-  view.players[BEN] = { ...view.players[BEN]!, budget: 5 };
-  render(BidPanel, { view, you: BEN, now, bid: vi.fn(), pass: vi.fn(), fold: vi.fn() });
+  test("can't go below the minimum bid or above the budget", async () => {
+    const { state, now } = holding();
+    const view = viewOf(state, BEN);
+    view.players[BEN] = { ...view.players[BEN]!, budget: 5 };
+    render(BidPanel, { view, you: BEN, now, bid: vi.fn(), pass: vi.fn(), fold: vi.fn() });
 
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: /Bid \$4/ }).disabled).toBe(false);
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: /Bid \$8/ }).disabled).toBe(true);
-  expect(why(/Bid \$8/)).toBe(BID_REASONS.over_budget);
+    expect(less().disabled).toBe(true);
+    await userEvent.click(more());
+    expect(submit().textContent?.trim()).toBe("Bid $5");
+    expect(more().disabled).toBe(true);
+  });
+
+  test("steps from the keyboard once per press", async () => {
+    renderPanel(holding, CAL);
+    more().focus();
+    await userEvent.keyboard("{Enter}");
+    expect(submit().textContent?.trim()).toBe("Bid $5");
+  });
+
+  test("drags sideways, within the minimum and the budget", async () => {
+    renderPanel(holding, CAL);
+    const slider = screen.getByRole("slider", { name: "Your bid" });
+
+    // The test DOM has no layout, so a dollar is the 6px floor.
+    await fireEvent.pointerDown(slider, { pointerId: 1, clientX: 100 });
+    await fireEvent.pointerMove(slider, { pointerId: 1, clientX: 160 });
+    expect(submit().textContent?.trim()).toBe("Bid $14");
+    await fireEvent.pointerMove(slider, { pointerId: 1, clientX: 0 });
+    expect(submit().textContent?.trim()).toBe("Bid $4");
+    await fireEvent.pointerMove(slider, { pointerId: 1, clientX: 9999 });
+    expect(slider.getAttribute("aria-valuenow")).toBe("30");
+    await fireEvent.pointerUp(slider, { pointerId: 1 });
+
+    await fireEvent.pointerMove(slider, { pointerId: 1, clientX: 0 });
+    expect(slider.getAttribute("aria-valuenow")).toBe("30");
+  });
+
+  test("works with the arrow keys, Page Up and Down, Home and End", async () => {
+    renderPanel(holding, CAL);
+    screen.getByRole("slider", { name: "Your bid" }).focus();
+
+    await userEvent.keyboard("{ArrowRight}{ArrowUp}");
+    expect(submit().textContent?.trim()).toBe("Bid $6");
+    await userEvent.keyboard("{PageUp}{ArrowLeft}");
+    expect(submit().textContent?.trim()).toBe("Bid $10");
+    await userEvent.keyboard("{End}");
+    expect(submit().textContent?.trim()).toBe("Bid $30");
+    await userEvent.keyboard("{Home}");
+    expect(submit().textContent?.trim()).toBe("Bid $4");
+  });
+
+  test("moves up to the new minimum when someone outbids it", async () => {
+    const before = holding();
+    const props = {
+      view: viewOf(before.state, CAL),
+      you: CAL,
+      now: before.now,
+      bid: vi.fn(),
+      pass: vi.fn(),
+      fold: vi.fn(),
+    };
+    const { rerender } = render(BidPanel, props);
+
+    const after = outbid();
+    await rerender({ ...props, view: viewOf(after.state, CAL), now: after.now });
+    expect(submit().textContent?.trim()).toBe("Bid $7");
+  });
 });
 
 test("a bid waits for the server, and a refusal shows the reason", async () => {
@@ -68,65 +132,12 @@ test("a bid waits for the server, and a refusal shows the reason", async () => {
   const bid = vi.fn(() => new Promise((resolve) => (answer = resolve)));
   renderPanel(holding, CAL, bid);
 
-  await userEvent.click(screen.getByRole("button", { name: /Bid \$4/ }));
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: /Bid \$4/ }).disabled).toBe(true);
+  await userEvent.click(submit());
+  expect(submit().disabled).toBe(true);
 
   answer({ ok: false, code: "too_low" });
   expect((await screen.findByRole("alert")).textContent).toMatch(/Someone got there first/);
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: /Bid \$4/ }).disabled).toBe(false);
-});
-
-describe("bidding an amount", () => {
-  const field = () => screen.getByRole<HTMLInputElement>("spinbutton", { name: "Your bid" });
-  const submit = () => screen.getByRole<HTMLButtonElement>("button", { name: /^Bid( \$\d+)?$/ });
-
-  test("a typed amount is bid, and the field clears after", async () => {
-    const bid = renderPanel(
-      holding,
-      CAL,
-      vi.fn(async () => ({ ok: true as const })),
-    );
-
-    await userEvent.type(field(), "17");
-    expect(submit().textContent?.trim()).toBe("Bid $17");
-    await userEvent.click(submit());
-
-    expect(bid.mock.calls).toEqual([[17]]);
-    expect(field().value).toBe("");
-  });
-
-  test("Enter submits the amount", async () => {
-    const bid = renderPanel(
-      holding,
-      CAL,
-      vi.fn(async () => ({ ok: true as const })),
-    );
-
-    await userEvent.type(field(), "9{Enter}");
-    expect(bid.mock.calls).toEqual([[9]]);
-  });
-
-  test("an amount that doesn't beat the high bid is off, with the minimum under the field", async () => {
-    const bid = renderPanel(holding, CAL);
-
-    await userEvent.type(field(), "3{Enter}");
-    expect(submit().disabled).toBe(true);
-    expect(screen.getByText("Bid at least $4.")).toBeTruthy();
-    expect(bid).not.toHaveBeenCalled();
-  });
-
-  test("an amount over the budget is off, and says why", async () => {
-    renderPanel(holding, CAL);
-
-    await userEvent.type(field(), "999");
-    expect(submit().disabled).toBe(true);
-    expect(screen.getByText(BID_REASONS.over_budget)).toBeTruthy();
-  });
-
-  test("an empty field can't be submitted", () => {
-    renderPanel(holding, CAL);
-    expect(submit().disabled).toBe(true);
-  });
+  expect(submit().disabled).toBe(false);
 });
 
 describe("pass and fold", () => {

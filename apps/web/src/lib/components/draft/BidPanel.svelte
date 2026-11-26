@@ -1,10 +1,16 @@
+<script lang="ts" module>
+  /** How long a − or + has to be held before it starts repeating, and how fast it then steps. */
+  export const HOLD_DELAY_MS = 400;
+  export const HOLD_STEP_MS = 80;
+</script>
+
 <script lang="ts">
+  import { onDestroy, untrack } from "svelte";
   import type { DraftView } from "@draft/api";
   import type { DraftActionResult } from "#lib/draft/live-draft-events.ts";
   import { actionFailureMessage, BID_REASONS } from "#lib/draft/messages.ts";
   import { bidCheck, passCheck, playersInLot } from "#lib/draft/view.ts";
   import { Button } from "../ui/button/index.ts";
-  import { Input } from "../ui/input/index.ts";
 
   let {
     view,
@@ -23,33 +29,84 @@
     fold: () => Promise<DraftActionResult>;
   } = $props();
 
-  const id = $props.id();
   let pending = $state(false);
   let error = $state("");
-  let custom = $state<number | null>(null);
 
   const high = $derived(view.lot?.highBid?.amount ?? 0);
-  const quick = $derived([
-    { step: 1, amount: high + 1 },
-    { step: 5, amount: high + 5 },
-  ]);
-  const check = (amount: number) => bidCheck(view, you, amount, now);
+  const min = $derived(high + 1);
+  const budget = $derived(view.players[you]?.budget ?? 0);
 
-  // A number input reads as empty while it's blank or not a number yet.
-  const customCheck = $derived(custom == null ? null : check(custom));
-  // Only reasons about the amount itself go under the field. The others (passed,
-  // folded, holding the high bid) already show on the quick buttons.
-  const customHint = $derived.by(() => {
-    if (customCheck === "too_low") return `Bid at least $${high + 1}.`;
-    if (customCheck === "over_budget" || customCheck === "invalid_amount") {
-      return BID_REASONS[customCheck];
-    }
-    return "";
+  let amount = $state(untrack(() => min));
+  // When someone outbids the dialled amount, it moves up to the new minimum, so
+  // the button always offers a bid that can win.
+  $effect.pre(() => {
+    if (untrack(() => amount) < min) amount = min;
   });
+
+  const reason = $derived(bidCheck(view, you, amount, now));
 
   const canPass = $derived(passCheck(view, you, "pass", now) === "ok");
   // Folding only differs from passing when someone besides the high bidder could bid after you.
   const canFold = $derived(passCheck(view, you, "fold", now) === "ok" && playersInLot(view) > 2);
+
+  const max = $derived(Math.max(budget, min));
+  const set = (value: number) => (amount = Math.min(Math.max(value, min), max));
+  const nudge = (step: number) => set(amount + step);
+
+  // Dragging the amount sideways spreads the whole range over about the dial's
+  // width, but never so finely that a dollar is under 6px or so coarsely that
+  // it's over 24px.
+  let drag: { pointerId: number; x: number; from: number; px: number } | undefined;
+  function grab(event: PointerEvent) {
+    if (pending) return;
+    const el = event.currentTarget as HTMLElement;
+    el.setPointerCapture?.(event.pointerId);
+    const px = Math.min(Math.max(el.clientWidth / (max - min + 1), 6), 24);
+    drag = { pointerId: event.pointerId, x: event.clientX, from: amount, px };
+  }
+  function slide(event: PointerEvent) {
+    if (drag?.pointerId !== event.pointerId) return;
+    set(drag.from + Math.round((event.clientX - drag.x) / drag.px));
+  }
+  function letGo() {
+    drag = undefined;
+  }
+
+  const KEY_STEPS: Record<string, number> = {
+    ArrowRight: 1,
+    ArrowUp: 1,
+    ArrowLeft: -1,
+    ArrowDown: -1,
+    PageUp: 5,
+    PageDown: -5,
+  };
+  function onkeydown(event: KeyboardEvent) {
+    if (pending) return;
+    if (event.key === "Home") set(min);
+    else if (event.key === "End") set(max);
+    else if (event.key in KEY_STEPS) nudge(KEY_STEPS[event.key]!);
+    else return;
+    event.preventDefault();
+  }
+
+  // Holding − or + keeps stepping, so a big jump doesn't take a tap per dollar.
+  let hold: ReturnType<typeof setTimeout> | undefined;
+  function press(step: number) {
+    nudge(step);
+    hold = setTimeout(function repeat() {
+      nudge(step);
+      hold = setTimeout(repeat, HOLD_STEP_MS);
+    }, HOLD_DELAY_MS);
+  }
+  // A pointer steps on press; a click with no pointer behind it (Enter or Space)
+  // steps here instead, so a tap doesn't count twice.
+  function keyed(event: MouseEvent, step: number) {
+    if (event.detail === 0) nudge(step);
+  }
+  function release() {
+    clearTimeout(hold);
+  }
+  onDestroy(release);
 
   async function send(action: () => Promise<DraftActionResult>) {
     pending = true;
@@ -60,70 +117,77 @@
     return result.ok;
   }
 
-  async function place(amount: number) {
-    if (pending || check(amount) !== "ok") return;
-    await send(() => bid(amount));
-  }
-
-  async function submitCustom(event: SubmitEvent) {
-    event.preventDefault();
-    if (pending || custom == null || customCheck !== "ok") return;
-    const amount = custom;
-    if (await send(() => bid(amount))) custom = null;
+  async function place() {
+    if (pending || reason !== "ok") return;
+    const value = amount;
+    await send(() => bid(value));
   }
 </script>
 
 <section aria-label="Bid" class="flex flex-col gap-3">
-  <div class="grid grid-cols-2 gap-2">
-    {#each quick as { step, amount } (step)}
-      {@const reason = check(amount)}
+  <div class="flex gap-2">
+    <div
+      role="group"
+      aria-label="Bid amount"
+      class="flex h-12 flex-1 items-center rounded-md border bg-background"
+    >
       <Button
-        size="lg"
-        class="h-12 gap-2 text-base"
-        disabled={pending || reason !== "ok"}
-        title={reason === "ok" ? undefined : BID_REASONS[reason]}
-        onclick={() => place(amount)}
+        variant="ghost"
+        class="h-full w-12 text-xl"
+        aria-label="$1 less"
+        disabled={pending || amount <= min}
+        onpointerdown={() => press(-1)}
+        onpointerup={release}
+        onpointerleave={release}
+        onclick={(e: MouseEvent) => keyed(e, -1)}>−</Button
       >
-        <span class="font-mono text-lg font-bold tabular-nums">Bid ${amount}</span>
-        <span class="text-xs font-normal opacity-80">+${step}</span>
-      </Button>
-    {/each}
-  </div>
-
-  <form class="flex flex-col gap-1.5" aria-label="Bid an amount" onsubmit={submitCustom}>
-    <div class="flex gap-2">
-      <div class="relative flex flex-1 items-center">
-        <span class="pointer-events-none absolute left-3 text-muted-foreground" aria-hidden="true"
-          >$</span
-        >
-        <Input
-          {id}
-          type="number"
-          inputmode="numeric"
-          min={high + 1}
-          max={view.players[you]?.budget}
-          step={1}
-          placeholder={String(high + 1)}
-          aria-label="Your bid"
-          bind:value={custom}
-          oninput={() => (error = "")}
-          aria-invalid={customHint ? true : undefined}
-          aria-describedby={customHint ? `${id}-hint` : undefined}
-          class="h-11 pl-7 font-mono text-lg [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-        />
+      <!-- Drag sideways or use the arrow keys. The bar under the amount shows where
+           it sits between the minimum bid and everything you have. -->
+      <div
+        role="slider"
+        tabindex={pending ? -1 : 0}
+        aria-label="Your bid"
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={amount}
+        aria-valuetext="${amount}"
+        aria-disabled={pending || undefined}
+        class="relative flex h-full flex-1 cursor-ew-resize touch-none items-center justify-center rounded-sm font-mono text-lg font-bold tabular-nums outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        onpointerdown={grab}
+        onpointermove={slide}
+        onpointerup={letGo}
+        onpointercancel={letGo}
+        {onkeydown}
+      >
+        ${amount}
+        <span class="absolute inset-x-2 bottom-1.5 h-1 rounded-full bg-muted" aria-hidden="true">
+          <span
+            class="block h-full rounded-full bg-primary"
+            style:width="{max === min ? 100 : ((amount - min) / (max - min)) * 100}%"
+          ></span>
+        </span>
       </div>
       <Button
-        type="submit"
-        size="lg"
-        class="h-11 px-6 font-mono text-base font-bold tabular-nums"
-        disabled={pending || customCheck !== "ok"}
-        title={customCheck && customCheck !== "ok" ? BID_REASONS[customCheck] : undefined}
+        variant="ghost"
+        class="h-full w-12 text-xl"
+        aria-label="$1 more"
+        disabled={pending || amount >= budget}
+        onpointerdown={() => press(1)}
+        onpointerup={release}
+        onpointerleave={release}
+        onclick={(e: MouseEvent) => keyed(e, 1)}>+</Button
       >
-        {customCheck === "ok" ? `Bid $${custom}` : "Bid"}
-      </Button>
     </div>
-    {#if customHint}<p id="{id}-hint" class="text-sm text-muted-foreground">{customHint}</p>{/if}
-  </form>
+    <Button
+      size="lg"
+      class="h-12 min-w-36 px-6 font-mono text-lg font-bold tabular-nums"
+      disabled={pending || reason !== "ok"}
+      title={reason === "ok" ? undefined : BID_REASONS[reason]}
+      onclick={place}
+    >
+      Bid ${amount}
+    </Button>
+  </div>
 
   {#if canPass || canFold}
     <div class="grid gap-2" class:grid-cols-2={canPass && canFold}>
