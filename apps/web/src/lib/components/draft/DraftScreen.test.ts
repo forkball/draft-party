@@ -31,7 +31,6 @@ function renderScenario(name: ScenarioName, genres?: ("pop" | "indie")[]) {
     feedback: { id: 1, ...describeUpdate(viewOf(before, viewer), events, viewer, ARTISTS) },
     votingHref: "/vote/K7MPQ2",
     genres,
-    budget: 30,
   });
   return { state, actions, rerender: rendered.rerender };
 }
@@ -51,7 +50,7 @@ test("opener during opening: the offer field and Open, no bidding", () => {
   expect(bidButtons()).toHaveLength(0);
 });
 
-test("the draft settings say which genres the room drafts from, and the budget", () => {
+test("the draft settings say which genres the room drafts from", () => {
   renderScenario("Waiting for the opener", ["pop", "indie"]);
   const settings = within(screen.getByRole("region", { name: "Draft settings" }));
   expect(
@@ -59,7 +58,8 @@ test("the draft settings say which genres the room drafts from, and the budget",
       .getAllByRole("listitem")
       .map((item) => item.textContent?.trim()),
   ).toEqual(["Pop", "Indie"]);
-  expect(settings.getByText("$30 per player")).toBeTruthy();
+  // Starting cash is on the player cards already.
+  expect(settings.queryByText("Budget")).toBeNull();
 });
 
 test("the draft settings say when the room drafts from every genre", () => {

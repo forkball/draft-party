@@ -31,7 +31,6 @@
     feedback,
     votingHref,
     genres,
-    budget,
   }: {
     view: DraftView;
     artists: DraftArtists;
@@ -44,10 +43,8 @@
     feedback?: UpdateFeedback & { id: number };
     /** Where voting is, for when the draft is over. */
     votingHref: string;
-    /** The room's genres, for the settings under the lineup. */
+    /** The room's genres, for the settings at the top. Budgets show on the player cards. */
     genres?: readonly Genre[];
-    /** Each player's starting budget, for the same. */
-    budget?: number;
   } = $props();
 
   // The site links are a tap away from leaving mid-auction, and no use here.
@@ -106,6 +103,8 @@
     </div>
   </div>
 {/if}
+
+<DraftSettings {genres} />
 
 {#if view.phase === "complete"}
   <Card.Root>
@@ -198,5 +197,3 @@
 {#if me}
   <MyLineup {view} {artists} {you} />
 {/if}
-
-<DraftSettings {genres} {budget} />
