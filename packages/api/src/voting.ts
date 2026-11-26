@@ -68,6 +68,12 @@ export interface BallotResponse {
     /** Your ballot, once you've voted. */
     ballot: Ballot | null;
     /**
+     * This browser's guest was made when an account that plays in this room
+     * signed out of it, so it can't vote with the crowd here (`voterKind` is
+     * `null`). Signing back in votes as that player.
+     */
+    signedOutPlayer: boolean;
+    /**
      * You're a player who abstained, and haven't voted since. You see the live
      * standings as if you'd voted, and can still vote while voting is open.
      */

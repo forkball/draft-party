@@ -11,9 +11,9 @@ import {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { ARTIST_EDIT_ERROR_MESSAGES, type ArtistEditError } from "../../artists/admin.ts";
-import { REVIEW_ERROR_MESSAGES } from "../../artists/service.ts";
+import { REVIEW_ERROR_MESSAGES, type ReviewError } from "../../artists/service.ts";
 import { requirePlayer } from "../auth.ts";
-import { sendError } from "../errors.ts";
+import { errorSender, sendError } from "../errors.ts";
 import type { RouteDeps } from "../route-deps.ts";
 import { parse } from "../validate.ts";
 
@@ -32,8 +32,19 @@ const EDIT_ERROR_CODES: Record<ArtistEditError, ErrorCode> = {
   unusable_name: "validation_failed",
 };
 
-const sendEditError = (reply: FastifyReply, error: ArtistEditError) =>
-  sendError(reply, EDIT_ERROR_CODES[error], ARTIST_EDIT_ERROR_MESSAGES[error]);
+const REVIEW_ERROR_CODES: Record<ReviewError, ErrorCode> = {
+  suggestion_not_found: "suggestion_not_found",
+  artist_not_found: "artist_not_found",
+  artist_exists: "artist_exists",
+  artist_changed: "artist_changed",
+  catalog_too_small: "catalog_too_small",
+  // The admin page always sends a tier and a usable name, so these are only for API callers.
+  tier_required: "validation_failed",
+  unusable_name: "validation_failed",
+};
+
+const sendEditError = errorSender(ARTIST_EDIT_ERROR_MESSAGES, EDIT_ERROR_CODES);
+const sendReviewError = errorSender(REVIEW_ERROR_MESSAGES, REVIEW_ERROR_CODES);
 
 /**
  * Reviewing players' submissions, and editing artists. Admins only: the flag is set by hand
@@ -54,10 +65,9 @@ export async function adminRoutes(app: FastifyInstance, { services, auth }: Rout
   app.get<{ Reply: ArtistSuggestionView[] }>(
     "/api/admin/artist-suggestions",
     { preHandler: [auth, requireAdmin] },
-    async (request, reply) => {
+    async (request) => {
       const query = parse(ListArtistSuggestionsQuerySchema, request.query);
-      if (!query.ok) return sendError(reply, "validation_failed", query.message);
-      return artists.listSuggestions(query.data.status);
+      return artists.listSuggestions(query.status);
     },
   );
 
@@ -66,24 +76,14 @@ export async function adminRoutes(app: FastifyInstance, { services, auth }: Rout
     { preHandler: [auth, requireAdmin] },
     async (request, reply) => {
       const body = parse(UpdateArtistSuggestionRequestSchema, request.body);
-      if (!body.ok) return sendError(reply, "validation_failed", body.message);
       // A malformed id is just a suggestion that doesn't exist.
       const id = z.uuid().safeParse(request.params.id);
-      if (!id.success) {
-        return sendError(reply, "suggestion_not_found", REVIEW_ERROR_MESSAGES.suggestion_not_found);
-      }
-      const result = await artists.setSuggestionStatus(id.data, body.data.status, {
+      if (!id.success) return sendReviewError(reply, "suggestion_not_found");
+      const result = await artists.setSuggestionStatus(id.data, body.status, {
         adminId: requirePlayer(request),
-        tier: body.data.tier,
+        tier: body.tier,
       });
-      if (!result.ok) {
-        // The admin page always sends a tier and a usable name, so these are only for API callers.
-        const code =
-          result.error === "tier_required" || result.error === "unusable_name"
-            ? "validation_failed"
-            : result.error;
-        return sendError(reply, code, REVIEW_ERROR_MESSAGES[result.error]);
-      }
+      if (!result.ok) return sendReviewError(reply, result.error);
       return reply.code(204).send();
     },
   );
@@ -109,8 +109,7 @@ export async function adminRoutes(app: FastifyInstance, { services, auth }: Rout
     { preHandler: [auth, requireAdmin] },
     async (request, reply) => {
       const body = parse(EditArtistRequestSchema, request.body);
-      if (!body.ok) return sendError(reply, "validation_failed", body.message);
-      const result = await artistAdmin.edit(request.params.id, body.data, requirePlayer(request));
+      const result = await artistAdmin.edit(request.params.id, body, requirePlayer(request));
       if (!result.ok) return sendEditError(reply, result.error);
       return result.value;
     },
@@ -118,8 +117,7 @@ export async function adminRoutes(app: FastifyInstance, { services, auth }: Rout
 
   app.post("/api/admin/artists", { preHandler: [auth, requireAdmin] }, async (request, reply) => {
     const body = parse(AddArtistRequestSchema, request.body);
-    if (!body.ok) return sendError(reply, "validation_failed", body.message);
-    const result = await artistAdmin.add(body.data, requirePlayer(request));
+    const result = await artistAdmin.add(body, requirePlayer(request));
     if (!result.ok) return sendEditError(reply, result.error);
     return reply.code(201).send(result.value);
   });

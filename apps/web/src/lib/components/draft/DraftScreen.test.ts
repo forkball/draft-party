@@ -9,7 +9,7 @@ import DraftScreen from "./DraftScreen.svelte";
 afterEach(() => vi.useRealTimers());
 
 /** Renders a scenario on its viewer's screen, at the moment it was built. */
-function renderScenario(name: ScenarioName) {
+function renderScenario(name: ScenarioName, genres?: ("pop" | "indie")[]) {
   const { build, viewer } = SCENARIOS[name];
   const { state, now, before, events } = build();
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval", "setTimeout"] });
@@ -19,7 +19,6 @@ function renderScenario(name: ScenarioName) {
     open: vi.fn(),
     bid: vi.fn(),
     pass: vi.fn(),
-    fold: vi.fn(),
     skip: vi.fn(),
   };
   const rendered = render(DraftScreen, {
@@ -30,11 +29,13 @@ function renderScenario(name: ScenarioName) {
     actions,
     feedback: { id: 1, ...describeUpdate(viewOf(before, viewer), events, viewer, ARTISTS) },
     votingHref: "/vote/K7MPQ2",
+    genres,
   });
   return { state, actions, rerender: rendered.rerender };
 }
 
-const bidButtons = () => screen.queryAllByRole<HTMLButtonElement>("button", { name: /^Bid \$/ });
+const bidButtons = () =>
+  screen.queryAllByRole<HTMLButtonElement>("button", { name: /^Bid( \$\d+)?$/ });
 const lot = () => screen.getByRole("region", { name: "Up for auction" });
 
 test("opener during opening: the offer field and Open, no bidding", () => {
@@ -47,6 +48,23 @@ test("opener during opening: the offer field and Open, no bidding", () => {
   expect(screen.getByRole("button", { name: "Open at $0" })).toBeTruthy();
   expect(screen.getByRole("timer").textContent).toBe("12s");
   expect(bidButtons()).toHaveLength(0);
+});
+
+test("the draft settings say which genres the room drafts from", () => {
+  renderScenario("Waiting for the opener", ["pop", "indie"]);
+  const settings = within(screen.getByRole("region", { name: "Draft settings" }));
+  expect(
+    within(settings.getByRole("list", { name: "Genres" }))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent?.trim()),
+  ).toEqual(["Pop", "Indie"]);
+  // Starting cash is on the player cards already.
+  expect(settings.queryByText("Budget")).toBeNull();
+});
+
+test("the draft settings say when the room drafts from every genre", () => {
+  renderScenario("Waiting for the opener", []);
+  expect(screen.getByRole("list", { name: "Genres" }).textContent?.trim()).toBe("Any genre");
 });
 
 test("another player waits for the opener", () => {
@@ -65,16 +83,15 @@ test("the last opener after everyone else skipped can claim the artist for free"
   expect(screen.getByRole("button", { name: "Claim for free" })).toBeTruthy();
 });
 
-test("bidding: the high bid, and bid buttons over it", () => {
+test("bidding: the high bid, and a bid $1 over it", () => {
   renderScenario("Bidding");
 
   // Only the amount shows. Who holds it is for screen readers, and the crown for everyone else.
   const highBid = within(lot()).getByText("High bid").parentElement!;
   expect(highBid.textContent?.replace(/\s+/g, " ")).toMatch(/High bid \$3 , Ana/);
-  expect(bidButtons().map((button) => [button.textContent?.trim(), button.disabled])).toEqual([
-    [expect.stringMatching(/^Bid \$4/), false],
-    [expect.stringMatching(/^Bid \$8/), false],
-  ]);
+  expect(
+    bidButtons().map((button) => [button.getAttribute("aria-label"), button.disabled]),
+  ).toEqual([["Bid $4", false]]);
   expect(screen.getByTestId("announcer").textContent?.trim()).toBe("Ana opened at $3.");
 });
 
@@ -128,9 +145,21 @@ test("broke: every bid is over budget, and it says how you can still win", () =>
   expect(bidButtons()[0]!.title).toBe(BID_REASONS.over_budget);
 });
 
-test("your budget shows above the controls", () => {
+test("your budget shows above the controls while the opening offer is due", () => {
+  renderScenario("Waiting for the opener");
+  expect(screen.getByTestId("your-budget").textContent).toMatch(/You have\s*\$30/);
+});
+
+test("while bidding, the bid control says what you'd have left instead", () => {
+  renderScenario("Bidding");
+  expect(screen.queryByTestId("your-budget")).toBeNull();
+  expect(screen.getByTestId("amount-left").textContent).toBe("$26 left");
+});
+
+test("broke: the bid control says you can't beat the high bid, and what you have", () => {
   renderScenario("Broke");
-  expect(screen.getByTestId("your-budget").textContent).toMatch(/You have\s*\$0/);
+  expect(screen.getByTestId("amount-status").textContent).toMatch("Can't beat $2");
+  expect(screen.getByTestId("amount-left").textContent).toBe("$0 left");
 });
 
 test("your budget isn't shown once your lineup is full", () => {

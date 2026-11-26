@@ -96,21 +96,20 @@ export function apply(state: DraftState, action: Action, now: number): ApplyResu
   if (action.type === "skip") return skip(state, action.playerId, now, events);
   const hadLot = state.lot !== null;
   const result = auction.act(state, action, now, events);
-  // A pass or fold can end the lot early: then the break starts now.
+  // A pass can end the lot early: then the break starts now.
   if (result.ok && hadLot && !result.state.lot) {
     return { ok: true, state: afterLot(result.state, now, events), events };
   }
   return result;
 }
 
-/** What `apply` would say to a pass or fold at `now`, for the UI's buttons. */
+/** What `apply` would say to a pass at `now`, for the UI's button. */
 export function canPass(
   state: DraftState,
   playerId: PlayerId,
-  type: "pass" | "fold",
   now: number,
 ): "ok" | RejectionReason {
-  return auction.passRejection(advance(state, now, []), playerId, type) ?? "ok";
+  return auction.passRejection(advance(state, now, []), playerId) ?? "ok";
 }
 
 /** What `apply` would say to a skip at `now`, for the UI's skip button. */

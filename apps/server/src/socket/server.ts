@@ -302,7 +302,6 @@ export function createRoomServer(
 
     for (const [event, type] of [
       ["draft:pass", "pass"],
-      ["draft:fold", "fold"],
       ["draft:skip", "skip"],
     ] as const) {
       handle(socket, event, DraftPassPayloadSchema, async ({ code }) => {

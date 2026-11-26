@@ -4,13 +4,13 @@ The rules below use the music festival theme, the first one: the items are artis
 
 ## 1. Create a room
 
-One player creates a room and becomes the **room owner**. A player can't create a room while they're in another open one (in the lobby or drafting), whether they own it or joined it, so to create another they delete or leave that room, or wait for its draft to finish. They share a link or code, and friends join the lobby. A room holds **2–4 players**, and the room owner picks the limit. The lobby **locks when the draft starts**, so nobody can join partway through. Until the draft finishes, the room owner can **delete the room**: everyone is sent out and the code stops working. During the draft, this is **Cancel draft**: the draft stops for everyone, and the room goes with every lineup so far, so nothing is voted on.
+One player creates a room and becomes the **room owner**. A player can't create a room while they're in another open one (in the lobby or drafting), whether they own it or joined it, so to create another they delete or leave that room, or wait for its draft to finish. They share a link or code, and friends join the lobby. A room holds **2–8 players**, and the room owner picks the limit. The lobby **locks when the draft starts**, so nobody can join partway through. Until the draft finishes, the room owner can **delete the room**: everyone is sent out and the code stops working. During the draft, this is **Cancel draft**: the draft stops for everyone, and the room goes with every lineup so far, so nothing is voted on.
 
 The home page lists **your rooms** (ones you created or joined on this device, until their voting ends), **recent results** (see [Results](#results)) and **open lobbies** (public rooms still waiting for players).
 
 Before the draft starts, the room owner configures:
 
-- **Max players:** how many players can join, from **2 to 4** (default **4**). It can't go below how many have already joined.
+- **Max players:** how many players can join, from **2 to 8** (default **4**). It can't go below how many have already joined. A full room makes a long draft: 8 players draft 40 artists, twice as many as 4.
 - **Visibility:** **private** (default), reachable only by link or code, or **public**, listed on the home page as an open lobby until the draft starts
 - **Budget:** how much each player can spend (default: **$30**)
 - **Timers:** the opening time limit (default **15s**) and the bidding countdown (default **10s**)
@@ -36,7 +36,7 @@ Each round:
 4. **The countdown doesn't start until the opening offer is made.** The auction opener has a time limit to open (default 15 seconds). If it runs out, **whatever amount is in their offer field is submitted as the opening offer**. If the field was never changed, that's $0.
 5. Then bidding is **live and open**: any player can bid at any time, as long as their bid is higher than the current high bid.
 6. Every new bid **resets the countdown** (default 10 seconds).
-7. When the countdown reaches zero, the highest bidder wins the artist, and the price comes out of their budget. If nobody beats the opening offer, the auction opener wins the artist at that price. The lot can also end sooner, when everyone else passes or folds (see below).
+7. When the countdown reaches zero, the highest bidder wins the artist, and the price comes out of their budget. If nobody beats the opening offer, the auction opener wins the artist at that price. The lot can also end sooner, when everyone else passes (see below).
 8. After a **5-second break**, the next artist comes up.
 
 Bidding rules:
@@ -47,12 +47,11 @@ Bidding rules:
 - Going all-in is a real gamble. With **$0 left**, the only way to win an artist is to open at $0 when you're the auction opener, and then **no one else can bid**.
 - A player whose lineup is full stops bidding.
 
-Passing and folding:
+Passing:
 
-- **Pass** sits out the current high bid. You can't bid again until **someone else bids**: then you can bid or pass again.
-- **Fold** sits out the rest of this artist, whatever anyone bids next. It's only offered when more than 2 players are still in the lot: with 2, a pass already ends it.
-- The high bidder can't pass or fold, and neither can anyone during the opening offer.
-- As soon as **nobody but the high bidder can still bid** (everyone else has passed, folded, can't afford more than the high bid, or has a full lineup), the high bidder wins at once, without waiting for the countdown. With 2 players, that means a pass ends the lot.
+- **Pass** takes you out of this artist for good, whatever anyone bids next.
+- The high bidder can't pass, and neither can anyone during the opening offer.
+- As soon as **nobody but the high bidder can still bid** (everyone else has passed, can't afford more than the high bid, or has a full lineup), the high bidder wins at once, without waiting for the countdown. With 2 players, that means a pass ends the lot.
 
 Skipping:
 
@@ -119,7 +118,7 @@ Voting always opens to the **players in the group**. Opening it to **anyone else
 | **Friends (link)**         | Anyone with the share link    | Optional  |
 | **Public**                 | Anyone browsing a public feed | Optional  |
 
-Outside voters don't need to sign in. Each **device gets one ballot**, and rate limiting blocks bulk voting. It's not airtight, but it's good enough for voting among friends.
+Outside voters don't need to sign in. Each **device gets one ballot**, and rate limiting blocks bulk voting. A player who signs out can't then vote with the crowd in their own rooms from the same browser. It's not airtight, but it's good enough for voting among friends.
 
 ### Ballot format
 

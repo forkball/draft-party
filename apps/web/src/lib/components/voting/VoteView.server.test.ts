@@ -13,6 +13,8 @@ const results: ResultsResponse = {
   code: "K7MPQ2",
   status: "voting",
   votingAudience: "link",
+  genres: [],
+  budget: 30,
   players: [
     {
       playerId: "a",

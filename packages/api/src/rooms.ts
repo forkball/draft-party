@@ -1,9 +1,15 @@
 import { GENRES } from "@draft/catalog/genres";
-import { AUCTION_SETTINGS, DISPLAY_NAME_MAX, MAX_PLAYERS, MIN_PLAYERS } from "@draft/game";
+import {
+  AUCTION_SETTINGS,
+  DEFAULT_MAX_PLAYERS,
+  DISPLAY_NAME_MAX,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+} from "@draft/game";
 import { z } from "zod";
 
 export { GENRES, type Genre } from "@draft/catalog/genres";
-export { MAX_PLAYERS, MIN_PLAYERS } from "@draft/game";
+export { DEFAULT_MAX_PLAYERS, MAX_PLAYERS, MIN_PLAYERS } from "@draft/game";
 
 const { budget, openTimeoutSec, bidTimeoutSec } = AUCTION_SETTINGS;
 
@@ -54,7 +60,7 @@ export const RoomSettingsSchema = z.object({
 export type RoomSettings = z.infer<typeof RoomSettingsSchema>;
 
 export const DEFAULT_ROOM_SETTINGS: Readonly<RoomSettings> = Object.freeze({
-  maxPlayers: MAX_PLAYERS,
+  maxPlayers: DEFAULT_MAX_PLAYERS,
   budget: budget.default,
   openTimeoutSec: openTimeoutSec.default,
   bidTimeoutSec: bidTimeoutSec.default,

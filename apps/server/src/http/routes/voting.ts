@@ -9,21 +9,16 @@ import {
   type VotesResponse,
   type VotingView,
 } from "@draft/api";
-import type { FastifyInstance, FastifyReply } from "fastify";
-import { RESULTS_ERROR_MESSAGES, type ResultsError } from "../../results/errors.ts";
-import { VOTING_ERROR_MESSAGES, type VotingError } from "../../voting/errors.ts";
+import type { FastifyInstance } from "fastify";
+import { RESULTS_ERROR_MESSAGES } from "../../results/errors.ts";
+import { VOTING_ERROR_MESSAGES } from "../../voting/errors.ts";
 import { requirePlayer } from "../auth.ts";
-import { sendError } from "../errors.ts";
+import { errorSender } from "../errors.ts";
 import type { RouteDeps } from "../route-deps.ts";
 import { parse } from "../validate.ts";
 
-function sendVotingError(reply: FastifyReply, error: VotingError) {
-  return sendError(reply, error, VOTING_ERROR_MESSAGES[error]);
-}
-
-function sendResultsError(reply: FastifyReply, error: ResultsError) {
-  return sendError(reply, error, RESULTS_ERROR_MESSAGES[error]);
-}
+const sendVotingError = errorSender(VOTING_ERROR_MESSAGES);
+const sendResultsError = errorSender(RESULTS_ERROR_MESSAGES);
 
 interface CodeParams {
   code: string;
@@ -65,7 +60,7 @@ export async function votingRoutes(
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendVotingError(reply, "room_not_found");
-      const result = await voting.getBallot(code, request.playerId);
+      const result = await voting.getBallot(code, request.playerId, request.signedOutOf);
       return result.ok ? result.value : sendVotingError(reply, result.error);
     },
   );
@@ -83,8 +78,12 @@ export async function votingRoutes(
       const code = codeFrom(request.params);
       if (!code) return sendVotingError(reply, "room_not_found");
       const body = parse(SubmitBallotRequestSchema, request.body);
-      if (!body.ok) return sendError(reply, "validation_failed", body.message);
-      const result = await voting.submitBallot(code, requirePlayer(request), body.data.ranking);
+      const result = await voting.submitBallot(
+        code,
+        requirePlayer(request),
+        body.ranking,
+        request.signedOutOf,
+      );
       return result.ok ? reply.code(201).send(result.value) : sendVotingError(reply, result.error);
     },
   );
@@ -118,8 +117,7 @@ export async function votingRoutes(
       const code = codeFrom(request.params);
       if (!code) return sendVotingError(reply, "room_not_found");
       const body = parse(UpdateVotingRequestSchema, request.body);
-      if (!body.ok) return sendError(reply, "validation_failed", body.message);
-      const result = await voting.updateVoting(code, requirePlayer(request), body.data);
+      const result = await voting.updateVoting(code, requirePlayer(request), body);
       return result.ok ? result.value : sendVotingError(reply, result.error);
     },
   );

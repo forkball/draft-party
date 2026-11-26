@@ -1,5 +1,5 @@
 import type { Artist } from "@draft/catalog";
-import { splitTiers } from "@draft/game";
+import { MAX_PLAYERS, splitTiers, TIER_COUNT } from "@draft/game";
 import { describe, expect, test } from "vitest";
 import { testCatalog } from "../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
@@ -10,6 +10,8 @@ import {
   createCatalog,
   importHash,
   isDeepEnough,
+  maxPlayersFor,
+  MIN_TIER_SIZE,
   poolFor,
   roomGenres,
   type ArtistRow,
@@ -84,35 +86,55 @@ describe("catalogFromRows", () => {
 });
 
 describe("isDeepEnough", () => {
-  test("needs 8 artists in every tier", () => {
-    expect(isDeepEnough(testCatalog(40).artists)).toBe(true);
-    expect(isDeepEnough(testCatalog(39).artists)).toBe(false);
+  test(`needs ${MIN_TIER_SIZE} artists in every tier for a full room`, () => {
+    expect(isDeepEnough(testCatalog(MIN_TIER_SIZE * TIER_COUNT).artists)).toBe(true);
+    expect(isDeepEnough(testCatalog(MIN_TIER_SIZE * TIER_COUNT - 1).artists)).toBe(false);
+  });
+
+  test("a smaller room needs fewer artists", () => {
+    expect(isDeepEnough(testCatalog(20).artists, 2)).toBe(true);
+    expect(isDeepEnough(testCatalog(19).artists, 2)).toBe(false);
+  });
+});
+
+describe("maxPlayersFor", () => {
+  test("is how many players the smallest tier has 2 artists each for, up to the cap", () => {
+    expect(maxPlayersFor(testCatalog(30).artists)).toBe(3);
+    expect(maxPlayersFor(testCatalog(39).artists)).toBe(3);
+    expect(maxPlayersFor(testCatalog(40).artists)).toBe(4);
+    expect(maxPlayersFor(testCatalog(MIN_TIER_SIZE * TIER_COUNT * 2).artists)).toBe(MAX_PLAYERS);
+    expect(maxPlayersFor([])).toBe(0);
   });
 });
 
 describe("room genres", () => {
-  // 40 rock artists, 39 jazz, and 2 who are both.
-  const artists: Artist[] = testCatalog(81).artists.map((artist, i) => ({
+  // Enough rock for a full room, 28 jazz, and 2 artists who are both.
+  const full = MIN_TIER_SIZE * TIER_COUNT;
+  const artists: Artist[] = testCatalog(full + 30).artists.map((artist, i) => ({
     ...artist,
-    genres: i < 40 ? ["rock"] : i < 79 ? ["jazz"] : ["jazz", "rock"],
+    genres: i < full ? ["rock"] : i < full + 28 ? ["jazz"] : ["jazz", "rock"],
   }));
 
   test("a pool is the artists with any of the genres, or everyone with none", () => {
-    expect(poolFor(artists, [])).toHaveLength(81);
-    expect(poolFor(artists, ["rock"])).toHaveLength(42);
-    expect(poolFor(artists, ["jazz", "rock"])).toHaveLength(81);
+    expect(poolFor(artists, [])).toHaveLength(full + 30);
+    expect(poolFor(artists, ["rock"])).toHaveLength(full + 2);
+    expect(poolFor(artists, ["jazz", "rock"])).toHaveLength(full + 30);
     expect(poolFor(artists, ["folk"])).toEqual([]);
   });
 
-  test("a room can pick the genres that fill a full room on their own", () => {
-    expect(roomGenres(artists)).toEqual(["rock", "jazz"]);
-    expect(roomGenres(artists.slice(0, 79))).toEqual(["rock"]);
+  test("each genre comes with the most players it has enough artists for", () => {
+    // Jazz has 30 artists: 6 a tier, enough for 3 players.
+    expect(roomGenres(artists)).toEqual(
+      new Map([
+        ["rock", MAX_PLAYERS],
+        ["jazz", 3],
+      ]),
+    );
   });
 
-  test("a smaller room needs fewer artists", () => {
-    expect(isDeepEnough(poolFor(artists, ["folk"]), 2)).toBe(false);
-    expect(isDeepEnough(testCatalog(20).artists, 2)).toBe(true);
-    expect(isDeepEnough(testCatalog(19).artists, 2)).toBe(false);
+  test("a genre without enough artists for 2 players isn't offered", () => {
+    // 19 jazz artists: one tier has only 3.
+    expect(roomGenres(artists.slice(0, full + 19))).toEqual(new Map([["rock", MAX_PLAYERS]]));
   });
 });
 

@@ -5,7 +5,6 @@ import type { PlayerId, RejectionReason } from "@draft/game";
 import {
   ANA,
   BEN,
-  foldedOn,
   fullLineup,
   holding,
   lotBreak,
@@ -35,5 +34,4 @@ export const BID_CASES: BidCase[] = [
   { expected: "unknown_player", build: holding, viewer: "p9", amount: 4 },
   { expected: "invalid_amount", build: holding, viewer: BEN, amount: 4.5 },
   { expected: "passed", build: passedOn, viewer: BEN, amount: 4 },
-  { expected: "folded", build: foldedOn, viewer: BEN, amount: 4 },
 ];

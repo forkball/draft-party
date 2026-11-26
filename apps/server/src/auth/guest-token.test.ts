@@ -39,7 +39,23 @@ describe("createGuestTokens", () => {
 
   test("verifies its own tokens", () => {
     const { token, playerId } = tokens.issue();
-    expect(tokens.verify(token)).toEqual({ playerId, signedIn: false });
+    expect(tokens.verify(token)).toEqual({ playerId, signedIn: false, signedOutOf: null });
+  });
+
+  test("a guest made on signing out remembers the account's player, signed into the token", () => {
+    const account = tokens.issue().playerId;
+    const { token, playerId } = tokens.issue(account);
+    expect((createDecoder()(token) as Record<string, unknown>).out).toBe(account);
+    expect(tokens.verify(token)).toEqual({ playerId, signedIn: false, signedOutOf: account });
+  });
+
+  test("ignores a signed-out-of player on an account token, or one that isn't a UUID", () => {
+    expect(tokens.verify(sign({ sub: playerId, typ: "user", out: playerId }))?.signedOutOf).toBe(
+      null,
+    );
+    expect(tokens.verify(sign({ sub: playerId, typ: "guest", out: "ana" }))?.signedOutOf).toBe(
+      null,
+    );
   });
 
   test("issues account tokens that expire in 90 days and verify as signed in", () => {
@@ -52,7 +68,7 @@ describe("createGuestTokens", () => {
       iat: NOW / 1000,
       exp: (NOW + ACCOUNT_TOKEN_TTL_MS) / 1000,
     });
-    expect(tokens.verify(token)).toEqual({ playerId, signedIn: true });
+    expect(tokens.verify(token)).toEqual({ playerId, signedIn: true, signedOutOf: null });
     const later = (ms: number) => createGuestTokens(SECRET, () => NOW + ms);
     expect(later(ACCOUNT_TOKEN_TTL_MS + 1000).verify(token)).toBeNull();
   });

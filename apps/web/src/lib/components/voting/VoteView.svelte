@@ -11,10 +11,12 @@
   import { resolve } from "$app/paths";
   import { ApiError } from "#lib/api-client.ts";
   import { errorMessage } from "#lib/errors.ts";
+  import { authPage } from "#lib/return-room.ts";
   import { AUDIENCE_LABELS } from "#lib/settings.ts";
   import { timeLeft, type VoteApi } from "#lib/voting.ts";
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
   import ErrorAlert from "../ErrorAlert.svelte";
+  import DraftSettings from "../DraftSettings.svelte";
   import Lineups from "../Lineups.svelte";
   import * as Card from "../ui/card/index.ts";
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";
@@ -61,6 +63,8 @@
     !!ballot &&
       (closed || !!ballot.you.ballot || ballot.you.abstained || ballot.you.opponentConceded),
   );
+  /** Filling in the ballot: the draft settings go next to it, where the lineups get ranked. */
+  const ranking = $derived(!settled && !!you?.voterKind);
   const nameOf = (playerId: string) =>
     ballot?.lineups.find((lineup) => lineup.playerId === playerId)?.displayName ?? "Unknown";
   const ballotCount = $derived(votes ? votes.ballots.players + votes.ballots.crowd : 0);
@@ -205,6 +209,10 @@
   {#if access !== "not_finished" && results}
     <section class="flex flex-col gap-3" aria-labelledby="lineups-heading">
       <h2 id="lineups-heading" class="text-xl font-semibold">The lineups</h2>
+      <!-- Waits for the ballot, so it doesn't show here and then jump into the ballot. -->
+      {#if ballot && !ranking}
+        <DraftSettings genres={results.genres} budget={results.budget} />
+      {/if}
       <Lineups players={results.players} />
     </section>
   {/if}
@@ -241,7 +249,9 @@
       </Card.Description>
     </Card.Header>
     <Card.Content class="flex flex-col gap-5">
-      {#if !settled && you.voterKind}
+      {#if ranking && you.voterKind}
+        <!-- Next to the ranking, where the lineups get judged. -->
+        <DraftSettings genres={results?.genres} budget={results?.budget} />
         <VoteBallot
           format={voting.format}
           voterKind={you.voterKind}
@@ -251,6 +261,12 @@
           {abstain}
           onabstained={abstained}
         />
+      {:else if !settled && you.signedOutPlayer}
+        <p>
+          You play in this room.
+          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- authPage uses resolve(), with ?room= added -->
+          <a href={authPage("/sign-in", code)}>Sign in</a> to vote as yourself.
+        </p>
       {:else if !settled}
         <p>Only the players in this room can vote.</p>
       {:else}

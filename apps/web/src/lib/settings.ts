@@ -1,4 +1,22 @@
-import type { Genre, RoomSettings, RoomSettingsPatch } from "@draft/api";
+import {
+  GENRES,
+  MAX_PLAYERS,
+  type Genre,
+  type RoomSettings,
+  type RoomSettingsPatch,
+} from "@draft/api";
+
+/** A genre a room can pick, and the most players it has enough artists for on its own. */
+export interface RoomGenre {
+  genre: Genre;
+  maxPlayers: number;
+}
+
+/** Every genre, each assumed to fill a full room: what to offer when the API can't say. */
+export const ALL_ROOM_GENRES: readonly RoomGenre[] = GENRES.map((genre) => ({
+  genre,
+  maxPlayers: MAX_PLAYERS,
+}));
 
 export const VISIBILITY_LABELS: Record<RoomSettings["visibility"], string> = {
   private: "Private",

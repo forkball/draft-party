@@ -7,9 +7,11 @@ import {
 import type { FastifyInstance } from "fastify";
 import { SUGGESTION_ERROR_MESSAGES } from "../../artists/service.ts";
 import { requirePlayer } from "../auth.ts";
-import { sendError } from "../errors.ts";
+import { errorSender } from "../errors.ts";
 import type { RouteDeps } from "../route-deps.ts";
 import { parse } from "../validate.ts";
+
+const sendSuggestionError = errorSender(SUGGESTION_ERROR_MESSAGES);
 
 /** Browsing the artist catalog, and suggesting changes to it. */
 export async function artistRoutes(app: FastifyInstance, { services, auth, rateLimit }: RouteDeps) {
@@ -24,7 +26,10 @@ export async function artistRoutes(app: FastifyInstance, { services, auth, rateL
   app.get<{ Reply: GenresResponse }>(
     "/api/genres",
     { config: { rateLimit: rateLimit.perIp(60, "1 minute") } },
-    async () => ({ genres: await artists.listRoomGenres() }),
+    async () => {
+      const genres = await artists.listRoomGenres();
+      return { genres: [...genres.keys()], maxPlayers: Object.fromEntries(genres) };
+    },
   );
 
   app.post<{ Reply: ArtistSuggestionResponse }>(
@@ -38,11 +43,10 @@ export async function artistRoutes(app: FastifyInstance, { services, auth, rateL
     },
     async (request, reply) => {
       const body = parse(ArtistSuggestionRequestSchema, request.body);
-      if (!body.ok) return sendError(reply, "validation_failed", body.message);
-      const result = await artists.submitSuggestion(requirePlayer(request), body.data);
+      const result = await artists.submitSuggestion(requirePlayer(request), body);
       return result.ok
         ? reply.code(201).send(result.value)
-        : sendError(reply, result.error, SUGGESTION_ERROR_MESSAGES[result.error]);
+        : sendSuggestionError(reply, result.error);
     },
   );
 }

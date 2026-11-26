@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  /** How long typing has to pause before the offer field is sent. */
+  /** How long the amount has to rest before the offer field is sent. */
   export const OFFER_DEBOUNCE_MS = 300;
 </script>
 
@@ -8,8 +8,7 @@
   import type { DraftActionResult } from "#lib/draft/live-draft-events.ts";
   import { actionFailureMessage, BID_REASONS } from "#lib/draft/messages.ts";
   import { Button } from "../ui/button/index.ts";
-  import { Input } from "../ui/input/index.ts";
-  import { Label } from "../ui/label/index.ts";
+  import AmountControl from "./AmountControl.svelte";
 
   let {
     offerField,
@@ -41,27 +40,17 @@
     claim?: "skipped" | "alone" | null;
   } = $props();
 
-  const id = $props.id();
-  let amount = $state<number | null>(untrack(() => offerField));
+  let amount = $state(untrack(() => Math.min(Math.max(offerField, 0), budget)));
   let pending = $state(false);
   let error = $state("");
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  const invalid = $derived.by(() => {
-    if (amount === null || !Number.isSafeInteger(amount)) return BID_REASONS.invalid_amount;
-    if (amount < 0) return "An offer can't be negative.";
-    if (amount > budget) return `You have $${budget} left.`;
-    return "";
-  });
-
-  // The offer field is saved on the server as the opener types, because it's
-  // submitted if the opening countdown runs out. Debounced, so a burst of typing
-  // sends one update.
-  function oninput() {
+  // The offer field is saved on the server as the opener moves it, because it's
+  // submitted if the opening countdown runs out. Debounced, so a drag sends one
+  // update once it comes to rest.
+  function onchange(value: number) {
     clearTimeout(timer);
     error = "";
-    if (invalid) return;
-    const value = amount!;
     timer = setTimeout(() => {
       void setOffer(value).then((result) => {
         if (!result.ok) error = actionFailureMessage(result.code);
@@ -69,34 +58,13 @@
     }, OFFER_DEBOUNCE_MS);
   }
 
-  async function submit(event: SubmitEvent) {
-    event.preventDefault();
-    if (invalid || pending) return;
-    // Opening sends the amount itself, so a pending offer update is moot.
-    clearTimeout(timer);
-    pending = true;
-    error = "";
-    const result = await open(amount!);
-    pending = false;
-    if (!result.ok) error = actionFailureMessage(result.code);
-  }
-
-  async function onskip() {
+  async function run(action: () => Promise<DraftActionResult>) {
     if (pending) return;
+    // Opening or skipping makes a pending offer update moot.
     clearTimeout(timer);
     pending = true;
     error = "";
-    const result = await skip();
-    pending = false;
-    if (!result.ok) error = actionFailureMessage(result.code);
-  }
-
-  async function onclaim() {
-    if (pending) return;
-    clearTimeout(timer);
-    pending = true;
-    error = "";
-    const result = await open(0);
+    const result = await action();
     pending = false;
     if (!result.ok) error = actionFailureMessage(result.code);
   }
@@ -104,62 +72,54 @@
   onDestroy(() => clearTimeout(timer));
 </script>
 
-<form class="flex flex-col gap-2" onsubmit={submit} aria-label="Opening offer">
+<section aria-label="Opening offer" class="flex flex-col gap-2">
   {#if claim}
-    <Button type="button" size="lg" class="h-12 text-base" disabled={pending} onclick={onclaim}>
+    <Button size="lg" class="h-16 text-base" disabled={pending} onclick={() => run(() => open(0))}>
       {pending ? "Claiming…" : "Claim for free"}
     </Button>
   {:else}
-    <Label for={id}>Your opening offer</Label>
-    <div class="flex gap-2">
-      <div class="relative flex flex-1 items-center">
-        <span class="pointer-events-none absolute left-3 text-muted-foreground" aria-hidden="true"
-          >$</span
+    <div class="flex">
+      <AmountControl
+        bind:amount
+        min={0}
+        max={budget}
+        {budget}
+        label="Your opening offer"
+        disabled={pending}
+        {onchange}
+      >
+        <Button
+          class="h-full rounded-none border-0 px-6 text-base active:not-aria-[haspopup]:translate-y-0"
+          aria-label={pending ? "Opening…" : `Open at $${amount}`}
+          disabled={pending}
+          onclick={() => run(() => open(amount))}
         >
-        <Input
-          {id}
-          type="number"
-          inputmode="numeric"
-          min={0}
-          max={budget}
-          step={1}
-          bind:value={amount}
-          {oninput}
-          aria-invalid={invalid ? true : undefined}
-          aria-describedby={invalid ? `${id}-hint` : undefined}
-          class="h-12 pl-7 font-mono text-lg [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-        />
-      </div>
-      <Button type="submit" size="lg" class="h-12 px-6 text-base" disabled={!!invalid || pending}>
-        {pending ? "Opening…" : `Open at $${amount ?? 0}`}
-      </Button>
+          {pending ? "Opening…" : "Open"}
+        </Button>
+      </AmountControl>
     </div>
-    {#if invalid}<p id="{id}-hint" class="text-sm text-muted-foreground">{invalid}</p>{/if}
   {/if}
+
+  <!-- Skip isn't like Pass: it hands the opening to someone else, it's limited
+       per draft, and when nobody's left it drops the artist. So it says who
+       opens instead, and how many skips are left. -->
   {#if skipTo !== undefined}
     <Button
-      type="button"
       variant="outline"
-      size="lg"
-      class="h-12"
+      class="h-11 justify-between px-3 text-sm"
       disabled={pending}
-      onclick={onskip}
+      onclick={() => run(skip)}
     >
-      Skip this artist
+      <span>
+        {skipTo === null ? "Skip, and nobody gets this artist" : `Skip, so ${skipTo} opens instead`}
+      </span>
       <span
         class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums"
-        >{skipsLeft} left</span
+        >{skipsLeft} {skipsLeft === 1 ? "skip" : "skips"} left</span
       >
     </Button>
-    {#if skipTo === null}
-      <p class="text-sm text-muted-foreground">
-        {claim === "alone"
-          ? "Nobody else can take them. If you skip, nobody gets this artist and the next one comes up."
-          : "Everyone else skipped. If you skip too, nobody gets this artist and the next one comes up."}
-      </p>
-    {/if}
   {:else if skipsLeft === 0}
     <p class="text-sm text-muted-foreground">{BID_REASONS.no_skips_left}</p>
   {/if}
   {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
-</form>
+</section>

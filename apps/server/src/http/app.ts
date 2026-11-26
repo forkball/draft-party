@@ -9,7 +9,7 @@ import type { Config } from "../config.ts";
 import type { Services } from "../services.ts";
 import { createRoomServer } from "../socket/server.ts";
 import { authenticate, authenticateOptional } from "./auth.ts";
-import { errorBody, sendError } from "./errors.ts";
+import { errorBody, HttpError, sendError } from "./errors.ts";
 import { createRateLimits } from "./rate-limit.ts";
 import type { RouteDeps } from "./route-deps.ts";
 import { accountRoutes } from "./routes/accounts.ts";
@@ -63,6 +63,7 @@ export function buildApp(services: Services, options: BuildAppOptions = {}): Fas
   });
   app.decorateRequest("playerId", null);
   app.decorateRequest("signedIn", false);
+  app.decorateRequest("signedOutOf", null);
 
   const roomServer = createRoomServer(app.server, services, app.log);
   // Before Fastify takes traffic: `listen` and `inject` wait for it.
@@ -97,7 +98,8 @@ export function buildApp(services: Services, options: BuildAppOptions = {}): Fas
   // Limits are set per route. In memory, which is fine with exactly one machine.
   app.register(rateLimit, { global: false });
 
-  app.setErrorHandler<FastifyError>((error, request, reply) => {
+  app.setErrorHandler<FastifyError | HttpError>((error, request, reply) => {
+    if (error instanceof HttpError) return sendError(reply, error.code, error.message);
     if (error.validation) {
       return sendError(reply, "validation_failed", error.message);
     }

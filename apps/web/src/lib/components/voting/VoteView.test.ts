@@ -46,6 +46,7 @@ function ballotResponse(
       ballot: null,
       abstained: false,
       opponentConceded: false,
+      signedOutPlayer: false,
       ...you,
     },
   };
@@ -450,6 +451,8 @@ describe("puts the lineups", () => {
     code: "K7MPQ2",
     status: "voting",
     votingAudience: "link",
+    genres: [],
+    budget: 30,
     players: [
       { playerId: "ana", displayName: "Ana", spent: 20, remaining: 10, lineup: [] },
       { playerId: "ben", displayName: "Ben", spent: 20, remaining: 10, lineup: [] },
@@ -476,6 +479,27 @@ describe("puts the lineups", () => {
     await screen.findByRole("heading", { name: "The lineups" });
     expect(lineupsFirst()).toBe(false);
   });
+
+  test("with the draft settings next to the ballot", async () => {
+    show(fakeApi({ results: async () => ({ ...(await results()), genres: ["indie", "folk"] }) }));
+    await screen.findByRole("button", { name: /^Vote$/ });
+    const settings = within(screen.getByRole("region", { name: "Draft settings" }));
+    expect(
+      within(settings.getByRole("list", { name: "Genres" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent?.trim()),
+    ).toEqual(["Indie", "Folk"]);
+    expect(settings.getByText("$30 per player")).toBeTruthy();
+  });
+
+  test("with the draft settings above them once they've voted", async () => {
+    const ballot = async () => ballotResponse({ ballot: { ranking: ["ben"], createdAt: "x" } });
+    show(fakeApi({ results, ballot }));
+    const settings = await screen.findByRole("region", { name: "Draft settings" });
+    expect(screen.getByRole("region", { name: "The lineups" }).contains(settings)).toBe(true);
+    expect(within(settings).getByText("$30 per player")).toBeTruthy();
+    expect(screen.getAllByRole("region", { name: "Draft settings" })).toHaveLength(1);
+  });
 });
 
 test("after voting, the page goes back up to the card, now at the top, and focuses it", async () => {
@@ -492,6 +516,14 @@ test("after voting, the page goes back up to the card, now at the top, and focus
     screen.getByRole("heading", { level: 2, name: /Your vote|Live standings/ }),
   );
   scrollTo.mockRestore();
+});
+
+test("a guest whose browser an account in the room signed out of is told to sign in", async () => {
+  show(fakeApi({ ballot: async () => ballotResponse({ voterKind: null, signedOutPlayer: true }) }));
+  const link = await screen.findByRole("link", { name: "Sign in" });
+  expect(link.getAttribute("href")).toBe("/sign-in?room=K7MPQ2");
+  expect(screen.getByText(/You play in this room/)).toBeTruthy();
+  expect(screen.queryByText("Only the players in this room can vote.")).toBeNull();
 });
 
 describe("abstaining", () => {

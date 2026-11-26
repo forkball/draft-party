@@ -179,7 +179,9 @@ export interface ILockGuestRoomsParams {
 
 /** 'LockGuestRooms' return type */
 export interface ILockGuestRoomsResult {
+  code: string;
   id: string;
+  status: string;
 }
 
 /** 'LockGuestRooms' query type */
@@ -188,16 +190,17 @@ export interface ILockGuestRoomsQuery {
   result: ILockGuestRoomsResult;
 }
 
-const lockGuestRoomsIR: any = {"usedParamSet":{"guest_player_id":true},"params":[{"name":"guest_player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":309,"b":325},{"a":414,"b":430}]}],"statement":"-- Signing in: the finished rooms the guest played or voted in, locked in one\n-- order, so a ballot or a second sign-in can't change them partway through.\nSELECT r.id\nFROM rooms r\nWHERE r.status IN ('voting', 'closed')\n  AND (\n    EXISTS (SELECT 1 FROM room_players p WHERE p.room_id = r.id AND p.player_id = :guest_player_id!)\n    OR EXISTS (SELECT 1 FROM ballots b WHERE b.room_id = r.id AND b.voter_player_id = :guest_player_id!)\n  )\nORDER BY r.id\nFOR UPDATE OF r"};
+const lockGuestRoomsIR: any = {"usedParamSet":{"guest_player_id":true},"params":[{"name":"guest_player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":424,"b":440},{"a":529,"b":545}]}],"statement":"-- Signing in: the rooms in the lobby or finished that the guest played or voted\n-- in, locked in one order, so a ballot, a lobby change or a second sign-in can't\n-- change them partway through. A draft that started first leaves its room out.\nSELECT r.id, r.code, r.status\nFROM rooms r\nWHERE r.status IN ('lobby', 'voting', 'closed')\n  AND (\n    EXISTS (SELECT 1 FROM room_players p WHERE p.room_id = r.id AND p.player_id = :guest_player_id!)\n    OR EXISTS (SELECT 1 FROM ballots b WHERE b.room_id = r.id AND b.voter_player_id = :guest_player_id!)\n  )\nORDER BY r.id\nFOR UPDATE OF r"};
 
 /**
  * Query generated from SQL:
  * ```
- * -- Signing in: the finished rooms the guest played or voted in, locked in one
- * -- order, so a ballot or a second sign-in can't change them partway through.
- * SELECT r.id
+ * -- Signing in: the rooms in the lobby or finished that the guest played or voted
+ * -- in, locked in one order, so a ballot, a lobby change or a second sign-in can't
+ * -- change them partway through. A draft that started first leaves its room out.
+ * SELECT r.id, r.code, r.status
  * FROM rooms r
- * WHERE r.status IN ('voting', 'closed')
+ * WHERE r.status IN ('lobby', 'voting', 'closed')
  *   AND (
  *     EXISTS (SELECT 1 FROM room_players p WHERE p.room_id = r.id AND p.player_id = :guest_player_id!)
  *     OR EXISTS (SELECT 1 FROM ballots b WHERE b.room_id = r.id AND b.voter_player_id = :guest_player_id!)
