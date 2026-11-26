@@ -122,7 +122,7 @@ Players send suggestions from **Submissions** (`/submissions`), a theme-neutral 
 - **Change an artist's genres:** 1 to 3 genres from the list, most fitting first, so genre rooms get them right. The form starts from the artist's genres, and the same genres again, in any order, are turned away.
 - **Something else:** a free-text note, optionally about one artist: a wrong name, a duplicate.
 
-The site menu links only to Submissions, never to one theme's pages. During a draft, the lot card also has a **Wrong tier?** link that opens the form for that artist in a new tab, so the draft keeps running.
+The site menu links only to Submissions, never to one theme's pages.
 
 #### Reviewing
 
