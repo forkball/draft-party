@@ -11,6 +11,7 @@
   import { resolve } from "$app/paths";
   import { ApiError } from "#lib/api-client.ts";
   import { errorMessage } from "#lib/errors.ts";
+  import { authPage } from "#lib/return-room.ts";
   import { AUDIENCE_LABELS } from "#lib/settings.ts";
   import { timeLeft, type VoteApi } from "#lib/voting.ts";
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
@@ -251,6 +252,12 @@
           {abstain}
           onabstained={abstained}
         />
+      {:else if !settled && you.signedOutPlayer}
+        <p>
+          You play in this room.
+          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- authPage uses resolve(), with ?room= added -->
+          <a href={authPage("/sign-in", code)}>Sign in</a> to vote as yourself.
+        </p>
       {:else if !settled}
         <p>Only the players in this room can vote.</p>
       {:else}

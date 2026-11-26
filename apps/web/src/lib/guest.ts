@@ -4,8 +4,12 @@ export const GUEST_TOKEN_KEY = "draft-party:guest-token";
 export interface GuestSessionOptions {
   /** Usually `localStorage`. Reading it can throw (private browsing, blocked storage). */
   storage: () => Pick<Storage, "getItem" | "setItem" | "removeItem"> | undefined;
-  /** Asks the API for a new guest token (`POST /api/guests`). */
-  issueToken: () => Promise<string>;
+  /**
+   * Asks the API for a new guest token (`POST /api/guests`), sending the
+   * token being replaced, if any: when it's an account's, the new guest
+   * remembers that account, so it can't vote with the crowd in its rooms.
+   */
+  issueToken: (previous: string | null) => Promise<string>;
 }
 
 export interface GuestSession {
@@ -44,10 +48,10 @@ export function createGuestSession({ storage, issueToken }: GuestSessionOptions)
     }
   }
 
-  async function getToken() {
+  async function getToken(previous: string | null = null) {
     token ??= read();
     if (token) return token;
-    issuing ??= issueToken()
+    issuing ??= issueToken(previous)
       .then((issued) => {
         token = issued;
         write(issued);
@@ -58,11 +62,12 @@ export function createGuestSession({ storage, issueToken }: GuestSessionOptions)
   }
 
   return {
-    getToken,
+    getToken: () => getToken(),
     async renewToken() {
+      const previous = token ?? read();
       token = null;
       write(null);
-      return getToken();
+      return getToken(previous);
     },
     setToken(value) {
       token = value;

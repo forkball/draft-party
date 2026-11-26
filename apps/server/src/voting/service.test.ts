@@ -96,6 +96,7 @@ describeWithDatabase("voting service", () => {
           ballot: null,
           abstained: false,
           opponentConceded: false,
+          signedOutPlayer: false,
         },
       });
     });
@@ -126,6 +127,7 @@ describeWithDatabase("voting service", () => {
         ballot: null,
         abstained: false,
         opponentConceded: false,
+        signedOutPlayer: false,
       });
       expect(value(await voting.getBallot(code, null)).you.voterKind).toBeNull();
     });
@@ -161,6 +163,7 @@ describeWithDatabase("voting service", () => {
         ballot: null,
         abstained: false,
         opponentConceded: true,
+        signedOutPlayer: false,
       });
       expect(value(await voting.getBallot(code, ana)).you.opponentConceded).toBe(false);
     });
@@ -360,6 +363,35 @@ describeWithDatabase("voting service", () => {
       const { code, ana, ben } = await voted(3);
       value(await voting.closeVoting(code, ana));
       expect(await voting.abstain(code, ben)).toEqual(failure("voting_closed"));
+    });
+  });
+
+  describe("a guest made when an account signed out of its browser", () => {
+    test("can't vote with the crowd in that account's rooms, and is told why", async () => {
+      const { code, ana, ben, cal } = await voted(3, { votingAudience: "link" });
+      const guest = randomUUID();
+
+      expect(value(await voting.getBallot(code, guest, ana)).you).toMatchObject({
+        voterKind: null,
+        candidates: [],
+        signedOutPlayer: true,
+      });
+      expect(await voting.submitBallot(code, guest, [ana, ben, cal], ana)).toEqual(
+        failure("not_eligible"),
+      );
+      expect(await ballotCount(code)).toBe(0);
+    });
+
+    test("votes with the crowd as usual in other rooms", async () => {
+      const { code, ana, ben, cal } = await voted(3, { votingAudience: "link" });
+      const guest = randomUUID();
+      const stranger = randomUUID();
+
+      expect(value(await voting.getBallot(code, guest, stranger)).you).toMatchObject({
+        voterKind: "crowd",
+        signedOutPlayer: false,
+      });
+      expect((await voting.submitBallot(code, guest, [ana, ben, cal], stranger)).ok).toBe(true);
     });
   });
 

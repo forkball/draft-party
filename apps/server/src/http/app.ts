@@ -63,6 +63,7 @@ export function buildApp(services: Services, options: BuildAppOptions = {}): Fas
   });
   app.decorateRequest("playerId", null);
   app.decorateRequest("signedIn", false);
+  app.decorateRequest("signedOutOf", null);
 
   const roomServer = createRoomServer(app.server, services, app.log);
   // Before Fastify takes traffic: `listen` and `inject` wait for it.

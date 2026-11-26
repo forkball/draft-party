@@ -8,6 +8,8 @@ declare module "fastify" {
     playerId: string | null;
     /** Whether the caller signed in with their email, rather than being a guest. */
     signedIn: boolean;
+    /** For a guest made when an account signed out: that account's player. */
+    signedOutOf: string | null;
   }
 }
 
@@ -24,6 +26,7 @@ export function authenticate(tokens: GuestTokens): preHandlerAsyncHookHandler {
     const identity = identityFromRequest(request, tokens);
     request.playerId = identity?.playerId ?? null;
     request.signedIn = identity?.signedIn ?? false;
+    request.signedOutOf = identity?.signedOutOf ?? null;
     if (!request.playerId) {
       return sendError(reply, "unauthorized", "A valid guest token is required");
     }

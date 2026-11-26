@@ -44,8 +44,12 @@ let guestSession: GuestSession | undefined;
 function guest(): GuestSession {
   guestSession ??= createGuestSession({
     storage: () => localStorage,
-    issueToken: async () =>
-      (await guests(createApiClient({ baseUrl: PUBLIC_API_URL })).create()).token,
+    issueToken: async (previous) =>
+      (
+        await guests(
+          createApiClient({ baseUrl: PUBLIC_API_URL, getToken: () => previous }),
+        ).create()
+      ).token,
   });
   return guestSession;
 }

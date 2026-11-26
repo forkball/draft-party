@@ -119,7 +119,7 @@ Voting always opens to the **players in the group**. Opening it to **anyone else
 | **Friends (link)**         | Anyone with the share link    | Optional  |
 | **Public**                 | Anyone browsing a public feed | Optional  |
 
-Outside voters don't need to sign in. Each **device gets one ballot**, and rate limiting blocks bulk voting. It's not airtight, but it's good enough for voting among friends.
+Outside voters don't need to sign in. Each **device gets one ballot**, and rate limiting blocks bulk voting. A player who signs out can't then vote with the crowd in their own rooms from the same browser. It's not airtight, but it's good enough for voting among friends.
 
 ### Ballot format
 
