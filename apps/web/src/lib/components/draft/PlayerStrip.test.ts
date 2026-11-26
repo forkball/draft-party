@@ -1,8 +1,7 @@
 import { render, screen, within } from "@testing-library/svelte";
 import { MAX_PLAYERS } from "@draft/game";
-import { describe, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import {
-  act,
   ANA,
   BEN,
   CAL,
@@ -65,11 +64,11 @@ test("the high bidder isn't marked out of the lot", () => {
   expect(card("Ana").textContent).not.toMatch(/Passed|Folded|Can't afford|Full/);
 });
 
-test("only offline players get a visible mark", () => {
+test("offline players get a dot, with no room for the word", () => {
   renderStrip(holding, ANA, new Set([ANA, BEN]));
-  expect(within(card("Cal")).getByText("Away")).toBeTruthy();
-  expect(within(card("Ben")).queryByText("Away")).toBeNull();
+  expect(card("Cal").textContent).toMatch(/Offline,/);
   expect(card("Ben").textContent).toMatch(/Online,/);
+  expect(screen.queryByText("Away")).toBeNull();
 });
 
 test("the lineup count is there for screen readers", () => {
@@ -77,24 +76,14 @@ test("the lineup count is there for screen readers", () => {
   expect(card("Ana").textContent).toMatch(/5\/5 artists/);
 });
 
-describe("past 4 players, each card is one line", () => {
-  test("with the budget, and the lineup for screen readers", () => {
-    renderStrip(fullRoomBidding, BEN);
-    expect(screen.getAllByRole("listitem")).toHaveLength(MAX_PLAYERS);
-    expect(card("Cal").textContent).toMatch(/\$30/);
-    expect(card("Cal").textContent).toMatch(/0\/5 artists/);
-  });
+test("why a player is out takes the budget's place, which stays for screen readers", () => {
+  renderStrip(passedOn, CAL);
+  expect(within(card("Ben")).getByText("Passed")).toBeTruthy();
+  expect(card("Ben").textContent).toMatch(/\$30/);
+});
 
-  test("where why they're out takes the budget's place", () => {
-    renderStrip(() => act(fullRoomBidding(), { type: "pass", playerId: CAL }), BEN);
-    expect(within(card("Cal")).getByText("Passed")).toBeTruthy();
-    // Still there for screen readers.
-    expect(card("Cal").textContent).toMatch(/\$30/);
-  });
-
-  test("an absent player keeps the dot, without the word", () => {
-    renderStrip(fullRoomBidding, BEN, new Set([ANA, BEN]));
-    expect(within(card("Cal")).queryByText("Away")).toBeNull();
-    expect(card("Cal").textContent).toMatch(/Offline,/);
-  });
+test(`a full room of ${MAX_PLAYERS} shows everyone's budget`, () => {
+  renderStrip(fullRoomBidding, BEN);
+  expect(screen.getAllByRole("listitem")).toHaveLength(MAX_PLAYERS);
+  expect(card("Cal").textContent).toMatch(/\$30/);
 });
