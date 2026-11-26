@@ -71,6 +71,7 @@ describeWithDatabase("results service", () => {
     expect(response.status).toBe("voting");
     expect(response.votingAudience).toBe("link");
     expect(response.genres).toEqual([]);
+    expect(response.budget).toBe(30);
     const byId = Object.fromEntries(response.players.map((p) => [p.playerId, p]));
     expect(byId[ana]).toEqual({
       playerId: ana,

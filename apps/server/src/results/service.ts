@@ -57,6 +57,7 @@ export function createResultsService({ db, clock }: ResultsServiceOptions) {
           status,
           votingAudience: settings.votingAudience,
           genres: settings.genres,
+          budget: settings.budget,
           players,
         },
       };

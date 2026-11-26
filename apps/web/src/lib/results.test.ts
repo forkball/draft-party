@@ -7,6 +7,7 @@ const results = (overrides: Partial<ResultsResponse> = {}): ResultsResponse => (
   status: "voting",
   votingAudience: "link",
   genres: [],
+  budget: 30,
   players: [
     {
       playerId: "a",

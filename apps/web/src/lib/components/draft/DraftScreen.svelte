@@ -7,7 +7,7 @@
   import { claimOnly, skipCheck } from "#lib/draft/view.ts";
   import { headerState } from "#lib/header.svelte.ts";
   import { Button } from "../ui/button/index.ts";
-  import GenresNote from "../GenresNote.svelte";
+  import DraftSettings from "../DraftSettings.svelte";
   import * as Card from "../ui/card/index.ts";
   import BidPanel from "./BidPanel.svelte";
   import Countdown from "./Countdown.svelte";
@@ -30,7 +30,8 @@
     actions,
     feedback,
     votingHref,
-    genres = [],
+    genres,
+    budget,
   }: {
     view: DraftView;
     artists: DraftArtists;
@@ -43,8 +44,10 @@
     feedback?: UpdateFeedback & { id: number };
     /** Where voting is, for when the draft is over. */
     votingHref: string;
-    /** The room's genres. Shown only when it has some: a draft from the whole catalog is the usual. */
+    /** The room's genres, for the settings under the lineup. */
     genres?: readonly Genre[];
+    /** Each player's starting budget, for the same. */
+    budget?: number;
   } = $props();
 
   // The site links are a tap away from leaving mid-auction, and no use here.
@@ -102,10 +105,6 @@
       Outbid!
     </div>
   </div>
-{/if}
-
-{#if genres.length > 0}
-  <GenresNote {genres} />
 {/if}
 
 {#if view.phase === "complete"}
@@ -199,3 +198,5 @@
 {#if me}
   <MyLineup {view} {artists} {you} />
 {/if}
+
+<DraftSettings {genres} {budget} />

@@ -14,6 +14,7 @@ const results: ResultsResponse = {
   status: "voting",
   votingAudience: "link",
   genres: [],
+  budget: 30,
   players: [
     {
       playerId: "a",
@@ -58,7 +59,6 @@ test("a link room's vote page has the lineups and og tags in its HTML", () => {
   expect(body).toContain("Vote on room K7MPQ2");
   expect(body).toContain("Radiohead");
   expect(body).toContain("Blur");
-  expect(body).toMatch(/aria-label="Genres"[^>]*>.*Any genre<\/li>/s);
   // The ballot needs the guest token, so it loads in the browser.
   expect(body).toContain("Loading the vote");
 });

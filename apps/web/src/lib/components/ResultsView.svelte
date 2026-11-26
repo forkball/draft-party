@@ -3,7 +3,7 @@
   import { resolve } from "$app/paths";
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "./ErrorAlert.svelte";
-  import GenresNote from "./GenresNote.svelte";
+  import DraftSettings from "./DraftSettings.svelte";
   import Lineups from "./Lineups.svelte";
 
   let {
@@ -49,7 +49,7 @@
 {:else if !results}
   <p role="status" class="text-muted-foreground">Loading the lineups…</p>
 {:else}
-  <GenresNote genres={results.genres} />
+  <DraftSettings genres={results.genres} budget={results.budget} />
   {#if results.status === "voting"}
     <p>
       Voting is open. <a href={resolve("/vote/[code]", { code })}>Vote on the lineups</a>

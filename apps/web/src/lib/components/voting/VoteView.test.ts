@@ -451,6 +451,7 @@ describe("puts the lineups", () => {
     status: "voting",
     votingAudience: "link",
     genres: [],
+    budget: 30,
     players: [
       { playerId: "ana", displayName: "Ana", spent: 20, remaining: 10, lineup: [] },
       { playerId: "ben", displayName: "Ben", spent: 20, remaining: 10, lineup: [] },
@@ -478,18 +479,16 @@ describe("puts the lineups", () => {
     expect(lineupsFirst()).toBe(false);
   });
 
-  test("with the room's genres over the lineups and next to the ballot", async () => {
+  test("with the draft settings next to the ballot", async () => {
     show(fakeApi({ results: async () => ({ ...(await results()), genres: ["indie", "folk"] }) }));
     await screen.findByRole("button", { name: /^Vote$/ });
-    const lists = screen.getAllByRole("list", { name: "Genres" });
-    expect(lists).toHaveLength(2);
-    for (const list of lists) {
-      expect(
-        within(list)
-          .getAllByRole("listitem")
-          .map((item) => item.textContent?.trim()),
-      ).toEqual(["Indie", "Folk"]);
-    }
+    const settings = within(screen.getByRole("region", { name: "Draft settings" }));
+    expect(
+      within(settings.getByRole("list", { name: "Genres" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent?.trim()),
+    ).toEqual(["Indie", "Folk"]);
+    expect(settings.getByText("$30 per player")).toBeTruthy();
   });
 });
 

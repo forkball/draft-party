@@ -9,6 +9,7 @@ const results: ResultsResponse = {
   status: "voting",
   votingAudience: "players",
   genres: [],
+  budget: 30,
   players: [
     {
       playerId: "a",
@@ -44,7 +45,7 @@ test("shows each lineup as billed, with tiers, prices, and what was spent and le
   expect(screen.getByText("Spent $9 · $21 left")).toBeTruthy();
 });
 
-test("says which genres the room drafted from", async () => {
+test("the draft settings say which genres the room drafted from, and the budget", async () => {
   const { rerender } = render(ResultsView, {
     code: "K7MPQ2",
     access: "public",
@@ -56,6 +57,9 @@ test("says which genres the room drafted from", async () => {
       .getAllByRole("listitem")
       .map((item) => item.textContent?.trim());
   expect(genres()).toEqual(["Any genre"]);
+  expect(
+    within(screen.getByRole("region", { name: "Draft settings" })).getByText("$30 per player"),
+  ).toBeTruthy();
 
   await rerender({ results: { ...results, genres: ["rock", "jazz"] } });
   expect(genres()).toEqual(["Rock", "Jazz"]);

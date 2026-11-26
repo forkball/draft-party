@@ -15,7 +15,7 @@
   import { timeLeft, type VoteApi } from "#lib/voting.ts";
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
   import ErrorAlert from "../ErrorAlert.svelte";
-  import GenresNote from "../GenresNote.svelte";
+  import DraftSettings from "../DraftSettings.svelte";
   import Lineups from "../Lineups.svelte";
   import * as Card from "../ui/card/index.ts";
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";
@@ -205,10 +205,7 @@
   <!-- Outside the vote's loading state, so the server renders the lineups for link previews and no-JS readers. -->
   {#if access !== "not_finished" && results}
     <section class="flex flex-col gap-3" aria-labelledby="lineups-heading">
-      <div class="flex flex-col gap-1">
-        <h2 id="lineups-heading" class="text-xl font-semibold">The lineups</h2>
-        <GenresNote genres={results.genres} />
-      </div>
+      <h2 id="lineups-heading" class="text-xl font-semibold">The lineups</h2>
       <Lineups players={results.players} />
     </section>
   {/if}
@@ -246,8 +243,8 @@
     </Card.Header>
     <Card.Content class="flex flex-col gap-5">
       {#if !settled && you.voterKind}
-        <!-- Next to the ranking too, since the lineups can be a long scroll above it. -->
-        <GenresNote genres={results?.genres} />
+        <!-- Next to the ranking, where the lineups get judged. -->
+        <DraftSettings genres={results?.genres} budget={results?.budget} />
         <VoteBallot
           format={voting.format}
           voterKind={you.voterKind}
