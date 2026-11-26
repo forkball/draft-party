@@ -19,9 +19,8 @@ function renderPanel(build: typeof holding, viewer: string, bid = vi.fn()) {
   return bid;
 }
 
-// Why the bid button is off is in its tooltip.
-const why = (name: RegExp) => screen.getByRole<HTMLButtonElement>("button", { name }).title;
-const submit = () => screen.getByRole<HTMLButtonElement>("button", { name: /^Bid \$/ });
+// "Bid $4" while there's a bid to make, plain "Bid" when there isn't.
+const submit = () => screen.getByRole<HTMLButtonElement>("button", { name: /^Bid( \$\d+)?$/ });
 const slider = () => screen.getByRole("slider", { name: "Your bid" });
 const dialled = () => slider().getAttribute("aria-valuenow");
 
@@ -163,7 +162,7 @@ describe("pass", () => {
     const { state, now } = passedOn();
     renderWith(viewOf(state, BEN), BEN, now);
     expect(button("Pass")!.disabled).toBe(true);
-    expect(why(/Bid \$4/)).toBe(BID_REASONS.passed);
+    expect(submit().disabled).toBe(true);
   });
 
   test("a refused pass shows the reason", async () => {
@@ -173,5 +172,19 @@ describe("pass", () => {
 
     await userEvent.click(button("Pass")!);
     expect((await screen.findByRole("alert")).textContent).toMatch(/Too late/);
+  });
+});
+
+// With no bid to make, an amount would read like an offer, so the control says why instead.
+describe("when there's no bid to make", () => {
+  test.each([
+    ["holding the high bid", holding, ANA, "You're winning"],
+    ["after passing", passedOn, BEN, "You passed"],
+  ])("%s, it says so, with no amount to drag", (_, build, viewer, text) => {
+    renderPanel(build, viewer);
+    expect(screen.getByTestId("bid-status").textContent).toMatch(text);
+    expect(screen.getByTestId("left-after-bid").textContent).toBe("$30 left");
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(submit().getAttribute("aria-label")).toBe("Bid");
   });
 });

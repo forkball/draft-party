@@ -36,9 +36,27 @@
   });
 
   const reason = $derived(bidCheck(view, you, amount, now));
-  // What the bid would leave you with. When even the lowest bid is more than you
-  // have, there's nothing to subtract from, so it says what you have instead.
-  const left = $derived(amount <= budget ? `$${budget - amount} left` : `You have $${budget}`);
+  const left = $derived(`$${budget - amount} left`);
+  // The amount only ever lands on bids that could be made, so a rejection means
+  // there's no bid to make right now. The control then says why instead of
+  // showing an amount, which would read like an offer. Short, to fit on one line
+  // beside what you have; the Bid button's tooltip has the full reason.
+  const status = $derived.by(() => {
+    switch (reason) {
+      case "ok":
+        return null;
+      case "already_high_bidder":
+        return "You're winning";
+      case "passed":
+        return "You passed";
+      case "over_budget":
+        return `Can't beat $${high}`;
+      case "lot_closed":
+        return "Bidding's over";
+      default:
+        return BID_REASONS[reason].replace(/\.$/, "");
+    }
+  });
 
   const passReason = $derived(passCheck(view, you, now));
 
@@ -107,37 +125,47 @@
          sends it. Drag the amount sideways or use the arrow keys; the bar shows
          where it sits between the lowest bid that wins and everything you have. -->
     <div class="flex h-14 flex-1 overflow-hidden rounded-md border bg-background">
-      <div
-        role="slider"
-        tabindex={pending ? -1 : 0}
-        aria-label="Your bid"
-        aria-valuemin={min}
-        aria-valuemax={max}
-        aria-valuenow={amount}
-        aria-valuetext="${amount}, {left}"
-        aria-disabled={pending || undefined}
-        class="relative flex flex-1 cursor-ew-resize touch-none items-center justify-between gap-2 px-3 pb-2.5 outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
-        onpointerdown={grab}
-        onpointermove={slide}
-        onpointerup={letGo}
-        onpointercancel={letGo}
-        {onkeydown}
-      >
-        <span class="font-mono text-xl font-bold tabular-nums">${amount}</span>
-        <span class="text-sm text-muted-foreground tabular-nums" data-testid="left-after-bid"
-          >{left}</span
-        >
-        <span class="absolute inset-x-3 bottom-2.5 h-1 rounded-full bg-muted" aria-hidden="true">
-          <span class="block h-full rounded-full bg-primary" style:width="{position}%"></span>
+      {#if status}
+        <div class="flex flex-1 items-center justify-between gap-2 px-3" data-testid="bid-status">
+          <span class="truncate text-base font-semibold">{status}</span>
           <span
-            class="absolute top-1/2 size-3.5 -translate-1/2 rounded-full border-2 border-primary bg-background shadow-sm"
-            style:left="{position}%"
-          ></span>
-        </span>
-      </div>
+            class="shrink-0 text-sm text-muted-foreground tabular-nums"
+            data-testid="left-after-bid">${budget} left</span
+          >
+        </div>
+      {:else}
+        <div
+          role="slider"
+          tabindex={pending ? -1 : 0}
+          aria-label="Your bid"
+          aria-valuemin={min}
+          aria-valuemax={max}
+          aria-valuenow={amount}
+          aria-valuetext="${amount}, {left}"
+          aria-disabled={pending || undefined}
+          class="relative flex flex-1 cursor-ew-resize touch-none items-center justify-between gap-2 px-3 pb-2.5 outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+          onpointerdown={grab}
+          onpointermove={slide}
+          onpointerup={letGo}
+          onpointercancel={letGo}
+          {onkeydown}
+        >
+          <span class="font-mono text-xl font-bold tabular-nums">${amount}</span>
+          <span class="text-sm text-muted-foreground tabular-nums" data-testid="left-after-bid"
+            >{left}</span
+          >
+          <span class="absolute inset-x-3 bottom-2.5 h-1 rounded-full bg-muted" aria-hidden="true">
+            <span class="block h-full rounded-full bg-primary" style:width="{position}%"></span>
+            <span
+              class="absolute top-1/2 size-3.5 -translate-1/2 rounded-full border-2 border-primary bg-background shadow-sm"
+              style:left="{position}%"
+            ></span>
+          </span>
+        </div>
+      {/if}
       <Button
         class="h-full rounded-none px-6 text-base"
-        aria-label="Bid ${amount}"
+        aria-label={status ? "Bid" : `Bid $${amount}`}
         disabled={pending || reason !== "ok"}
         title={reason === "ok" ? undefined : BID_REASONS[reason]}
         onclick={place}

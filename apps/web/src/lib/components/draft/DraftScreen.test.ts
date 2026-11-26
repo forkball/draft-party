@@ -33,7 +33,8 @@ function renderScenario(name: ScenarioName) {
   return { state, actions, rerender: rendered.rerender };
 }
 
-const bidButtons = () => screen.queryAllByRole<HTMLButtonElement>("button", { name: /^Bid \$/ });
+const bidButtons = () =>
+  screen.queryAllByRole<HTMLButtonElement>("button", { name: /^Bid( \$\d+)?$/ });
 const lot = () => screen.getByRole("region", { name: "Up for auction" });
 
 test("opener during opening: the offer field and Open, no bidding", () => {
@@ -137,9 +138,10 @@ test("while bidding, the bid control says what you'd have left instead", () => {
   expect(screen.getByTestId("left-after-bid").textContent).toBe("$26 left");
 });
 
-test("broke: the bid control says what you have", () => {
+test("broke: the bid control says you can't beat the high bid, and what you have", () => {
   renderScenario("Broke");
-  expect(screen.getByTestId("left-after-bid").textContent).toBe("You have $0");
+  expect(screen.getByTestId("bid-status").textContent).toMatch("Can't beat $2");
+  expect(screen.getByTestId("left-after-bid").textContent).toBe("$0 left");
 });
 
 test("your budget isn't shown once your lineup is full", () => {
