@@ -1,11 +1,14 @@
 import type { RoomSettings, RoomStatus } from "./rooms.ts";
 
-/** How the players' pick went, once the vote has ended. */
+/** Where your lineup finished in the players' pick, once the vote has ended. */
 export interface PickOutcome {
-  /** The winners' names, in draft order. More than one when they share the win. */
-  winners: string[];
-  /** You're one of the winners, alone or sharing the win. */
-  youWon: boolean;
+  /**
+   * 1 for the win. Lineups are ranked by score, then by who spent less, so lineups level on
+   * both share a place, and the one after them counts them all (1, 1, 3).
+   */
+  place: number;
+  /** Another lineup shares your place. */
+  tied: boolean;
 }
 
 /** A room you drafted in, as your history lists it. */
@@ -32,7 +35,7 @@ export interface HistoryResponse {
   totals: {
     /** Finished drafts, whether or not their vote has ended. */
     drafts: number;
-    /** Rooms where you won or shared the players' pick. */
+    /** Rooms where you won or shared the players' pick: place 1. */
     wins: number;
   };
   rooms: HistoryRoom[];

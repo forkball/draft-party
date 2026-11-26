@@ -12,7 +12,7 @@ const room = (overrides: Partial<HistoryRoom>): HistoryRoom => ({
   status: "closed",
   players: ["Ana", "Ben", "Cal"],
   displayName: "Ana",
-  playersPick: { winners: ["Ana"], youWon: true },
+  playersPick: { place: 1, tied: false },
   ...overrides,
 });
 
@@ -31,13 +31,15 @@ test("shows the totals, and links each draft's card to its room", async () => {
   expect([stat("Drafts"), stat("Wins")]).toEqual(["1", "1"]);
   expect(link.getAttribute("href")).toBe("/vote/K7MPQ2");
   expect(within(link).getByText("With Ben and Cal")).toBeTruthy();
-  expect(within(link).getByText("You won")).toBeTruthy();
+  expect(within(link).getByText("1st")).toBeTruthy();
 });
 
 test.each([
-  { playersPick: { winners: ["Ben"], youWon: false }, text: "Ben won" },
-  { playersPick: { winners: ["Ana", "Ben"], youWon: true }, text: "You shared the win" },
-  { playersPick: { winners: ["Ben", "Cal"], youWon: false }, text: "Ben and Cal shared the win" },
+  { playersPick: { place: 1, tied: false }, text: "1st" },
+  { playersPick: { place: 1, tied: true }, text: "Tied for 1st" },
+  { playersPick: { place: 2, tied: false }, text: "2nd" },
+  { playersPick: { place: 3, tied: true }, text: "Tied for 3rd" },
+  { playersPick: { place: 4, tied: false }, text: "4th" },
 ])("says $text", async ({ playersPick, text }) => {
   render(DraftHistory, { load: history([room({ playersPick })]) });
 

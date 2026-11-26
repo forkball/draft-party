@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Genre, RoomSettingsPatch } from "@draft/api";
-import { beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { beforeAll, beforeEach, expect, test } from "vitest";
 import { RoomEvents } from "../rooms/events.ts";
 import { createRoomService, type Result, type RoomService } from "../rooms/service.ts";
 import { testCatalog } from "../test/catalog.ts";
@@ -111,7 +111,7 @@ describeWithDatabase("history service", () => {
     expect((await history.getHistory(ana)).rooms[0]!.genres).toEqual(["rock", "folk"]);
   });
 
-  test("once voting closes, says who won the players' pick and counts it as a win", async () => {
+  test("once voting closes, says where your lineup placed and counts 1st as a win", async () => {
     const ana = randomUUID();
     const ben = randomUUID();
     const code = await drafted(
@@ -124,10 +124,12 @@ describeWithDatabase("history service", () => {
     const forBen = await history.getHistory(ben);
     expect(forBen.rooms[0]).toMatchObject({
       status: "closed",
-      playersPick: { winners: ["Ben"], youWon: true },
+      playersPick: { place: 1, tied: false },
     });
     expect(forBen.totals).toEqual({ drafts: 1, wins: 1 });
-    expect((await history.getHistory(ana)).totals).toEqual({ drafts: 1, wins: 0 });
+    const forAna = await history.getHistory(ana);
+    expect(forAna.rooms[0]!.playersPick).toEqual({ place: 2, tied: false });
+    expect(forAna.totals).toEqual({ drafts: 1, wins: 0 });
   });
 
   test("leaves out the crowd's ballots, so a crowd pick win isn't a win", async () => {
@@ -143,7 +145,7 @@ describeWithDatabase("history service", () => {
     value(await voting.closeVoting(code, ana));
 
     const { totals, rooms: listed } = await history.getHistory(ana);
-    expect(listed[0]!.playersPick).toEqual({ winners: ["Ben"], youWon: false });
+    expect(listed[0]!.playersPick).toEqual({ place: 2, tied: false });
     expect(totals).toEqual({ drafts: 1, wins: 0 });
   });
 
@@ -157,7 +159,7 @@ describeWithDatabase("history service", () => {
     // No ballots: the cheaper lineup wins the players' pick on spend.
     expect(room).toMatchObject({
       status: "closed",
-      playersPick: { winners: ["Ana"], youWon: true },
+      playersPick: { place: 1, tied: false },
     });
   });
 
@@ -179,19 +181,20 @@ describeWithDatabase("history service", () => {
     expect(totals.drafts).toBe(2);
   });
 
-  describe("names the winners in draft order", () => {
-    test("when they share the win", async () => {
-      const [ana, ben, cal] = [randomUUID(), randomUUID(), randomUUID()];
-      const code = await drafted({
-        Ana: { id: ana, spent: 10 },
-        Ben: { id: ben, spent: 10 },
-        Cal: { id: cal, spent: 25 },
-      });
-      value(await voting.closeVoting(code, ana));
-      const [room] = (await history.getHistory(cal)).rooms;
-      expect([...room!.playersPick!.winners].sort()).toEqual(["Ana", "Ben"]);
-      expect(room!.playersPick!.youWon).toBe(false);
-      expect((await history.getHistory(ben)).totals.wins).toBe(1);
+  test("says when lineups level on votes and spend share a place, and counts a shared 1st as a win", async () => {
+    const [ana, ben, cal, dee] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    const code = await drafted({
+      Ana: { id: ana, spent: 10 },
+      Ben: { id: ben, spent: 10 },
+      Cal: { id: cal, spent: 25 },
+      Dee: { id: dee, spent: 25 },
     });
+    // No ballots, so spend alone places them: 1, 1, 3, 3.
+    value(await voting.closeVoting(code, ana));
+
+    const placed = async (id: string) => (await history.getHistory(id)).rooms[0]!.playersPick;
+    expect(await placed(ben)).toEqual({ place: 1, tied: true });
+    expect(await placed(cal)).toEqual({ place: 3, tied: true });
+    expect((await history.getHistory(ana)).totals.wins).toBe(1);
   });
 });

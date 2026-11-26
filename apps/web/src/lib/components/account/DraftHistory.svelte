@@ -20,11 +20,13 @@
     return others.length > 0 ? `With ${names.format(others)}` : "";
   }
 
-  /** The players' pick, worded as on the home page's recent results. */
-  function playersOutcome({ winners, youWon }: PickOutcome): string {
-    if (youWon) return winners.length > 1 ? "You shared the win" : "You won";
-    if (winners.length > 1) return `${names.format(winners)} shared the win`;
-    return `${winners[0]} won`;
+  const ordinals = new Intl.PluralRules("en", { type: "ordinal" });
+  const suffixes: Record<string, string> = { one: "st", two: "nd", few: "rd", other: "th" };
+
+  /** Only your place, so the outcome stays short beside the genres. */
+  function placed({ place, tied }: PickOutcome): string {
+    const ordinal = `${place}${suffixes[ordinals.select(place)]}`;
+    return tied ? `Tied for ${ordinal}` : ordinal;
   }
 
   /** Short, so the line stays one line: the year only when it isn't this one. */
@@ -67,7 +69,7 @@
     {:else}
       <ul class="flex flex-col gap-2">
         {#each rooms as room (room.code)}
-          {@const won = room.playersPick?.youWon}
+          {@const won = room.playersPick?.place === 1}
           {@const genres = shortGenres(room.genres)}
           <li>
             <!-- The vote page is the room once its draft is over: lineups, ballot and results. -->
@@ -113,8 +115,7 @@
                   {#if won}<TrophyIcon
                       class="mr-1 inline size-4 align-[-3px]"
                       aria-hidden="true"
-                    />{/if}{#if room.playersPick}{playersOutcome(room.playersPick)}{:else}Voting
-                    open{/if}
+                    />{/if}{#if room.playersPick}{placed(room.playersPick)}{:else}Voting open{/if}
                 </span>
                 <span class="whitespace-nowrap">{drafted(room.draftedAt)}</span>
               </span>

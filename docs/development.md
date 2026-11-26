@@ -232,10 +232,10 @@ Ballots are stored in `ballots`, whose primary key is `(room_id, voter_player_id
 `GET /api/me/history` (a `HistoryResponse` from `@draft/api`, `src/history.ts`) is the signed-in player's record, shown under **Your drafts** on `/account`. A guest gets `not_signed_in`: their rooms only live on one device, where the home page already lists them. The service is `apps/server/src/history/service.ts`.
 
 - **Rooms:** every room the player drafted in, newest draft first, with the date the draft finished, everyone's names in draft order, and the player's own name. A cancelled draft deletes its room, so it never shows. The page shows each room as one card linked to its voting page, which has the lineups.
-- **Winners:** once a room's vote has ended (see [When voting ends](game.md#when-voting-ends)), each room says who won the players' pick, and whether the player won or shared it. While voting is open, it's `null`, so a win can't be taken back. With no ballots, it goes to the cheapest lineup, the same as on the home page. The history leaves out the crowd pick.
+- **Place:** once a room's vote has ended (see [When voting ends](game.md#when-voting-ends)), each room says where the player's lineup finished in the players' pick, and whether another lineup shares that place. Lineups are ranked by votes, then by who spent less, so lineups level on both share a place. While voting is open, it's `null`, so a win can't be taken back. With no ballots, spend alone decides, the same as on the home page. The card shows only the place ("1st", "Tied for 1st", "3rd"), or "Voting open". The history leaves out the crowd pick.
 - **Visibility:** whether the room was public or private, shown as an icon beside its code.
 - **Genres:** the genres the room drafted from, empty when it drafted from the whole catalog (as in the results). The card shows them after the visibility icon, as "Any genre" for the whole catalog, and otherwise the first followed by a count of the rest ("Rock +1"), with the full list in its tooltip, so every card stays two lines.
-- **Totals:** finished drafts, and wins: rooms where the player won or shared the players' pick.
+- **Totals:** finished drafts, and wins: rooms where the player placed 1st in the players' pick, alone or tied.
 - **Cost:** three queries per request, one for each kind of row (rooms, lineups, the players' ballots), however many rooms the player has.
 
 ## Room server
