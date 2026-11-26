@@ -1,9 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { DEFAULT_ROOM_SETTINGS, type RoomStatus, type RoomView } from "@draft/api";
-import { LOT_BREAK_MS, MAX_PLAYERS, type DraftState } from "@draft/game";
+import {
+  DEFAULT_MAX_PLAYERS,
+  LOT_BREAK_MS,
+  MAX_PLAYERS,
+  TIER_COUNT,
+  type DraftState,
+} from "@draft/game";
 import type { Artist } from "@draft/catalog";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { testCatalog } from "../test/catalog.ts";
+import { MIN_TIER_SIZE } from "../artists/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
 import type { RoomError, StartDraftError } from "./errors.ts";
 import { RoomEvents } from "./events.ts";
@@ -287,7 +294,7 @@ describeWithDatabase("room service", () => {
       await lobbyDb.pool.query("update rooms set settings = settings - 'maxPlayers'");
 
       expect(await lobbies.listOpenLobbies()).toContainEqual(
-        expect.objectContaining({ code, maxPlayers: MAX_PLAYERS }),
+        expect.objectContaining({ code, maxPlayers: DEFAULT_MAX_PLAYERS }),
       );
     });
 
@@ -487,7 +494,7 @@ describeWithDatabase("room service", () => {
       expect(await rooms.updateSettings(code, owner, { maxPlayers: 2 })).toEqual(
         failure("too_many_players"),
       );
-      expect(value(await rooms.getRoom(code)).maxPlayers).toBe(MAX_PLAYERS);
+      expect(value(await rooms.getRoom(code)).maxPlayers).toBe(DEFAULT_MAX_PLAYERS);
       expect(changed).toEqual([]);
     });
 
@@ -681,9 +688,21 @@ describeWithDatabase("room service", () => {
       },
     );
 
-    test(`a full room of ${MAX_PLAYERS} starts with the 40-artist catalog`, async () => {
-      const { owner, code } = await lobby(MAX_PLAYERS - 2);
-      const { state } = value(await rooms.startDraft(code, owner));
+    test(`a full room of ${MAX_PLAYERS} starts with ${MIN_TIER_SIZE} artists a tier`, async () => {
+      const service = createRoomService({
+        db: db.pool,
+        events,
+        catalog: testCatalog(MIN_TIER_SIZE * TIER_COUNT),
+        clock: () => NOW,
+      });
+      const owner = randomUUID();
+      const { code } = value(await service.createRoom(owner, "Ana", { maxPlayers: MAX_PLAYERS }));
+      for (let i = 1; i < MAX_PLAYERS; i++) {
+        const id = randomUUID();
+        value(await service.joinRoom(code, id, `Player ${i}`));
+        value(await service.setReady(code, id, true));
+      }
+      const { state } = value(await service.startDraft(code, owner));
       expect(state.order).toHaveLength(MAX_PLAYERS);
     });
 
@@ -806,7 +825,7 @@ describeWithDatabase("room service", () => {
     test("the draft's pool is the room's genres, tiered within them", async () => {
       const owner = randomUUID();
       const { code } = value(await service.createRoom(owner, "Ana", { genres: ["jazz"] }));
-      for (let i = 1; i < MAX_PLAYERS; i++) {
+      for (let i = 1; i < DEFAULT_MAX_PLAYERS; i++) {
         const id = randomUUID();
         value(await service.joinRoom(code, id, `Player ${i}`));
         value(await service.setReady(code, id, true));

@@ -116,7 +116,7 @@ export function createRoomService({
   generateCode = generateRoomCode,
 }: RoomServiceOptions) {
   /**
-   * Whether the room's genres hold enough artists for a full room. The whole catalog always
+   * Whether the room's genres hold enough artists for its player limit. The whole catalog always
    * does (admins can't shrink it below that), so only a genre filter is checked. The catalog
    * can still shrink after this, so starting the draft checks again.
    */

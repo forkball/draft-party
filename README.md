@@ -4,7 +4,7 @@
 
 ## What it is
 
-Draft Party is a party game for 2–4 friends. Everyone gets the same budget and bids live on items one at a time until each player has a full set. Then the sets are shared, and people vote on who drafted best.
+Draft Party is a party game for 2–8 friends. Everyone gets the same budget and bids live on items one at a time until each player has a full set. Then the sets are shared, and people vote on who drafted best.
 
 What gets drafted depends on the **theme**. The first theme is **music festivals**: the items are artists, and each player builds a 5-artist festival lineup. The game is built so other themes (sports teams, restaurant menus and so on) can be added later, keeping the same draft and vote.
 

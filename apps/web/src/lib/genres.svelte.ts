@@ -1,13 +1,13 @@
-import { GENRES, type Genre } from "@draft/api";
 import { artists } from "./api.ts";
+import { ALL_ROOM_GENRES, type RoomGenre } from "./settings.ts";
 
 /**
- * The genres a room can pick: the API leaves out any without enough artists for a full room.
+ * The genres a room can pick: the API leaves out any without enough artists for 2 players.
  * Loaded once in the browser, when a settings form first needs it.
  */
 class RoomGenresState {
   /** Null until it has loaded. */
-  list = $state<Genre[] | null>(null);
+  list = $state<readonly RoomGenre[] | null>(null);
   #loading: Promise<void> | undefined;
 
   load(): Promise<void> {
@@ -17,10 +17,11 @@ class RoomGenresState {
 
   async #fetch() {
     try {
-      this.list = (await artists().genres()).genres;
+      const { genres, maxPlayers } = await artists().genres();
+      this.list = genres.map((genre) => ({ genre, maxPlayers: maxPlayers[genre]! }));
     } catch {
-      // Offer them all: creating the room still checks there are enough artists.
-      this.list = [...GENRES];
+      // Offer them all: saving the settings still checks there are enough artists.
+      this.list = ALL_ROOM_GENRES;
     }
   }
 }

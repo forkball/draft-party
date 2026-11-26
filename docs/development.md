@@ -141,7 +141,7 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `PATCH /api/rooms/:code/settings`         | Required | Changes some settings. Owner only, lobby only                                                                                                                           |
 | `DELETE /api/rooms/:code`                 | Required | Deletes the room and its players, cancelling the draft if it has started. Owner only, until the draft finishes                                                          |
 | `GET /api/artists`                        | None     | The catalog as `{ id, name, tier, genres }`, headliners first                                                                                                           |
-| `GET /api/genres`                         | None     | `{ genres }`: the genres a room can pick, each with enough artists for a full room                                                                                      |
+| `GET /api/genres`                         | None     | `{ genres, maxPlayers }`: the genres a room can pick (each with enough artists for 2 players), and the most players each one has enough for on its own                  |
 | `POST /api/artist-suggestions`            | Required | Saves a suggestion (see [Suggestions](festival.md#suggestions)). 10 per guest per hour                                                                                  |
 | `GET /api/admin/artist-suggestions`       | Admin    | `?status=open` (the default), `accepted` or `declined`: that status's suggestions, newest first, at most 200. Accepted ones say whether their change is still in effect |
 | `PATCH /api/admin/artist-suggestions/:id` | Admin    | Sets a suggestion's status (`{ status, tier? }`), applying or undoing its catalog edit (see [Reviewing](festival.md#reviewing))                                         |
@@ -298,7 +298,7 @@ If the save fails, the room keeps its old state, sends nothing, acknowledges `se
 
 Each room has **one timer**, aimed at `nextDeadline(state)`: the end of the opening or bidding countdown, or of the break between lots. When it fires, it queues a `tick` behind any actions already queued. Every change re-arms it, so nobody has to act for the draft to move on: an opener who never acts opens at their offer field ($0 if they never touched it), and the high bidder wins when the bid countdown runs out. The clock and the scheduler are services, so tests run the countdowns on fake time (`src/test/time.ts`).
 
-**Updates are per player:** every `draft:update` carries the whole view (with at most 4 players it's small, and clients can't drift), the events that drive feedback like "Outbid!", and `serverNow`. The opener's view and events include their offer field, and nobody else's do, so each socket gets its own.
+**Updates are per player:** every `draft:update` carries the whole view (with at most 8 players it's small, and clients can't drift), the events that drive feedback like "Outbid!", and `serverNow`. The opener's view and events include their offer field, and nobody else's do, so each socket gets its own.
 
 **The end of the draft:** once the change that completes it is saved and sent, the room leaves `services.liveRooms` and the room server sends `room:updated` with `status: voting`. Later actions get `draft_not_running`.
 
@@ -318,7 +318,7 @@ Every game rule lives in `packages/game` (`@draft/game`), so the server and the 
 
 The fixed numbers are in `src/rules.ts`: room size, the longest player name, lineup size, tier count, pool depth, the break between lots, and the limits and defaults for the budget and the two countdowns. `@draft/api` builds its room settings schema from them.
 
-A draft starts with `startDraft({ players, pool, settings, seed, now, order? })`. It splits the pool into tiers, shuffles the draft order and puts the first lot up, and returns `{ ok: true, state, events }` or `{ ok: false, reason }`. It checks all of its input, even though `@draft/api` validates it too: 2–4 players with unique IDs, settings within their limits, a pool with unique IDs and enough artists in every tier. `pool` is `{ id, name, popularity }[]`, the same shape as the catalog's `Artist`, but `@draft/game` doesn't depend on `@draft/catalog`. `order` sets the draft order instead of shuffling it, for tests and replays only.
+A draft starts with `startDraft({ players, pool, settings, seed, now, order? })`. It splits the pool into tiers, shuffles the draft order and puts the first lot up, and returns `{ ok: true, state, events }` or `{ ok: false, reason }`. It checks all of its input, even though `@draft/api` validates it too: 2–8 players with unique IDs, settings within their limits, a pool with unique IDs and enough artists in every tier. `pool` is `{ id, name, popularity }[]`, the same shape as the catalog's `Artist`, but `@draft/game` doesn't depend on `@draft/catalog`. `order` sets the draft order instead of shuffling it, for tests and replays only.
 
 **Randomness is seeded.** The draft order and every artist pick come from a small seeded generator (`src/random.ts`) whose state is stored in the draft state, never from `Math.random`. The same seed and the same actions give the same draft, so a draft can be replayed from its event log.
 
@@ -392,7 +392,7 @@ The draft screen (`src/lib/components/draft/`) shows a `DraftView` from the room
 - **The end:** when the draft completes in front of a player, the screen shows "The draft is over" for 3 seconds, then the room page takes them to the voting page (`/vote/[code]`). The card keeps a **Go to voting** link. A player who opens the room after the draft finished gets the same link.
 - **Cancelling:** below the draft screen, the owner gets **Cancel draft** (`DeleteRoomButton`, the same confirm-and-delete as the lobby's Delete room). Everyone else then sees that the owner cancelled the draft.
 - **Feedback:** `describeUpdate` (`#lib/draft/feedback.ts`) turns an update's `GameEvent`s into sentences for the `aria-live` region, and says whether you were outbid.
-- **Fixtures:** `#lib/draft/fixtures.ts` plays a 3-player draft with the real rules to each state the screen has to show. Component tests use them, and so does `/dev/draft`, which runs them in the browser against a pretend server with bots (`#lib/draft/sandbox.svelte.ts`). Vercel previews can't reach a live draft, so that's how to try the screen there. `vite.config.ts` builds it only when `VERCEL_ENV` is `preview`, and in development.
+- **Fixtures:** `#lib/draft/fixtures.ts` plays a 3-player draft with the real rules to each state the screen has to show, and starts a full room's first lot. Component tests use them, and so does `/dev/draft`, which runs them in the browser against a pretend server with bots (`#lib/draft/sandbox.svelte.ts`). Vercel previews can't reach a live draft, so that's how to try the screen there. `vite.config.ts` builds it only when `VERCEL_ENV` is `preview`, and in development.
 
 ### UI components
 

@@ -1,4 +1,4 @@
-import type { RoomView } from "@draft/api";
+import { MAX_PLAYERS, type RoomView } from "@draft/api";
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
@@ -62,7 +62,7 @@ test("the owner can change the player limit, but not below who's in", async () =
 
   const field = screen.getByLabelText<HTMLInputElement>("Max players");
   expect(field.min).toBe("3");
-  expect(field.max).toBe("4");
+  expect(field.max).toBe(String(MAX_PLAYERS));
   await userEvent.clear(field);
   await userEvent.type(field, "3");
   await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
@@ -189,7 +189,10 @@ test("toggling a genre back on and off leaves nothing to save", async () => {
 
 test("only the genres a room can pick are offered, plus any the room already has", async () => {
   renderLobby(roomView({ settings: { ...roomView().settings, genres: ["folk"] } }), {
-    genres: ["pop", "rock"],
+    genres: [
+      { genre: "pop", maxPlayers: 8 },
+      { genre: "rock", maxPlayers: 8 },
+    ],
   });
 
   const offered = screen
@@ -197,6 +200,32 @@ test("only the genres a room can pick are offered, plus any the room already has
     .concat(screen.getAllByRole("button", { pressed: true }))
     .map((button) => button.textContent?.trim());
   expect(offered.sort()).toEqual(["Folk", "Pop", "Rock"]);
+});
+
+test("genres too small for the player limit are greyed out, unless the room has them", async () => {
+  const room = roomView({ settings: { ...roomView().settings, maxPlayers: 6, genres: ["folk"] } });
+  renderLobby(room, {
+    genres: [
+      { genre: "pop", maxPlayers: 8 },
+      { genre: "folk", maxPlayers: 5 },
+      { genre: "jazz", maxPlayers: 5 },
+    ],
+  });
+
+  const enabled = (name: string) =>
+    !screen.getByRole<HTMLButtonElement>("button", { name }).disabled;
+  expect([enabled("Pop"), enabled("Folk"), enabled("Jazz")]).toEqual([true, true, false]);
+  expect(
+    screen.getByText("Greyed-out genres don't have enough artists for 6 players."),
+  ).toBeTruthy();
+
+  await userEvent.click(screen.getByRole("button", { name: "Folk" }));
+  // A smaller limit makes room for jazz.
+  const limit = screen.getByRole("spinbutton", { name: /Max players/ });
+  await userEvent.clear(limit);
+  await userEvent.type(limit, "5");
+  expect(enabled("Jazz")).toBe(true);
+  expect(screen.queryByText(/Greyed-out genres/)).toBeNull();
 });
 
 test("with no genres to pick, there's no genre setting", () => {
