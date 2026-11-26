@@ -4,13 +4,13 @@ The rules below use the music festival theme, the first one: the items are artis
 
 ## 1. Create a room
 
-One player creates a room and becomes the **room owner**. A player can't create a room while they're in another open one (in the lobby or drafting), whether they own it or joined it, so to create another they delete or leave that room, or wait for its draft to finish. They share a link or code, and friends join the lobby. A room holds **2–4 players**, and the room owner picks the limit. The lobby **locks when the draft starts**, so nobody can join partway through. Until the draft finishes, the room owner can **delete the room**: everyone is sent out and the code stops working. During the draft, this is **Cancel draft**: the draft stops for everyone, and the room goes with every lineup so far, so nothing is voted on.
+One player creates a room and becomes the **room owner**. A player can't create a room while they're in another open one (in the lobby or drafting), whether they own it or joined it, so to create another they delete or leave that room, or wait for its draft to finish. They share a link or code, and friends join the lobby. A room holds **2–8 players**, and the room owner picks the limit. The lobby **locks when the draft starts**, so nobody can join partway through. Until the draft finishes, the room owner can **delete the room**: everyone is sent out and the code stops working. During the draft, this is **Cancel draft**: the draft stops for everyone, and the room goes with every lineup so far, so nothing is voted on.
 
 The home page lists **your rooms** (ones you created or joined on this device, until their voting ends), **recent results** (see [Results](#results)) and **open lobbies** (public rooms still waiting for players).
 
 Before the draft starts, the room owner configures:
 
-- **Max players:** how many players can join, from **2 to 4** (default **4**). It can't go below how many have already joined.
+- **Max players:** how many players can join, from **2 to 8** (default **4**). It can't go below how many have already joined. A full room makes a long draft: 8 players draft 40 artists, twice as many as 4.
 - **Visibility:** **private** (default), reachable only by link or code, or **public**, listed on the home page as an open lobby until the draft starts
 - **Budget:** how much each player can spend (default: **$30**)
 - **Timers:** the opening time limit (default **15s**) and the bidding countdown (default **10s**)
@@ -119,7 +119,7 @@ Voting always opens to the **players in the group**. Opening it to **anyone else
 | **Friends (link)**         | Anyone with the share link    | Optional  |
 | **Public**                 | Anyone browsing a public feed | Optional  |
 
-Outside voters don't need to sign in. Each **device gets one ballot**, and rate limiting blocks bulk voting. It's not airtight, but it's good enough for voting among friends.
+Outside voters don't need to sign in. Each **device gets one ballot**, and rate limiting blocks bulk voting. A player who signs out can't then vote with the crowd in their own rooms from the same browser. It's not airtight, but it's good enough for voting among friends.
 
 ### Ballot format
 

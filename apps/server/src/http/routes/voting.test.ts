@@ -10,11 +10,12 @@ import type {
 import { ERROR_STATUS } from "@draft/api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { createGuestTokens } from "../../auth/guest-token.ts";
 import type { Services } from "../../services.ts";
 import { testCatalog } from "../../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
 import { call, createRoom, join, newGuest, type TestGuest } from "../../test/http.ts";
-import { createTestServices } from "../../test/services.ts";
+import { createTestServices, TEST_GUEST_TOKEN_SECRET } from "../../test/services.ts";
 import { finishDraft } from "../../test/voting.ts";
 import { RESULTS_ERROR_MESSAGES } from "../../results/errors.ts";
 import { VOTING_ERROR_MESSAGES, type VotingError } from "../../voting/errors.ts";
@@ -89,6 +90,7 @@ describeWithDatabase("voting routes", () => {
           ballot: null,
           abstained: false,
           opponentConceded: false,
+          signedOutPlayer: false,
         },
       });
     });
@@ -192,6 +194,22 @@ describeWithDatabase("voting routes", () => {
       }
       expect(statuses.slice(0, 20)).toEqual(Array(20).fill(201));
       expect(statuses[20]).toBe(429);
+    });
+  });
+
+  describe("a guest made when an account signed out of its browser", () => {
+    test("is told to sign in, and can't vote with the crowd, in that account's rooms", async () => {
+      const { code, ana, ben } = await voting({ votingAudience: "link" });
+      const tokens = createGuestTokens(TEST_GUEST_TOKEN_SECRET);
+      const issued = tokens.issue(ana.playerId);
+      const guest = { token: issued.token, playerId: issued.playerId, ip: "203.0.113.90" };
+
+      const mine = await call(app, guest, "GET", `/api/rooms/${code}/ballot`);
+      expect(mine.json<BallotResponse>().you).toMatchObject({
+        voterKind: null,
+        signedOutPlayer: true,
+      });
+      expectError(await ballot(guest, code, [ana.playerId, ben.playerId]), "not_eligible");
     });
   });
 

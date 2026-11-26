@@ -1,7 +1,7 @@
 import { MIN_PLAYERS } from "./rules.ts";
 import type { PlayerId } from "./types.ts";
 
-/** Two lineups are voted on head-to-head. Three or four are ranked. */
+/** Two lineups are voted on head-to-head. Three or more are ranked. */
 export type BallotFormat = "head_to_head" | "ranked";
 
 /** Players vote in the players' pick. Everyone else votes in the crowd pick. */

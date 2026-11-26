@@ -2,7 +2,8 @@ import { Writable } from "node:stream";
 import { createDecoder } from "fast-jwt";
 import { afterEach, describe, expect, test } from "vitest";
 import { buildTestApp } from "../../test/http.ts";
-import { UNREACHABLE_DATABASE_URL } from "../../test/services.ts";
+import { createGuestTokens } from "../../auth/guest-token.ts";
+import { TEST_GUEST_TOKEN_SECRET, UNREACHABLE_DATABASE_URL } from "../../test/services.ts";
 
 // None of these routes touch the database.
 let app = buildTestApp(UNREACHABLE_DATABASE_URL);
@@ -28,6 +29,33 @@ describe("POST /api/guests", () => {
     const yearFromNow = Date.now() / 1000 + 365 * 24 * 60 * 60;
     expect(claims.exp).toBeGreaterThan(yearFromNow - 60);
     expect(claims.exp).toBeLessThanOrEqual(yearFromNow + 1);
+  });
+
+  test("with an account token, as on signing out, the guest remembers that account", async () => {
+    const tokens = createGuestTokens(TEST_GUEST_TOKEN_SECRET);
+    const account = tokens.issue().playerId;
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/guests",
+      headers: { authorization: `Bearer ${tokens.issueForAccount(account)}` },
+    });
+    expect(response.statusCode).toBe(201);
+    const { token, playerId } = response.json<{ token: string; playerId: string }>();
+    expect(playerId).not.toBe(account);
+    expect(tokens.verify(token)).toEqual({ playerId, signedIn: false, signedOutOf: account });
+  });
+
+  test("with a guest token, or a bad one, the new guest remembers nobody", async () => {
+    const tokens = createGuestTokens(TEST_GUEST_TOKEN_SECRET);
+    for (const sent of [tokens.issue().token, "nonsense"]) {
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/guests",
+        headers: { authorization: `Bearer ${sent}` },
+      });
+      expect(response.statusCode).toBe(201);
+      expect(tokens.verify(response.json<{ token: string }>().token)?.signedOutOf).toBeNull();
+    }
   });
 
   test("returns 429 after 10 requests a minute from one IP", async () => {

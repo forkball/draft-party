@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
-  import { FIXTURE_T0, PLAYERS, SCENARIOS, type ScenarioName } from "#lib/draft/fixtures.ts";
+  import { FIXTURE_T0, SCENARIOS, type ScenarioName } from "#lib/draft/fixtures.ts";
   import { SandboxDraft } from "#lib/draft/sandbox.svelte.ts";
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
@@ -8,7 +8,6 @@
   import DraftScreen from "./DraftScreen.svelte";
 
   const names = Object.keys(SCENARIOS) as ScenarioName[];
-  const online = new Set(PLAYERS.map((player) => player.id));
 
   let scenario = $state<ScenarioName>("Opener during opening");
   let bots = $state(true);
@@ -66,7 +65,7 @@
       artists={sandbox.artists}
       you={sandbox.you}
       serverOffset={0}
-      {online}
+      online={new Set(Object.keys(sandbox.state.players))}
       actions={sandbox.actions}
       feedback={sandbox.feedback}
       votingHref={resolve("/dev/draft")}

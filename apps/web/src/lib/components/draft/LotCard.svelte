@@ -29,11 +29,13 @@
 
 <section aria-label="Up for auction">
   <Card.Root size="sm">
-    <Card.Content class="flex flex-col gap-3">
+    <Card.Content class="flex flex-col gap-3 short:gap-2">
       <div>
         <Badge variant="secondary">{tierLabel(lot.tier)}</Badge>
       </div>
-      <h2 class="text-3xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere]">
+      <h2
+        class="text-3xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere] short:text-2xl"
+      >
         {artist?.name ?? "Unknown artist"}
       </h2>
       {#if lot.highBid}
@@ -43,7 +45,7 @@
           <!-- Keyed by the amount, so it pops with every new bid. -->
           {#key lot.highBid.amount}
             <span
-              class="inline-flex items-start text-6xl leading-none font-black tracking-tighter text-primary tabular-nums motion-safe:animate-in motion-safe:duration-300 motion-safe:zoom-in-110"
+              class="inline-flex items-start text-6xl leading-none font-black tracking-tighter text-primary tabular-nums motion-safe:animate-in motion-safe:duration-300 motion-safe:zoom-in-110 short:text-5xl"
               ><span class="mt-1.5 mr-0.5 text-3xl font-extrabold">$</span>{lot.highBid
                 .amount}</span
             >

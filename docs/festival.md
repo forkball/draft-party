@@ -32,11 +32,11 @@ Every player with an open lineup slot can bid in every tier, even if they alread
 
 ### Pool depth
 
-Each tier must hold enough artists to cover every player. In practice, a tier needs at least **2× the number of players**, so a 4-player room needs 8 or more artists in each tier. The catalog holds enough artists for a full room, and a test fails the build if an edit cuts it below that (5 tiers × 2 × 4 players = 40 artists).
+Each tier must hold enough artists to cover every player. In practice, a tier needs at least **2× the number of players**, so a 4-player room needs 8 or more artists in each tier, and a full room of 8 needs 16. The catalog holds enough artists for a full room, and a test fails the build if an edit cuts it below that (5 tiers × 2 × 8 players = 80 artists).
 
 ### Room settings
 
-**Genres** are the one pool parameter. The room owner picks any of the catalog's genres (see [The catalog](#the-catalog)), and the pool is every artist with at least one of them. With none picked, the default, the pool is the whole catalog. The settings only offer genres with enough artists on their own for a full room (`GET /api/genres`), so any choice of them can start whatever the player limit. A genre the room already has stays on offer until it's cleared, and with no genre to offer, the setting is hidden. A small "Draft settings" box shows the room's genres ("Any genre" for the whole catalog) and budget next to the ballot on the vote page and above the lineups on the results page. The draft screen has the same box at the top, with just the genres, since the player cards show everyone's money.
+**Genres** are the one pool parameter. The room owner picks any of the catalog's genres (see [The catalog](#the-catalog)), and the pool is every artist with at least one of them. With none picked, the default, the pool is the whole catalog. The settings only offer genres with enough artists on their own for the room's player limit (`GET /api/genres` says how many players each genre has enough for), so any choice of them can start. The rest are greyed out, with a line saying why, and lowering the limit makes room for them. A genre too small for even 2 players isn't shown. A genre the room already has stays on offer until it's cleared, and with no genre to offer, the setting is hidden. A small "Draft settings" box shows the room's genres ("Any genre" for the whole catalog) and budget next to the ballot on the vote page and above the lineups on the results page. The draft screen has the same box at the top, with just the genres, since the player cards show everyone's money.
 
 Tiers are assigned within the pool (see [Assigning tiers](#assigning-tiers)), so a jazz room gets the biggest jazz acts as its headliners, even though they'd rank below today's pop stars across the whole catalog. Artists keep their catalog tier everywhere else, such as the catalog page.
 
@@ -60,7 +60,7 @@ Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity` and `
 - **Popularity is a ranking, not a tier.** It's the artist's Last.fm listener count, and only the order matters.
 - **Genres** come from a fixed list in `packages/catalog/src/genres.ts`: pop, rock, indie, hip-hop, rnb, electronic, folk and jazz, the eight the import's Last.fm users listen to most. Tags for other genres map to the nearest of them: metal and punk to rock, country to folk, and K-pop and Latin pop to pop. An artist can have up to three, or none. Rooms draft from the genres their owner picks (see [Room settings](#room-settings)). The list is also exported as `@draft/catalog/genres`, which `@draft/api` builds the room setting from, so `genres.ts` runs in the browser too and imports nothing.
 - **Rules:** ids and names are unique (names ignoring case), popularity is greater than 0, and genres are from the list, without repeats. Loading fails if the file breaks one, with an error naming each bad entry.
-- **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A 4-player room needs 40.
+- **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A full 8-player room needs 80.
 - **Editing:** never change an `id`: lineups and votes refer to it. Hand edits to the file are lost the next time the import runs, so change the catalog by accepting suggestions instead (see [Reviewing](#reviewing)). `pnpm --filter @draft/catalog test` checks the file.
 
 Code reads the catalog through the `CatalogSource` interface in `@draft/catalog`. `YamlCatalogSource` reads the import file it's given, or the package's own `artists.yml` by default, validates it once and keeps it in memory. The server passes it `CATALOG_PATH` from its config; the package itself reads no environment variables. The API checks it on boot and refuses to start if it's invalid. Drafts and the catalog page read the database through the server's `Catalog` (`apps/server/src/artists/catalog.ts`), which is a `CatalogSource` too.
@@ -134,7 +134,7 @@ Accepting a tier change, an addition, a removal or a genre change changes the ca
 
 - the artist isn't in the catalog anymore,
 - an addition's artist already is (by `id`, so `Big  Thief` matches `Big Thief`), or
-- a removal, or undoing an addition, would leave a tier with fewer artists than a full room needs (8). Add artists to that tier first.
+- a removal, or undoing an addition, would leave a tier with fewer artists than a full room needs (16). Add artists to that tier first.
 
 Reviews run one at a time, so two removals can't both pass that check. Suggestions accepted before catalog edits existed have no edit, so reopening them changes nothing.
 

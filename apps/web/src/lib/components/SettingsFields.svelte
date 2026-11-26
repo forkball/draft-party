@@ -1,9 +1,15 @@
 <script lang="ts">
   import { GENRES, MAX_PLAYERS, MIN_PLAYERS, type Genre, type RoomSettings } from "@draft/api";
   import { AUCTION_SETTINGS } from "@draft/game";
-  import { AUDIENCE_OPTIONS, VISIBILITY_LABELS } from "#lib/settings.ts";
-  import GenreChips from "./GenreChips.svelte";
+  import {
+    ALL_ROOM_GENRES,
+    AUDIENCE_OPTIONS,
+    GENRE_LABELS,
+    VISIBILITY_LABELS,
+    type RoomGenre,
+  } from "#lib/settings.ts";
   import NumberField from "./NumberField.svelte";
+  import { Button } from "./ui/button/index.ts";
   import { Label } from "./ui/label/index.ts";
   import * as RadioGroup from "./ui/radio-group/index.ts";
   import * as Select from "./ui/select/index.ts";
@@ -12,14 +18,14 @@
     settings = $bindable(),
     disabled = false,
     joined = 1,
-    genres = GENRES,
+    genres = ALL_ROOM_GENRES,
   }: {
     settings: RoomSettings;
     disabled?: boolean;
     /** How many players are already in, so the limit can't go below it. */
     joined?: number;
     /** The genres a room can pick, or null while they load. */
-    genres?: readonly Genre[] | null;
+    genres?: readonly RoomGenre[] | null;
   } = $props();
 
   const { budget, openTimeoutSec, bidTimeoutSec } = AUCTION_SETTINGS;
@@ -30,10 +36,20 @@
 
   const groupTitle = "mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase";
 
+  const genreMaxPlayers = $derived(new Map(genres?.map((g) => [g.genre, g.maxPlayers])));
+
   // A genre the room already has stays, even if it can't be picked now, so it can be cleared.
   const shownGenres = $derived(
-    genres === null ? [] : GENRES.filter((g) => genres.includes(g) || settings.genres.includes(g)),
+    genres === null
+      ? []
+      : GENRES.filter((g) => genreMaxPlayers.has(g) || settings.genres.includes(g)),
   );
+
+  // Too few artists for this many players on its own. Picked together with a bigger genre,
+  // it could still work, but offering only these keeps every choice startable.
+  const tooSmall = (genre: Genre) =>
+    !settings.genres.includes(genre) && (genreMaxPlayers.get(genre) ?? 0) < settings.maxPlayers;
+  const anyTooSmall = $derived(shownGenres.some(tooSmall));
 
   // In GENRES order, as the API keeps them, so a save after toggling back sends nothing.
   function toggleGenre(genre: Genre) {
@@ -83,13 +99,35 @@
           Artists in any of these. Tiers are ranked within them.
         </p>
       {/if}
-      <GenreChips
-        selected={settings.genres}
-        options={shownGenres}
-        ontoggle={toggleGenre}
-        {disabled}
-        describedby={settings.genres.length > 0 ? `${uid}-genres-hint` : undefined}
-      />
+      <div
+        class="flex flex-wrap gap-2"
+        role="group"
+        aria-describedby={[
+          settings.genres.length > 0 && `${uid}-genres-hint`,
+          anyTooSmall && `${uid}-genres-size`,
+        ]
+          .filter(Boolean)
+          .join(" ") || undefined}
+      >
+        {#each shownGenres as genre (genre)}
+          {@const on = settings.genres.includes(genre)}
+          <Button
+            type="button"
+            size="sm"
+            variant={on ? "default" : "outline"}
+            aria-pressed={on}
+            disabled={disabled || tooSmall(genre)}
+            onclick={() => toggleGenre(genre)}
+          >
+            {GENRE_LABELS[genre]}
+          </Button>
+        {/each}
+      </div>
+      {#if anyTooSmall}
+        <p id="{uid}-genres-size" class="mt-3 text-sm text-muted-foreground">
+          Greyed-out genres don't have enough artists for {settings.maxPlayers} players.
+        </p>
+      {/if}
     </fieldset>
   {/if}
 

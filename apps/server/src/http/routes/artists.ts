@@ -24,7 +24,10 @@ export async function artistRoutes(app: FastifyInstance, { services, auth, rateL
   app.get<{ Reply: GenresResponse }>(
     "/api/genres",
     { config: { rateLimit: rateLimit.perIp(60, "1 minute") } },
-    async () => ({ genres: await artists.listRoomGenres() }),
+    async () => {
+      const genres = await artists.listRoomGenres();
+      return { genres: [...genres.keys()], maxPlayers: Object.fromEntries(genres) };
+    },
   );
 
   app.post<{ Reply: ArtistSuggestionResponse }>(

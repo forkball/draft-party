@@ -46,6 +46,7 @@ function ballotResponse(
       ballot: null,
       abstained: false,
       opponentConceded: false,
+      signedOutPlayer: false,
       ...you,
     },
   };
@@ -506,6 +507,14 @@ test("after voting, the page goes back up to the card, now at the top, and focus
     screen.getByRole("heading", { level: 2, name: /Your vote|Live standings/ }),
   );
   scrollTo.mockRestore();
+});
+
+test("a guest whose browser an account in the room signed out of is told to sign in", async () => {
+  show(fakeApi({ ballot: async () => ballotResponse({ voterKind: null, signedOutPlayer: true }) }));
+  const link = await screen.findByRole("link", { name: "Sign in" });
+  expect(link.getAttribute("href")).toBe("/sign-in?room=K7MPQ2");
+  expect(screen.getByText(/You play in this room/)).toBeTruthy();
+  expect(screen.queryByText("Only the players in this room can vote.")).toBeNull();
 });
 
 describe("abstaining", () => {

@@ -118,14 +118,22 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     }));
   }
 
-  /** How `playerId` votes in this room, or `null` if they can't. */
+  const plays = (lineups: Lineup[], playerId: string | null) =>
+    playerId !== null && lineups.some((lineup) => lineup.playerId === playerId);
+
+  /**
+   * How `playerId` votes in this room, or `null` if they can't. A guest whose
+   * browser an account signed out of (`signedOutOf`) can't vote with the crowd
+   * in that account's rooms: it would be the same person voting twice.
+   */
   function voterKindOf(
     room: VotingRoom,
     lineups: Lineup[],
     playerId: string | null,
+    signedOutOf: string | null = null,
   ): VoterKind | null {
-    if (playerId !== null && lineups.some((lineup) => lineup.playerId === playerId))
-      return "player";
+    if (plays(lineups, playerId)) return "player";
+    if (plays(lineups, signedOutOf)) return null;
     return room.settings.votingAudience === "players" ? null : "crowd";
   }
 
@@ -207,13 +215,14 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     async getBallot(
       code: string,
       viewerId: string | null,
+      signedOutOf: string | null = null,
     ): Promise<Result<BallotResponse, VotingError>> {
       const [row] = await findRoomByCode.run({ code }, db);
       if (!row) return fail("room_not_found");
       const room = votingRoom(row);
       if (!room.ok) return room;
       const lineups = await lineupsOf(db, row.id);
-      const voterKind = voterKindOf(room.value, lineups, viewerId);
+      const voterKind = voterKindOf(room.value, lineups, viewerId, signedOutOf);
       const ids = lineups.map((lineup) => lineup.playerId);
       const conceded = await opponentConceded(db, row.id, lineups, viewerId);
       return ok({
@@ -227,6 +236,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
           ballot: await ballotOf(db, row.id, viewerId),
           abstained: await abstainedIn(db, row.id, viewerId),
           opponentConceded: conceded,
+          signedOutPlayer: !plays(lineups, viewerId) && plays(lineups, signedOutOf),
         },
       });
     },
@@ -240,11 +250,12 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       code: string,
       voterId: string,
       ranking: string[],
+      signedOutOf: string | null = null,
     ): Promise<Result<Ballot, VotingError>> {
       return withVotingRoom(code, async (client, room, now) => {
         if (isClosed(room, now)) return fail("voting_closed");
         const lineups = await lineupsOf(client, room.row.id);
-        const voterKind = voterKindOf(room, lineups, voterId);
+        const voterKind = voterKindOf(room, lineups, voterId, signedOutOf);
         if (!voterKind) return fail("not_eligible");
         if (await ballotOf(client, room.row.id, voterId)) return fail("already_voted");
         if (await abstainedIn(client, room.row.id, voterId)) return fail("already_abstained");

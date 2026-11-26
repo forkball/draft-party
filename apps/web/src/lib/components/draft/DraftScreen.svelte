@@ -154,7 +154,7 @@
     {#if me && !full}
       <p class="flex items-baseline gap-2" data-testid="your-budget">
         <span class="text-sm text-muted-foreground">You have</span>
-        <span class="text-3xl leading-none font-black tracking-tight tabular-nums"
+        <span class="text-3xl leading-none font-black tracking-tight tabular-nums short:text-2xl"
           >${me.budget}</span
         >
       </p>

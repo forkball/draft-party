@@ -70,4 +70,14 @@ describe("createGuestSession", () => {
 
     await expect(guest.renewToken()).resolves.toBe("token-2");
   });
+
+  test("asks for the new guest with the token it replaces, so signing out is remembered", async () => {
+    const { guest, issueToken } = session();
+    await guest.getToken();
+    expect(issueToken).toHaveBeenLastCalledWith(null);
+
+    guest.setToken("account");
+    await guest.renewToken();
+    expect(issueToken).toHaveBeenLastCalledWith("account");
+  });
 });
