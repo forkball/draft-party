@@ -6,6 +6,9 @@
 /* There's no theme switch: dark mode follows the system setting. */
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
+/* Phones as short as an iPhone SE, once the browser's bars are counted: tighter, so the draft's controls stay on screen. */
+@custom-variant short (@media (max-height: 600px));
+
 /* shadcn-svelte's theme (Vega style), with a warm background and a violet accent. */
 :root {
   color-scheme: light dark;

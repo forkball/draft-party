@@ -142,6 +142,7 @@
     actions={live.actions}
     feedback={live.feedback}
     votingHref={resolve("/vote/[code]", { code: room.code })}
+    genres={room.settings.genres}
   />
   {#if isOwner && draft.view.phase !== "complete"}
     <DeleteRoomButton code={room.code} drafting {deleteRoom} ondeleted={leaveDeleted} />

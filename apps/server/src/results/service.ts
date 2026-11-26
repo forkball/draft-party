@@ -52,7 +52,14 @@ export function createResultsService({ db, clock }: ResultsServiceOptions) {
       }));
       return {
         ok: true,
-        value: { code: room.code, status, votingAudience: settings.votingAudience, players },
+        value: {
+          code: room.code,
+          status,
+          votingAudience: settings.votingAudience,
+          genres: settings.genres,
+          budget: settings.budget,
+          players,
+        },
       };
     },
   };

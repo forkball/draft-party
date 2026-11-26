@@ -1,9 +1,16 @@
 // The game's fixed numbers and the limits on what a room owner can change.
 // `@draft/api` builds its settings schema from these.
 
-/** A room holds 2–4 players. */
+/** A room holds 2–8 players. */
 export const MIN_PLAYERS = 2;
-export const MAX_PLAYERS = 4;
+export const MAX_PLAYERS = 8;
+
+/**
+ * A new room's player limit. Below the cap because a full room takes a long draft, and so the
+ * genres too small for 8 players are still on offer. Rooms saved before the limit was a
+ * setting held 4, and get this too.
+ */
+export const DEFAULT_MAX_PLAYERS = 4;
 
 /** The longest player name. It has to fit on a player card during the draft. */
 export const DISPLAY_NAME_MAX = 12;

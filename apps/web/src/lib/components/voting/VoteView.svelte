@@ -16,6 +16,7 @@
   import { timeLeft, type VoteApi } from "#lib/voting.ts";
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
   import ErrorAlert from "../ErrorAlert.svelte";
+  import DraftSettings from "../DraftSettings.svelte";
   import Lineups from "../Lineups.svelte";
   import * as Card from "../ui/card/index.ts";
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";
@@ -243,6 +244,8 @@
     </Card.Header>
     <Card.Content class="flex flex-col gap-5">
       {#if !settled && you.voterKind}
+        <!-- Next to the ranking, where the lineups get judged. -->
+        <DraftSettings genres={results?.genres} budget={results?.budget} />
         <VoteBallot
           format={voting.format}
           voterKind={you.voterKind}

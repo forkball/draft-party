@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { DraftArtists, DraftView } from "@draft/api";
+  import type { DraftArtists, DraftView, Genre } from "@draft/api";
   import { LINEUP_SIZE, openerAfterSkip } from "@draft/game";
   import { serverTime } from "#lib/draft/clock.ts";
   import type { UpdateFeedback } from "#lib/draft/feedback.ts";
@@ -7,6 +7,7 @@
   import { claimOnly, skipCheck } from "#lib/draft/view.ts";
   import { headerState } from "#lib/header.svelte.ts";
   import { Button } from "../ui/button/index.ts";
+  import DraftSettings from "../DraftSettings.svelte";
   import * as Card from "../ui/card/index.ts";
   import BidPanel from "./BidPanel.svelte";
   import Countdown from "./Countdown.svelte";
@@ -29,6 +30,7 @@
     actions,
     feedback,
     votingHref,
+    genres,
   }: {
     view: DraftView;
     artists: DraftArtists;
@@ -41,6 +43,8 @@
     feedback?: UpdateFeedback & { id: number };
     /** Where voting is, for when the draft is over. */
     votingHref: string;
+    /** The room's genres, for the settings at the top. Budgets show on the player cards. */
+    genres?: readonly Genre[];
   } = $props();
 
   // The site links are a tap away from leaving mid-auction, and no use here.
@@ -100,6 +104,8 @@
   </div>
 {/if}
 
+<DraftSettings {genres} />
+
 {#if view.phase === "complete"}
   <Card.Root>
     <Card.Header>
@@ -149,7 +155,7 @@
     {#if me && !full && lot.phase === "opening" && lot.openerId !== you}
       <p class="flex items-baseline gap-2" data-testid="your-budget">
         <span class="text-sm text-muted-foreground">You have</span>
-        <span class="text-3xl leading-none font-black tracking-tight tabular-nums"
+        <span class="text-3xl leading-none font-black tracking-tight tabular-nums short:text-2xl"
           >${me.budget}</span
         >
       </p>

@@ -29,6 +29,10 @@ export interface ResultsResponse {
   status: RoomStatus;
   /** Who can vote, and so who can see the lineups: only players in `players` rooms. */
   votingAudience: RoomSettings["votingAudience"];
+  /** The genres the room drafted from: empty when it drafted from the whole catalog. */
+  genres: RoomSettings["genres"];
+  /** Each player's budget. */
+  budget: number;
   /** In draft order. */
   players: PlayerResults[];
 }

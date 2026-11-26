@@ -451,6 +451,8 @@ describe("puts the lineups", () => {
     code: "K7MPQ2",
     status: "voting",
     votingAudience: "link",
+    genres: [],
+    budget: 30,
     players: [
       { playerId: "ana", displayName: "Ana", spent: 20, remaining: 10, lineup: [] },
       { playerId: "ben", displayName: "Ben", spent: 20, remaining: 10, lineup: [] },
@@ -476,6 +478,18 @@ describe("puts the lineups", () => {
     show(fakeApi({ results, ballot }));
     await screen.findByRole("heading", { name: "The lineups" });
     expect(lineupsFirst()).toBe(false);
+  });
+
+  test("with the draft settings next to the ballot", async () => {
+    show(fakeApi({ results: async () => ({ ...(await results()), genres: ["indie", "folk"] }) }));
+    await screen.findByRole("button", { name: /^Vote$/ });
+    const settings = within(screen.getByRole("region", { name: "Draft settings" }));
+    expect(
+      within(settings.getByRole("list", { name: "Genres" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent?.trim()),
+    ).toEqual(["Indie", "Folk"]);
+    expect(settings.getByText("$30 per player")).toBeTruthy();
   });
 });
 

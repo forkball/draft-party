@@ -1,9 +1,11 @@
 import { render, screen, within } from "@testing-library/svelte";
+import { MAX_PLAYERS } from "@draft/game";
 import { expect, test } from "vitest";
 import {
   ANA,
   BEN,
   CAL,
+  fullRoomBidding,
   fullLineup,
   holding,
   opening,
@@ -56,14 +58,26 @@ test("the high bidder isn't marked out of the lot", () => {
   expect(card("Ana").textContent).not.toMatch(/Passed|Can't afford|Full/);
 });
 
-test("only offline players get a visible mark", () => {
+test("offline players get a dot, with no room for the word", () => {
   renderStrip(holding, ANA, new Set([ANA, BEN]));
-  expect(within(card("Cal")).getByText("Away")).toBeTruthy();
-  expect(within(card("Ben")).queryByText("Away")).toBeNull();
+  expect(card("Cal").textContent).toMatch(/Offline,/);
   expect(card("Ben").textContent).toMatch(/Online,/);
+  expect(screen.queryByText("Away")).toBeNull();
 });
 
 test("the lineup count is there for screen readers", () => {
   renderStrip(fullLineup);
   expect(card("Ana").textContent).toMatch(/5\/5 artists/);
+});
+
+test("why a player is out takes the budget's place, which stays for screen readers", () => {
+  renderStrip(passedOn, CAL);
+  expect(within(card("Ben")).getByText("Passed")).toBeTruthy();
+  expect(card("Ben").textContent).toMatch(/\$30/);
+});
+
+test(`a full room of ${MAX_PLAYERS} shows everyone's budget`, () => {
+  renderStrip(fullRoomBidding, BEN);
+  expect(screen.getAllByRole("listitem")).toHaveLength(MAX_PLAYERS);
+  expect(card("Cal").textContent).toMatch(/\$30/);
 });

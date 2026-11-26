@@ -76,7 +76,7 @@
   }
 </script>
 
-<section aria-label="Bid" class="flex flex-col gap-3">
+<section aria-label="Bid" class="flex flex-col gap-3 short:gap-2">
   <div class="flex gap-2">
     <AmountControl bind:amount {min} {max} {budget} label="Your bid" {status} disabled={pending}>
       <Button

@@ -9,7 +9,7 @@ import DraftScreen from "./DraftScreen.svelte";
 afterEach(() => vi.useRealTimers());
 
 /** Renders a scenario on its viewer's screen, at the moment it was built. */
-function renderScenario(name: ScenarioName) {
+function renderScenario(name: ScenarioName, genres?: ("pop" | "indie")[]) {
   const { build, viewer } = SCENARIOS[name];
   const { state, now, before, events } = build();
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval", "setTimeout"] });
@@ -29,6 +29,7 @@ function renderScenario(name: ScenarioName) {
     actions,
     feedback: { id: 1, ...describeUpdate(viewOf(before, viewer), events, viewer, ARTISTS) },
     votingHref: "/vote/K7MPQ2",
+    genres,
   });
   return { state, actions, rerender: rendered.rerender };
 }
@@ -47,6 +48,23 @@ test("opener during opening: the offer field and Open, no bidding", () => {
   expect(screen.getByRole("button", { name: "Open at $0" })).toBeTruthy();
   expect(screen.getByRole("timer").textContent).toBe("12s");
   expect(bidButtons()).toHaveLength(0);
+});
+
+test("the draft settings say which genres the room drafts from", () => {
+  renderScenario("Waiting for the opener", ["pop", "indie"]);
+  const settings = within(screen.getByRole("region", { name: "Draft settings" }));
+  expect(
+    within(settings.getByRole("list", { name: "Genres" }))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent?.trim()),
+  ).toEqual(["Pop", "Indie"]);
+  // Starting cash is on the player cards already.
+  expect(settings.queryByText("Budget")).toBeNull();
+});
+
+test("the draft settings say when the room drafts from every genre", () => {
+  renderScenario("Waiting for the opener", []);
+  expect(screen.getByRole("list", { name: "Genres" }).textContent?.trim()).toBe("Any genre");
 });
 
 test("another player waits for the opener", () => {

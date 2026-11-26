@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { GENRES, type Artist, type CatalogSource, type Genre } from "@draft/catalog";
-import { MAX_PLAYERS, POOL_DEPTH_PER_PLAYER, splitTiers } from "@draft/game";
+import { MAX_PLAYERS, MIN_PLAYERS, POOL_DEPTH_PER_PLAYER, splitTiers } from "@draft/game";
 import type { PoolClient } from "pg";
 import type { Pool } from "../db/pool.ts";
 import {
@@ -31,8 +31,13 @@ export const MIN_TIER_SIZE = POOL_DEPTH_PER_PLAYER * MAX_PLAYERS;
 
 /** Whether every tier has enough artists for a full room, or for `players` if given. */
 export function isDeepEnough(artists: readonly Artist[], players = MAX_PLAYERS): boolean {
-  const needed = POOL_DEPTH_PER_PLAYER * players;
-  return splitTiers(artists).every((tier) => tier.length >= needed);
+  return maxPlayersFor(artists) >= players;
+}
+
+/** The most players a pool has enough artists for, up to `MAX_PLAYERS`. */
+export function maxPlayersFor(artists: readonly Artist[]): number {
+  const smallest = Math.min(...splitTiers(artists).map((tier) => tier.length));
+  return Math.min(MAX_PLAYERS, Math.floor(smallest / POOL_DEPTH_PER_PLAYER));
 }
 
 /**
@@ -46,11 +51,18 @@ export function poolFor(catalog: readonly Artist[], genres: readonly Genre[]): A
 }
 
 /**
- * The genres a room can pick: each with enough artists on its own for a full room. Offering
- * only these keeps any choice of them startable, whatever the player limit.
+ * The genres a room can pick, each with the most players it has enough artists for on its own.
+ * A genre too small for even `MIN_PLAYERS` is left out. A room is offered only the genres with
+ * enough for its player limit, which keeps any choice of them startable: more genres only
+ * make the pool bigger.
  */
-export function roomGenres(catalog: readonly Artist[]): Genre[] {
-  return GENRES.filter((genre) => isDeepEnough(poolFor(catalog, [genre])));
+export function roomGenres(catalog: readonly Artist[]): Map<Genre, number> {
+  const genres = new Map<Genre, number>();
+  for (const genre of GENRES) {
+    const players = maxPlayersFor(poolFor(catalog, [genre]));
+    if (players >= MIN_PLAYERS) genres.set(genre, players);
+  }
+  return genres;
 }
 
 /** Whether a genre is on the list. One can drop off it after an import or an edit used it. */

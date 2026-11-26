@@ -1,7 +1,7 @@
 // A draft that runs in the browser, for the fixtures page: it plays the room
 // server's part with the real rules from `@draft/game`, so the draft screen can
 // be tried out before the live draft loop (#13) exists, and without an API.
-import type { DraftView } from "@draft/api";
+import type { DraftArtists, DraftView } from "@draft/api";
 import {
   apply,
   canBid,
@@ -13,7 +13,7 @@ import {
   type PlayerId,
 } from "@draft/game";
 import { describeUpdate, type UpdateFeedback } from "./feedback.ts";
-import { ARTISTS, viewOf, type Moment } from "./fixtures.ts";
+import { artistsOf, viewOf, type Moment } from "./fixtures.ts";
 import type { DraftActionResult, DraftActions } from "./live-draft-events.ts";
 
 /** How long the pretend server takes to answer, so pending states show. */
@@ -22,7 +22,7 @@ const LATENCY_MS = 150;
 export class SandboxDraft {
   state = $state.raw<DraftState>()!;
   feedback = $state.raw<UpdateFeedback & { id: number }>();
-  readonly artists = ARTISTS;
+  readonly artists: DraftArtists;
   readonly actions: DraftActions;
   private version = 1;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -35,9 +35,10 @@ export class SandboxDraft {
     private readonly bots: boolean,
   ) {
     this.state = moment.state;
+    this.artists = artistsOf(Object.values(moment.state.artists));
     this.feedback = {
       id: 0,
-      ...describeUpdate(viewOf(moment.before, you), moment.events, you, ARTISTS),
+      ...describeUpdate(viewOf(moment.before, you), moment.events, you, this.artists),
     };
     const act =
       (type: "setOffer" | "open" | "bid") =>
@@ -86,7 +87,7 @@ export class SandboxDraft {
       this.version += 1;
       this.feedback = {
         id: this.version,
-        ...describeUpdate(viewOf(before, this.you), result.events, this.you, ARTISTS),
+        ...describeUpdate(viewOf(before, this.you), result.events, this.you, this.artists),
       };
     }
     this.schedule();

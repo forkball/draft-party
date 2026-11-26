@@ -72,8 +72,8 @@ export const REVIEW_ERROR_MESSAGES: Record<ReviewError, string> = {
 export interface ArtistService {
   /** The whole catalog, as drafts tier it: headliners first, most popular first. */
   listArtists(): Promise<CatalogArtist[]>;
-  /** The genres a room can pick: each with enough artists for a full room. */
-  listRoomGenres(): Promise<Genre[]>;
+  /** The genres a room can pick, each with the most players it has enough artists for. */
+  listRoomGenres(): Promise<Map<Genre, number>>;
   /** Saves a player's suggestion for the maintainers to review. */
   submitSuggestion(
     playerId: string,
