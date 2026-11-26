@@ -46,6 +46,7 @@ function ballotResponse(
       ballot: null,
       abstained: false,
       opponentConceded: false,
+      signedOutPlayer: false,
       ...you,
     },
   };
@@ -494,6 +495,14 @@ test("after voting, the page goes back up to the card, now at the top, and focus
   scrollTo.mockRestore();
 });
 
+test("a guest whose browser an account in the room signed out of is told to sign in", async () => {
+  show(fakeApi({ ballot: async () => ballotResponse({ voterKind: null, signedOutPlayer: true }) }));
+  const link = await screen.findByRole("link", { name: "Sign in" });
+  expect(link.getAttribute("href")).toBe("/sign-in?room=K7MPQ2");
+  expect(screen.getByText(/You play in this room/)).toBeTruthy();
+  expect(screen.queryByText("Only the players in this room can vote.")).toBeNull();
+});
+
 describe("abstaining", () => {
   const live: VotesResponse = {
     final: false,
@@ -573,12 +582,15 @@ describe("offers a guest an account to save the draft", () => {
   const prompt = () => screen.queryByText("Save this draft");
   const voted = { ballot: { ranking: ["ben", "cal"], createdAt: "x" } };
 
-  test("once they've voted, linking to sign-up and back", async () => {
+  test("once they've voted, linking to sign-up or sign-in and back", async () => {
     show(fakeApi({ ballot: async () => ballotResponse(voted) }), undefined, true);
 
     expect(await screen.findByText("Save this draft")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Create an account" }).getAttribute("href")).toBe(
       "/sign-up?room=K7MPQ2",
+    );
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe(
+      "/sign-in?room=K7MPQ2",
     );
   });
 

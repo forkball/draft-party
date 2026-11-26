@@ -5,10 +5,19 @@ import {
   findAccountByLogin,
   findAccountByPlayerId,
   insertAccount,
+  lockGuestRooms,
+  moveAbstentions,
+  moveBallots,
+  moveDraftEvents,
+  moveDraftState,
+  moveRankings,
+  moveRoomOwner,
+  moveSeats,
+  selectRoomsWithoutPlayer,
   updateDisplayName,
   updatePasswordHash,
 } from "../db/queries/accounts.queries.ts";
-import { isUniqueViolation } from "../db/transaction.ts";
+import { isUniqueViolation, withTransaction } from "../db/transaction.ts";
 import type { Result } from "../rooms/service.ts";
 import { hashPassword, needsRehash, verifyDecoy, verifyPassword } from "./password.ts";
 
@@ -28,14 +37,28 @@ export interface Account extends AccountView {
   playerId: string;
 }
 
+/** A sign-in. `guestRoomsError` is set when moving the guest's rooms failed: the sign-in still counts. */
+export interface SignedIn extends Account {
+  guestRoomsError?: unknown;
+}
+
 export interface AccountService {
   /**
    * Turns the guest `guestPlayerId` into an account, so their rooms come along.
    * A player who's already signed in gets a new player ID instead.
    */
   signUp(guestPlayerId: string, request: SignUpRequest): Promise<Result<Account, AccountError>>;
-  /** The account a username or email and password belong to. */
-  signIn(request: SignInRequest): Promise<Result<Account, AccountError>>;
+  /**
+   * The account a username or email and password belong to. With the guest
+   * `guestPlayerId` who was playing in this browser, their finished rooms move
+   * to the account (see `keepGuestRooms`). If that move fails, the sign-in
+   * still succeeds, with the failure in `guestRoomsError`, and the rooms stay
+   * with the guest.
+   */
+  signIn(
+    request: SignInRequest,
+    guestPlayerId?: string | null,
+  ): Promise<Result<SignedIn, AccountError>>;
   getAccount(playerId: string): Promise<Account | null>;
   setDisplayName(playerId: string, displayName: string | null): Promise<Account | null>;
 }
@@ -58,6 +81,39 @@ export function createAccountService({ db }: { db: Pool }): AccountService {
   async function getAccount(playerId: string) {
     const [row] = await findAccountByPlayerId.run({ player_id: playerId }, db);
     return row ? toAccount(row) : null;
+  }
+
+  /**
+   * Moves the guest's finished rooms (voting or closed) to the account's
+   * player: their seat, lineup, ownership, ballots and abstentions, and their
+   * player ID in everyone's ballots and in the draft's state and log. Rooms
+   * still in the lobby or drafting stay with the guest, because the room
+   * server holds those in memory by player ID. A room the account is already
+   * in, as a player or a voter, stays with the guest too, so nobody gets two
+   * seats, two ballots, or a ballot for their own lineup. The guest's artist
+   * suggestions stay with the guest. One transaction, so a failure moves nothing.
+   */
+  async function keepGuestRooms(guestPlayerId: string, playerId: string) {
+    // A guest token whose player signed up is the account's own player.
+    if (guestPlayerId === playerId || (await getAccount(guestPlayerId))) return;
+    await withTransaction(db, async (client) => {
+      const locked = await lockGuestRooms.run({ guest_player_id: guestPlayerId }, client);
+      const rooms = locked.length
+        ? await selectRoomsWithoutPlayer.run(
+            { room_ids: locked.map((room) => room.id), player_id: playerId },
+            client,
+          )
+        : [];
+      const move = { room_ids: rooms.map((room) => room.id), from: guestPlayerId, to: playerId };
+      if (!move.room_ids.length) return;
+      await moveRoomOwner.run(move, client);
+      await moveSeats.run(move, client);
+      await moveBallots.run(move, client);
+      await moveRankings.run(move, client);
+      await moveAbstentions.run(move, client);
+      await moveDraftState.run(move, client);
+      await moveDraftEvents.run(move, client);
+    });
   }
 
   return {
@@ -84,7 +140,7 @@ export function createAccountService({ db }: { db: Pool }): AccountService {
       }
     },
 
-    async signIn({ login, password }) {
+    async signIn({ login, password }, guestPlayerId) {
       const [row] = await findAccountByLogin.run({ login: login.trim() }, db);
       const valid = row
         ? await verifyPassword(password, row.password_hash)
@@ -97,7 +153,15 @@ export function createAccountService({ db }: { db: Pool }): AccountService {
           db,
         );
       }
-      return { ok: true, value: toAccount(row) };
+      const account = toAccount(row);
+      if (!guestPlayerId) return { ok: true, value: account };
+      // The password was right, so the sign-in stands even if the rooms can't come along.
+      try {
+        await keepGuestRooms(guestPlayerId, row.player_id);
+        return { ok: true, value: account };
+      } catch (error) {
+        return { ok: true, value: { ...account, guestRoomsError: error } };
+      }
     },
 
     async setDisplayName(playerId, displayName) {

@@ -1,6 +1,8 @@
 /** Types generated for queries found in "src/db/queries/accounts.sql" */
 import { PreparedQuery } from '@pgtyped/runtime';
 
+export type stringArray = (string)[];
+
 /** 'FindAccountByPlayerId' parameters type */
 export interface IFindAccountByPlayerIdParams {
   player_id: string;
@@ -168,5 +170,285 @@ const updateDisplayNameIR: any = {"usedParamSet":{"display_name":true,"player_id
  * ```
  */
 export const updateDisplayName = new PreparedQuery<IUpdateDisplayNameParams,IUpdateDisplayNameResult>(updateDisplayNameIR);
+
+
+/** 'LockGuestRooms' parameters type */
+export interface ILockGuestRoomsParams {
+  guest_player_id: string;
+}
+
+/** 'LockGuestRooms' return type */
+export interface ILockGuestRoomsResult {
+  id: string;
+}
+
+/** 'LockGuestRooms' query type */
+export interface ILockGuestRoomsQuery {
+  params: ILockGuestRoomsParams;
+  result: ILockGuestRoomsResult;
+}
+
+const lockGuestRoomsIR: any = {"usedParamSet":{"guest_player_id":true},"params":[{"name":"guest_player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":309,"b":325},{"a":414,"b":430}]}],"statement":"-- Signing in: the finished rooms the guest played or voted in, locked in one\n-- order, so a ballot or a second sign-in can't change them partway through.\nSELECT r.id\nFROM rooms r\nWHERE r.status IN ('voting', 'closed')\n  AND (\n    EXISTS (SELECT 1 FROM room_players p WHERE p.room_id = r.id AND p.player_id = :guest_player_id!)\n    OR EXISTS (SELECT 1 FROM ballots b WHERE b.room_id = r.id AND b.voter_player_id = :guest_player_id!)\n  )\nORDER BY r.id\nFOR UPDATE OF r"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- Signing in: the finished rooms the guest played or voted in, locked in one
+ * -- order, so a ballot or a second sign-in can't change them partway through.
+ * SELECT r.id
+ * FROM rooms r
+ * WHERE r.status IN ('voting', 'closed')
+ *   AND (
+ *     EXISTS (SELECT 1 FROM room_players p WHERE p.room_id = r.id AND p.player_id = :guest_player_id!)
+ *     OR EXISTS (SELECT 1 FROM ballots b WHERE b.room_id = r.id AND b.voter_player_id = :guest_player_id!)
+ *   )
+ * ORDER BY r.id
+ * FOR UPDATE OF r
+ * ```
+ */
+export const lockGuestRooms = new PreparedQuery<ILockGuestRoomsParams,ILockGuestRoomsResult>(lockGuestRoomsIR);
+
+
+/** 'SelectRoomsWithoutPlayer' parameters type */
+export interface ISelectRoomsWithoutPlayerParams {
+  player_id: string;
+  room_ids: stringArray;
+}
+
+/** 'SelectRoomsWithoutPlayer' return type */
+export interface ISelectRoomsWithoutPlayerResult {
+  id: string;
+}
+
+/** 'SelectRoomsWithoutPlayer' query type */
+export interface ISelectRoomsWithoutPlayerQuery {
+  params: ISelectRoomsWithoutPlayerParams;
+  result: ISelectRoomsWithoutPlayerResult;
+}
+
+const selectRoomsWithoutPlayerIR: any = {"usedParamSet":{"room_ids":true,"player_id":true},"params":[{"name":"room_ids","required":true,"transform":{"type":"scalar"},"locs":[{"a":279,"b":288}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":379,"b":389},{"a":481,"b":491}]}],"statement":"-- Of the locked rooms, those the account has no seat and no ballot in. Run after\n-- the lock, so it sees a ballot that committed while it waited. A room the\n-- account is already in stays with the guest: two seats don't merge into one.\nSELECT r.id\nFROM rooms r\nWHERE r.id = ANY(:room_ids!)\n  AND NOT EXISTS (SELECT 1 FROM room_players p WHERE p.room_id = r.id AND p.player_id = :player_id!)\n  AND NOT EXISTS (SELECT 1 FROM ballots b WHERE b.room_id = r.id AND b.voter_player_id = :player_id!)"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- Of the locked rooms, those the account has no seat and no ballot in. Run after
+ * -- the lock, so it sees a ballot that committed while it waited. A room the
+ * -- account is already in stays with the guest: two seats don't merge into one.
+ * SELECT r.id
+ * FROM rooms r
+ * WHERE r.id = ANY(:room_ids!)
+ *   AND NOT EXISTS (SELECT 1 FROM room_players p WHERE p.room_id = r.id AND p.player_id = :player_id!)
+ *   AND NOT EXISTS (SELECT 1 FROM ballots b WHERE b.room_id = r.id AND b.voter_player_id = :player_id!)
+ * ```
+ */
+export const selectRoomsWithoutPlayer = new PreparedQuery<ISelectRoomsWithoutPlayerParams,ISelectRoomsWithoutPlayerResult>(selectRoomsWithoutPlayerIR);
+
+
+/** 'MoveRoomOwner' parameters type */
+export interface IMoveRoomOwnerParams {
+  from: string;
+  room_ids: stringArray;
+  to: string;
+}
+
+/** 'MoveRoomOwner' return type */
+export type IMoveRoomOwnerResult = void;
+
+/** 'MoveRoomOwner' query type */
+export interface IMoveRoomOwnerQuery {
+  params: IMoveRoomOwnerParams;
+  result: IMoveRoomOwnerResult;
+}
+
+const moveRoomOwnerIR: any = {"usedParamSet":{"to":true,"room_ids":true,"from":true},"params":[{"name":"to","required":true,"transform":{"type":"scalar"},"locs":[{"a":35,"b":38}]},{"name":"room_ids","required":true,"transform":{"type":"scalar"},"locs":[{"a":55,"b":64}]},{"name":"from","required":true,"transform":{"type":"scalar"},"locs":[{"a":89,"b":94}]}],"statement":"UPDATE rooms\nSET owner_player_id = :to!\nWHERE id = ANY(:room_ids!) AND owner_player_id = :from!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * UPDATE rooms
+ * SET owner_player_id = :to!
+ * WHERE id = ANY(:room_ids!) AND owner_player_id = :from!
+ * ```
+ */
+export const moveRoomOwner = new PreparedQuery<IMoveRoomOwnerParams,IMoveRoomOwnerResult>(moveRoomOwnerIR);
+
+
+/** 'MoveSeats' parameters type */
+export interface IMoveSeatsParams {
+  from: string;
+  room_ids: stringArray;
+  to: string;
+}
+
+/** 'MoveSeats' return type */
+export type IMoveSeatsResult = void;
+
+/** 'MoveSeats' query type */
+export interface IMoveSeatsQuery {
+  params: IMoveSeatsParams;
+  result: IMoveSeatsResult;
+}
+
+const moveSeatsIR: any = {"usedParamSet":{"to":true,"room_ids":true,"from":true},"params":[{"name":"to","required":true,"transform":{"type":"scalar"},"locs":[{"a":102,"b":105}]},{"name":"room_ids","required":true,"transform":{"type":"scalar"},"locs":[{"a":127,"b":136}]},{"name":"from","required":true,"transform":{"type":"scalar"},"locs":[{"a":155,"b":160}]}],"statement":"-- The lineup follows the seat (lineup_picks cascades on update).\nUPDATE room_players\nSET player_id = :to!\nWHERE room_id = ANY(:room_ids!) AND player_id = :from!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- The lineup follows the seat (lineup_picks cascades on update).
+ * UPDATE room_players
+ * SET player_id = :to!
+ * WHERE room_id = ANY(:room_ids!) AND player_id = :from!
+ * ```
+ */
+export const moveSeats = new PreparedQuery<IMoveSeatsParams,IMoveSeatsResult>(moveSeatsIR);
+
+
+/** 'MoveBallots' parameters type */
+export interface IMoveBallotsParams {
+  from: string;
+  room_ids: stringArray;
+  to: string;
+}
+
+/** 'MoveBallots' return type */
+export type IMoveBallotsResult = void;
+
+/** 'MoveBallots' query type */
+export interface IMoveBallotsQuery {
+  params: IMoveBallotsParams;
+  result: IMoveBallotsResult;
+}
+
+const moveBallotsIR: any = {"usedParamSet":{"to":true,"room_ids":true,"from":true},"params":[{"name":"to","required":true,"transform":{"type":"scalar"},"locs":[{"a":92,"b":95}]},{"name":"room_ids","required":true,"transform":{"type":"scalar"},"locs":[{"a":117,"b":126}]},{"name":"from","required":true,"transform":{"type":"scalar"},"locs":[{"a":151,"b":156}]}],"statement":"-- The guest's own ballots, a player's or the crowd's.\nUPDATE ballots\nSET voter_player_id = :to!\nWHERE room_id = ANY(:room_ids!) AND voter_player_id = :from!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- The guest's own ballots, a player's or the crowd's.
+ * UPDATE ballots
+ * SET voter_player_id = :to!
+ * WHERE room_id = ANY(:room_ids!) AND voter_player_id = :from!
+ * ```
+ */
+export const moveBallots = new PreparedQuery<IMoveBallotsParams,IMoveBallotsResult>(moveBallotsIR);
+
+
+/** 'MoveRankings' parameters type */
+export interface IMoveRankingsParams {
+  from: string;
+  room_ids: stringArray;
+  to: string;
+}
+
+/** 'MoveRankings' return type */
+export type IMoveRankingsResult = void;
+
+/** 'MoveRankings' query type */
+export interface IMoveRankingsQuery {
+  params: IMoveRankingsParams;
+  result: IMoveRankingsResult;
+}
+
+const moveRankingsIR: any = {"usedParamSet":{"from":true,"to":true,"room_ids":true},"params":[{"name":"from","required":true,"transform":{"type":"scalar"},"locs":[{"a":182,"b":187},{"a":294,"b":299}]},{"name":"to","required":true,"transform":{"type":"scalar"},"locs":[{"a":204,"b":207}]},{"name":"room_ids","required":true,"transform":{"type":"scalar"},"locs":[{"a":244,"b":253}]}],"statement":"-- Everyone's ballots name lineups by player ID. A UUID only ever matches itself,\n-- so replacing it in the text is exact.\nUPDATE ballots\nSET ranking = replace(ranking::text, '\"' || :from! || '\"', '\"' || :to! || '\"')::jsonb\nWHERE room_id = ANY(:room_ids!) AND ranking @> jsonb_build_array(CAST(:from! AS text))"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- Everyone's ballots name lineups by player ID. A UUID only ever matches itself,
+ * -- so replacing it in the text is exact.
+ * UPDATE ballots
+ * SET ranking = replace(ranking::text, '"' || :from! || '"', '"' || :to! || '"')::jsonb
+ * WHERE room_id = ANY(:room_ids!) AND ranking @> jsonb_build_array(CAST(:from! AS text))
+ * ```
+ */
+export const moveRankings = new PreparedQuery<IMoveRankingsParams,IMoveRankingsResult>(moveRankingsIR);
+
+
+/** 'MoveAbstentions' parameters type */
+export interface IMoveAbstentionsParams {
+  from: string;
+  room_ids: stringArray;
+  to: string;
+}
+
+/** 'MoveAbstentions' return type */
+export type IMoveAbstentionsResult = void;
+
+/** 'MoveAbstentions' query type */
+export interface IMoveAbstentionsQuery {
+  params: IMoveAbstentionsParams;
+  result: IMoveAbstentionsResult;
+}
+
+const moveAbstentionsIR: any = {"usedParamSet":{"to":true,"room_ids":true,"from":true},"params":[{"name":"to","required":true,"transform":{"type":"scalar"},"locs":[{"a":35,"b":38}]},{"name":"room_ids","required":true,"transform":{"type":"scalar"},"locs":[{"a":60,"b":69}]},{"name":"from","required":true,"transform":{"type":"scalar"},"locs":[{"a":88,"b":93}]}],"statement":"UPDATE abstentions\nSET player_id = :to!\nWHERE room_id = ANY(:room_ids!) AND player_id = :from!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * UPDATE abstentions
+ * SET player_id = :to!
+ * WHERE room_id = ANY(:room_ids!) AND player_id = :from!
+ * ```
+ */
+export const moveAbstentions = new PreparedQuery<IMoveAbstentionsParams,IMoveAbstentionsResult>(moveAbstentionsIR);
+
+
+/** 'MoveDraftState' parameters type */
+export interface IMoveDraftStateParams {
+  from: string;
+  room_ids: stringArray;
+  to: string;
+}
+
+/** 'MoveDraftState' return type */
+export type IMoveDraftStateResult = void;
+
+/** 'MoveDraftState' query type */
+export interface IMoveDraftStateQuery {
+  params: IMoveDraftStateParams;
+  result: IMoveDraftStateResult;
+}
+
+const moveDraftStateIR: any = {"usedParamSet":{"from":true,"to":true,"room_ids":true},"params":[{"name":"from","required":true,"transform":{"type":"scalar"},"locs":[{"a":132,"b":137},{"a":230,"b":235}]},{"name":"to","required":true,"transform":{"type":"scalar"},"locs":[{"a":154,"b":157}]},{"name":"room_ids","required":true,"transform":{"type":"scalar"},"locs":[{"a":194,"b":203}]}],"statement":"-- The draft's state and log name players too, so a replay still adds up.\nUPDATE room_state\nSET state = replace(state::text, '\"' || :from! || '\"', '\"' || :to! || '\"')::jsonb\nWHERE room_id = ANY(:room_ids!) AND strpos(state::text, :from!) > 0"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- The draft's state and log name players too, so a replay still adds up.
+ * UPDATE room_state
+ * SET state = replace(state::text, '"' || :from! || '"', '"' || :to! || '"')::jsonb
+ * WHERE room_id = ANY(:room_ids!) AND strpos(state::text, :from!) > 0
+ * ```
+ */
+export const moveDraftState = new PreparedQuery<IMoveDraftStateParams,IMoveDraftStateResult>(moveDraftStateIR);
+
+
+/** 'MoveDraftEvents' parameters type */
+export interface IMoveDraftEventsParams {
+  from: string;
+  room_ids: stringArray;
+  to: string;
+}
+
+/** 'MoveDraftEvents' return type */
+export type IMoveDraftEventsResult = void;
+
+/** 'MoveDraftEvents' query type */
+export interface IMoveDraftEventsQuery {
+  params: IMoveDraftEventsParams;
+  result: IMoveDraftEventsResult;
+}
+
+const moveDraftEventsIR: any = {"usedParamSet":{"from":true,"to":true,"room_ids":true},"params":[{"name":"from","required":true,"transform":{"type":"scalar"},"locs":[{"a":63,"b":68},{"a":163,"b":168}]},{"name":"to","required":true,"transform":{"type":"scalar"},"locs":[{"a":85,"b":88}]},{"name":"room_ids","required":true,"transform":{"type":"scalar"},"locs":[{"a":125,"b":134}]}],"statement":"UPDATE room_events\nSET payload = replace(payload::text, '\"' || :from! || '\"', '\"' || :to! || '\"')::jsonb\nWHERE room_id = ANY(:room_ids!) AND strpos(payload::text, :from!) > 0"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * UPDATE room_events
+ * SET payload = replace(payload::text, '"' || :from! || '"', '"' || :to! || '"')::jsonb
+ * WHERE room_id = ANY(:room_ids!) AND strpos(payload::text, :from!) > 0
+ * ```
+ */
+export const moveDraftEvents = new PreparedQuery<IMoveDraftEventsParams,IMoveDraftEventsResult>(moveDraftEventsIR);
 
 

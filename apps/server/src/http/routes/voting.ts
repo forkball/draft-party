@@ -65,7 +65,7 @@ export async function votingRoutes(
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendVotingError(reply, "room_not_found");
-      const result = await voting.getBallot(code, request.playerId);
+      const result = await voting.getBallot(code, request.playerId, request.signedOutOf);
       return result.ok ? result.value : sendVotingError(reply, result.error);
     },
   );
@@ -84,7 +84,12 @@ export async function votingRoutes(
       if (!code) return sendVotingError(reply, "room_not_found");
       const body = parse(SubmitBallotRequestSchema, request.body);
       if (!body.ok) return sendError(reply, "validation_failed", body.message);
-      const result = await voting.submitBallot(code, requirePlayer(request), body.data.ranking);
+      const result = await voting.submitBallot(
+        code,
+        requirePlayer(request),
+        body.data.ranking,
+        request.signedOutOf,
+      );
       return result.ok ? reply.code(201).send(result.value) : sendVotingError(reply, result.error);
     },
   );

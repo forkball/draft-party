@@ -38,5 +38,6 @@ test("a guest signs up and keeps their room, signs out, and signs back in", asyn
   await page.getByLabel("Username or email").fill(`${username.toUpperCase()}@EXAMPLE.COM`);
   await page.getByLabel("Password").fill("correct horse");
   await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText(code)).toBeVisible();
 });

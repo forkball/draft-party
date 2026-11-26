@@ -8,7 +8,7 @@ import {
 } from "@draft/api";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { ACCOUNT_ERROR_MESSAGES, type Account, type AccountError } from "../../accounts/service.ts";
-import { requirePlayer } from "../auth.ts";
+import { identityFromRequest, requirePlayer } from "../auth.ts";
 import { sendError } from "../errors.ts";
 import type { RouteDeps } from "../route-deps.ts";
 import { parse } from "../validate.ts";
@@ -84,6 +84,8 @@ export async function accountRoutes(
   );
 
   // No token needed: a new browser has only just got its guest token, if that.
+  // A guest token that comes along brings its finished rooms to the account. A
+  // bad one is ignored rather than a 401, which would swap the browser's guest.
   app.post<{ Reply: AuthResponse }>(
     "/api/auth/sign-in",
     {
@@ -96,8 +98,18 @@ export async function accountRoutes(
     async (request, reply) => {
       const body = parse(SignInRequestSchema, request.body);
       if (!body.ok) return sendError(reply, "validation_failed", body.message);
-      const result = await accounts.signIn(body.data);
-      return result.ok ? signedIn(result.value) : sendAccountError(reply, result.error);
+      const identity = identityFromRequest(request, tokens);
+      const guest = identity && !identity.signedIn ? identity.playerId : null;
+      const result = await accounts.signIn(body.data, guest);
+      if (!result.ok) return sendAccountError(reply, result.error);
+      const { guestRoomsError, ...account } = result.value;
+      if (guestRoomsError === undefined) return signedIn(account);
+      // Both IDs, so the rooms can be moved by hand until retrying is built (#127).
+      request.log.error(
+        { err: guestRoomsError, guestPlayerId: guest, playerId: account.playerId },
+        "moving a guest's rooms on sign-in failed",
+      );
+      return { ...signedIn(account), guestRoomsMoved: false };
     },
   );
 }

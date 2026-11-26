@@ -44,8 +44,12 @@ let guestSession: GuestSession | undefined;
 function guest(): GuestSession {
   guestSession ??= createGuestSession({
     storage: () => localStorage,
-    issueToken: async () =>
-      (await guests(createApiClient({ baseUrl: PUBLIC_API_URL })).create()).token,
+    issueToken: async (previous) =>
+      (
+        await guests(
+          createApiClient({ baseUrl: PUBLIC_API_URL, getToken: () => previous }),
+        ).create()
+      ).token,
   });
   return guestSession;
 }
@@ -91,6 +95,7 @@ export const account = (api: ApiClient = apiClient()) => ({
   update: (body: UpdateMeRequest) => api.patch<MeResponse>("/api/me", body),
   /** Turns this browser's guest into an account. */
   signUp: (body: SignUpRequest) => api.post<AuthResponse>("/api/auth/sign-up", body),
+  /** Signs in. The guest token goes along, so the guest's finished rooms move to the account. */
   signIn: (body: SignInRequest) => api.post<AuthResponse>("/api/auth/sign-in", body),
 });
 
