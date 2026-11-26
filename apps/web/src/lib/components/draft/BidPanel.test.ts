@@ -52,6 +52,8 @@ describe("the dial", () => {
 
     slider().focus();
     await userEvent.keyboard("{ArrowRight}");
+    // Cal has $30, so a $5 bid would leave her $25.
+    expect(screen.getByTestId("left-after-bid").textContent).toBe("$25 left");
     await userEvent.click(submit());
 
     expect(bid.mock.calls).toEqual([[5]]);
@@ -150,16 +152,17 @@ describe("pass", () => {
     expect(props.pass).toHaveBeenCalledOnce();
   });
 
-  test("the high bidder can't", () => {
+  test("the high bidder can't, and its tooltip says why", () => {
     const { state, now } = holding();
     renderWith(viewOf(state, ANA), ANA, now);
-    expect(button("Pass")).toBeNull();
+    expect(button("Pass")!.disabled).toBe(true);
+    expect(button("Pass")!.title).toBe(BID_REASONS.already_high_bidder);
   });
 
   test("after passing, there's nothing left to do on this lot", () => {
     const { state, now } = passedOn();
     renderWith(viewOf(state, BEN), BEN, now);
-    expect(button("Pass")).toBeNull();
+    expect(button("Pass")!.disabled).toBe(true);
     expect(why(/Bid \$4/)).toBe(BID_REASONS.passed);
   });
 

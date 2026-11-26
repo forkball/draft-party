@@ -36,8 +36,11 @@
   });
 
   const reason = $derived(bidCheck(view, you, amount, now));
+  // What the bid would leave you with. When even the lowest bid is more than you
+  // have, there's nothing to subtract from, so it says what you have instead.
+  const left = $derived(amount <= budget ? `$${budget - amount} left` : `You have $${budget}`);
 
-  const canPass = $derived(passCheck(view, you, now) === "ok");
+  const passReason = $derived(passCheck(view, you, now));
 
   const max = $derived(Math.max(budget, min));
   const set = (value: number) => (amount = Math.min(Math.max(value, min), max));
@@ -97,49 +100,57 @@
 
 <section aria-label="Bid" class="flex flex-col gap-3">
   <div class="flex gap-2">
-    <!-- Drag sideways or use the arrow keys. The bar shows where the amount sits
-         between the lowest bid that wins and everything you have. -->
-    <div
-      role="slider"
-      tabindex={pending ? -1 : 0}
-      aria-label="Your bid"
-      aria-valuemin={min}
-      aria-valuemax={max}
-      aria-valuenow={amount}
-      aria-valuetext="${amount}"
-      aria-disabled={pending || undefined}
-      class="relative flex h-12 flex-1 cursor-ew-resize touch-none items-center justify-center rounded-md border bg-background font-mono text-lg font-bold tabular-nums outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50"
-      onpointerdown={grab}
-      onpointermove={slide}
-      onpointerup={letGo}
-      onpointercancel={letGo}
-      {onkeydown}
-    >
-      ${amount}
-      <span class="absolute inset-x-3 bottom-1.5 h-1 rounded-full bg-muted" aria-hidden="true">
-        <span
-          class="block h-full rounded-full bg-primary"
-          style:width="{max === min ? 100 : ((amount - min) / (max - min)) * 100}%"
-        ></span>
-      </span>
+    <!-- One control: what you'd offer, what you'd have left, and the button that
+         sends it. Drag the amount sideways or use the arrow keys; the bar shows
+         where it sits between the lowest bid that wins and everything you have. -->
+    <div class="flex h-14 flex-1 overflow-hidden rounded-md border bg-background">
+      <div
+        role="slider"
+        tabindex={pending ? -1 : 0}
+        aria-label="Your bid"
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={amount}
+        aria-valuetext="${amount}, {left}"
+        aria-disabled={pending || undefined}
+        class="relative flex flex-1 cursor-ew-resize touch-none items-center justify-between gap-2 px-3 pb-1.5 outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+        onpointerdown={grab}
+        onpointermove={slide}
+        onpointerup={letGo}
+        onpointercancel={letGo}
+        {onkeydown}
+      >
+        <span class="font-mono text-xl font-bold tabular-nums">${amount}</span>
+        <span class="text-sm text-muted-foreground tabular-nums" data-testid="left-after-bid"
+          >{left}</span
+        >
+        <span class="absolute inset-x-3 bottom-2 h-1 rounded-full bg-muted" aria-hidden="true">
+          <span
+            class="block h-full rounded-full bg-primary"
+            style:width="{max === min ? 100 : ((amount - min) / (max - min)) * 100}%"
+          ></span>
+        </span>
+      </div>
+      <Button
+        class="h-full rounded-none px-6 text-base"
+        aria-label="Bid ${amount}"
+        disabled={pending || reason !== "ok"}
+        title={reason === "ok" ? undefined : BID_REASONS[reason]}
+        onclick={place}
+      >
+        Bid
+      </Button>
     </div>
     <Button
-      size="lg"
-      class="h-12 px-8 text-base"
-      aria-label="Bid ${amount}"
-      disabled={pending || reason !== "ok"}
-      title={reason === "ok" ? undefined : BID_REASONS[reason]}
-      onclick={place}
+      variant="outline"
+      class="h-14 px-4 text-base"
+      disabled={pending || passReason !== "ok"}
+      title={passReason === "ok" ? undefined : BID_REASONS[passReason]}
+      onclick={() => send(pass)}
     >
-      Bid
-    </Button>
-  </div>
-
-  {#if canPass}
-    <Button variant="outline" class="h-11" disabled={pending} onclick={() => send(pass)}>
       Pass
     </Button>
-  {/if}
+  </div>
 
   {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
 </section>

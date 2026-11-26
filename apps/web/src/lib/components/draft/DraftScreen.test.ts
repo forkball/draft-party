@@ -126,9 +126,20 @@ test("broke: every bid is over budget, and it says how you can still win", () =>
   expect(bidButtons()[0]!.title).toBe(BID_REASONS.over_budget);
 });
 
-test("your budget shows above the controls", () => {
+test("your budget shows above the controls while the opening offer is due", () => {
+  renderScenario("Waiting for the opener");
+  expect(screen.getByTestId("your-budget").textContent).toMatch(/You have\s*\$30/);
+});
+
+test("while bidding, the bid control says what you'd have left instead", () => {
+  renderScenario("Bidding");
+  expect(screen.queryByTestId("your-budget")).toBeNull();
+  expect(screen.getByTestId("left-after-bid").textContent).toBe("$26 left");
+});
+
+test("broke: the bid control says what you have", () => {
   renderScenario("Broke");
-  expect(screen.getByTestId("your-budget").textContent).toMatch(/You have\s*\$0/);
+  expect(screen.getByTestId("left-after-bid").textContent).toBe("You have $0");
 });
 
 test("your budget isn't shown once your lineup is full", () => {
