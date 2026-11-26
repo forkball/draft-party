@@ -6,16 +6,14 @@ import {
   type HistoryResponse,
   type MeResponse,
 } from "@draft/api";
-import type { FastifyInstance, FastifyReply } from "fastify";
-import { ACCOUNT_ERROR_MESSAGES, type Account, type AccountError } from "../../accounts/service.ts";
+import type { FastifyInstance } from "fastify";
+import { ACCOUNT_ERROR_MESSAGES, type Account } from "../../accounts/service.ts";
 import { identityFromRequest, requirePlayer } from "../auth.ts";
-import { sendError } from "../errors.ts";
+import { errorSender } from "../errors.ts";
 import type { RouteDeps } from "../route-deps.ts";
 import { parse } from "../validate.ts";
 
-function sendAccountError(reply: FastifyReply, error: AccountError) {
-  return sendError(reply, error, ACCOUNT_ERROR_MESSAGES[error]);
-}
+const sendAccountError = errorSender(ACCOUNT_ERROR_MESSAGES);
 
 const accountView = ({ username, email, displayName, isAdmin }: Account) => ({
   username,
@@ -45,10 +43,9 @@ export async function accountRoutes(
 
   app.patch<{ Reply: MeResponse }>("/api/me", { preHandler: auth }, async (request, reply) => {
     const body = parse(UpdateMeRequestSchema, request.body);
-    if (!body.ok) return sendError(reply, "validation_failed", body.message);
     const playerId = requirePlayer(request);
     const account = request.signedIn
-      ? await accounts.setDisplayName(playerId, body.data.displayName)
+      ? await accounts.setDisplayName(playerId, body.displayName)
       : null;
     if (!account) return sendAccountError(reply, "not_signed_in");
     return { playerId, account: accountView(account) };
@@ -75,8 +72,7 @@ export async function accountRoutes(
     },
     async (request, reply) => {
       const body = parse(SignUpRequestSchema, request.body);
-      if (!body.ok) return sendError(reply, "validation_failed", body.message);
-      const result = await accounts.signUp(requirePlayer(request), body.data);
+      const result = await accounts.signUp(requirePlayer(request), body);
       return result.ok
         ? reply.code(201).send(signedIn(result.value))
         : sendAccountError(reply, result.error);
@@ -97,10 +93,9 @@ export async function accountRoutes(
     },
     async (request, reply) => {
       const body = parse(SignInRequestSchema, request.body);
-      if (!body.ok) return sendError(reply, "validation_failed", body.message);
       const identity = identityFromRequest(request, tokens);
       const guest = identity && !identity.signedIn ? identity.playerId : null;
-      const result = await accounts.signIn(body.data, guest);
+      const result = await accounts.signIn(body, guest);
       if (!result.ok) return sendAccountError(reply, result.error);
       const { guestRoomsError, ...account } = result.value;
       if (guestRoomsError === undefined) return signedIn(account);
