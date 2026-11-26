@@ -51,11 +51,14 @@ test("says which genres the room drafted from", async () => {
     results,
     load: never,
   });
-  const genres = () => screen.getByTestId("room-genres").textContent?.replace(/\s+/g, " ");
-  expect(genres()).toBe("Genres: Any genre");
+  const genres = () =>
+    within(screen.getByRole("list", { name: "Genres" }))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent?.trim());
+  expect(genres()).toEqual(["Any genre"]);
 
   await rerender({ results: { ...results, genres: ["rock", "jazz"] } });
-  expect(genres()).toBe("Genres: Rock, Jazz");
+  expect(genres()).toEqual(["Rock", "Jazz"]);
 });
 
 test("links to the vote while voting is open, and not after", async () => {

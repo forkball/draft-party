@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Genre } from "@draft/api";
-  import { genresLabel } from "#lib/settings.ts";
+  import GenreChips from "./GenreChips.svelte";
 
   // Lineups are judged against what the room could draft from, so the draft and the vote both say.
   // Optional because an API older than the web app (a preview against production) leaves it out.
@@ -8,7 +8,9 @@
 </script>
 
 {#if genres}
-  <p class="text-sm text-muted-foreground" data-testid="room-genres">
-    Genres: <span class="font-medium text-foreground">{genresLabel(genres)}</span>
-  </p>
+  <div class="flex flex-wrap items-center gap-2">
+    <!-- The list is labelled "Genres" for screen readers already. -->
+    <span class="text-sm text-muted-foreground" aria-hidden="true">Genres</span>
+    <GenreChips selected={genres} />
+  </div>
 {/if}

@@ -52,7 +52,12 @@ test("opener during opening: the offer field and Open, no bidding", () => {
 
 test("says which genres the room drafts from", () => {
   renderScenario("Waiting for the opener", ["pop", "indie"]);
-  expect(screen.getByTestId("room-genres").textContent).toMatch(/Genres:\s*Pop, Indie/);
+  const list = screen.getByRole("list", { name: "Genres" });
+  expect(
+    within(list)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent?.trim()),
+  ).toEqual(["Pop", "Indie"]);
 });
 
 test("says nothing about genres when the room drafts from every genre", () => {

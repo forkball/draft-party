@@ -477,6 +477,20 @@ describe("puts the lineups", () => {
     await screen.findByRole("heading", { name: "The lineups" });
     expect(lineupsFirst()).toBe(false);
   });
+
+  test("with the room's genres over the lineups and next to the ballot", async () => {
+    show(fakeApi({ results: async () => ({ ...(await results()), genres: ["indie", "folk"] }) }));
+    await screen.findByRole("button", { name: /^Vote$/ });
+    const lists = screen.getAllByRole("list", { name: "Genres" });
+    expect(lists).toHaveLength(2);
+    for (const list of lists) {
+      expect(
+        within(list)
+          .getAllByRole("listitem")
+          .map((item) => item.textContent?.trim()),
+      ).toEqual(["Indie", "Folk"]);
+    }
+  });
 });
 
 test("after voting, the page goes back up to the card, now at the top, and focuses it", async () => {

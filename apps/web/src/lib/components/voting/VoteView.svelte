@@ -246,6 +246,8 @@
     </Card.Header>
     <Card.Content class="flex flex-col gap-5">
       {#if !settled && you.voterKind}
+        <!-- Next to the ranking too, since the lineups can be a long scroll above it. -->
+        <GenresNote genres={results?.genres} />
         <VoteBallot
           format={voting.format}
           voterKind={you.voterKind}

@@ -1,9 +1,9 @@
 <script lang="ts">
   import { GENRES, MAX_PLAYERS, MIN_PLAYERS, type Genre, type RoomSettings } from "@draft/api";
   import { AUCTION_SETTINGS } from "@draft/game";
-  import { AUDIENCE_OPTIONS, GENRE_LABELS, VISIBILITY_LABELS } from "#lib/settings.ts";
+  import { AUDIENCE_OPTIONS, VISIBILITY_LABELS } from "#lib/settings.ts";
+  import GenreChips from "./GenreChips.svelte";
   import NumberField from "./NumberField.svelte";
-  import { Button } from "./ui/button/index.ts";
   import { Label } from "./ui/label/index.ts";
   import * as RadioGroup from "./ui/radio-group/index.ts";
   import * as Select from "./ui/select/index.ts";
@@ -83,25 +83,13 @@
           Artists in any of these. Tiers are ranked within them.
         </p>
       {/if}
-      <div
-        class="flex flex-wrap gap-2"
-        role="group"
-        aria-describedby={settings.genres.length > 0 ? `${uid}-genres-hint` : undefined}
-      >
-        {#each shownGenres as genre (genre)}
-          {@const on = settings.genres.includes(genre)}
-          <Button
-            type="button"
-            size="sm"
-            variant={on ? "default" : "outline"}
-            aria-pressed={on}
-            {disabled}
-            onclick={() => toggleGenre(genre)}
-          >
-            {GENRE_LABELS[genre]}
-          </Button>
-        {/each}
-      </div>
+      <GenreChips
+        selected={settings.genres}
+        options={shownGenres}
+        ontoggle={toggleGenre}
+        {disabled}
+        describedby={settings.genres.length > 0 ? `${uid}-genres-hint` : undefined}
+      />
     </fieldset>
   {/if}
 
