@@ -76,6 +76,59 @@ test("a bid waits for the server, and a refusal shows the reason", async () => {
   expect(screen.getByRole<HTMLButtonElement>("button", { name: /Bid \$4/ }).disabled).toBe(false);
 });
 
+describe("bidding an amount", () => {
+  const field = () => screen.getByRole<HTMLInputElement>("spinbutton", { name: "Your bid" });
+  const submit = () => screen.getByRole<HTMLButtonElement>("button", { name: /^Bid( \$\d+)?$/ });
+
+  test("a typed amount is bid, and the field clears after", async () => {
+    const bid = renderPanel(
+      holding,
+      CAL,
+      vi.fn(async () => ({ ok: true as const })),
+    );
+
+    await userEvent.type(field(), "17");
+    expect(submit().textContent?.trim()).toBe("Bid $17");
+    await userEvent.click(submit());
+
+    expect(bid.mock.calls).toEqual([[17]]);
+    expect(field().value).toBe("");
+  });
+
+  test("Enter submits the amount", async () => {
+    const bid = renderPanel(
+      holding,
+      CAL,
+      vi.fn(async () => ({ ok: true as const })),
+    );
+
+    await userEvent.type(field(), "9{Enter}");
+    expect(bid.mock.calls).toEqual([[9]]);
+  });
+
+  test("an amount that doesn't beat the high bid is off, with the minimum under the field", async () => {
+    const bid = renderPanel(holding, CAL);
+
+    await userEvent.type(field(), "3{Enter}");
+    expect(submit().disabled).toBe(true);
+    expect(screen.getByText("Bid at least $4.")).toBeTruthy();
+    expect(bid).not.toHaveBeenCalled();
+  });
+
+  test("an amount over the budget is off, and says why", async () => {
+    renderPanel(holding, CAL);
+
+    await userEvent.type(field(), "999");
+    expect(submit().disabled).toBe(true);
+    expect(screen.getByText(BID_REASONS.over_budget)).toBeTruthy();
+  });
+
+  test("an empty field can't be submitted", () => {
+    renderPanel(holding, CAL);
+    expect(submit().disabled).toBe(true);
+  });
+});
+
 describe("pass and fold", () => {
   const button = (name: string) => screen.queryByRole<HTMLButtonElement>("button", { name });
 
