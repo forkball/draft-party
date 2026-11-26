@@ -76,11 +76,11 @@
   }
 </script>
 
-<section aria-label="Bid" class="flex flex-col gap-3 short:gap-2">
-  <div class="flex gap-2">
+<section aria-label="Bid" class="flex flex-col gap-2">
+  <div class="flex">
     <AmountControl bind:amount {min} {max} {budget} label="Your bid" {status} disabled={pending}>
       <Button
-        class="h-full rounded-none px-6 text-base"
+        class="h-full rounded-none border-0 px-6 text-base active:not-aria-[haspopup]:translate-y-0"
         aria-label={status ? "Bid" : `Bid $${amount}`}
         disabled={pending || reason !== "ok"}
         title={reason === "ok" ? undefined : BID_REASONS[reason]}
@@ -89,16 +89,18 @@
         Bid
       </Button>
     </AmountControl>
-    <Button
-      variant="outline"
-      class="h-14 px-4 text-base"
-      disabled={pending || passReason !== "ok"}
-      title={passReason === "ok" ? undefined : BID_REASONS[passReason]}
-      onclick={() => send(pass)}
-    >
-      Pass
-    </Button>
   </div>
+  <!-- Under the bid line, like Skip under the opening offer, so the amount gets
+       the full width. -->
+  <Button
+    variant="outline"
+    class="h-11 text-sm"
+    disabled={pending || passReason !== "ok"}
+    title={passReason === "ok" ? undefined : BID_REASONS[passReason]}
+    onclick={() => send(pass)}
+  >
+    Pass
+  </Button>
 
   {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
 </section>

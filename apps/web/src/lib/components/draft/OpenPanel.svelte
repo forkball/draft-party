@@ -74,7 +74,7 @@
 
 <section aria-label="Opening offer" class="flex flex-col gap-2">
   {#if claim}
-    <Button size="lg" class="h-14 text-base" disabled={pending} onclick={() => run(() => open(0))}>
+    <Button size="lg" class="h-16 text-base" disabled={pending} onclick={() => run(() => open(0))}>
       {pending ? "Claiming…" : "Claim for free"}
     </Button>
   {:else}
@@ -89,7 +89,7 @@
         {onchange}
       >
         <Button
-          class="h-full rounded-none px-6 text-base"
+          class="h-full rounded-none border-0 px-6 text-base active:not-aria-[haspopup]:translate-y-0"
           aria-label={pending ? "Opening…" : `Open at $${amount}`}
           disabled={pending}
           onclick={() => run(() => open(amount))}

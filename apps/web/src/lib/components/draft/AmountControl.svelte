@@ -81,7 +81,7 @@
 <!-- One control: the amount, what it would leave you, and the button that sends
      it. Drag the amount sideways or use the arrow keys; the track shows where it
      sits in the range. -->
-<div class="flex h-14 flex-1 overflow-hidden rounded-md border bg-background">
+<div class="flex h-16 flex-1 overflow-hidden rounded-md border bg-background">
   {#if status}
     <div class="flex flex-1 items-center justify-between gap-2 px-3" data-testid="amount-status">
       <span class="truncate text-base font-semibold">{status}</span>
@@ -99,7 +99,7 @@
       aria-valuenow={amount}
       aria-valuetext="${amount}, {left}"
       aria-disabled={disabled || undefined}
-      class="relative flex flex-1 cursor-ew-resize touch-none items-center justify-between gap-2 px-3 pb-2.5 outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+      class="relative flex flex-1 cursor-ew-resize touch-none items-center justify-between gap-2 px-4 pb-4 outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
       onpointerdown={grab}
       onpointermove={slide}
       onpointerup={letGo}
@@ -110,10 +110,10 @@
       <span class="text-sm text-muted-foreground tabular-nums" data-testid="amount-left"
         >{left}</span
       >
-      <span class="absolute inset-x-3 bottom-2.5 h-1 rounded-full bg-muted" aria-hidden="true">
+      <span class="absolute inset-x-4 bottom-3.5 h-1.5 rounded-full bg-muted" aria-hidden="true">
         <span class="block h-full rounded-full bg-primary" style:width="{position}%"></span>
         <span
-          class="absolute top-1/2 size-3.5 -translate-1/2 rounded-full border-2 border-primary bg-background shadow-sm"
+          class="absolute top-1/2 size-5 -translate-1/2 rounded-full border-2 border-primary bg-background shadow-sm"
           style:left="{position}%"
         ></span>
       </span>
