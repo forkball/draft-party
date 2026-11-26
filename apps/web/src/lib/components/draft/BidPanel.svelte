@@ -1,11 +1,5 @@
-<script lang="ts" module>
-  /** How long a − or + has to be held before it starts repeating, and how fast it then steps. */
-  export const HOLD_DELAY_MS = 400;
-  export const HOLD_STEP_MS = 80;
-</script>
-
 <script lang="ts">
-  import { onDestroy, untrack } from "svelte";
+  import { untrack } from "svelte";
   import type { DraftView } from "@draft/api";
   import type { DraftActionResult } from "#lib/draft/live-draft-events.ts";
   import { actionFailureMessage, BID_REASONS } from "#lib/draft/messages.ts";
@@ -89,25 +83,6 @@
     event.preventDefault();
   }
 
-  // Holding − or + keeps stepping, so a big jump doesn't take a tap per dollar.
-  let hold: ReturnType<typeof setTimeout> | undefined;
-  function press(step: number) {
-    nudge(step);
-    hold = setTimeout(function repeat() {
-      nudge(step);
-      hold = setTimeout(repeat, HOLD_STEP_MS);
-    }, HOLD_DELAY_MS);
-  }
-  // A pointer steps on press; a click with no pointer behind it (Enter or Space)
-  // steps here instead, so a tap doesn't count twice.
-  function keyed(event: MouseEvent, step: number) {
-    if (event.detail === 0) nudge(step);
-  }
-  function release() {
-    clearTimeout(hold);
-  }
-  onDestroy(release);
-
   async function send(action: () => Promise<DraftActionResult>) {
     pending = true;
     error = "";
@@ -126,66 +101,41 @@
 
 <section aria-label="Bid" class="flex flex-col gap-3">
   <div class="flex gap-2">
+    <!-- Drag sideways or use the arrow keys. The bar shows where the amount sits
+         between the lowest bid that wins and everything you have. -->
     <div
-      role="group"
-      aria-label="Bid amount"
-      class="flex h-12 flex-1 items-center rounded-md border bg-background"
+      role="slider"
+      tabindex={pending ? -1 : 0}
+      aria-label="Your bid"
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={amount}
+      aria-valuetext="${amount}"
+      aria-disabled={pending || undefined}
+      class="relative flex h-12 flex-1 cursor-ew-resize touch-none items-center justify-center rounded-md border bg-background font-mono text-lg font-bold tabular-nums outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      onpointerdown={grab}
+      onpointermove={slide}
+      onpointerup={letGo}
+      onpointercancel={letGo}
+      {onkeydown}
     >
-      <Button
-        variant="ghost"
-        class="h-full w-12 text-xl"
-        aria-label="$1 less"
-        disabled={pending || amount <= min}
-        onpointerdown={() => press(-1)}
-        onpointerup={release}
-        onpointerleave={release}
-        onclick={(e: MouseEvent) => keyed(e, -1)}>−</Button
-      >
-      <!-- Drag sideways or use the arrow keys. The bar under the amount shows where
-           it sits between the minimum bid and everything you have. -->
-      <div
-        role="slider"
-        tabindex={pending ? -1 : 0}
-        aria-label="Your bid"
-        aria-valuemin={min}
-        aria-valuemax={max}
-        aria-valuenow={amount}
-        aria-valuetext="${amount}"
-        aria-disabled={pending || undefined}
-        class="relative flex h-full flex-1 cursor-ew-resize touch-none items-center justify-center rounded-sm font-mono text-lg font-bold tabular-nums outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        onpointerdown={grab}
-        onpointermove={slide}
-        onpointerup={letGo}
-        onpointercancel={letGo}
-        {onkeydown}
-      >
-        ${amount}
-        <span class="absolute inset-x-2 bottom-1.5 h-1 rounded-full bg-muted" aria-hidden="true">
-          <span
-            class="block h-full rounded-full bg-primary"
-            style:width="{max === min ? 100 : ((amount - min) / (max - min)) * 100}%"
-          ></span>
-        </span>
-      </div>
-      <Button
-        variant="ghost"
-        class="h-full w-12 text-xl"
-        aria-label="$1 more"
-        disabled={pending || amount >= budget}
-        onpointerdown={() => press(1)}
-        onpointerup={release}
-        onpointerleave={release}
-        onclick={(e: MouseEvent) => keyed(e, 1)}>+</Button
-      >
+      ${amount}
+      <span class="absolute inset-x-3 bottom-1.5 h-1 rounded-full bg-muted" aria-hidden="true">
+        <span
+          class="block h-full rounded-full bg-primary"
+          style:width="{max === min ? 100 : ((amount - min) / (max - min)) * 100}%"
+        ></span>
+      </span>
     </div>
     <Button
       size="lg"
-      class="h-12 min-w-36 px-6 font-mono text-lg font-bold tabular-nums"
+      class="h-12 px-8 text-base"
+      aria-label="Bid ${amount}"
       disabled={pending || reason !== "ok"}
       title={reason === "ok" ? undefined : BID_REASONS[reason]}
       onclick={place}
     >
-      Bid ${amount}
+      Bid
     </Button>
   </div>
 

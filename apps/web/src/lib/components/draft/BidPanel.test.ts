@@ -23,8 +23,8 @@ function renderPanel(build: typeof holding, viewer: string, bid = vi.fn()) {
 // Why the bid button is off is in its tooltip.
 const why = (name: RegExp) => screen.getByRole<HTMLButtonElement>("button", { name }).title;
 const submit = () => screen.getByRole<HTMLButtonElement>("button", { name: /^Bid \$/ });
-const less = () => screen.getByRole<HTMLButtonElement>("button", { name: "$1 less" });
-const more = () => screen.getByRole<HTMLButtonElement>("button", { name: "$1 more" });
+const slider = () => screen.getByRole("slider", { name: "Your bid" });
+const dialled = () => slider().getAttribute("aria-valuenow");
 
 // The dial starts at the high bid plus $1, so each moment in the table checks
 // the bid button against what the rules say about that amount.
@@ -48,65 +48,59 @@ describe("the dial", () => {
       CAL,
       vi.fn(async () => ({ ok: true as const })),
     );
-    expect(submit().textContent?.trim()).toBe("Bid $4");
+    expect(dialled()).toBe("4");
+    expect(submit().getAttribute("aria-label")).toBe("Bid $4");
 
-    await userEvent.click(more());
-    await userEvent.click(more());
-    await userEvent.click(less());
+    slider().focus();
+    await userEvent.keyboard("{ArrowRight}");
     await userEvent.click(submit());
 
     expect(bid.mock.calls).toEqual([[5]]);
   });
 
-  test("can't go below the minimum bid or above the budget", async () => {
+  test("stops at the budget", async () => {
     const { state, now } = holding();
     const view = viewOf(state, BEN);
     view.players[BEN] = { ...view.players[BEN]!, budget: 5 };
     render(BidPanel, { view, you: BEN, now, bid: vi.fn(), pass: vi.fn(), fold: vi.fn() });
 
-    expect(less().disabled).toBe(true);
-    await userEvent.click(more());
-    expect(submit().textContent?.trim()).toBe("Bid $5");
-    expect(more().disabled).toBe(true);
-  });
-
-  test("steps from the keyboard once per press", async () => {
-    renderPanel(holding, CAL);
-    more().focus();
-    await userEvent.keyboard("{Enter}");
-    expect(submit().textContent?.trim()).toBe("Bid $5");
+    slider().focus();
+    await userEvent.keyboard("{PageUp}");
+    expect(dialled()).toBe("5");
+    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
+    expect(dialled()).toBe("4");
   });
 
   test("drags sideways, within the minimum and the budget", async () => {
     renderPanel(holding, CAL);
-    const slider = screen.getByRole("slider", { name: "Your bid" });
+    const dial = slider();
 
     // The test DOM has no layout, so a dollar is the 6px floor.
-    await fireEvent.pointerDown(slider, { pointerId: 1, clientX: 100 });
-    await fireEvent.pointerMove(slider, { pointerId: 1, clientX: 160 });
-    expect(submit().textContent?.trim()).toBe("Bid $14");
-    await fireEvent.pointerMove(slider, { pointerId: 1, clientX: 0 });
-    expect(submit().textContent?.trim()).toBe("Bid $4");
-    await fireEvent.pointerMove(slider, { pointerId: 1, clientX: 9999 });
-    expect(slider.getAttribute("aria-valuenow")).toBe("30");
-    await fireEvent.pointerUp(slider, { pointerId: 1 });
+    await fireEvent.pointerDown(dial, { pointerId: 1, clientX: 100 });
+    await fireEvent.pointerMove(dial, { pointerId: 1, clientX: 160 });
+    expect(dialled()).toBe("14");
+    await fireEvent.pointerMove(dial, { pointerId: 1, clientX: 0 });
+    expect(dialled()).toBe("4");
+    await fireEvent.pointerMove(dial, { pointerId: 1, clientX: 9999 });
+    expect(dial.getAttribute("aria-valuenow")).toBe("30");
+    await fireEvent.pointerUp(dial, { pointerId: 1 });
 
-    await fireEvent.pointerMove(slider, { pointerId: 1, clientX: 0 });
-    expect(slider.getAttribute("aria-valuenow")).toBe("30");
+    await fireEvent.pointerMove(dial, { pointerId: 1, clientX: 0 });
+    expect(dial.getAttribute("aria-valuenow")).toBe("30");
   });
 
   test("works with the arrow keys, Page Up and Down, Home and End", async () => {
     renderPanel(holding, CAL);
-    screen.getByRole("slider", { name: "Your bid" }).focus();
+    slider().focus();
 
     await userEvent.keyboard("{ArrowRight}{ArrowUp}");
-    expect(submit().textContent?.trim()).toBe("Bid $6");
+    expect(dialled()).toBe("6");
     await userEvent.keyboard("{PageUp}{ArrowLeft}");
-    expect(submit().textContent?.trim()).toBe("Bid $10");
+    expect(dialled()).toBe("10");
     await userEvent.keyboard("{End}");
-    expect(submit().textContent?.trim()).toBe("Bid $30");
+    expect(dialled()).toBe("30");
     await userEvent.keyboard("{Home}");
-    expect(submit().textContent?.trim()).toBe("Bid $4");
+    expect(dialled()).toBe("4");
   });
 
   test("moves up to the new minimum when someone outbids it", async () => {
@@ -123,7 +117,7 @@ describe("the dial", () => {
 
     const after = outbid();
     await rerender({ ...props, view: viewOf(after.state, CAL), now: after.now });
-    expect(submit().textContent?.trim()).toBe("Bid $7");
+    expect(dialled()).toBe("7");
   });
 });
 
