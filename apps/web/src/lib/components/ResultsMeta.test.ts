@@ -12,6 +12,8 @@ const results = (votingAudience: ResultsResponse["votingAudience"]): ResultsResp
   code: "K7MPQ2",
   status: "voting",
   votingAudience,
+  genres: [],
+  budget: 30,
   players: [
     {
       playerId: "a",
