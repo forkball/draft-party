@@ -150,8 +150,9 @@
     durationMs={lot.phase === "opening" ? view.settings.openTimeoutMs : view.settings.bidTimeoutMs}
     label={lot.phase === "opening" ? "Opening offer due in" : "Bidding ends in"}
   >
-    <!-- What you can spend sits on the countdown's row, right above the controls that spend it. -->
-    {#if me && !full}
+    <!-- What you can spend sits on the countdown's row while you're waiting. When
+         you're bidding or opening, the amount control says what you'd have left instead. -->
+    {#if me && !full && lot.phase === "opening" && lot.openerId !== you}
       <p class="flex items-baseline gap-2" data-testid="your-budget">
         <span class="text-sm text-muted-foreground">You have</span>
         <span class="text-3xl leading-none font-black tracking-tight tabular-nums short:text-2xl"
@@ -179,7 +180,7 @@
       />
     {/key}
   {:else if lot.phase === "bidding" && me && !full}
-    <BidPanel {view} {you} {now} bid={actions.bid} pass={actions.pass} fold={actions.fold} />
+    <BidPanel {view} {you} {now} bid={actions.bid} pass={actions.pass} />
   {/if}
 {/if}
 

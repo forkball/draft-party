@@ -43,8 +43,6 @@ export function describeUpdate(
       case "passed":
         announcements.push(`${name(event.playerId)} passed.`);
         break;
-      case "folded":
-        announcements.push(`${name(event.playerId)} folded.`);
         break;
       case "skipped":
         announcements.push(

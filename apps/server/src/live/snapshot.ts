@@ -6,6 +6,8 @@ import {
   type DraftPlayer,
   type DraftState,
   type GameSettings,
+  type Lot,
+  type PlayerId,
 } from "@draft/game";
 import { toDraftArtists, toDraftView } from "./view.ts";
 
@@ -30,6 +32,7 @@ export function readSnapshot(saved: unknown, now: number): DraftState {
   );
   const state: DraftState = {
     ...snapshot,
+    lot: snapshot.lot && withoutFolds(snapshot.lot),
     players,
     settings: { ...snapshot.settings, lotBreakMs: savedSettings.lotBreakMs ?? LOT_BREAK_MS },
   };
@@ -42,4 +45,14 @@ export function readSnapshot(saved: unknown, now: number): DraftState {
   if (!result.ok) throw new Error(`the snapshot can't be resumed: ${result.reason}`);
   if (nextDeadline(result.state) === undefined) throw new Error("the snapshot has no deadline");
   return state;
+}
+
+/**
+ * Lots saved while Fold was its own action list who folded separately. A pass
+ * now does what a fold did, so both count as passes.
+ */
+function withoutFolds(lot: Lot): Lot {
+  const { folded, ...rest } = lot as Lot & { folded?: PlayerId[] };
+  if (!folded) return lot;
+  return { ...rest, passed: [...new Set([...lot.passed, ...folded])] };
 }

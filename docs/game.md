@@ -36,7 +36,7 @@ Each round:
 4. **The countdown doesn't start until the opening offer is made.** The auction opener has a time limit to open (default 15 seconds). If it runs out, **whatever amount is in their offer field is submitted as the opening offer**. If the field was never changed, that's $0.
 5. Then bidding is **live and open**: any player can bid at any time, as long as their bid is higher than the current high bid.
 6. Every new bid **resets the countdown** (default 10 seconds).
-7. When the countdown reaches zero, the highest bidder wins the artist, and the price comes out of their budget. If nobody beats the opening offer, the auction opener wins the artist at that price. The lot can also end sooner, when everyone else passes or folds (see below).
+7. When the countdown reaches zero, the highest bidder wins the artist, and the price comes out of their budget. If nobody beats the opening offer, the auction opener wins the artist at that price. The lot can also end sooner, when everyone else passes (see below).
 8. After a **5-second break**, the next artist comes up.
 
 Bidding rules:
@@ -47,12 +47,11 @@ Bidding rules:
 - Going all-in is a real gamble. With **$0 left**, the only way to win an artist is to open at $0 when you're the auction opener, and then **no one else can bid**.
 - A player whose lineup is full stops bidding.
 
-Passing and folding:
+Passing:
 
-- **Pass** sits out the current high bid. You can't bid again until **someone else bids**: then you can bid or pass again.
-- **Fold** sits out the rest of this artist, whatever anyone bids next. It's only offered when more than 2 players are still in the lot: with 2, a pass already ends it.
-- The high bidder can't pass or fold, and neither can anyone during the opening offer.
-- As soon as **nobody but the high bidder can still bid** (everyone else has passed, folded, can't afford more than the high bid, or has a full lineup), the high bidder wins at once, without waiting for the countdown. With 2 players, that means a pass ends the lot.
+- **Pass** takes you out of this artist for good, whatever anyone bids next.
+- The high bidder can't pass, and neither can anyone during the opening offer.
+- As soon as **nobody but the high bidder can still bid** (everyone else has passed, can't afford more than the high bid, or has a full lineup), the high bidder wins at once, without waiting for the countdown. With 2 players, that means a pass ends the lot.
 
 Skipping:
 

@@ -49,7 +49,7 @@ export class SandboxDraft {
             done(result.ok ? { ok: true } : { ok: false, code: result.reason });
           }, LATENCY_MS),
         );
-    const sit = (type: "pass" | "fold" | "skip") => (): Promise<DraftActionResult> =>
+    const sit = (type: "pass" | "skip") => (): Promise<DraftActionResult> =>
       new Promise((done) =>
         setTimeout(() => {
           const result = this.apply({ type, playerId: you });
@@ -61,7 +61,6 @@ export class SandboxDraft {
       open: act("open"),
       bid: act("bid"),
       pass: sit("pass"),
-      fold: sit("fold"),
       skip: sit("skip"),
     };
   }

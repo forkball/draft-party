@@ -26,7 +26,6 @@ import {
   BID_MS,
   bid,
   deepFreeze,
-  fold,
   jsonCopy,
   OPEN_MS,
   open,
@@ -531,9 +530,9 @@ describe("ending a lot early", () => {
 
   test("when the last possible bidder passes, the lot is won and the break starts then", () => {
     const afterBen = must(opened, pass("ben"), passAt - 500).state;
-    const { state, events } = must(afterBen, fold("cal"), passAt);
+    const { state, events } = must(afterBen, pass("cal"), passAt);
     expect(events).toEqual([
-      { type: "folded", playerId: "cal" },
+      { type: "passed", playerId: "cal" },
       { type: "lotWon", playerId: "ana", artistId: opened.lot!.artistId, price: 3 },
     ]);
     expect(state.lot).toBeNull();
@@ -541,9 +540,9 @@ describe("ending a lot early", () => {
   });
 
   test("canPass agrees with apply", () => {
-    expect(canPass(opened, "ben", "pass", passAt)).toBe("ok");
-    expect(canPass(opened, "ana", "fold", passAt)).toBe("already_high_bidder");
-    expect(canPass(opening, "ben", "pass", T0)).toBe("wrong_phase");
+    expect(canPass(opened, "ben", passAt)).toBe("ok");
+    expect(canPass(opened, "ana", passAt)).toBe("already_high_bidder");
+    expect(canPass(opening, "ben", T0)).toBe("wrong_phase");
   });
 
   test("an opening offer nobody can outbid wins without waiting for the countdown", () => {
