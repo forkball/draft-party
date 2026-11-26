@@ -1,5 +1,5 @@
 import type { HistoryResponse, HistoryRoom, PickOutcome } from "@draft/api";
-import { tallyVotes, type VoterKind } from "@draft/game";
+import { tallyVotes, type Standing, type VoterKind } from "@draft/game";
 import type { Pool } from "../db/pool.ts";
 import {
   listBallotsInRoomsOfPlayer,
@@ -64,21 +64,24 @@ export function createHistoryService({ db, clock }: HistoryServiceOptions) {
               ranking: ballot.ranking as string[],
             })),
           );
-          // With no ballots, the players' pick goes to the cheapest lineup, as
-          // the home page's recent results say.
-          const { winners } = tally.players;
-          playersPick = {
-            // Lineups are in draft order, so the winners are too.
-            winners: roomLineups
-              .filter((lineup) => winners.includes(lineup.playerId))
-              .map((lineup) => lineup.displayName),
-            youWon: winners.includes(playerId),
-          };
+          // With no ballots, every score is 0 and spend alone decides, as the
+          // home page's recent results say.
+          const { standings } = tally.players;
+          const yours = standings.find((standing) => standing.playerId === playerId);
+          if (yours) {
+            const level = (s: Standing) => s.score === yours.score && s.spent === yours.spent;
+            playersPick = {
+              place: standings.findIndex(level) + 1,
+              tied: standings.filter(level).length > 1,
+            };
+          }
         }
 
+        const { visibility, genres } = readSettings(room.settings);
         return {
           code: room.code,
-          visibility: readSettings(room.settings).visibility,
+          visibility,
+          genres,
           draftedAt: room.draft_completed_at.toISOString(),
           status,
           players: roomLineups.map((lineup) => lineup.displayName),
@@ -91,7 +94,7 @@ export function createHistoryService({ db, clock }: HistoryServiceOptions) {
       return {
         totals: {
           drafts: history.length,
-          wins: history.filter((room) => room.playersPick?.youWon).length,
+          wins: history.filter((room) => room.playersPick?.place === 1).length,
         },
         rooms: history,
       };

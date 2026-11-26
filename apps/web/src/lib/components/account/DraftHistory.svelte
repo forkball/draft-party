@@ -7,6 +7,7 @@
   import TrophyIcon from "@lucide/svelte/icons/trophy";
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
+  import HistoryGenres from "./HistoryGenres.svelte";
 
   let { load }: { load: () => Promise<HistoryResponse> } = $props();
 
@@ -19,11 +20,13 @@
     return others.length > 0 ? `With ${names.format(others)}` : "";
   }
 
-  /** The players' pick, worded as on the home page's recent results. */
-  function playersOutcome({ winners, youWon }: PickOutcome): string {
-    if (youWon) return winners.length > 1 ? "You shared the win" : "You won";
-    if (winners.length > 1) return `${names.format(winners)} shared the win`;
-    return `${winners[0]} won`;
+  const ordinals = new Intl.PluralRules("en", { type: "ordinal" });
+  const suffixes: Record<string, string> = { one: "st", two: "nd", few: "rd", other: "th" };
+
+  /** Only your place, so the outcome stays short beside the genres. */
+  function placed({ place, tied }: PickOutcome): string {
+    const ordinal = `${place}${suffixes[ordinals.select(place)]}`;
+    return tied ? `Tied for ${ordinal}` : ordinal;
   }
 
   /** Short, so the line stays one line: the year only when it isn't this one. */
@@ -66,7 +69,7 @@
     {:else}
       <ul class="flex flex-col gap-2">
         {#each rooms as room (room.code)}
-          {@const won = room.playersPick?.youWon}
+          {@const won = room.playersPick?.place === 1}
           <li>
             <!-- The vote page is the room once its draft is over: lineups, ballot and results. -->
             <!-- Every card is two lines on each side, cut short rather than wrapped, so they're all the same height. -->
@@ -75,15 +78,18 @@
               class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl bg-card px-4 py-3 text-sm text-card-foreground shadow-xs ring-1 ring-foreground/10 transition-colors hover:bg-muted hover:no-underline"
             >
               <span class="flex min-w-0 flex-col">
-                <span class="flex items-center gap-1.5">
-                  <span class="font-mono text-base font-semibold tracking-widest">{room.code}</span>
+                <span class="flex min-w-0 items-center gap-1.5">
+                  <span class="shrink-0 font-mono text-base font-semibold tracking-widest"
+                    >{room.code}</span
+                  >
                   {#if room.visibility === "public"}
-                    <GlobeIcon class="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    <GlobeIcon class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span class="sr-only">Public</span>
                   {:else}
-                    <LockIcon class="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    <LockIcon class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span class="sr-only">Private</span>
                   {/if}
+                  <HistoryGenres genres={room.genres} />
                 </span>
                 <span class="truncate text-muted-foreground" title={opponents(room)}>
                   {opponents(room)}
@@ -98,8 +104,7 @@
                   {#if won}<TrophyIcon
                       class="mr-1 inline size-4 align-[-3px]"
                       aria-hidden="true"
-                    />{/if}{#if room.playersPick}{playersOutcome(room.playersPick)}{:else}Voting
-                    open{/if}
+                    />{/if}{#if room.playersPick}{placed(room.playersPick)}{:else}Voting open{/if}
                 </span>
                 <span class="whitespace-nowrap">{drafted(room.draftedAt)}</span>
               </span>

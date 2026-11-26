@@ -53,6 +53,14 @@ export function genresLabel(genres: readonly Genre[]): string {
   return genres.length === 0 ? "Any genre" : genres.map((g) => GENRE_LABELS[g]).join(", ");
 }
 
+/** The first `max` of a room's genres, for a line too narrow for all of them, and how many are left. */
+export function firstGenres(
+  genres: readonly Genre[],
+  max = 2,
+): { shown: readonly Genre[]; more: number } {
+  return { shown: genres.slice(0, max), more: Math.max(genres.length - max, 0) };
+}
+
 type SettingValue = RoomSettings[keyof RoomSettings];
 
 function sameValue(a: SettingValue, b: SettingValue): boolean {

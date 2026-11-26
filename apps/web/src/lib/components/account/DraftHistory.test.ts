@@ -7,11 +7,12 @@ import DraftHistory from "./DraftHistory.svelte";
 const room = (overrides: Partial<HistoryRoom>): HistoryRoom => ({
   code: "K7MPQ2",
   visibility: "private",
+  genres: [],
   draftedAt: "2026-11-18T12:00:00Z",
   status: "closed",
   players: ["Ana", "Ben", "Cal"],
   displayName: "Ana",
-  playersPick: { winners: ["Ana"], youWon: true },
+  playersPick: { place: 1, tied: false },
   ...overrides,
 });
 
@@ -30,13 +31,15 @@ test("shows the totals, and links each draft's card to its room", async () => {
   expect([stat("Drafts"), stat("Wins")]).toEqual(["1", "1"]);
   expect(link.getAttribute("href")).toBe("/vote/K7MPQ2");
   expect(within(link).getByText("With Ben and Cal")).toBeTruthy();
-  expect(within(link).getByText("You won")).toBeTruthy();
+  expect(within(link).getByText("1st")).toBeTruthy();
 });
 
 test.each([
-  { playersPick: { winners: ["Ben"], youWon: false }, text: "Ben won" },
-  { playersPick: { winners: ["Ana", "Ben"], youWon: true }, text: "You shared the win" },
-  { playersPick: { winners: ["Ben", "Cal"], youWon: false }, text: "Ben and Cal shared the win" },
+  { playersPick: { place: 1, tied: false }, text: "1st" },
+  { playersPick: { place: 1, tied: true }, text: "Tied for 1st" },
+  { playersPick: { place: 2, tied: false }, text: "2nd" },
+  { playersPick: { place: 3, tied: true }, text: "Tied for 3rd" },
+  { playersPick: { place: 4, tied: false }, text: "4th" },
 ])("says $text", async ({ playersPick, text }) => {
   render(DraftHistory, { load: history([room({ playersPick })]) });
 
@@ -50,6 +53,29 @@ test.each([
   render(DraftHistory, { load: history([room({ visibility })]) });
 
   expect(within(await card("K7MPQ2")).getByText(label)).toBeTruthy();
+});
+
+test.each([
+  { genres: [], pills: ["Any genre"] },
+  { genres: ["rock"], pills: ["Rock"] },
+  { genres: ["pop", "rock"], pills: ["Pop", "Rock"] },
+  { genres: ["pop", "rock", "folk", "jazz"], pills: ["Pop", "Rock", "+2"] },
+] as const)("shows a room's genres as $pills", async ({ genres, pills }) => {
+  render(DraftHistory, { load: history([room({ genres: [...genres] })]) });
+
+  const list = within(await card("K7MPQ2")).getByRole("list", { name: "Genres" });
+  expect(
+    within(list)
+      .getAllByRole("listitem")
+      .map((pill) => pill.textContent?.trim()),
+  ).toEqual(pills);
+});
+
+test("lists every genre in the pills' tooltip", async () => {
+  render(DraftHistory, { load: history([room({ genres: ["pop", "rock", "folk"] })]) });
+
+  const list = within(await card("K7MPQ2")).getByRole("list", { name: "Genres" });
+  expect(list.getAttribute("title")).toBe("Pop, Rock, Folk");
 });
 
 test("says voting is open until it ends", async () => {
