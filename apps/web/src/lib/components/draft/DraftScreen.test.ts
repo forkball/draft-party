@@ -19,7 +19,6 @@ function renderScenario(name: ScenarioName) {
     open: vi.fn(),
     bid: vi.fn(),
     pass: vi.fn(),
-    fold: vi.fn(),
     skip: vi.fn(),
   };
   const rendered = render(DraftScreen, {

@@ -70,9 +70,8 @@ function connect(player: Player): RoomSocket {
 
 /**
  * Starts the draft as the first player, the owner, and plays it as fast as the
- * rules allow: each opener opens at $1, and everyone else folds, or passes when
- * folding isn't offered, so every lot ends at once and the draft only waits for
- * the breaks between lots.
+ * rules allow: each opener opens at $1, and everyone else passes, so every lot
+ * ends at once and the draft only waits for the breaks between lots.
  */
 export async function playDraft(code: string, players: Player[]) {
   const sockets = players.map(connect);
@@ -88,12 +87,9 @@ export async function playDraft(code: string, players: Player[]) {
         } else if (
           lot.phase === "bidding" &&
           lot.highBid?.playerId !== me &&
-          !lot.passed.includes(me) &&
-          !lot.folded.includes(me)
+          !lot.passed.includes(me)
         ) {
-          socket.emit("draft:fold", { code }, (ack) => {
-            if (!ack.ok) socket.emit("draft:pass", { code }, () => {});
-          });
+          socket.emit("draft:pass", { code }, () => {});
         }
       };
       socket.on("draft:started", ({ draft }) => act(draft.view));

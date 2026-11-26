@@ -3,7 +3,7 @@
   import type { DraftView } from "@draft/api";
   import type { DraftActionResult } from "#lib/draft/live-draft-events.ts";
   import { actionFailureMessage, BID_REASONS } from "#lib/draft/messages.ts";
-  import { bidCheck, passCheck, playersInLot } from "#lib/draft/view.ts";
+  import { bidCheck, passCheck } from "#lib/draft/view.ts";
   import { Button } from "../ui/button/index.ts";
 
   let {
@@ -12,7 +12,6 @@
     now,
     bid,
     pass,
-    fold,
   }: {
     view: DraftView;
     you: string;
@@ -20,7 +19,6 @@
     now: number;
     bid: (amount: number) => Promise<DraftActionResult>;
     pass: () => Promise<DraftActionResult>;
-    fold: () => Promise<DraftActionResult>;
   } = $props();
 
   let pending = $state(false);
@@ -39,9 +37,7 @@
 
   const reason = $derived(bidCheck(view, you, amount, now));
 
-  const canPass = $derived(passCheck(view, you, "pass", now) === "ok");
-  // Folding only differs from passing when someone besides the high bidder could bid after you.
-  const canFold = $derived(passCheck(view, you, "fold", now) === "ok" && playersInLot(view) > 2);
+  const canPass = $derived(passCheck(view, you, now) === "ok");
 
   const max = $derived(Math.max(budget, min));
   const set = (value: number) => (amount = Math.min(Math.max(value, min), max));
@@ -139,24 +135,10 @@
     </Button>
   </div>
 
-  {#if canPass || canFold}
-    <div class="grid gap-2" class:grid-cols-2={canPass && canFold}>
-      {#if canPass}
-        <Button variant="outline" class="h-11" disabled={pending} onclick={() => send(pass)}>
-          Pass
-        </Button>
-      {/if}
-      {#if canFold}
-        <Button
-          variant="outline"
-          class="h-11 text-muted-foreground"
-          disabled={pending}
-          onclick={() => send(fold)}
-        >
-          Fold
-        </Button>
-      {/if}
-    </div>
+  {#if canPass}
+    <Button variant="outline" class="h-11" disabled={pending} onclick={() => send(pass)}>
+      Pass
+    </Button>
   {/if}
 
   {#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}

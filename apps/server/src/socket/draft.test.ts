@@ -202,26 +202,26 @@ describeWithDatabase("the live draft over sockets", () => {
     const { code, opener, ordered } = await draft(3);
     const [ben, cal] = [ordered[1]!, ordered[2]!];
     await act(opener.socket, "draft:open", { code, amount: 2 });
-    const pass = (seat: Seat, event: "draft:pass" | "draft:fold") =>
-      seat.socket.timeout(ACK_TIMEOUT_MS).emitWithAck(event, { code });
+    const pass = (seat: Seat) =>
+      seat.socket.timeout(ACK_TIMEOUT_MS).emitWithAck("draft:pass", { code });
 
     const passed = next(opener.socket, "draft:update");
-    expect(await pass(ben, "draft:pass")).toEqual({ ok: true });
+    expect(await pass(ben)).toEqual({ ok: true });
     expect((await passed).events).toEqual([{ type: "passed", playerId: ben.guest.playerId }]);
-    expect(await pass(ben, "draft:pass")).toEqual({ ok: false, code: "passed" });
+    expect(await pass(ben)).toEqual({ ok: false, code: "passed" });
     expect(await act(ben.socket, "draft:bid", { code, amount: 3 })).toEqual({
       ok: false,
       code: "passed",
     });
 
     const won = next(ben.socket, "draft:update");
-    expect(await pass(cal, "draft:fold")).toEqual({ ok: true });
+    expect(await pass(cal)).toEqual({ ok: true });
     expect((await won).events).toEqual([
-      { type: "folded", playerId: cal.guest.playerId },
+      { type: "passed", playerId: cal.guest.playerId },
       expect.objectContaining({ type: "lotWon", playerId: opener.guest.playerId, price: 2 }),
     ]);
     const after = await saved(code);
-    expect(after.events.map((e) => e.type)).toEqual(["draftStarted", "open", "pass", "fold"]);
+    expect(after.events.map((e) => e.type)).toEqual(["draftStarted", "open", "pass", "pass"]);
     expect(after.picks).toEqual([
       expect.objectContaining({ player_id: opener.guest.playerId, price: 2, lot_number: 1 }),
     ]);

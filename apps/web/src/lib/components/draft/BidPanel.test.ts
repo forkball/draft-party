@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import { BID_CASES } from "#lib/draft/bid-cases.ts";
-import { ANA, BEN, CAL, foldedOn, holding, outbid, passedOn, viewOf } from "#lib/draft/fixtures.ts";
+import { ANA, BEN, CAL, holding, outbid, passedOn, viewOf } from "#lib/draft/fixtures.ts";
 import { BID_REASONS } from "#lib/draft/messages.ts";
 import { bidCheck } from "#lib/draft/view.ts";
 import BidPanel from "./BidPanel.svelte";
@@ -15,7 +15,6 @@ function renderPanel(build: typeof holding, viewer: string, bid = vi.fn()) {
     now,
     bid,
     pass: vi.fn(),
-    fold: vi.fn(),
   });
   return bid;
 }
@@ -62,7 +61,7 @@ describe("the dial", () => {
     const { state, now } = holding();
     const view = viewOf(state, BEN);
     view.players[BEN] = { ...view.players[BEN]!, budget: 5 };
-    render(BidPanel, { view, you: BEN, now, bid: vi.fn(), pass: vi.fn(), fold: vi.fn() });
+    render(BidPanel, { view, you: BEN, now, bid: vi.fn(), pass: vi.fn() });
 
     slider().focus();
     await userEvent.keyboard("{PageUp}");
@@ -111,7 +110,6 @@ describe("the dial", () => {
       now: before.now,
       bid: vi.fn(),
       pass: vi.fn(),
-      fold: vi.fn(),
     };
     const { rerender } = render(BidPanel, props);
 
@@ -134,58 +132,35 @@ test("a bid waits for the server, and a refusal shows the reason", async () => {
   expect(submit().disabled).toBe(false);
 });
 
-describe("pass and fold", () => {
+describe("pass", () => {
   const button = (name: string) => screen.queryByRole<HTMLButtonElement>("button", { name });
 
   function renderWith(view: ReturnType<typeof viewOf>, you: string, now: number) {
     const ok = async () => ({ ok: true as const });
-    const props = { view, you, now, bid: vi.fn(ok), pass: vi.fn(ok), fold: vi.fn(ok) };
+    const props = { view, you, now, bid: vi.fn(ok), pass: vi.fn(ok) };
     render(BidPanel, props);
     return props;
   }
 
-  test("with three players in the lot, a bidder can pass or fold", async () => {
+  test("a bidder can pass", async () => {
     const { state, now } = holding();
     const props = renderWith(viewOf(state, CAL), CAL, now);
 
     await userEvent.click(button("Pass")!);
-    await userEvent.click(button("Fold")!);
     expect(props.pass).toHaveBeenCalledOnce();
-    expect(props.fold).toHaveBeenCalledOnce();
   });
 
-  test("with two players in the lot, there's only Pass", () => {
-    const { state, now } = holding();
-    const view = viewOf(state, BEN);
-    const full = Array.from({ length: 5 }, (_, i) => ({ artistId: `x${i}`, tier: 1, price: 1 }));
-    view.players[CAL] = { ...view.players[CAL]!, lineup: full };
-    renderWith(view, BEN, now);
-
-    expect(button("Pass")).not.toBeNull();
-    expect(button("Fold")).toBeNull();
-  });
-
-  test("the high bidder gets neither", () => {
+  test("the high bidder can't", () => {
     const { state, now } = holding();
     renderWith(viewOf(state, ANA), ANA, now);
     expect(button("Pass")).toBeNull();
-    expect(button("Fold")).toBeNull();
   });
 
-  test("after passing, a player can still fold, and the bids' tooltips say why they're off", () => {
+  test("after passing, there's nothing left to do on this lot", () => {
     const { state, now } = passedOn();
     renderWith(viewOf(state, BEN), BEN, now);
     expect(button("Pass")).toBeNull();
-    expect(button("Fold")).not.toBeNull();
     expect(why(/Bid \$4/)).toBe(BID_REASONS.passed);
-  });
-
-  test("after folding, there's nothing left to do on this lot", () => {
-    const { state, now } = foldedOn();
-    renderWith(viewOf(state, BEN), BEN, now);
-    expect(button("Pass")).toBeNull();
-    expect(button("Fold")).toBeNull();
-    expect(why(/Bid \$4/)).toBe(BID_REASONS.folded);
   });
 
   test("a refused pass shows the reason", async () => {

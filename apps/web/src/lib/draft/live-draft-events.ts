@@ -18,10 +18,8 @@ export interface DraftActions {
   setOffer(amount: number): Promise<DraftActionResult>;
   open(amount: number): Promise<DraftActionResult>;
   bid(amount: number): Promise<DraftActionResult>;
-  /** Sit out the current high bid, until someone else bids. */
-  pass(): Promise<DraftActionResult>;
   /** Sit out the rest of this lot. */
-  fold(): Promise<DraftActionResult>;
+  pass(): Promise<DraftActionResult>;
   /** As the opener, let the next player open instead. */
   skip(): Promise<DraftActionResult>;
 }
@@ -44,7 +42,7 @@ export function socketDraftActions(socket: RoomSocket, code: string): DraftActio
     const payload: DraftActionPayload = { code, amount };
     return answer(socket.timeout(ACTION_TIMEOUT_MS).emitWithAck(event, payload));
   };
-  const sit = (event: "draft:pass" | "draft:fold" | "draft:skip") => {
+  const sit = (event: "draft:pass" | "draft:skip") => {
     const payload: DraftPassPayload = { code };
     return answer(socket.timeout(ACTION_TIMEOUT_MS).emitWithAck(event, payload));
   };
@@ -53,7 +51,6 @@ export function socketDraftActions(socket: RoomSocket, code: string): DraftActio
     open: (amount) => send("draft:open", amount),
     bid: (amount) => send("draft:bid", amount),
     pass: () => sit("draft:pass"),
-    fold: () => sit("draft:fold"),
     skip: () => sit("draft:skip"),
   };
 }

@@ -7,10 +7,8 @@ export const REJECTION_REASONS = [
   "already_high_bidder",
   "lineup_full",
   "lot_closed",
-  // A player who passed can't act again until someone else bids.
+  // A player who passed is out of this lot for good.
   "passed",
-  // A player who folded is out of this lot for good.
-  "folded",
   // Everyone else skipped this artist and no other artist is left, so the last
   // opener can't skip too.
   "last_artist",

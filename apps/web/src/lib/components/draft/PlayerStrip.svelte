@@ -26,7 +26,6 @@
     const player = view.players[playerId]!;
     if (player.lineup.length >= LINEUP_SIZE) return "Full";
     if (!lot || playerId === highBidder) return undefined;
-    if (lot.folded.includes(playerId)) return "Folded";
     if (lot.passed.includes(playerId)) return "Passed";
     if (lot.phase === "opening" && lot.skipped.includes(playerId)) return "Skipped";
     if (lot.highBid && player.budget <= lot.highBid.amount) return "Can't afford";

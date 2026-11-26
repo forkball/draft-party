@@ -4,7 +4,6 @@ import {
   ANA,
   BEN,
   CAL,
-  foldedOn,
   fullLineup,
   holding,
   opening,
@@ -39,12 +38,7 @@ test("once bidding starts, nobody is marked as the opener", () => {
 test("a player who passed says so", () => {
   renderStrip(passedOn, CAL);
   expect(card("Ben").textContent).toMatch(/Passed/);
-  expect(card("Cal").textContent).not.toMatch(/Passed|Folded/);
-});
-
-test("a folded player says so", () => {
-  renderStrip(foldedOn, CAL);
-  expect(card("Ben").textContent).toMatch(/Folded/);
+  expect(card("Cal").textContent).not.toMatch(/Passed/);
 });
 
 test("a player who skipped opening says so", () => {
@@ -59,7 +53,7 @@ test("a full lineup says so", () => {
 
 test("the high bidder isn't marked out of the lot", () => {
   renderStrip(holding);
-  expect(card("Ana").textContent).not.toMatch(/Passed|Folded|Can't afford|Full/);
+  expect(card("Ana").textContent).not.toMatch(/Passed|Can't afford|Full/);
 });
 
 test("only offline players get a visible mark", () => {

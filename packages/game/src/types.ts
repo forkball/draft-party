@@ -33,10 +33,8 @@ export interface Lot {
   offerField: number;
   /** Set when the lot opens: the opening offer is the first high bid. */
   highBid?: { playerId: PlayerId; amount: number };
-  /** Who passed on the current high bid. The next bid clears it. */
+  /** Who passed: out of this lot whatever happens next. */
   passed: PlayerId[];
-  /** Who folded: out of this lot whatever happens next. */
-  folded: PlayerId[];
   /**
    * Who skipped opening this artist, in order. Each skip hands the opening to
    * the next player in draft order. Skipping doesn't stop them bidding later.
@@ -122,7 +120,6 @@ export type PlayerAction =
   | { type: "open"; playerId: PlayerId; amount: number }
   | { type: "bid"; playerId: PlayerId; amount: number }
   | { type: "pass"; playerId: PlayerId }
-  | { type: "fold"; playerId: PlayerId }
   | { type: "skip"; playerId: PlayerId };
 
 export type GameEvent =
@@ -130,7 +127,6 @@ export type GameEvent =
   | { type: "opened"; playerId: PlayerId; amount: number; deadline: number }
   | { type: "bidAccepted"; playerId: PlayerId; amount: number; deadline: number }
   | { type: "passed"; playerId: PlayerId }
-  | { type: "folded"; playerId: PlayerId }
   /** The opener skipped, and `openerId` opens instead, by `deadline`. */
   | { type: "skipped"; playerId: PlayerId; openerId: PlayerId; deadline: number }
   /** Everyone skipped, `playerId` last, so nobody gets the artist. The break starts. */

@@ -252,8 +252,7 @@ Everything live goes over [Socket.IO](https://socket.io), on the API's own port:
 | `draft:setOffer { code, amount }` | The opener | `{}`. The offer field, sent as they type                                                        |
 | `draft:open { code, amount }`     | The opener | `{}`. Opens the lot at `amount`                                                                 |
 | `draft:bid { code, amount }`      | Players    | `{}`. A bid on the current lot                                                                  |
-| `draft:pass { code }`             | Players    | `{}`. Sits out the current high bid until someone else bids                                     |
-| `draft:fold { code }`             | Players    | `{}`. Sits out the rest of the current lot                                                      |
+| `draft:pass { code }`             | Players    | `{}`. Sits out the rest of the current lot                                                      |
 | `draft:skip { code }`             | Players    | `{}`. The opener passes on opening, so the next player opens instead                            |
 
 `room:join` subscribes the socket to the room's events. Clients call it again after reconnecting.
@@ -329,8 +328,7 @@ After that, the draft goes through `apply(state, action, now)`, which returns `{
 | `setOffer { playerId, amount }` | The opener edits their offer field                                     |
 | `open { playerId, amount }`     | The opener makes the opening offer, which starts the bid countdown     |
 | `bid { playerId, amount }`      | A bid. It must beat the high bid by $1 and fit the bidder's budget     |
-| `pass { playerId }`             | Sits out the high bid. The next bid clears it                          |
-| `fold { playerId }`             | Sits out the rest of the lot                                           |
+| `pass { playerId }`             | Sits out the rest of the lot                                           |
 | `skip { playerId }`             | The opener passes on opening, so the next player opens instead         |
 | `tick`                          | Tells the rules what time it is, so a countdown that ran out ends      |
 | `resume { graceMs }`            | After a restart: the current deadline becomes at least `now + graceMs` |
@@ -343,9 +341,9 @@ Every call checks the time first, so a bid after the deadline is rejected with `
 
 A skip hands the opening to the next player in draft order who has room and hasn't skipped this lot, with a fresh open countdown (`skipped { playerId, openerId, deadline }`). The lot keeps who skipped (`skipped`). When nobody's left, the artist is dropped (`lotDiscarded`) and the break starts then. When everyone else with room has skipped, the last opener's opening (or their offer field at the deadline) wins the lot at once, as when nobody could outbid it. `state.openerIndex` stays on the lot's first opener, so the rotation doesn't change. A skip that would drop the last artist in the pool is rejected with `last_artist`. `openerAfterSkip(state)` says who'd open next, or `undefined` if a skip drops the artist.
 
-An opening offer, bid, pass or fold that leaves nobody able to outbid the high bidder awards the lot at `now`, and the break starts then. The lot keeps who passed (`passed`, emptied by every bid) and who folded (`folded`).
+An opening offer, bid or pass that leaves nobody able to outbid the high bidder awards the lot at `now`, and the break starts then. The lot keeps who passed (`passed`).
 
-The events (`lotStarted`, `offerChanged`, `opened`, `skipped`, `lotDiscarded`, `bidAccepted`, `passed`, `folded`, `lotWon`, `draftCompleted`, `resumed`) are what the server broadcasts. `canBid(state, playerId, amount, now)` returns `"ok"` or the reason `apply` would reject the bid, for the web app's bid button, `canPass(state, playerId, "pass" | "fold", now)` does the same for passing and folding, and `canSkip(state, playerId, now)` for skipping. `lineupFor(state, playerId)` returns a lineup as it's billed, by tier and then by price paid, and `isComplete(state)` says whether the draft is over. The reasons for both `apply` and `startDraft` are in `src/reasons.ts`.
+The events (`lotStarted`, `offerChanged`, `opened`, `skipped`, `lotDiscarded`, `bidAccepted`, `passed`, `lotWon`, `draftCompleted`, `resumed`) are what the server broadcasts. `canBid(state, playerId, amount, now)` returns `"ok"` or the reason `apply` would reject the bid, for the web app's bid button, `canPass(state, playerId, now)` does the same for passing, and `canSkip(state, playerId, now)` for skipping. `lineupFor(state, playerId)` returns a lineup as it's billed, by tier and then by price paid, and `isComplete(state)` says whether the draft is over. The reasons for both `apply` and `startDraft` are in `src/reasons.ts`.
 
 **Voting** is in `src/voting.ts`. `ballotFormat(lineupCount)` is `head_to_head` for 2 lineups and `ranked` for more. `checkBallot(lineupIds, voterId, ranking)` returns `"ok"`, `own_lineup` or `incomplete_ranking`: players (`voterId`) rank everyone but themselves, and the crowd (`null`) ranks everyone; a head-to-head ballot has one entry. `tallyVotes(lineups, ballots)` counts the ballots into the players' pick and the crowd pick, from each lineup's spend and each ballot's `voterKind` and `ranking`.
 
@@ -378,15 +376,15 @@ The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the dra
 
 The draft screen (`src/lib/components/draft/`) shows a `DraftView` from the room server, and never offers a bid the server would reject: the bid controls ask `@draft/game`'s `canBid`, through `bidCheck` in `#lib/draft/view.ts`, which adapts the view. Actions wait for the server's acknowledgement, with no optimistic updates.
 
-| Component     | What it shows                                                                                                                                                                                                                                             |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `LotCard`     | The artist, their tier, the opener, the high bid and who skipped                                                                                                                                                                                          |
-| `Countdown`   | The time left until a server-time deadline, corrected by the clock offset. Urgent under 3s                                                                                                                                                                |
-| `OpenPanel`   | The opener's offer field, sent as they type (debounced 300 ms), the Open button, and Skip by `canSkip`                                                                                                                                                    |
-| `BidPanel`    | A slider for the amount: drag it sideways or use the arrow keys. It starts $1 over the high bid and moves up when someone outbids it. One Bid button, on or off by `canBid` with the reason as its tooltip. Pass and Fold, by `canPass`                   |
-| `PlayerStrip` | Each player's budget (which pops when it changes) and lineup as dots, in draft order. The crown on the high bidder, the opener while the opening offer is due, who's out of the lot and why (passed, folded, skipped, can't afford, full), and who's away |
-| `MyLineup`    | Your lineup, billed by tier, then price                                                                                                                                                                                                                   |
-| `DraftScreen` | All of the above, plus how much you have left (on the countdown's row), "Outbid!", the `aria-live` announcements, and the break and the end                                                                                                               |
+| Component     | What it shows                                                                                                                                                                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LotCard`     | The artist, their tier, the opener, the high bid and who skipped                                                                                                                                                                                  |
+| `Countdown`   | The time left until a server-time deadline, corrected by the clock offset. Urgent under 3s                                                                                                                                                        |
+| `OpenPanel`   | The opener's offer field, sent as they type (debounced 300 ms), the Open button, and Skip by `canSkip`                                                                                                                                            |
+| `BidPanel`    | A slider for the amount: drag it sideways or use the arrow keys. It starts $1 over the high bid and moves up when someone outbids it. One Bid button, on or off by `canBid` with the reason as its tooltip. Pass, by `canPass`                    |
+| `PlayerStrip` | Each player's budget (which pops when it changes) and lineup as dots, in draft order. The crown on the high bidder, the opener while the opening offer is due, who's out of the lot and why (passed, skipped, can't afford, full), and who's away |
+| `MyLineup`    | Your lineup, billed by tier, then price                                                                                                                                                                                                           |
+| `DraftScreen` | All of the above, plus how much you have left (on the countdown's row), "Outbid!", the `aria-live` announcements, and the break and the end                                                                                                       |
 
 - **Clock:** deadlines are in server time. Every snapshot and update carries `serverNow`, and the offset from the device's clock (`#lib/draft/clock.ts`) corrects every countdown.
 - **The end:** when the draft completes in front of a player, the screen shows "The draft is over" for 3 seconds, then the room page takes them to the voting page (`/vote/[code]`). The card keeps a **Go to voting** link. A player who opens the room after the draft finished gets the same link.

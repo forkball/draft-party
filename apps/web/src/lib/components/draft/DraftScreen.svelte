@@ -173,7 +173,7 @@
       />
     {/key}
   {:else if lot.phase === "bidding" && me && !full}
-    <BidPanel {view} {you} {now} bid={actions.bid} pass={actions.pass} fold={actions.fold} />
+    <BidPanel {view} {you} {now} bid={actions.bid} pass={actions.pass} />
   {/if}
 {/if}
 

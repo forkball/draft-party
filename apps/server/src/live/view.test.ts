@@ -51,7 +51,6 @@ describe("toDraftView", () => {
         openerId: BEN,
         phase: "opening",
         passed: [],
-        folded: [],
         skipped: [],
         deadline: state.lot!.deadline,
         offerField: 0,
