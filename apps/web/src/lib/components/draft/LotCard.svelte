@@ -48,9 +48,10 @@
             <!-- Keyed by the amount, so it pops with every new bid. -->
             {#key lot.highBid.amount}
               <span
-                class="inline-flex items-start text-6xl leading-none font-black tracking-tighter text-primary tabular-nums motion-safe:animate-in motion-safe:duration-300 motion-safe:zoom-in-110 short:text-5xl"
-                ><span class="mt-1.5 mr-0.5 text-3xl font-extrabold">$</span>{lot.highBid
-                  .amount}</span
+                class="inline-flex items-start text-7xl leading-none font-black tracking-tighter text-primary tabular-nums motion-safe:animate-in motion-safe:duration-300 motion-safe:zoom-in-110 short:text-6xl"
+                ><span class="mt-2 mr-0.5 text-4xl font-extrabold short:mt-1.5 short:text-3xl"
+                  >$</span
+                >{lot.highBid.amount}</span
               >
             {/key}
             <span class="sr-only">, {name(lot.highBid.playerId)}</span>
