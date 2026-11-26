@@ -36,7 +36,7 @@ Each tier must hold enough artists to cover every player. In practice, a tier ne
 
 ### Room settings
 
-**Genres** are the one pool parameter. The room owner picks any of the catalog's genres (see [The catalog](#the-catalog)), and the pool is every artist with at least one of them. With none picked, the default, the pool is the whole catalog. The settings only offer genres with enough artists on their own for a full room (`GET /api/genres`), so any choice of them can start whatever the player limit. A genre the room already has stays on offer until it's cleared, and with no genre to offer, the setting is hidden.
+**Genres** are the one pool parameter. The room owner picks any of the catalog's genres (see [The catalog](#the-catalog)), and the pool is every artist with at least one of them. With none picked, the default, the pool is the whole catalog. The settings only offer genres with enough artists on their own for a full room (`GET /api/genres`), so any choice of them can start whatever the player limit. A genre the room already has stays on offer until it's cleared, and with no genre to offer, the setting is hidden. The room's genres show at the top of the draft screen when it has some, and with the lineups on the vote and results pages, where "Any genre" means the whole catalog.
 
 Tiers are assigned within the pool (see [Assigning tiers](#assigning-tiers)), so a jazz room gets the biggest jazz acts as its headliners, even though they'd rank below today's pop stars across the whole catalog. Artists keep their catalog tier everywhere else, such as the catalog page.
 

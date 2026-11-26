@@ -8,6 +8,7 @@ const results: ResultsResponse = {
   code: "K7MPQ2",
   status: "voting",
   votingAudience: "players",
+  genres: [],
   players: [
     {
       playerId: "a",
@@ -41,6 +42,20 @@ test("shows each lineup as billed, with tiers, prices, and what was spent and le
   ).toEqual(["Headliner Radiohead $12", "Sub-headliner Björk $8"]);
   expect(screen.getByText("Spent $20 · $10 left")).toBeTruthy();
   expect(screen.getByText("Spent $9 · $21 left")).toBeTruthy();
+});
+
+test("says which genres the room drafted from", async () => {
+  const { rerender } = render(ResultsView, {
+    code: "K7MPQ2",
+    access: "public",
+    results,
+    load: never,
+  });
+  const genres = () => screen.getByTestId("room-genres").textContent?.replace(/\s+/g, " ");
+  expect(genres()).toBe("Genres: Any genre");
+
+  await rerender({ results: { ...results, genres: ["rock", "jazz"] } });
+  expect(genres()).toBe("Genres: Rock, Jazz");
 });
 
 test("links to the vote while voting is open, and not after", async () => {

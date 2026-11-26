@@ -9,7 +9,7 @@ import DraftScreen from "./DraftScreen.svelte";
 afterEach(() => vi.useRealTimers());
 
 /** Renders a scenario on its viewer's screen, at the moment it was built. */
-function renderScenario(name: ScenarioName) {
+function renderScenario(name: ScenarioName, genres: ("pop" | "indie")[] = []) {
   const { build, viewer } = SCENARIOS[name];
   const { state, now, before, events } = build();
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval", "setTimeout"] });
@@ -30,6 +30,7 @@ function renderScenario(name: ScenarioName) {
     actions,
     feedback: { id: 1, ...describeUpdate(viewOf(before, viewer), events, viewer, ARTISTS) },
     votingHref: "/vote/K7MPQ2",
+    genres,
   });
   return { state, actions, rerender: rendered.rerender };
 }
@@ -47,6 +48,16 @@ test("opener during opening: the offer field and Open, no bidding", () => {
   expect(screen.getByRole("button", { name: "Open at $0" })).toBeTruthy();
   expect(screen.getByRole("timer").textContent).toBe("12s");
   expect(bidButtons()).toHaveLength(0);
+});
+
+test("says which genres the room drafts from", () => {
+  renderScenario("Waiting for the opener", ["pop", "indie"]);
+  expect(screen.getByTestId("room-genres").textContent).toMatch(/Genres:\s*Pop, Indie/);
+});
+
+test("says nothing about genres when the room drafts from every genre", () => {
+  renderScenario("Waiting for the opener");
+  expect(screen.queryByTestId("room-genres")).toBeNull();
 });
 
 test("another player waits for the opener", () => {

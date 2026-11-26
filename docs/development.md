@@ -187,7 +187,7 @@ Codes are case-insensitive in URLs. Joins and leaves lock the room's row, so two
 
 ## Results API
 
-Once a draft finishes, `GET /api/rooms/:code/results` returns every lineup (a `ResultsResponse` from `@draft/api`, `src/results.ts`): each player's name, what they spent and have left, and their artists billed as on the poster, by tier and then by price paid, using `@draft/game`'s `compareBilling` (the same order as `lineupFor`). Players come in draft order. The token is optional: the lineups are visible to whoever can vote on them, so anyone in `link` and `public` rooms, and only the players in `players` rooms. The service is `apps/server/src/results/service.ts`.
+Once a draft finishes, `GET /api/rooms/:code/results` returns every lineup (a `ResultsResponse` from `@draft/api`, `src/results.ts`), with the genres the room drafted from: each player's name, what they spent and have left, and their artists billed as on the poster, by tier and then by price paid, using `@draft/game`'s `compareBilling` (the same order as `lineupFor`). Players come in draft order. The token is optional: the lineups are visible to whoever can vote on them, so anyone in `link` and `public` rooms, and only the players in `players` rooms. The service is `apps/server/src/results/service.ts`.
 
 | Error                | Status | When                                                       |
 | -------------------- | ------ | ---------------------------------------------------------- |

@@ -15,6 +15,7 @@
   import { timeLeft, type VoteApi } from "#lib/voting.ts";
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
   import ErrorAlert from "../ErrorAlert.svelte";
+  import GenresNote from "../GenresNote.svelte";
   import Lineups from "../Lineups.svelte";
   import * as Card from "../ui/card/index.ts";
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";
@@ -204,7 +205,10 @@
   <!-- Outside the vote's loading state, so the server renders the lineups for link previews and no-JS readers. -->
   {#if access !== "not_finished" && results}
     <section class="flex flex-col gap-3" aria-labelledby="lineups-heading">
-      <h2 id="lineups-heading" class="text-xl font-semibold">The lineups</h2>
+      <div class="flex flex-col gap-1">
+        <h2 id="lineups-heading" class="text-xl font-semibold">The lineups</h2>
+        <GenresNote genres={results.genres} />
+      </div>
       <Lineups players={results.players} />
     </section>
   {/if}

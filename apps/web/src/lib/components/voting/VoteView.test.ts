@@ -450,6 +450,7 @@ describe("puts the lineups", () => {
     code: "K7MPQ2",
     status: "voting",
     votingAudience: "link",
+    genres: [],
     players: [
       { playerId: "ana", displayName: "Ana", spent: 20, remaining: 10, lineup: [] },
       { playerId: "ben", displayName: "Ben", spent: 20, remaining: 10, lineup: [] },
