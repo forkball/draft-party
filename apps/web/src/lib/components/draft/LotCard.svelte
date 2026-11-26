@@ -30,29 +30,34 @@
 <section aria-label="Up for auction">
   <Card.Root size="sm">
     <Card.Content class="flex flex-col gap-3 short:gap-2">
-      <div>
-        <Badge variant="secondary">{tierLabel(lot.tier)}</Badge>
+      <!-- The high bid sits to the right of the artist rather than on its own
+           line, so short screens keep room for the bid controls. -->
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex min-w-0 flex-col items-start gap-3 short:gap-2">
+          <Badge variant="secondary">{tierLabel(lot.tier)}</Badge>
+          <h2
+            class="text-3xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere] short:text-2xl"
+          >
+            {artist?.name ?? "Unknown artist"}
+          </h2>
+        </div>
+        {#if lot.highBid}
+          <!-- Just the amount: the crown on the player cards shows who holds it. -->
+          <p class="shrink-0">
+            <span class="sr-only">High bid</span>
+            <!-- Keyed by the amount, so it pops with every new bid. -->
+            {#key lot.highBid.amount}
+              <span
+                class="inline-flex items-start text-6xl leading-none font-black tracking-tighter text-primary tabular-nums motion-safe:animate-in motion-safe:duration-300 motion-safe:zoom-in-110 short:text-5xl"
+                ><span class="mt-1.5 mr-0.5 text-3xl font-extrabold">$</span>{lot.highBid
+                  .amount}</span
+              >
+            {/key}
+            <span class="sr-only">, {name(lot.highBid.playerId)}</span>
+          </p>
+        {/if}
       </div>
-      <h2
-        class="text-3xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere] short:text-2xl"
-      >
-        {artist?.name ?? "Unknown artist"}
-      </h2>
-      {#if lot.highBid}
-        <!-- Just the amount: the crown on the player cards shows who holds it. -->
-        <p>
-          <span class="sr-only">High bid</span>
-          <!-- Keyed by the amount, so it pops with every new bid. -->
-          {#key lot.highBid.amount}
-            <span
-              class="inline-flex items-start text-6xl leading-none font-black tracking-tighter text-primary tabular-nums motion-safe:animate-in motion-safe:duration-300 motion-safe:zoom-in-110 short:text-5xl"
-              ><span class="mt-1.5 mr-0.5 text-3xl font-extrabold">$</span>{lot.highBid
-                .amount}</span
-            >
-          {/key}
-          <span class="sr-only">, {name(lot.highBid.playerId)}</span>
-        </p>
-      {:else}
+      {#if !lot.highBid}
         <p class="text-muted-foreground">
           {lot.openerId === you && claim === "skipped"
             ? "Everyone else skipped, so they're yours to claim."
