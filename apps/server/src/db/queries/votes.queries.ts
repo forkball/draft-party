@@ -240,7 +240,9 @@ export interface IUpdateVotingParams {
 }
 
 /** 'UpdateVoting' return type */
-export type IUpdateVotingResult = void;
+export interface IUpdateVotingResult {
+  voting_ended_at: Date | null;
+}
 
 /** 'UpdateVoting' query type */
 export interface IUpdateVotingQuery {
@@ -248,7 +250,7 @@ export interface IUpdateVotingQuery {
   result: IUpdateVotingResult;
 }
 
-const updateVotingIR: any = {"usedParamSet":{"settings":true,"voting_closes_at":true,"id":true},"params":[{"name":"settings","required":true,"transform":{"type":"scalar"},"locs":[{"a":28,"b":37}]},{"name":"voting_closes_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":59,"b":76}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":89,"b":92}]}],"statement":"UPDATE rooms\nSET settings = :settings!, voting_closes_at = :voting_closes_at!\nWHERE id = :id!"};
+const updateVotingIR: any = {"usedParamSet":{"settings":true,"voting_closes_at":true,"id":true},"params":[{"name":"settings","required":true,"transform":{"type":"scalar"},"locs":[{"a":28,"b":37}]},{"name":"voting_closes_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":59,"b":76}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":89,"b":92}]}],"statement":"UPDATE rooms\nSET settings = :settings!, voting_closes_at = :voting_closes_at!\nWHERE id = :id!\nRETURNING voting_ended_at(rooms) AS voting_ended_at"};
 
 /**
  * Query generated from SQL:
@@ -256,6 +258,7 @@ const updateVotingIR: any = {"usedParamSet":{"settings":true,"voting_closes_at":
  * UPDATE rooms
  * SET settings = :settings!, voting_closes_at = :voting_closes_at!
  * WHERE id = :id!
+ * RETURNING voting_ended_at(rooms) AS voting_ended_at
  * ```
  */
 export const updateVoting = new PreparedQuery<IUpdateVotingParams,IUpdateVotingResult>(updateVotingIR);
@@ -268,7 +271,9 @@ export interface ICloseVotingParams {
 }
 
 /** 'CloseVoting' return type */
-export type ICloseVotingResult = void;
+export interface ICloseVotingResult {
+  voting_ended_at: Date | null;
+}
 
 /** 'CloseVoting' query type */
 export interface ICloseVotingQuery {
@@ -276,7 +281,7 @@ export interface ICloseVotingQuery {
   result: ICloseVotingResult;
 }
 
-const closeVotingIR: any = {"usedParamSet":{"voting_closed_at":true,"id":true},"params":[{"name":"voting_closed_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":55,"b":72}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":85,"b":88}]}],"statement":"UPDATE rooms\nSET status = 'closed', voting_closed_at = :voting_closed_at!\nWHERE id = :id!"};
+const closeVotingIR: any = {"usedParamSet":{"voting_closed_at":true,"id":true},"params":[{"name":"voting_closed_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":55,"b":72}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":85,"b":88}]}],"statement":"UPDATE rooms\nSET status = 'closed', voting_closed_at = :voting_closed_at!\nWHERE id = :id!\nRETURNING voting_ended_at(rooms) AS voting_ended_at"};
 
 /**
  * Query generated from SQL:
@@ -284,6 +289,7 @@ const closeVotingIR: any = {"usedParamSet":{"voting_closed_at":true,"id":true},"
  * UPDATE rooms
  * SET status = 'closed', voting_closed_at = :voting_closed_at!
  * WHERE id = :id!
+ * RETURNING voting_ended_at(rooms) AS voting_ended_at
  * ```
  */
 export const closeVoting = new PreparedQuery<ICloseVotingParams,ICloseVotingResult>(closeVotingIR);
@@ -311,19 +317,18 @@ export interface IListFinishedRoomsForPlayerQuery {
   result: IListFinishedRoomsForPlayerResult;
 }
 
-const listFinishedRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true,"now":true,"since":true,"limit":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":525,"b":535}]},{"name":"now","required":true,"transform":{"type":"scalar"},"locs":[{"a":594,"b":598}]},{"name":"since","required":true,"transform":{"type":"scalar"},"locs":[{"a":617,"b":623}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":660,"b":666}]}],"statement":"-- The rooms a player is in whose vote ended after :since, most recently ended\n-- first: the rooms ListRoomsForPlayer leaves out. A vote ends when the owner\n-- closes it (voting_closed_at) or the window runs out (voting_closes_at).\nSELECT r.id, r.code, ended.at AS \"ended_at!\",\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS \"player_count!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nCROSS JOIN LATERAL (SELECT coalesce(r.voting_closed_at, r.voting_closes_at) AS at) ended\nWHERE me.player_id = :player_id!\n  AND r.status IN ('voting', 'closed')\n  AND ended.at <= :now!\n  AND ended.at > :since!\nORDER BY ended.at DESC, r.id\nLIMIT :limit!"};
+const listFinishedRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true,"now":true,"since":true,"limit":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":415,"b":425}]},{"name":"now","required":true,"transform":{"type":"scalar"},"locs":[{"a":484,"b":488}]},{"name":"since","required":true,"transform":{"type":"scalar"},"locs":[{"a":507,"b":513}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":550,"b":556}]}],"statement":"-- The rooms a player is in whose vote ended after :since, most recently ended\n-- first: the rooms ListRoomsForPlayer leaves out (see voting_ended_at).\nSELECT r.id, r.code, ended.at AS \"ended_at!\",\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS \"player_count!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nCROSS JOIN LATERAL (SELECT voting_ended_at(r) AS at) ended\nWHERE me.player_id = :player_id!\n  AND r.status IN ('voting', 'closed')\n  AND ended.at <= :now!\n  AND ended.at > :since!\nORDER BY ended.at DESC, r.id\nLIMIT :limit!"};
 
 /**
  * Query generated from SQL:
  * ```
  * -- The rooms a player is in whose vote ended after :since, most recently ended
- * -- first: the rooms ListRoomsForPlayer leaves out. A vote ends when the owner
- * -- closes it (voting_closed_at) or the window runs out (voting_closes_at).
+ * -- first: the rooms ListRoomsForPlayer leaves out (see voting_ended_at).
  * SELECT r.id, r.code, ended.at AS "ended_at!",
  *   (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS "player_count!"
  * FROM room_players me
  * JOIN rooms r ON r.id = me.room_id
- * CROSS JOIN LATERAL (SELECT coalesce(r.voting_closed_at, r.voting_closes_at) AS at) ended
+ * CROSS JOIN LATERAL (SELECT voting_ended_at(r) AS at) ended
  * WHERE me.player_id = :player_id!
  *   AND r.status IN ('voting', 'closed')
  *   AND ended.at <= :now!

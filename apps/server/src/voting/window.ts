@@ -1,10 +1,13 @@
 import type { RoomStatus } from "@draft/api";
 
-/** The columns that say whether a room's vote has ended. */
+/**
+ * When a room's vote ends, as the database's `voting_ended_at(rooms)` function
+ * works it out. That function is the one definition of the rule, so read it
+ * from a query rather than computing it from the room's columns here.
+ */
 export interface VotingWindow {
   status: string;
-  voting_closes_at?: Date | null;
-  voting_closed_at?: Date | null;
+  voting_ended_at: Date | null;
 }
 
 /**
@@ -12,8 +15,7 @@ export interface VotingWindow {
  * when checked, so nothing needs to run when the window ends.
  */
 export function isVotingClosed(room: VotingWindow, now: number): boolean {
-  if (room.status === "closed" || room.voting_closed_at) return true;
-  return room.voting_closes_at != null && room.voting_closes_at.getTime() <= now;
+  return room.voting_ended_at !== null && room.voting_ended_at.getTime() <= now;
 }
 
 /** The room's status as players see it: a vote whose window ran out is `closed`. */

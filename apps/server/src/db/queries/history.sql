@@ -2,7 +2,7 @@
 -- Every room the player drafted in, newest draft first. A cancelled draft
 -- deletes its room, so every room past 'drafting' has finished lineups.
 SELECT r.id, r.code, r.status, r.settings,
-  r.draft_completed_at AS "draft_completed_at!", r.voting_closes_at, r.voting_closed_at
+  r.draft_completed_at AS "draft_completed_at!", voting_ended_at(r) AS voting_ended_at
 FROM room_players me
 JOIN rooms r ON r.id = me.room_id
 WHERE me.player_id = :player_id! AND r.status IN ('voting', 'closed')

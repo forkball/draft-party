@@ -16,7 +16,13 @@ describeWithDatabase("room routes", () => {
 
   /** Moves a room out of the lobby, as starting the draft will. */
   const setStatus = (code: string, status: string) =>
-    db.pool.query("update rooms set status = $2 where code = $1", [code, status]);
+    db.pool.query(
+      // A closed room always has the time voting was closed (long ago, before the test clock).
+      `update rooms set status = $2,
+        voting_closed_at = case when $2 = 'closed' then timestamptz '2000-01-01' end
+      where code = $1`,
+      [code, status],
+    );
 
   describe("POST /api/rooms", () => {
     test("creates a room with the creator as owner and only player, and default settings", async () => {

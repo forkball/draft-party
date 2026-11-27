@@ -44,7 +44,13 @@ describeWithDatabase("room service", () => {
 
   /** Moves a room out of the lobby, as starting the draft will. */
   const setStatus = (code: string, status: RoomStatus) =>
-    db.pool.query("update rooms set status = $2 where code = $1", [code, status]);
+    db.pool.query(
+      // A closed room always has the time voting was closed (long ago, before the test clock).
+      `update rooms set status = $2,
+        voting_closed_at = case when $2 = 'closed' then timestamptz '2000-01-01' end
+      where code = $1`,
+      [code, status],
+    );
 
   /**
    * A room with its owner (Ana) and a second player (Ben), plus `extra` more
@@ -229,7 +235,13 @@ describeWithDatabase("room service", () => {
         value(await lobbies.joinRoom(code, randomUUID(), `Player ${i}`));
       }
       if (status !== "lobby") {
-        await lobbyDb.pool.query("update rooms set status = $2 where code = $1", [code, status]);
+        await lobbyDb.pool.query(
+          // A closed room always has the time voting was closed (long ago, before the test clock).
+          `update rooms set status = $2,
+            voting_closed_at = case when $2 = 'closed' then timestamptz '2000-01-01' end
+          where code = $1`,
+          [code, status],
+        );
       }
       return code;
     }
