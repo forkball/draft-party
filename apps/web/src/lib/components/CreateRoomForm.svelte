@@ -1,9 +1,9 @@
 <script lang="ts">
   import { DISPLAY_NAME_MAX } from "@draft/game";
   import { DEFAULT_ROOM_SETTINGS, type CreateRoomRequest, type RoomView } from "@draft/api";
-  import { loadDisplayName, saveDisplayName } from "#lib/display-name.ts";
+  import { loadDisplayName, saveDisplayName } from "#lib/session/display-name.ts";
   import { errorMessage } from "#lib/errors.ts";
-  import { ALL_ROOM_GENRES, changedSettings, type RoomGenre } from "#lib/settings.ts";
+  import { ALL_ROOM_GENRES, changedSettings, type RoomGenre } from "#lib/rooms/settings.ts";
   import SettingsFields from "./SettingsFields.svelte";
   import ErrorAlert from "./ErrorAlert.svelte";
   import { Button } from "./ui/button/index.ts";

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { apiUrlSchema } from "./config.ts";
+import { apiUrlSchema } from "./url.ts";
 
 test("accepts an http(s) URL and drops a trailing slash", () => {
   expect(apiUrlSchema.parse("https://api.example.com/")).toBe("https://api.example.com");

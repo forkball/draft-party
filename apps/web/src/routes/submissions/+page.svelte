@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
-  import { accountState } from "#lib/account.svelte.ts";
+  import { accountState } from "#lib/session/account.svelte.ts";
   import ReviewEntry from "#lib/components/admin/ReviewEntry.svelte";
   import * as Card from "#lib/components/ui/card/index.ts";
 

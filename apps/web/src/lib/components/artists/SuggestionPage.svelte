@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ArtistSuggestionKind, CatalogArtist } from "@draft/api";
   import { resolve } from "$app/paths";
-  import { artists as artistsApi } from "#lib/api.ts";
+  import { artists as artistsApi } from "#lib/api/endpoints.ts";
   import { buttonVariants } from "../ui/button/index.ts";
   import SuggestionForm from "./SuggestionForm.svelte";
 

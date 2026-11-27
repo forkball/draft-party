@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ResultsResponse } from "@draft/api";
-  import { isIndexable, resultsDescription, resultsTitle } from "#lib/results.ts";
+  import { isIndexable, resultsDescription, resultsTitle } from "#lib/results/meta.ts";
 
   let {
     code,

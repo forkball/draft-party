@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { RoomSettings } from "@draft/api";
-  import { AUDIENCE_LABELS, VISIBILITY_LABELS, genresLabel } from "#lib/settings.ts";
+  import { AUDIENCE_LABELS, VISIBILITY_LABELS, genresLabel } from "#lib/rooms/settings.ts";
 
   let { settings }: { settings: RoomSettings } = $props();
 

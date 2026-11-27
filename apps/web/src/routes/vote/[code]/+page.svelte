@@ -1,10 +1,10 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { accountState } from "#lib/account.svelte.ts";
-  import { apiClient, rooms, voting } from "#lib/api.ts";
+  import { accountState } from "#lib/session/account.svelte.ts";
+  import { apiClient, rooms, voting } from "#lib/api/endpoints.ts";
   import ResultsMeta from "#lib/components/ResultsMeta.svelte";
   import VoteView from "#lib/components/voting/VoteView.svelte";
-  import type { VoteApi } from "#lib/voting.ts";
+  import type { VoteApi } from "#lib/voting/ballot.ts";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();

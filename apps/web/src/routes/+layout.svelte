@@ -4,10 +4,10 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import { accountState } from "#lib/account.svelte.ts";
+  import { accountState } from "#lib/session/account.svelte.ts";
   import favicon from "#lib/assets/favicon.svg";
   import SiteHeader from "#lib/components/SiteHeader.svelte";
-  import { headerState } from "#lib/header.svelte.ts";
+  import { headerState } from "#lib/session/header.svelte.ts";
   import type { LayoutProps } from "./$types";
 
   let { children }: LayoutProps = $props();

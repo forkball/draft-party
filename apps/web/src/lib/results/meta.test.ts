@@ -1,6 +1,6 @@
 import type { ResultsResponse } from "@draft/api";
 import { describe, expect, test } from "vitest";
-import { isIndexable, resultsDescription, resultsTitle } from "./results.ts";
+import { isIndexable, resultsDescription, resultsTitle } from "./meta.ts";
 
 const results = (overrides: Partial<ResultsResponse> = {}): ResultsResponse => ({
   code: "K7MPQ2",

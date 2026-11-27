@@ -2,7 +2,7 @@
 import type { ResultsResponse } from "@draft/api";
 import { render } from "svelte/server";
 import { expect, test } from "vitest";
-import type { VoteApi } from "#lib/voting.ts";
+import type { VoteApi } from "#lib/voting/ballot.ts";
 import ResultsMeta from "../ResultsMeta.svelte";
 import VoteView from "./VoteView.svelte";
 

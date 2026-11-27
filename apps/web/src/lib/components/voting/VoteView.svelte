@@ -9,11 +9,11 @@
   } from "@draft/api";
   import { tick } from "svelte";
   import { resolve } from "$app/paths";
-  import { ApiError } from "#lib/api-client.ts";
+  import { ApiError } from "#lib/api/client.ts";
   import { errorMessage } from "#lib/errors.ts";
-  import { authPage } from "#lib/return-room.ts";
-  import { AUDIENCE_LABELS } from "#lib/settings.ts";
-  import { timeLeft, type VoteApi } from "#lib/voting.ts";
+  import { authPage } from "#lib/session/return-room.ts";
+  import { AUDIENCE_LABELS } from "#lib/rooms/settings.ts";
+  import { timeLeft, type VoteApi } from "#lib/voting/ballot.ts";
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
   import ErrorAlert from "../ErrorAlert.svelte";
   import DraftSettings from "../DraftSettings.svelte";

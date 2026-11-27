@@ -3,12 +3,12 @@
   import { browser } from "$app/env";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import { rooms, voting } from "#lib/api.ts";
+  import { rooms, voting } from "#lib/api/endpoints.ts";
   import CreateRoomForm from "#lib/components/CreateRoomForm.svelte";
   import JoinByCodeForm from "#lib/components/JoinByCodeForm.svelte";
   import HomeRooms from "#lib/components/HomeRooms.svelte";
-  import { accountState } from "#lib/account.svelte.ts";
-  import { roomGenres } from "#lib/genres.svelte.ts";
+  import { accountState } from "#lib/session/account.svelte.ts";
+  import { roomGenres } from "#lib/rooms/genres.svelte.ts";
   import SiteMenu from "#lib/components/SiteMenu.svelte";
   import { buttonVariants } from "#lib/components/ui/button/index.ts";
   import * as Dialog from "#lib/components/ui/dialog/index.ts";

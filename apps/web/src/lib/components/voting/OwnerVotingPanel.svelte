@@ -3,7 +3,7 @@
   import CircleStopIcon from "@lucide/svelte/icons/circle-stop";
   import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal";
   import { errorMessage } from "#lib/errors.ts";
-  import { AUDIENCE_OPTIONS } from "#lib/settings.ts";
+  import { AUDIENCE_OPTIONS } from "#lib/rooms/settings.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
   import NumberField from "../NumberField.svelte";
   import ShareButton from "../ShareButton.svelte";

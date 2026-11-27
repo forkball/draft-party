@@ -2,7 +2,7 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
-  import { accountState } from "#lib/account.svelte.ts";
+  import { accountState } from "#lib/session/account.svelte.ts";
   import AccountForm from "#lib/components/account/AccountForm.svelte";
   import GuestPrompt from "#lib/components/account/GuestPrompt.svelte";
 </script>

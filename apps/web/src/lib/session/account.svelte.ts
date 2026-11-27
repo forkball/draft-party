@@ -1,5 +1,5 @@
 import type { AccountView, MeResponse } from "@draft/api";
-import { account as accountApi, renewGuestToken, setAccountToken } from "./api.ts";
+import { account as accountApi, renewGuestToken, setAccountToken } from "../api/endpoints.ts";
 import { saveDisplayName } from "./display-name.ts";
 
 /**

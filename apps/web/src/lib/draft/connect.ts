@@ -1,6 +1,6 @@
 import { PUBLIC_API_URL } from "$app/env/public";
 import { io } from "socket.io-client";
-import { account, guestToken, renewGuestToken } from "#lib/api.ts";
+import { account, guestToken, renewGuestToken } from "#lib/api/endpoints.ts";
 import type { RoomSocket } from "./live-draft-events.ts";
 import { LiveRoom } from "./live-room.svelte.ts";
 

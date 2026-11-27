@@ -3,7 +3,7 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import { ApiError, rooms } from "#lib/api.ts";
+  import { ApiError, rooms } from "#lib/api/endpoints.ts";
   import DraftScreen from "#lib/components/draft/DraftScreen.svelte";
   import DeleteRoomButton from "#lib/components/DeleteRoomButton.svelte";
   import DraftRundown from "#lib/components/DraftRundown.svelte";
@@ -13,7 +13,7 @@
   import { openLiveRoom } from "#lib/draft/connect.ts";
   import type { LiveRoom } from "#lib/draft/live-room.svelte.ts";
   import { codeMessage, errorMessage } from "#lib/errors.ts";
-  import { roomGenres } from "#lib/genres.svelte.ts";
+  import { roomGenres } from "#lib/rooms/genres.svelte.ts";
 
   // Until the live connection is up (or if it can't be), the page asks for the room this often.
   const REFRESH_MS = 3000;

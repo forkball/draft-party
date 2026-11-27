@@ -33,10 +33,10 @@ import type {
 } from "@draft/api";
 import { browser } from "$app/env";
 import { PUBLIC_API_URL } from "$app/env/public";
-import { createApiClient, type ApiClient } from "./api-client.ts";
+import { createApiClient, type ApiClient } from "./client.ts";
 import { createGuestSession, type GuestSession } from "./guest.ts";
 
-export { ApiError, type ApiErrorCode } from "./api-client.ts";
+export { ApiError, type ApiErrorCode } from "./client.ts";
 
 let guestSession: GuestSession | undefined;
 

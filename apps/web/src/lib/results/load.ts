@@ -1,6 +1,6 @@
 import type { ResultsResponse } from "@draft/api";
 import { error } from "@sveltejs/kit";
-import { ApiError, apiClient, rooms } from "./api.ts";
+import { ApiError, apiClient, rooms } from "../api/endpoints.ts";
 
 export type ResultsAccess =
   // The server could load them: the page is complete, meta tags included.

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
-import { DISPLAY_NAME_KEY } from "#lib/display-name.ts";
+import { DISPLAY_NAME_KEY } from "#lib/session/display-name.ts";
 import CreateRoomForm from "./CreateRoomForm.svelte";
 import { apiError, roomView } from "./fixtures.ts";
 

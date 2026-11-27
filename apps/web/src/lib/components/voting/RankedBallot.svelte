@@ -4,7 +4,7 @@
   import { tick } from "svelte";
   import { flip } from "svelte/animate";
   import { cn } from "#lib/utils.ts";
-  import { move, pointsFor } from "#lib/voting.ts";
+  import { move, pointsFor } from "#lib/voting/ballot.ts";
 
   /** The lineups in ranked order, best first. Reordering updates it. */
   let { ranking = $bindable() }: { ranking: BallotLineup[] } = $props();

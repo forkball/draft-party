@@ -5,7 +5,7 @@
   import type { UpdateFeedback } from "#lib/draft/feedback.ts";
   import type { DraftActions } from "#lib/draft/live-draft-events.ts";
   import { claimOnly, skipCheck } from "#lib/draft/view.ts";
-  import { headerState } from "#lib/header.svelte.ts";
+  import { headerState } from "#lib/session/header.svelte.ts";
   import { Button } from "../ui/button/index.ts";
   import DraftSettings from "../DraftSettings.svelte";
   import * as Card from "../ui/card/index.ts";

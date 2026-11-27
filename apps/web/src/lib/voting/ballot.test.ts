@@ -1,6 +1,6 @@
 import type { Pick } from "@draft/api";
 import { describe, expect, test } from "vitest";
-import { listNames, move, pointsFor, scoreLabel, tiebreakNote, timeLeft } from "./voting.ts";
+import { listNames, move, pointsFor, scoreLabel, tiebreakNote, timeLeft } from "./ballot.ts";
 
 test("points go 1 for last place, then up", () => {
   expect([0, 1, 2].map((i) => pointsFor(i, 3))).toEqual([3, 2, 1]);

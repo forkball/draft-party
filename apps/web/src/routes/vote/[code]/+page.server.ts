@@ -1,4 +1,4 @@
-import { loadResults } from "#lib/load-results.ts";
+import { loadResults } from "#lib/results/load.ts";
 import type { PageServerLoad } from "./$types";
 
 // The lineups render on the server, for link previews. The ballot and the

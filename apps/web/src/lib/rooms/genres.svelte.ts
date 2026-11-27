@@ -1,4 +1,4 @@
-import { artists } from "./api.ts";
+import { artists } from "../api/endpoints.ts";
 import { ALL_ROOM_GENRES, type RoomGenre } from "./settings.ts";
 
 /**

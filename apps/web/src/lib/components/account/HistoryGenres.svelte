@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Genre } from "@draft/api";
   import { tick } from "svelte";
-  import { GENRE_LABELS, firstGenres, genresLabel } from "#lib/settings.ts";
+  import { GENRE_LABELS, firstGenres, genresLabel } from "#lib/rooms/settings.ts";
   import { badgeVariants } from "../ui/badge/index.ts";
 
   // A draft card's genres as pills: up to two, and a count of the rest.

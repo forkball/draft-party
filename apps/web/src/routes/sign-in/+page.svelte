@@ -3,12 +3,12 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import { accountState } from "#lib/account.svelte.ts";
-  import { account } from "#lib/api.ts";
+  import { accountState } from "#lib/session/account.svelte.ts";
+  import { account } from "#lib/api/endpoints.ts";
   import SignInForm from "#lib/components/account/SignInForm.svelte";
   import * as Alert from "#lib/components/ui/alert/index.ts";
   import { buttonVariants } from "#lib/components/ui/button/index.ts";
-  import { afterSignIn, authPage, returnRoom } from "#lib/return-room.ts";
+  import { afterSignIn, authPage, returnRoom } from "#lib/session/return-room.ts";
 
   /** The room the player came to save. Read in the browser: the page is prerendered. */
   let room = $state<string | null>(null);

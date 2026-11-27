@@ -10,7 +10,7 @@
   import { onMount } from "svelte";
   import { tierLabel } from "#lib/draft/tiers.ts";
   import { errorMessage } from "#lib/errors.ts";
-  import { GENRE_LABELS, genresLabel } from "#lib/settings.ts";
+  import { GENRE_LABELS, genresLabel } from "#lib/rooms/settings.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
   import { Button } from "../ui/button/index.ts";
   import { Input } from "../ui/input/index.ts";

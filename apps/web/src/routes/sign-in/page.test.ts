@@ -18,8 +18,10 @@ vi.mock("$app/state", () => ({
     },
   },
 }));
-vi.mock("#lib/api.ts", () => ({ account: () => ({ signIn }) }));
-vi.mock("#lib/account.svelte.ts", () => ({ accountState: { account: null, signedIn: vi.fn() } }));
+vi.mock("#lib/api/endpoints.ts", () => ({ account: () => ({ signIn }) }));
+vi.mock("#lib/session/account.svelte.ts", () => ({
+  accountState: { account: null, signedIn: vi.fn() },
+}));
 
 const signedIn: AuthResponse = {
   token: "account-token",

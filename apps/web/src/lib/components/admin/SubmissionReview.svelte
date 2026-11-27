@@ -3,7 +3,7 @@
   import { TIER_COUNT } from "@draft/game";
   import { tierLabel } from "#lib/draft/tiers.ts";
   import { errorMessage } from "#lib/errors.ts";
-  import { genresLabel } from "#lib/settings.ts";
+  import { genresLabel } from "#lib/rooms/settings.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
   import { Badge } from "../ui/badge/index.ts";
   import { Button } from "../ui/button/index.ts";

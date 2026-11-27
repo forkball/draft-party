@@ -10,7 +10,7 @@ import type {
 import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
-import type { VoteApi } from "#lib/voting.ts";
+import type { VoteApi } from "#lib/voting/ballot.ts";
 import { apiError } from "../fixtures.ts";
 import VoteView from "./VoteView.svelte";
 

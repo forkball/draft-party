@@ -1,8 +1,8 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import SettingsIcon from "@lucide/svelte/icons/settings";
-  import { account as accountApi } from "#lib/api.ts";
-  import { accountState } from "#lib/account.svelte.ts";
+  import { account as accountApi } from "#lib/api/endpoints.ts";
+  import { accountState } from "#lib/session/account.svelte.ts";
   import DraftHistory from "#lib/components/account/DraftHistory.svelte";
   import GuestPrompt from "#lib/components/account/GuestPrompt.svelte";
   import { buttonVariants } from "#lib/components/ui/button/index.ts";
