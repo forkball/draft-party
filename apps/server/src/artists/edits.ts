@@ -9,7 +9,7 @@ import {
   updateArtistFields,
   type Json,
 } from "../db/queries/artists.queries.ts";
-import type { Result } from "../rooms/service.ts";
+import type { Result } from "../shared/result.ts";
 import { displayName, isListed, type ArtistRow } from "./rows.ts";
 
 /** What admins decide about an artist: the fields an edit changes. Imports never touch them. */

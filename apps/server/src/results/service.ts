@@ -4,7 +4,8 @@ import type { Pool } from "../db/pool.ts";
 import { listPicks } from "../db/queries/results.queries.ts";
 import { findRoomByCode } from "../db/queries/rooms.queries.ts";
 import { listLineups } from "../db/queries/votes.queries.ts";
-import { readSettings, type Result } from "../rooms/service.ts";
+import { readSettings } from "../db/rooms.ts";
+import type { Result } from "../shared/result.ts";
 import { roomStatus } from "../voting/window.ts";
 import type { ResultsError } from "./errors.ts";
 

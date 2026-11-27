@@ -11,7 +11,7 @@ import type { PoolClient } from "pg";
 import type { Pool } from "../db/pool.ts";
 import { listArtistEdits, listArtistRows } from "../db/queries/artists.queries.ts";
 import { withTransaction } from "../db/transaction.ts";
-import type { Result } from "../rooms/service.ts";
+import type { Result } from "../shared/result.ts";
 import {
   catalogFromRows,
   displayName,

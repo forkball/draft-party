@@ -16,7 +16,7 @@ import {
 } from "@draft/game";
 import type { PoolClient } from "pg";
 import type { Pool } from "../db/pool.ts";
-import { findRoomByCode, lockRoomByCode } from "../db/queries/rooms.queries.ts";
+import { findRoomByCode } from "../db/queries/rooms.queries.ts";
 import {
   type Json,
   closeVoting,
@@ -30,28 +30,17 @@ import {
   listLineups,
   updateVoting,
 } from "../db/queries/votes.queries.ts";
-import { withTransaction } from "../db/transaction.ts";
+import { readSettings, withLockedRoom, type RoomRow } from "../db/rooms.ts";
 import type { RoomEvents } from "../rooms/events.ts";
-import { readSettings, type Result } from "../rooms/service.ts";
+import { fail, ok, type Result } from "../shared/result.ts";
 import type { VotingError } from "./errors.ts";
-import { isVotingClosed, type VotingWindow } from "./window.ts";
+import { isVotingClosed } from "./window.ts";
 
 const HOUR_MS = 3_600_000;
 
 /** How far back, and how many, finished rooms `GET /api/me/results` lists: the home page's recent results. */
 export const FINISHED_ROOMS_DAYS = 7;
 export const FINISHED_ROOMS_LIMIT = 5;
-
-const ok = <T>(value: T): Result<T, never> => ({ ok: true, value });
-const fail = <E extends string>(error: E): Result<never, E> => ({ ok: false, error });
-
-interface RoomRow extends VotingWindow {
-  id: string;
-  owner_player_id: string;
-  settings: unknown;
-  draft_completed_at: Date | null;
-  voting_closes_at: Date | null;
-}
 
 /** A room whose draft has finished, so it has lineups and a voting window. */
 interface VotingRoom {
@@ -185,9 +174,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     code: string,
     fn: (client: PoolClient, room: VotingRoom, now: number) => Promise<Result<T, VotingError>>,
   ): Promise<Result<T, VotingError>> {
-    return withTransaction(db, async (client) => {
-      const [row] = await lockRoomByCode.run({ code }, client);
-      if (!row) return fail("room_not_found");
+    return withLockedRoom(db, code, async (client, row) => {
       const room = votingRoom(row);
       if (!room.ok) return room;
       return fn(client, room.value, clock());

@@ -44,11 +44,12 @@ import {
   listOpenLobbies,
   listRoomsForPlayer,
   lockOwner,
-  lockRoomByCode,
   updateRoomSettings,
 } from "../db/queries/rooms.queries.ts";
+import { readSettings, withLockedRoom, type RoomRow } from "../db/rooms.ts";
 import { isUniqueViolation, withTransaction } from "../db/transaction.ts";
 import { isDeepEnough, poolFor } from "../artists/catalog.ts";
+import { fail, ok, type Result } from "../shared/result.ts";
 import { roomStatus } from "../voting/window.ts";
 import { generateRoomCode } from "./codes.ts";
 import type { RoomError, StartDraftError } from "./errors.ts";
@@ -60,33 +61,8 @@ export const ROOM_LIST_LIMIT = 20;
 /** How many times creating a room picks a new code after a collision. */
 const CODE_ATTEMPTS = 5;
 
-export type Result<T, E extends string = RoomError> =
-  { ok: true; value: T } | { ok: false; error: E };
-
-const ok = <T>(value: T): Result<T, never> => ({ ok: true, value });
-const fail = <E extends string>(error: E): Result<never, E> => ({ ok: false, error });
-
 /** The version of a draft's first saved state and first event. */
 export const FIRST_DRAFT_VERSION = 1;
-
-interface RoomRow {
-  id: string;
-  code: string;
-  owner_player_id: string;
-  status: string;
-  settings: unknown;
-  created_at: Date;
-  voting_ended_at: Date | null;
-}
-
-/**
- * Settings as stored, with defaults for any that are missing, so rooms created
- * before a setting existed still read correctly.
- */
-export function readSettings(stored: unknown): RoomSettings {
-  const values = typeof stored === "object" && stored !== null ? stored : {};
-  return RoomSettingsSchema.parse({ ...DEFAULT_ROOM_SETTINGS, ...values });
-}
 
 export interface RoomServiceOptions {
   db: Pool;
@@ -155,18 +131,6 @@ export function createRoomService({
     };
   }
 
-  /** Runs `fn` with the room's row locked, or fails with room_not_found. */
-  async function withLockedRoom<T, E extends string = RoomError>(
-    code: string,
-    fn: (client: PoolClient, room: RoomRow) => Promise<Result<T, E>>,
-  ): Promise<Result<T, E | "room_not_found">> {
-    return withTransaction(db, async (client) => {
-      const [room] = await lockRoomByCode.run({ code }, client);
-      if (!room) return fail("room_not_found");
-      return fn(client, room);
-    });
-  }
-
   return {
     /**
      * Creates a room. The creator becomes its owner and first player. A player
@@ -195,7 +159,18 @@ export function createRoomService({
               client,
             );
             // A new room has no vote yet.
-            return ok(await view(client, { ...room!, voting_ended_at: null }, playerId));
+            return ok(
+              await view(
+                client,
+                {
+                  ...room!,
+                  draft_completed_at: null,
+                  voting_closes_at: null,
+                  voting_ended_at: null,
+                },
+                playerId,
+              ),
+            );
           });
         } catch (error) {
           // Another room already has this code: pick another.
@@ -206,7 +181,7 @@ export function createRoomService({
     },
 
     /** The room with this code, and whether the viewer (if any) is in it. */
-    async getRoom(code: string, viewerPlayerId?: string): Promise<Result<RoomView>> {
+    async getRoom(code: string, viewerPlayerId?: string): Promise<Result<RoomView, RoomError>> {
       const [room] = await findRoomByCode.run({ code }, db);
       if (!room) return fail("room_not_found");
       return ok(await view(db, room, viewerPlayerId));
@@ -248,8 +223,12 @@ export function createRoomService({
      * Adds a player to a room's lobby. Idempotent: a player who's already in gets
      * the room back unchanged, even if the draft has started.
      */
-    async joinRoom(code: string, playerId: string, displayName: string): Promise<Result<RoomView>> {
-      const result = await withLockedRoom(code, async (client, room) => {
+    async joinRoom(
+      code: string,
+      playerId: string,
+      displayName: string,
+    ): Promise<Result<RoomView, RoomError>> {
+      const result = await withLockedRoom(db, code, async (client, room) => {
         const players = await listPlayers.run({ room_id: room.id }, client);
         if (players.some((player) => player.player_id === playerId)) {
           return ok({ room: await view(client, room, playerId), changed: false });
@@ -281,8 +260,8 @@ export function createRoomService({
      * Removes a player from a room's lobby. Leaving a room you're not in does
      * nothing. The owner can't leave: handing the room over isn't supported yet.
      */
-    async leaveRoom(code: string, playerId: string): Promise<Result<void>> {
-      const result = await withLockedRoom(code, async (client, room) => {
+    async leaveRoom(code: string, playerId: string): Promise<Result<void, RoomError>> {
+      const result = await withLockedRoom(db, code, async (client, room) => {
         if (room.status !== "lobby") return fail("room_locked");
         if (room.owner_player_id === playerId) return fail("owner_cannot_leave");
         const deleted = await deletePlayer.run({ room_id: room.id, player_id: playerId }, client);
@@ -300,8 +279,8 @@ export function createRoomService({
      * `deleteRoom` in `live/registry.ts`. Players in the room are told through
      * `roomChanged`, as the room is then gone.
      */
-    async deleteRoom(code: string, playerId: string): Promise<Result<void>> {
-      const result = await withLockedRoom(code, async (client, room) => {
+    async deleteRoom(code: string, playerId: string): Promise<Result<void, RoomError>> {
+      const result = await withLockedRoom(db, code, async (client, room) => {
         if (room.owner_player_id !== playerId) return fail("not_owner");
         if (room.status !== "lobby" && room.status !== "drafting") return fail("draft_finished");
         await deleteRoom.run({ id: room.id }, client);
@@ -315,8 +294,12 @@ export function createRoomService({
      * Says a player is ready for the draft to start, or takes it back. Only in
      * the lobby. The owner is always ready, so for them it changes nothing.
      */
-    async setReady(code: string, playerId: string, ready: boolean): Promise<Result<RoomView>> {
-      const result = await withLockedRoom(code, async (client, room) => {
+    async setReady(
+      code: string,
+      playerId: string,
+      ready: boolean,
+    ): Promise<Result<RoomView, RoomError>> {
+      const result = await withLockedRoom(db, code, async (client, room) => {
         if (room.status !== "lobby") return fail("room_locked");
         const updated = await setPlayerReady.run(
           { room_id: room.id, player_id: playerId, ready },
@@ -338,8 +321,8 @@ export function createRoomService({
       code: string,
       playerId: string,
       patch: RoomSettingsPatch,
-    ): Promise<Result<RoomView>> {
-      const result = await withLockedRoom(code, async (client, room) => {
+    ): Promise<Result<RoomView, RoomError>> {
+      const result = await withLockedRoom(db, code, async (client, room) => {
         if (room.owner_player_id !== playerId) return fail("not_owner");
         if (room.status !== "lobby") return fail("room_locked");
         const settings = RoomSettingsSchema.parse({ ...readSettings(room.settings), ...patch });
@@ -373,6 +356,7 @@ export function createRoomService({
       playerId: string,
     ): Promise<Result<{ roomId: string; room: RoomView; state: DraftState }, StartDraftError>> {
       return withLockedRoom<{ roomId: string; room: RoomView; state: DraftState }, StartDraftError>(
+        db,
         code,
         async (client, room) => {
           if (room.owner_player_id !== playerId) return fail("not_owner");

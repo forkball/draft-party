@@ -19,7 +19,7 @@ import {
   setArtistSuggestionStatus,
 } from "../db/queries/artists.queries.ts";
 import { withTransaction } from "../db/transaction.ts";
-import type { Result } from "../rooms/service.ts";
+import { fail, ok, type Result } from "../shared/result.ts";
 import {
   catalogFromRows,
   isDeepEnough,
@@ -78,9 +78,6 @@ export interface ArtistService {
 
 /** How many suggestions a review page lists at once. */
 export const SUGGESTION_LIST_LIMIT = 200;
-
-const ok = { ok: true, value: undefined } as const;
-const fail = <E extends string>(error: E) => ({ ok: false, error }) as const;
 
 /** The catalog as players browse it, tiered the way a draft would. */
 function tiered(artists: readonly Artist[]): CatalogArtist[] {
@@ -239,7 +236,7 @@ export function createArtistService({
           await lockCatalog(client);
           const [suggestion] = await getArtistSuggestionForUpdate.run({ id }, client);
           if (!suggestion) return fail("suggestion_not_found");
-          if (suggestion.status === status) return ok;
+          if (suggestion.status === status) return ok(undefined);
 
           const rows = await listArtistRows.run(undefined, client);
           const before = catalogFromRows(rows);
@@ -261,7 +258,7 @@ export function createArtistService({
             throw new TooSmall();
           }
           await setArtistSuggestionStatus.run({ id, status }, client);
-          return ok;
+          return ok(undefined);
         },
       ).catch((error: unknown) => {
         if (error instanceof TooSmall) return fail("catalog_too_small");

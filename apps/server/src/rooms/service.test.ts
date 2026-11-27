@@ -14,7 +14,8 @@ import { MIN_TIER_SIZE } from "../artists/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
 import type { RoomError, StartDraftError } from "./errors.ts";
 import { RoomEvents } from "./events.ts";
-import { createRoomService, ROOM_LIST_LIMIT, type Result, type RoomService } from "./service.ts";
+import type { Result } from "../shared/result.ts";
+import { createRoomService, ROOM_LIST_LIMIT, type RoomService } from "./service.ts";
 
 /** The value of a Result that must have succeeded. */
 function value<T, E extends string>(result: Result<T, E>): T {

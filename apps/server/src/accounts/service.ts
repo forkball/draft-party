@@ -19,7 +19,7 @@ import {
 } from "../db/queries/accounts.queries.ts";
 import { isUniqueViolation, withTransaction } from "../db/transaction.ts";
 import type { RoomEvents } from "../rooms/events.ts";
-import type { Result } from "../rooms/service.ts";
+import type { Result } from "../shared/result.ts";
 import { hashPassword, needsRehash, verifyDecoy, verifyPassword } from "./password.ts";
 
 export type AccountError = Extract<
