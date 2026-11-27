@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
-  import { accountState } from "#lib/account.svelte.ts";
-  import { admin } from "#lib/api.ts";
+  import { accountState } from "#lib/session/account.svelte.ts";
+  import { admin } from "#lib/api/endpoints.ts";
   import ArtistEditor from "#lib/components/admin/ArtistEditor.svelte";
   import type { PageProps } from "./$types";
 

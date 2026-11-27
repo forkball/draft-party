@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { BallotFormat, Pick } from "@draft/api";
   import TrophyIcon from "@lucide/svelte/icons/trophy";
-  import { scoreLabel, tiebreakNote } from "#lib/voting.ts";
+  import { scoreLabel, tiebreakNote } from "#lib/voting/ballot.ts";
 
   let {
     title,

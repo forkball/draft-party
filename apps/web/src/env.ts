@@ -1,5 +1,5 @@
 import { defineEnvVars } from "@sveltejs/kit/env";
-import { apiUrlSchema } from "#lib/config.ts";
+import { apiUrlSchema } from "#lib/api/url.ts";
 
 // SvelteKit validates these when the app starts, and fails with an error naming
 // the variable. Public variables can be imported from `$app/env/public`.

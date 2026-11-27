@@ -7,7 +7,7 @@
     GENRE_LABELS,
     VISIBILITY_LABELS,
     type RoomGenre,
-  } from "#lib/settings.ts";
+  } from "#lib/rooms/settings.ts";
   import NumberField from "./NumberField.svelte";
   import { Button } from "./ui/button/index.ts";
   import { Label } from "./ui/label/index.ts";

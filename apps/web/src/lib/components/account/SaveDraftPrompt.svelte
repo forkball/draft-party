@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { authPage } from "#lib/return-room.ts";
+  import { authPage } from "#lib/session/return-room.ts";
   import { buttonVariants } from "../ui/button/index.ts";
 
   let { code }: { code: string } = $props();

@@ -1,5 +1,5 @@
 import { DEFAULT_ROOM_SETTINGS, type AdminArtist, type RoomView } from "@draft/api";
-import { ApiError, type ApiErrorCode } from "#lib/api-client.ts";
+import { ApiError, type ApiErrorCode } from "#lib/api/client.ts";
 
 export function roomView(overrides: Partial<RoomView> = {}): RoomView {
   return {

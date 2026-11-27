@@ -3,10 +3,10 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import { accountState } from "#lib/account.svelte.ts";
-  import { account } from "#lib/api.ts";
+  import { accountState } from "#lib/session/account.svelte.ts";
+  import { account } from "#lib/api/endpoints.ts";
   import SignUpForm from "#lib/components/account/SignUpForm.svelte";
-  import { afterSignIn, authPage, returnRoom } from "#lib/return-room.ts";
+  import { afterSignIn, authPage, returnRoom } from "#lib/session/return-room.ts";
 
   /** The room the player came to save. Read in the browser: the page is prerendered. */
   let room = $state<string | null>(null);

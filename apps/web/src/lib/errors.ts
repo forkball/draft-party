@@ -1,5 +1,5 @@
 import type { ErrorCode } from "@draft/api";
-import { ApiError } from "./api-client.ts";
+import { ApiError } from "./api/client.ts";
 import { RoomSocketError } from "./draft/errors.ts";
 
 /**

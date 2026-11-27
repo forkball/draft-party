@@ -1,6 +1,6 @@
 <script lang="ts">
   import { GENRES, type Genre } from "@draft/api";
-  import { GENRE_LABELS } from "#lib/settings.ts";
+  import { GENRE_LABELS } from "#lib/rooms/settings.ts";
   import { badgeVariants } from "./ui/badge/index.ts";
 
   // The room's genres as small outline badges: quieter than the owner's buttons, and unlike the tier badges.

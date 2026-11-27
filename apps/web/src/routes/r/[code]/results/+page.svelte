@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { apiClient, rooms } from "#lib/api.ts";
+  import { apiClient, rooms } from "#lib/api/endpoints.ts";
   import ResultsMeta from "#lib/components/ResultsMeta.svelte";
   import ResultsView from "#lib/components/ResultsView.svelte";
   import type { PageProps } from "./$types";

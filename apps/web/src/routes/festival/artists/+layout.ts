@@ -1,5 +1,5 @@
 import { error } from "@sveltejs/kit";
-import { ApiError, apiClient, artists } from "#lib/api.ts";
+import { ApiError, apiClient, artists } from "#lib/api/endpoints.ts";
 import type { LayoutLoad } from "./$types";
 
 // Loaded once for the list and the suggestion form, so going from one to the

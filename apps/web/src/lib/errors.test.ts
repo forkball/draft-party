@@ -1,6 +1,6 @@
 import { ERROR_STATUS, SOCKET_ERROR_CODES, type ErrorCode } from "@draft/api";
 import { expect, test } from "vitest";
-import { ApiError } from "./api-client.ts";
+import { ApiError } from "./api/client.ts";
 import { RoomSocketError } from "./draft/errors.ts";
 import { codeMessage, errorMessage } from "./errors.ts";
 
