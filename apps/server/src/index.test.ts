@@ -2,8 +2,8 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { describe, expect, test } from "vitest";
-import { databaseUrl } from "./test/database.ts";
+import { expect, test } from "vitest";
+import { describeWithDatabase, useTestDatabase } from "./test/database.ts";
 import { TEST_GUEST_TOKEN_SECRET } from "./test/services.ts";
 
 const serverDir = fileURLToPath(new URL("..", import.meta.url));
@@ -37,11 +37,13 @@ async function listeningAddress(child: ReturnType<typeof spawn>): Promise<string
   throw new Error("server exited before listening");
 }
 
-// The server only needs a database for /health to answer ok; it doesn't touch
-// any tables, so the server's maintenance database will do.
-describe.skipIf(!databaseUrl)("with a database", () => {
+// A migrated database of its own, because /health waits for the drafts that
+// were running at the last shutdown, and finding them reads the tables.
+describeWithDatabase("with a database", () => {
+  const database = useTestDatabase();
+
   test("starts, serves /health and exits 0 on SIGTERM", { timeout: 20_000 }, async () => {
-    const { child, exited } = startServer({ DATABASE_URL: databaseUrl! });
+    const { child, exited } = startServer({ DATABASE_URL: database.url });
     const address = await listeningAddress(child);
 
     const response = await fetch(`${address}/health`);
