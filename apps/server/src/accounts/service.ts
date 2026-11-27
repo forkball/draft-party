@@ -27,13 +27,6 @@ export type AccountError = Extract<
   "username_taken" | "email_taken" | "invalid_credentials" | "not_signed_in"
 >;
 
-export const ACCOUNT_ERROR_MESSAGES: Record<AccountError, string> = {
-  username_taken: "That username is already taken",
-  email_taken: "An account with that email already exists",
-  invalid_credentials: "Wrong username, email or password",
-  not_signed_in: "Sign in to do that",
-};
-
 export interface Account extends AccountView {
   playerId: string;
 }

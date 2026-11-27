@@ -2,8 +2,7 @@ import { ERROR_STATUS, SOCKET_ERROR_CODES, type ErrorCode } from "@draft/api";
 import { expect, test } from "vitest";
 import { ApiError } from "./api-client.ts";
 import { RoomSocketError } from "./draft/errors.ts";
-import { socketErrorMessage } from "./draft/messages.ts";
-import { errorMessage } from "./errors.ts";
+import { codeMessage, errorMessage } from "./errors.ts";
 
 const FALLBACK = errorMessage(new Error("anything"));
 const codes = Object.keys(ERROR_STATUS) as ErrorCode[];
@@ -13,19 +12,10 @@ test.each(codes)("%s has its own readable message", (code) => {
   expectReadable(message);
 });
 
-// `unauthorized` only comes from a failed connection, never from a room event,
-// so it has no `RoomSocketError`.
-test.each([...SOCKET_ERROR_CODES, "unauthorized" as const])(
-  "socket code %s has its own readable message",
-  (code) => {
-    expectReadable(socketErrorMessage(code));
-  },
-);
-
-test.each(SOCKET_ERROR_CODES)("a room event refused with %s reads the same", (code) => {
+test.each(SOCKET_ERROR_CODES)("a room event refused with %s reads like the HTTP error", (code) => {
   const message = errorMessage(new RoomSocketError(code));
-  expectReadable(message);
-  expect(message).toBe(socketErrorMessage(code));
+  expect(message).toBe(codeMessage(code));
+  expect(message).toBe(errorMessage(new ApiError(ERROR_STATUS[code], code, "raw")));
 });
 
 function expectReadable(message: string) {

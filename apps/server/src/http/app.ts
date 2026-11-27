@@ -104,14 +104,14 @@ export function buildApp(services: Services, options: BuildAppOptions = {}): Fas
       return sendError(reply, "validation_failed", error.message);
     }
     if (error.statusCode === 429) {
-      return sendError(reply, "rate_limited", "Too many requests. Try again shortly.");
+      return sendError(reply, "rate_limited");
     }
     if (error.statusCode && error.statusCode < 500) {
       // Malformed JSON, a wrong content type, a body that's too large…
       return reply.code(error.statusCode).send(errorBody("bad_request", error.message));
     }
     request.log.error(error);
-    return sendError(reply, "internal_error", "Something went wrong");
+    return sendError(reply, "internal_error");
   });
   app.setNotFoundHandler((request, reply) =>
     sendError(reply, "not_found", `No route for ${request.method} ${request.url}`),

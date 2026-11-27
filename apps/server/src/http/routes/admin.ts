@@ -10,8 +10,8 @@ import {
 } from "@draft/api";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { ARTIST_EDIT_ERROR_MESSAGES, type ArtistEditError } from "../../artists/admin.ts";
-import { REVIEW_ERROR_MESSAGES, type ReviewError } from "../../artists/service.ts";
+import type { ArtistEditError } from "../../artists/admin.ts";
+import type { ReviewError } from "../../artists/service.ts";
 import { requirePlayer } from "../auth.ts";
 import { errorSender, sendError } from "../errors.ts";
 import type { RouteDeps } from "../route-deps.ts";
@@ -43,8 +43,16 @@ const REVIEW_ERROR_CODES: Record<ReviewError, ErrorCode> = {
   unusable_name: "validation_failed",
 };
 
-const sendEditError = errorSender(ARTIST_EDIT_ERROR_MESSAGES, EDIT_ERROR_CODES);
-const sendReviewError = errorSender(REVIEW_ERROR_MESSAGES, REVIEW_ERROR_CODES);
+const sendEditError = errorSender(EDIT_ERROR_CODES, {
+  unknown_genre: "Pick genres from the list, each once",
+  name_required: "No import has a name for this artist, so give them one",
+  tier_required: "An artist with no listener count needs a tier",
+  unusable_name: "That name has no letters to make an id from",
+});
+const sendReviewError = errorSender(REVIEW_ERROR_CODES, {
+  tier_required: "Pick a tier to add them in",
+  unusable_name: "That name has no letters to make an id from",
+});
 
 /**
  * Reviewing players' submissions, and editing artists. Admins only: the flag is set by hand
@@ -56,10 +64,10 @@ export async function adminRoutes(app: FastifyInstance, { services, auth }: Rout
   // Checked on every request, not read from the token, so revoking the flag takes effect at once.
   async function requireAdmin(request: FastifyRequest, reply: FastifyReply) {
     if (!request.signedIn) {
-      return sendError(reply, "not_signed_in", "Sign in to do that");
+      return sendError(reply, "not_signed_in");
     }
     const account = await accounts.getAccount(requirePlayer(request));
-    if (!account?.isAdmin) return sendError(reply, "not_admin", "Only admins can do that");
+    if (!account?.isAdmin) return sendError(reply, "not_admin");
   }
 
   app.get<{ Reply: ArtistSuggestionView[] }>(

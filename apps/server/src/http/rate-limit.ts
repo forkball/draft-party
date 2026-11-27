@@ -57,7 +57,7 @@ export function createRateLimits(app: FastifyInstance, behindFly: boolean): Rate
           const result = await limiter(request);
           if (!result.isAllowed && result.isExceeded) {
             reply.header("retry-after", result.ttlInSeconds);
-            return sendError(reply, "rate_limited", "Too many requests. Try again shortly.");
+            return sendError(reply, "rate_limited");
           }
         }
       };

@@ -1,11 +1,11 @@
 import type { ErrorCode } from "@draft/api";
 import { ApiError } from "./api-client.ts";
 import { RoomSocketError } from "./draft/errors.ts";
-import { socketErrorMessage } from "./draft/messages.ts";
 
 /**
- * What a player sees for each API error. A `Record` over every code, so adding a
- * code to `@draft/api` fails the typecheck here until it has a message.
+ * What a player sees for each error code, from HTTP or the room server. A `Record`
+ * over every code, so adding a code to `@draft/api` fails the typecheck here until
+ * it has a message. The server's own `message` is for API callers, never shown.
  */
 const MESSAGES: Record<ErrorCode, string> = {
   validation_failed: "Something in the form isn't right. Check it and try again.",
@@ -20,7 +20,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   not_owner: "Only the room owner can do that.",
   not_found: "That doesn't exist.",
   room_not_found: "There's no room with that code. Check it and try again.",
-  room_locked: "The draft has already started, so nobody new can join.",
+  room_locked: "The draft has already started, so the lobby is closed.",
   room_full: "This room is full.",
   already_in_room:
     "You're already in an open room. Leave it, or wait for its draft to finish, before creating another.",
@@ -51,13 +51,23 @@ const MESSAGES: Record<ErrorCode, string> = {
   draft_finished: "The draft has already finished, so the room can't be deleted.",
   rate_limited: "Too many tries. Wait a minute and try again.",
   internal_error: "Something went wrong on our side. Try again in a moment.",
+  not_enough_players: "You need at least 2 players to start.",
+  players_not_ready: "Everyone has to be ready before the draft can start.",
+  pool_too_small: "There aren't enough artists in this room's genres for this many players.",
+  draft_not_running: "This draft isn't running anymore.",
+  server_error: "Something went wrong on our side. Try again in a moment.",
 };
+
+/** The sentence a player sees for an error code. */
+export function codeMessage(code: ErrorCode): string {
+  return MESSAGES[code];
+}
 
 const FALLBACK = "Something went wrong. Try again in a moment.";
 
 /** A readable message for anything an API call or a room event can throw. */
 export function errorMessage(error: unknown): string {
-  if (error instanceof RoomSocketError) return socketErrorMessage(error.code);
+  if (error instanceof RoomSocketError) return codeMessage(error.code);
   if (!(error instanceof ApiError)) return FALLBACK;
   if (error.code === "network_error") return "Can't reach the server. Check your connection.";
   return MESSAGES[error.code as ErrorCode] ?? FALLBACK;

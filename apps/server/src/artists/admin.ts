@@ -43,16 +43,6 @@ export type ArtistEditError =
   | "tier_required"
   | "unusable_name";
 
-export const ARTIST_EDIT_ERROR_MESSAGES: Record<ArtistEditError, string> = {
-  artist_not_found: "There's no artist with that id",
-  artist_exists: "Another artist in the catalog has that name",
-  catalog_too_small: "That would leave a tier with too few artists for a full room",
-  unknown_genre: "Pick genres from the list, each once",
-  name_required: "No import has a name for this artist, so give them one",
-  tier_required: "An artist with no listener count needs a tier",
-  unusable_name: "That name has no letters to make an id from",
-};
-
 /** Editing artists directly, rather than by accepting a suggestion. Admins only. */
 export interface ArtistAdminService {
   /** Every artist, in the catalog or not: the catalog's first, as drafts tier them. */

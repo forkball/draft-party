@@ -12,8 +12,7 @@
   import Lobby from "#lib/components/Lobby.svelte";
   import { openLiveRoom } from "#lib/draft/connect.ts";
   import type { LiveRoom } from "#lib/draft/live-room.svelte.ts";
-  import { socketErrorMessage } from "#lib/draft/messages.ts";
-  import { errorMessage } from "#lib/errors.ts";
+  import { codeMessage, errorMessage } from "#lib/errors.ts";
   import { roomGenres } from "#lib/genres.svelte.ts";
 
   // Until the live connection is up (or if it can't be), the page asks for the room this often.
@@ -166,7 +165,7 @@
 {:else if joined && room.status === "drafting"}
   <h1 class={heading}>Room {room.code}</h1>
   {#if live?.status === "failed" && live.failure}
-    <ErrorAlert message={socketErrorMessage(live.failure)} />
+    <ErrorAlert message={codeMessage(live.failure)} />
   {:else if live?.status === "live"}
     <p>The server couldn't pick this draft back up after it restarted, so it can't carry on.</p>
     {#if isOwner}

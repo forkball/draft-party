@@ -1,4 +1,5 @@
-import type { SocketErrorCode } from "@draft/api";
+import type { ErrorCode } from "@draft/api";
+import { codeMessage } from "#lib/errors.ts";
 import type { RejectionReason } from "@draft/game";
 import type { DraftActionResult } from "./live-draft-events.ts";
 
@@ -21,35 +22,20 @@ export const BID_REASONS: Record<RejectionReason, string> = {
 };
 
 /**
- * What a player sees when the server refuses an action. A `Record` over every
- * code, so a new one fails the typecheck until it has a message.
+ * What a player sees when the server refuses an action, where it differs from the
+ * bid controls' reasons above or isn't an `@draft/api` code: by the time the server
+ * answers, someone else may have got there first.
  */
-const FAILURES: Record<FailureCode, string> = {
+const FAILURES: Record<Exclude<FailureCode, ErrorCode>, string> = {
   ...BID_REASONS,
   too_low: "Someone got there first: your bid isn't higher than the high bid anymore.",
   lot_closed: "Too late: the countdown already ran out.",
   wrong_phase: "Too late: the lot has already opened.",
-  validation_failed: "That amount wasn't accepted. Enter a whole number of dollars.",
-  room_not_found: "This room doesn't exist anymore.",
-  not_a_player: "You're not playing in this draft.",
-  not_owner: "Only the room owner can do that.",
-  room_locked: "The draft has already started.",
-  not_enough_players: "You need at least 2 players to start.",
-  players_not_ready: "Everyone has to be ready before the draft can start.",
-  pool_too_small: "There aren't enough artists in this room's genres for this many players.",
-  draft_not_running: "This draft isn't running anymore.",
-  internal_error: "Something went wrong on our side. Try again.",
-  server_error: "Something went wrong on our side. Try again.",
   no_response: "The server didn't answer. Check your connection and try again.",
 };
 
 export function actionFailureMessage(code: FailureCode): string {
-  return FAILURES[code];
-}
-
-/** What a player sees when the room server refuses to connect them, or a room event. */
-export function socketErrorMessage(code: SocketErrorCode | "unauthorized"): string {
-  if (code === "unauthorized")
-    return "We couldn't confirm who you are. Reload the page and try again.";
-  return FAILURES[code];
+  return code in FAILURES
+    ? FAILURES[code as keyof typeof FAILURES]
+    : codeMessage(code as ErrorCode);
 }

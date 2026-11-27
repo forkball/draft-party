@@ -42,13 +42,6 @@ export type SuggestionError = Extract<
   "artist_not_found" | "artist_exists" | "already_in_tier" | "same_genres"
 >;
 
-export const SUGGESTION_ERROR_MESSAGES: Record<SuggestionError, string> = {
-  artist_not_found: "There's no artist with that id in the catalog",
-  artist_exists: "That artist is already in the catalog",
-  already_in_tier: "That artist is already in that tier",
-  same_genres: "That artist already has those genres",
-};
-
 /** Why an admin's review was turned away. */
 export type ReviewError =
   | "suggestion_not_found"
@@ -58,16 +51,6 @@ export type ReviewError =
   | "catalog_too_small"
   | "tier_required"
   | "unusable_name";
-
-export const REVIEW_ERROR_MESSAGES: Record<ReviewError, string> = {
-  suggestion_not_found: "There's no submission with that id",
-  artist_not_found: "That artist isn't in the catalog anymore",
-  artist_exists: "That artist is already in the catalog",
-  artist_changed: "That artist has been changed since. Undo the later change first",
-  catalog_too_small: "That would leave a tier with too few artists for a full room",
-  tier_required: "Pick a tier to add them in",
-  unusable_name: "That name has no letters to make an id from",
-};
 
 export interface ArtistService {
   /** The whole catalog, as drafts tier it: headliners first, most popular first. */

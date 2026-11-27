@@ -10,15 +10,10 @@ import {
   type VotingView,
 } from "@draft/api";
 import type { FastifyInstance } from "fastify";
-import { RESULTS_ERROR_MESSAGES } from "../../results/errors.ts";
-import { VOTING_ERROR_MESSAGES } from "../../voting/errors.ts";
 import { requirePlayer } from "../auth.ts";
-import { errorSender } from "../errors.ts";
+import { sendError } from "../errors.ts";
 import type { RouteDeps } from "../route-deps.ts";
 import { parse } from "../validate.ts";
-
-const sendVotingError = errorSender(VOTING_ERROR_MESSAGES);
-const sendResultsError = errorSender(RESULTS_ERROR_MESSAGES);
 
 interface CodeParams {
   code: string;
@@ -48,9 +43,9 @@ export async function votingRoutes(
     { preHandler: optionalAuth },
     async (request, reply) => {
       const code = codeFrom(request.params);
-      if (!code) return sendResultsError(reply, "room_not_found");
+      if (!code) return sendError(reply, "room_not_found");
       const result = await results.getResults(code, request.playerId);
-      return result.ok ? result.value : sendResultsError(reply, result.error);
+      return result.ok ? result.value : sendError(reply, result.error);
     },
   );
 
@@ -59,9 +54,9 @@ export async function votingRoutes(
     { preHandler: optionalAuth },
     async (request, reply) => {
       const code = codeFrom(request.params);
-      if (!code) return sendVotingError(reply, "room_not_found");
+      if (!code) return sendError(reply, "room_not_found");
       const result = await voting.getBallot(code, request.playerId, request.signedOutOf);
-      return result.ok ? result.value : sendVotingError(reply, result.error);
+      return result.ok ? result.value : sendError(reply, result.error);
     },
   );
 
@@ -76,7 +71,7 @@ export async function votingRoutes(
     },
     async (request, reply) => {
       const code = codeFrom(request.params);
-      if (!code) return sendVotingError(reply, "room_not_found");
+      if (!code) return sendError(reply, "room_not_found");
       const body = parse(SubmitBallotRequestSchema, request.body);
       const result = await voting.submitBallot(
         code,
@@ -84,7 +79,7 @@ export async function votingRoutes(
         body.ranking,
         request.signedOutOf,
       );
-      return result.ok ? reply.code(201).send(result.value) : sendVotingError(reply, result.error);
+      return result.ok ? reply.code(201).send(result.value) : sendError(reply, result.error);
     },
   );
 
@@ -93,9 +88,9 @@ export async function votingRoutes(
     { preHandler: auth },
     async (request, reply) => {
       const code = codeFrom(request.params);
-      if (!code) return sendVotingError(reply, "room_not_found");
+      if (!code) return sendError(reply, "room_not_found");
       const result = await voting.abstain(code, requirePlayer(request));
-      return result.ok ? reply.code(204).send() : sendVotingError(reply, result.error);
+      return result.ok ? reply.code(204).send() : sendError(reply, result.error);
     },
   );
 
@@ -104,9 +99,9 @@ export async function votingRoutes(
     { preHandler: optionalAuth },
     async (request, reply) => {
       const code = codeFrom(request.params);
-      if (!code) return sendVotingError(reply, "room_not_found");
+      if (!code) return sendError(reply, "room_not_found");
       const result = await voting.getVotes(code, request.playerId);
-      return result.ok ? result.value : sendVotingError(reply, result.error);
+      return result.ok ? result.value : sendError(reply, result.error);
     },
   );
 
@@ -115,10 +110,10 @@ export async function votingRoutes(
     { preHandler: auth },
     async (request, reply) => {
       const code = codeFrom(request.params);
-      if (!code) return sendVotingError(reply, "room_not_found");
+      if (!code) return sendError(reply, "room_not_found");
       const body = parse(UpdateVotingRequestSchema, request.body);
       const result = await voting.updateVoting(code, requirePlayer(request), body);
-      return result.ok ? result.value : sendVotingError(reply, result.error);
+      return result.ok ? result.value : sendError(reply, result.error);
     },
   );
 
@@ -127,9 +122,9 @@ export async function votingRoutes(
     { preHandler: auth },
     async (request, reply) => {
       const code = codeFrom(request.params);
-      if (!code) return sendVotingError(reply, "room_not_found");
+      if (!code) return sendError(reply, "room_not_found");
       const result = await voting.closeVoting(code, requirePlayer(request));
-      return result.ok ? result.value : sendVotingError(reply, result.error);
+      return result.ok ? result.value : sendError(reply, result.error);
     },
   );
 }
