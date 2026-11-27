@@ -15,8 +15,7 @@ export interface IListDraftedRoomsForPlayerResult {
   id: string;
   settings: Json;
   status: string;
-  voting_closed_at: Date | null;
-  voting_closes_at: Date | null;
+  voting_ended_at: Date | null;
 }
 
 /** 'ListDraftedRoomsForPlayer' query type */
@@ -25,7 +24,7 @@ export interface IListDraftedRoomsForPlayerQuery {
   result: IListDraftedRoomsForPlayerResult;
 }
 
-const listDraftedRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":355,"b":365}]}],"statement":"-- Every room the player drafted in, newest draft first. A cancelled draft\n-- deletes its room, so every room past 'drafting' has finished lineups.\nSELECT r.id, r.code, r.status, r.settings,\n  r.draft_completed_at AS \"draft_completed_at!\", r.voting_closes_at, r.voting_closed_at\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nWHERE me.player_id = :player_id! AND r.status IN ('voting', 'closed')\nORDER BY r.draft_completed_at DESC, r.id"};
+const listDraftedRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":354,"b":364}]}],"statement":"-- Every room the player drafted in, newest draft first. A cancelled draft\n-- deletes its room, so every room past 'drafting' has finished lineups.\nSELECT r.id, r.code, r.status, r.settings,\n  r.draft_completed_at AS \"draft_completed_at!\", voting_ended_at(r) AS voting_ended_at\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nWHERE me.player_id = :player_id! AND r.status IN ('voting', 'closed')\nORDER BY r.draft_completed_at DESC, r.id"};
 
 /**
  * Query generated from SQL:
@@ -33,7 +32,7 @@ const listDraftedRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true},"par
  * -- Every room the player drafted in, newest draft first. A cancelled draft
  * -- deletes its room, so every room past 'drafting' has finished lineups.
  * SELECT r.id, r.code, r.status, r.settings,
- *   r.draft_completed_at AS "draft_completed_at!", r.voting_closes_at, r.voting_closed_at
+ *   r.draft_completed_at AS "draft_completed_at!", voting_ended_at(r) AS voting_ended_at
  * FROM room_players me
  * JOIN rooms r ON r.id = me.room_id
  * WHERE me.player_id = :player_id! AND r.status IN ('voting', 'closed')

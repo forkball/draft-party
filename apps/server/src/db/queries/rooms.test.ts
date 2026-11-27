@@ -27,6 +27,7 @@ describeWithDatabase("rooms queries", () => {
         draft_completed_at: null,
         voting_closes_at: null,
         voting_closed_at: null,
+        voting_ended_at: null,
       },
     ]);
   });

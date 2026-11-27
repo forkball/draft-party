@@ -50,6 +50,7 @@ interface RoomRow extends VotingWindow {
   owner_player_id: string;
   settings: unknown;
   draft_completed_at: Date | null;
+  voting_closes_at: Date | null;
 }
 
 /** A room whose draft has finished, so it has lineups and a voting window. */
@@ -96,7 +97,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
   }
 
   function isClosed(room: VotingRoom, now: number) {
-    return isVotingClosed({ ...room.row, voting_closes_at: room.closesAt }, now);
+    return isVotingClosed(room.row, now);
   }
 
   function votingView(room: VotingRoom, lineups: Lineup[], now: number): VotingView {
@@ -362,8 +363,11 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
         const closesAt = new Date(
           room.draftCompletedAt.getTime() + settings.votingWindowHours * HOUR_MS,
         );
-        await updateVoting.run({ id: room.row.id, settings, voting_closes_at: closesAt }, client);
-        return { ...room, settings, closesAt };
+        const [ended] = await updateVoting.run(
+          { id: room.row.id, settings, voting_closes_at: closesAt },
+          client,
+        );
+        return { ...room, row: { ...room.row, ...ended }, settings, closesAt };
       });
     },
 
@@ -371,8 +375,11 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     async closeVoting(code: string, playerId: string): Promise<Result<VotingView, VotingError>> {
       return ownerChange(code, playerId, async (client, room, now) => {
         const closedAt = new Date(now);
-        await closeVoting.run({ id: room.row.id, voting_closed_at: closedAt }, client);
-        return { ...room, row: { ...room.row, status: "closed", voting_closed_at: closedAt } };
+        const [ended] = await closeVoting.run(
+          { id: room.row.id, voting_closed_at: closedAt },
+          client,
+        );
+        return { ...room, row: { ...room.row, ...ended, status: "closed" } };
       });
     },
 

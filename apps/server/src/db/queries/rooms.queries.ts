@@ -22,6 +22,7 @@ export interface IFindRoomByCodeResult {
   status: string;
   voting_closed_at: Date | null;
   voting_closes_at: Date | null;
+  voting_ended_at: Date | null;
 }
 
 /** 'FindRoomByCode' query type */
@@ -30,13 +31,13 @@ export interface IFindRoomByCodeQuery {
   result: IFindRoomByCodeResult;
 }
 
-const findRoomByCodeIR: any = {"usedParamSet":{"code":true},"params":[{"name":"code","required":true,"transform":{"type":"scalar"},"locs":[{"a":157,"b":162}]}],"statement":"SELECT id, code, owner_player_id, status, settings, created_at, started_at, draft_completed_at,\n  voting_closes_at, voting_closed_at\nFROM rooms\nWHERE code = :code!"};
+const findRoomByCodeIR: any = {"usedParamSet":{"code":true},"params":[{"name":"code","required":true,"transform":{"type":"scalar"},"locs":[{"a":200,"b":205}]}],"statement":"SELECT id, code, owner_player_id, status, settings, created_at, started_at, draft_completed_at,\n  voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at\nFROM rooms\nWHERE code = :code!"};
 
 /**
  * Query generated from SQL:
  * ```
  * SELECT id, code, owner_player_id, status, settings, created_at, started_at, draft_completed_at,
- *   voting_closes_at, voting_closed_at
+ *   voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at
  * FROM rooms
  * WHERE code = :code!
  * ```
@@ -60,6 +61,7 @@ export interface ILockRoomByCodeResult {
   status: string;
   voting_closed_at: Date | null;
   voting_closes_at: Date | null;
+  voting_ended_at: Date | null;
 }
 
 /** 'LockRoomByCode' query type */
@@ -68,14 +70,14 @@ export interface ILockRoomByCodeQuery {
   result: ILockRoomByCodeResult;
 }
 
-const lockRoomByCodeIR: any = {"usedParamSet":{"code":true},"params":[{"name":"code","required":true,"transform":{"type":"scalar"},"locs":[{"a":254,"b":259}]}],"statement":"-- Locks the room's row until the transaction ends, so joins and leaves for the same room run one at a time.\nSELECT id, code, owner_player_id, status, settings, created_at, draft_completed_at,\n  voting_closes_at, voting_closed_at\nFROM rooms\nWHERE code = :code!\nFOR UPDATE"};
+const lockRoomByCodeIR: any = {"usedParamSet":{"code":true},"params":[{"name":"code","required":true,"transform":{"type":"scalar"},"locs":[{"a":297,"b":302}]}],"statement":"-- Locks the room's row until the transaction ends, so joins and leaves for the same room run one at a time.\nSELECT id, code, owner_player_id, status, settings, created_at, draft_completed_at,\n  voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at\nFROM rooms\nWHERE code = :code!\nFOR UPDATE"};
 
 /**
  * Query generated from SQL:
  * ```
  * -- Locks the room's row until the transaction ends, so joins and leaves for the same room run one at a time.
  * SELECT id, code, owner_player_id, status, settings, created_at, draft_completed_at,
- *   voting_closes_at, voting_closed_at
+ *   voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at
  * FROM rooms
  * WHERE code = :code!
  * FOR UPDATE
@@ -230,23 +232,20 @@ export interface IListRoomsForPlayerQuery {
   result: IListRoomsForPlayerResult;
 }
 
-const listRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true,"now":true,"limit":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":489,"b":499}]},{"name":"now","required":true,"transform":{"type":"scalar"},"locs":[{"a":619,"b":623}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":665,"b":671}]}],"statement":"-- The active rooms a player is in, most recently joined first. A room whose\n-- vote has ended, by the owner closing it or the window running out, is left\n-- out (the same rule as isVotingClosed), here rather than after the LIMIT so\n-- old rooms can't crowd out active ones.\nSELECT r.code, r.status, r.owner_player_id, r.settings,\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS \"player_count!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nWHERE me.player_id = :player_id!\n  AND r.status <> 'closed'\n  AND r.voting_closed_at IS NULL\n  AND (r.voting_closes_at IS NULL OR r.voting_closes_at > :now!)\nORDER BY me.joined_at DESC, r.id\nLIMIT :limit!"};
+const listRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true,"now":true,"limit":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":422,"b":432}]},{"name":"now","required":true,"transform":{"type":"scalar"},"locs":[{"a":492,"b":496}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":538,"b":544}]}],"statement":"-- The active rooms a player is in, most recently joined first. A room whose\n-- vote has ended (see voting_ended_at) is left out, here rather than after the\n-- LIMIT so old rooms can't crowd out active ones.\nSELECT r.code, r.status, r.owner_player_id, r.settings,\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS \"player_count!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nWHERE me.player_id = :player_id!\n  AND (voting_ended_at(r) IS NULL OR voting_ended_at(r) > :now!)\nORDER BY me.joined_at DESC, r.id\nLIMIT :limit!"};
 
 /**
  * Query generated from SQL:
  * ```
  * -- The active rooms a player is in, most recently joined first. A room whose
- * -- vote has ended, by the owner closing it or the window running out, is left
- * -- out (the same rule as isVotingClosed), here rather than after the LIMIT so
- * -- old rooms can't crowd out active ones.
+ * -- vote has ended (see voting_ended_at) is left out, here rather than after the
+ * -- LIMIT so old rooms can't crowd out active ones.
  * SELECT r.code, r.status, r.owner_player_id, r.settings,
  *   (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS "player_count!"
  * FROM room_players me
  * JOIN rooms r ON r.id = me.room_id
  * WHERE me.player_id = :player_id!
- *   AND r.status <> 'closed'
- *   AND r.voting_closed_at IS NULL
- *   AND (r.voting_closes_at IS NULL OR r.voting_closes_at > :now!)
+ *   AND (voting_ended_at(r) IS NULL OR voting_ended_at(r) > :now!)
  * ORDER BY me.joined_at DESC, r.id
  * LIMIT :limit!
  * ```

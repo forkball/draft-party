@@ -76,8 +76,7 @@ interface RoomRow {
   status: string;
   settings: unknown;
   created_at: Date;
-  voting_closes_at?: Date | null;
-  voting_closed_at?: Date | null;
+  voting_ended_at: Date | null;
 }
 
 /**
@@ -195,7 +194,8 @@ export function createRoomService({
               { room_id: room!.id, player_id: playerId, display_name: displayName },
               client,
             );
-            return ok(await view(client, room!, playerId));
+            // A new room has no vote yet.
+            return ok(await view(client, { ...room!, voting_ended_at: null }, playerId));
           });
         } catch (error) {
           // Another room already has this code: pick another.

@@ -1,13 +1,13 @@
 /* @name FindRoomByCode */
 SELECT id, code, owner_player_id, status, settings, created_at, started_at, draft_completed_at,
-  voting_closes_at, voting_closed_at
+  voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at
 FROM rooms
 WHERE code = :code!;
 
 /* @name LockRoomByCode */
 -- Locks the room's row until the transaction ends, so joins and leaves for the same room run one at a time.
 SELECT id, code, owner_player_id, status, settings, created_at, draft_completed_at,
-  voting_closes_at, voting_closed_at
+  voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at
 FROM rooms
 WHERE code = :code!
 FOR UPDATE;
@@ -36,17 +36,14 @@ WHERE id = :id!;
 
 /* @name ListRoomsForPlayer */
 -- The active rooms a player is in, most recently joined first. A room whose
--- vote has ended, by the owner closing it or the window running out, is left
--- out (the same rule as isVotingClosed), here rather than after the LIMIT so
--- old rooms can't crowd out active ones.
+-- vote has ended (see voting_ended_at) is left out, here rather than after the
+-- LIMIT so old rooms can't crowd out active ones.
 SELECT r.code, r.status, r.owner_player_id, r.settings,
   (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS "player_count!"
 FROM room_players me
 JOIN rooms r ON r.id = me.room_id
 WHERE me.player_id = :player_id!
-  AND r.status <> 'closed'
-  AND r.voting_closed_at IS NULL
-  AND (r.voting_closes_at IS NULL OR r.voting_closes_at > :now!)
+  AND (voting_ended_at(r) IS NULL OR voting_ended_at(r) > :now!)
 ORDER BY me.joined_at DESC, r.id
 LIMIT :limit!;
 
