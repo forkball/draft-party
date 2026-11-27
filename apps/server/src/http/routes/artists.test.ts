@@ -1,7 +1,7 @@
 import type { CatalogArtist } from "@draft/api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { SUGGESTION_ERROR_MESSAGES } from "../../artists/service.ts";
+import { ERROR_MESSAGES } from "../errors.ts";
 import { testCatalog } from "../../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
 import { buildTestApp, call, newGuest } from "../../test/http.ts";
@@ -219,7 +219,7 @@ describeWithDatabase("artist routes", () => {
       );
       expect(response.statusCode).toBe(status);
       expect(response.json()).toEqual({
-        error: { code, message: SUGGESTION_ERROR_MESSAGES[code] },
+        error: { code, message: ERROR_MESSAGES[code] },
       });
     });
 

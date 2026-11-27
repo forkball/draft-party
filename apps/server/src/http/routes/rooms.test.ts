@@ -1,7 +1,7 @@
 import { ERROR_STATUS, type ErrorCode, type RoomSummary, type RoomView } from "@draft/api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { ROOM_ERROR_MESSAGES, type RoomError } from "../../rooms/errors.ts";
+import { ERROR_MESSAGES } from "../errors.ts";
 import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
 import { buildTestApp, call, createRoom, join, newGuest, type TestGuest } from "../../test/http.ts";
 
@@ -80,7 +80,7 @@ describeWithDatabase("room routes", () => {
       const response = await call(app, guest, "POST", "/api/rooms", { displayName: "Ana" });
       expect(response.statusCode).toBe(409);
       expect(response.json()).toEqual({
-        error: { code: "already_in_room", message: ROOM_ERROR_MESSAGES.already_in_room },
+        error: { code: "already_in_room", message: ERROR_MESSAGES.already_in_room },
       });
     });
 
@@ -436,8 +436,8 @@ describeWithDatabase("room routes", () => {
 
       const response = await call(app, guest, method, url, body);
       expect(response.statusCode).toBe(ERROR_STATUS[error]);
-      const message =
-        error in ROOM_ERROR_MESSAGES ? ROOM_ERROR_MESSAGES[error as RoomError] : expect.any(String);
+      // A validation failure's message names the bad field instead.
+      const message = error === "validation_failed" ? expect.any(String) : ERROR_MESSAGES[error];
       expect(response.json()).toEqual({ error: { code: error, message } });
     });
 

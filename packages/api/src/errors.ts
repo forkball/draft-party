@@ -1,4 +1,9 @@
-/** Every error code the API sends, and its HTTP status. */
+/**
+ * Every error code the API sends, over HTTP or the room server's socket, and its HTTP status.
+ * The socket's acknowledgements send a subset (`SOCKET_ERROR_CODES`, `DRAFT_ACTION_ERROR_CODES`).
+ * The codes only the socket sends still have the status HTTP would use, so the list stays one
+ * table that the web app can map to text in full.
+ */
 export const ERROR_STATUS = {
   validation_failed: 400,
   bad_request: 400,
@@ -39,6 +44,13 @@ export const ERROR_STATUS = {
   voting_closed: 409,
   rate_limited: 429,
   internal_error: 500,
+  // Only the socket sends these.
+  not_enough_players: 409,
+  players_not_ready: 409,
+  pool_too_small: 409,
+  draft_not_running: 409,
+  // Saving a draft action failed, so nothing changed.
+  server_error: 500,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

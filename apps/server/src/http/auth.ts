@@ -28,7 +28,7 @@ export function authenticate(tokens: GuestTokens): preHandlerAsyncHookHandler {
     request.signedIn = identity?.signedIn ?? false;
     request.signedOutOf = identity?.signedOutOf ?? null;
     if (!request.playerId) {
-      return sendError(reply, "unauthorized", "A valid guest token is required");
+      return sendError(reply, "unauthorized");
     }
   };
 }

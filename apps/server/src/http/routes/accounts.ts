@@ -7,13 +7,11 @@ import {
   type MeResponse,
 } from "@draft/api";
 import type { FastifyInstance } from "fastify";
-import { ACCOUNT_ERROR_MESSAGES, type Account } from "../../accounts/service.ts";
+import type { Account } from "../../accounts/service.ts";
 import { identityFromRequest, requirePlayer } from "../auth.ts";
-import { errorSender } from "../errors.ts";
+import { sendError } from "../errors.ts";
 import type { RouteDeps } from "../route-deps.ts";
 import { parse } from "../validate.ts";
-
-const sendAccountError = errorSender(ACCOUNT_ERROR_MESSAGES);
 
 const accountView = ({ username, email, displayName, isAdmin }: Account) => ({
   username,
@@ -47,7 +45,7 @@ export async function accountRoutes(
     const account = request.signedIn
       ? await accounts.setDisplayName(playerId, body.displayName)
       : null;
-    if (!account) return sendAccountError(reply, "not_signed_in");
+    if (!account) return sendError(reply, "not_signed_in");
     return { playerId, account: accountView(account) };
   });
 
@@ -57,7 +55,7 @@ export async function accountRoutes(
     { preHandler: auth },
     async (request, reply) => {
       const playerId = requirePlayer(request);
-      if (!request.signedIn) return sendAccountError(reply, "not_signed_in");
+      if (!request.signedIn) return sendError(reply, "not_signed_in");
       return history.getHistory(playerId);
     },
   );
@@ -75,7 +73,7 @@ export async function accountRoutes(
       const result = await accounts.signUp(requirePlayer(request), body);
       return result.ok
         ? reply.code(201).send(signedIn(result.value))
-        : sendAccountError(reply, result.error);
+        : sendError(reply, result.error);
     },
   );
 
@@ -96,7 +94,7 @@ export async function accountRoutes(
       const identity = identityFromRequest(request, tokens);
       const guest = identity && !identity.signedIn ? identity.playerId : null;
       const result = await accounts.signIn(body, guest);
-      if (!result.ok) return sendAccountError(reply, result.error);
+      if (!result.ok) return sendError(reply, result.error);
       const { guestRoomsError, ...account } = result.value;
       if (guestRoomsError === undefined) return signedIn(account);
       // Both IDs, so the rooms can be moved by hand until retrying is built (#127).

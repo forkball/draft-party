@@ -9,13 +9,10 @@ import {
 } from "@draft/api";
 import type { FastifyInstance } from "fastify";
 import { deleteRoom } from "../../live/registry.ts";
-import { ROOM_ERROR_MESSAGES } from "../../rooms/errors.ts";
 import { requirePlayer } from "../auth.ts";
-import { errorSender } from "../errors.ts";
+import { sendError } from "../errors.ts";
 import type { RouteDeps } from "../route-deps.ts";
 import { parse } from "../validate.ts";
-
-const sendRoomError = errorSender(ROOM_ERROR_MESSAGES);
 
 interface CodeParams {
   code: string;
@@ -50,7 +47,7 @@ export async function roomRoutes(
       const body = parse(CreateRoomRequestSchema, request.body);
       const { displayName, settings } = body;
       const result = await rooms.createRoom(requirePlayer(request), displayName, settings);
-      return result.ok ? reply.code(201).send(result.value) : sendRoomError(reply, result.error);
+      return result.ok ? reply.code(201).send(result.value) : sendError(reply, result.error);
     },
   );
 
@@ -59,9 +56,9 @@ export async function roomRoutes(
     { preHandler: optionalAuth },
     async (request, reply) => {
       const code = codeFrom(request.params);
-      if (!code) return sendRoomError(reply, "room_not_found");
+      if (!code) return sendError(reply, "room_not_found");
       const result = await rooms.getRoom(code, request.playerId ?? undefined);
-      return result.ok ? result.value : sendRoomError(reply, result.error);
+      return result.ok ? result.value : sendError(reply, result.error);
     },
   );
 
@@ -80,10 +77,10 @@ export async function roomRoutes(
     { preHandler: auth },
     async (request, reply) => {
       const code = codeFrom(request.params);
-      if (!code) return sendRoomError(reply, "room_not_found");
+      if (!code) return sendError(reply, "room_not_found");
       const body = parse(JoinRoomRequestSchema, request.body);
       const result = await rooms.joinRoom(code, requirePlayer(request), body.displayName);
-      return result.ok ? result.value : sendRoomError(reply, result.error);
+      return result.ok ? result.value : sendError(reply, result.error);
     },
   );
 
@@ -92,9 +89,9 @@ export async function roomRoutes(
     { preHandler: auth },
     async (request, reply) => {
       const code = codeFrom(request.params);
-      if (!code) return sendRoomError(reply, "room_not_found");
+      if (!code) return sendError(reply, "room_not_found");
       const result = await rooms.leaveRoom(code, requirePlayer(request));
-      return result.ok ? reply.code(204).send() : sendRoomError(reply, result.error);
+      return result.ok ? reply.code(204).send() : sendError(reply, result.error);
     },
   );
 
@@ -103,10 +100,10 @@ export async function roomRoutes(
     { preHandler: auth },
     async (request, reply) => {
       const code = codeFrom(request.params);
-      if (!code) return sendRoomError(reply, "room_not_found");
+      if (!code) return sendError(reply, "room_not_found");
       const body = parse(SetReadyRequestSchema, request.body);
       const result = await rooms.setReady(code, requirePlayer(request), body.ready);
-      return result.ok ? result.value : sendRoomError(reply, result.error);
+      return result.ok ? result.value : sendError(reply, result.error);
     },
   );
 
@@ -115,9 +112,9 @@ export async function roomRoutes(
     { preHandler: auth },
     async (request, reply) => {
       const code = codeFrom(request.params);
-      if (!code) return sendRoomError(reply, "room_not_found");
+      if (!code) return sendError(reply, "room_not_found");
       const result = await deleteRoom(rooms, liveRooms, code, requirePlayer(request));
-      return result.ok ? reply.code(204).send() : sendRoomError(reply, result.error);
+      return result.ok ? reply.code(204).send() : sendError(reply, result.error);
     },
   );
 
@@ -126,10 +123,10 @@ export async function roomRoutes(
     { preHandler: auth },
     async (request, reply) => {
       const code = codeFrom(request.params);
-      if (!code) return sendRoomError(reply, "room_not_found");
+      if (!code) return sendError(reply, "room_not_found");
       const body = parse(UpdateRoomSettingsRequestSchema, request.body);
       const result = await rooms.updateSettings(code, requirePlayer(request), body);
-      return result.ok ? result.value : sendRoomError(reply, result.error);
+      return result.ok ? result.value : sendError(reply, result.error);
     },
   );
 }

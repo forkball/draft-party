@@ -1,6 +1,5 @@
 import type {
   BallotResponse,
-  ErrorCode,
   FinishedRoomSummary,
   ResultsResponse,
   RoomSettingsPatch,
@@ -17,8 +16,8 @@ import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
 import { call, createRoom, join, newGuest, type TestGuest } from "../../test/http.ts";
 import { createTestServices, TEST_GUEST_TOKEN_SECRET } from "../../test/services.ts";
 import { finishDraft } from "../../test/voting.ts";
-import { RESULTS_ERROR_MESSAGES } from "../../results/errors.ts";
-import { VOTING_ERROR_MESSAGES, type VotingError } from "../../voting/errors.ts";
+import type { VotingError } from "../../voting/errors.ts";
+import { ERROR_MESSAGES } from "../errors.ts";
 import { buildApp } from "../app.ts";
 
 const HOUR = 3_600_000;
@@ -61,7 +60,7 @@ describeWithDatabase("voting routes", () => {
   /** The response must be this error, with its status and message. */
   function expectError(response: { statusCode: number; json(): unknown }, code: VotingError) {
     expect(response.statusCode).toBe(ERROR_STATUS[code]);
-    expect(response.json()).toEqual({ error: { code, message: VOTING_ERROR_MESSAGES[code] } });
+    expect(response.json()).toEqual({ error: { code, message: ERROR_MESSAGES[code] } });
   }
 
   const ballot = (guest: TestGuest | null, code: string, ranking: string[]) =>
@@ -399,7 +398,7 @@ describeWithDatabase("voting routes", () => {
         const response = await call(app, viewer, "GET", `/api/rooms/${code}/results`);
         expect(response.statusCode).toBe(403);
         expect(response.json()).toEqual({
-          error: { code: "not_a_player", message: RESULTS_ERROR_MESSAGES.not_a_player },
+          error: { code: "not_a_player", message: ERROR_MESSAGES.not_a_player },
         });
       }
     });
@@ -415,11 +414,5 @@ describeWithDatabase("voting routes", () => {
       const response = await call(app, null, "GET", "/api/rooms/ZZZZZZ/results");
       expect(response.statusCode).toBe(404);
     });
-  });
-
-  test("every voting error has a status", () => {
-    for (const code of Object.keys(VOTING_ERROR_MESSAGES)) {
-      expect(ERROR_STATUS[code as ErrorCode]).toEqual(expect.any(Number));
-    }
   });
 });

@@ -1,6 +1,7 @@
-import { REJECTION_REASONS, type GameEvent } from "@draft/game";
+import { REJECTION_REASONS, type GameEvent, type RejectionReason } from "@draft/game";
 import { z } from "zod";
 import type { DraftSnapshot, DraftView } from "./draft.ts";
+import type { ErrorCode } from "./errors.ts";
 import { RoomCodeSchema, type RoomView } from "./rooms.ts";
 
 // The Socket.IO contract between the room server and the web app. Clients connect
@@ -11,7 +12,7 @@ import { RoomCodeSchema, type RoomView } from "./rooms.ts";
 // The server validates the payload with the matching schema below and always
 // answers through the acknowledgement: `{ ok: true, … }` or `{ ok: false, code }`.
 
-/** Every code a socket acknowledgement can fail with. */
+/** The codes from `ERROR_STATUS` that a socket acknowledgement can fail with. */
 export const SOCKET_ERROR_CODES = [
   // The payload didn't match its schema.
   "validation_failed",
@@ -32,7 +33,7 @@ export const SOCKET_ERROR_CODES = [
   "draft_not_running",
   // Something unexpected failed on the server, like the database.
   "internal_error",
-] as const;
+] as const satisfies readonly ErrorCode[];
 
 export type SocketErrorCode = (typeof SOCKET_ERROR_CODES)[number];
 
@@ -95,7 +96,7 @@ export const DRAFT_ACTION_ERROR_CODES = [
   ...REJECTION_REASONS,
   ...SOCKET_ERROR_CODES,
   "server_error",
-] as const;
+] as const satisfies readonly (RejectionReason | ErrorCode)[];
 
 export type DraftActionErrorCode = (typeof DRAFT_ACTION_ERROR_CODES)[number];
 
