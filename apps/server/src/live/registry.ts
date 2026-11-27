@@ -1,5 +1,6 @@
 import type { RoomError } from "../rooms/errors.ts";
-import type { Result, RoomService } from "../rooms/service.ts";
+import type { RoomService } from "../rooms/service.ts";
+import type { Result } from "../shared/result.ts";
 import type { LiveRoom } from "./room.ts";
 
 /** The running drafts, by room code. */

@@ -6,7 +6,7 @@ import {
   listDraftedRoomsForPlayer,
   listLineupsInRoomsOfPlayer,
 } from "../db/queries/history.queries.ts";
-import { readSettings } from "../rooms/service.ts";
+import { readSettings } from "../db/rooms.ts";
 import { roomStatus } from "../voting/window.ts";
 
 export interface HistoryServiceOptions {
