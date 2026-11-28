@@ -32,6 +32,7 @@
     guest = false,
     clock = Date.now,
     pollMs = 15_000,
+    livePollMs = 60_000,
   }: {
     code: string;
     access: "public" | "players_only" | "not_finished";
@@ -44,6 +45,8 @@
     clock?: () => number;
     /** How often the page checks for other people's votes and the owner's changes. */
     pollMs?: number;
+    /** How often it checks while changes are pushed to it as well, in case one goes missing. */
+    livePollMs?: number;
   } = $props();
 
   let ballot = $state<BallotResponse | null>(null);
@@ -115,8 +118,9 @@
     }
   });
 
-  // Other people's ballots and the owner's changes don't reach this page any
-  // other way: a head-to-head opponent conceding, say, or the owner closing voting.
+  // Other people's ballots and the owner's changes, like a head-to-head opponent
+  // conceding or the owner closing voting: the room server says when one happens,
+  // and the page reads it over HTTP. Polling covers a connection that's down.
   // Bumped by this page's own changes, so a poll that started before one can't undo it.
   let revision = 0;
   async function poll() {
@@ -132,11 +136,37 @@
     }
   }
 
+  // One read at a time: changes that arrive during one get a single read after it.
+  let reading: Promise<void> | null = null;
+  let readAgain = false;
+  function refresh() {
+    if (reading) {
+      readAgain = true;
+      return;
+    }
+    reading = poll().finally(() => {
+      reading = null;
+      if (readAgain) {
+        readAgain = false;
+        refresh();
+      }
+    });
+  }
+
+  let live = $state(false);
   const polling = $derived(!!ballot && !closed);
   $effect(() => {
+    if (!polling || !api.watch) return;
+    const stop = api.watch({ onChange: refresh, onLive: (value) => (live = value) });
+    return () => {
+      stop();
+      live = false;
+    };
+  });
+  $effect(() => {
     if (!polling) return;
-    const timer = setInterval(() => void poll(), pollMs);
-    const onVisible = () => document.visibilityState === "visible" && void poll();
+    const timer = setInterval(refresh, live ? livePollMs : pollMs);
+    const onVisible = () => document.visibilityState === "visible" && refresh();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       clearInterval(timer);
@@ -149,7 +179,7 @@
     try {
       return await call();
     } catch (error) {
-      if (error instanceof ApiError && error.code === "opponent_conceded") void poll();
+      if (error instanceof ApiError && error.code === "opponent_conceded") refresh();
       throw error;
     }
   }

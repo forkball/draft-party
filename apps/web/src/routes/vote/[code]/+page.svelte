@@ -5,6 +5,7 @@
   import ResultsMeta from "#lib/components/ResultsMeta.svelte";
   import VoteView from "#lib/components/voting/VoteView.svelte";
   import type { VoteApi } from "#lib/voting/ballot.ts";
+  import { openVoteWatch } from "#lib/draft/connect.ts";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
@@ -20,6 +21,7 @@
       abstain: () => voting(client).abstain(code),
       update: (patch) => voting(client).update(code, patch),
       close: () => voting(client).close(code),
+      watch: (handlers) => openVoteWatch(code, handlers),
     };
   }
 </script>

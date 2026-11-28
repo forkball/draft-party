@@ -9,6 +9,7 @@ import type {
   VotesResponse,
   VotingView,
 } from "@draft/api";
+import type { VoteWatchHandlers } from "./watch.ts";
 
 /** What the vote page talks to, for one room. Tests pass fakes. */
 export interface VoteApi {
@@ -23,6 +24,11 @@ export interface VoteApi {
   abstain: () => Promise<void>;
   update: (patch: UpdateVotingRequest) => Promise<VotingView>;
   close: () => Promise<VotingView>;
+  /**
+   * Listens for other people's ballots and the owner's changes, as they happen.
+   * Returns a function that stops. Without it, the page only polls.
+   */
+  watch?: (handlers: VoteWatchHandlers) => () => void;
 }
 
 /** What a ranked position is worth: last place 1 point, the next one up 2, and so on. */

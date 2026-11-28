@@ -73,6 +73,10 @@ test("three players and an outsider vote, the owner closes voting, and both pick
   if ((await rowNames(benPage))[0] !== "Cal") await dragToTop(benPage, "Cal");
   expect(await rowNames(benPage)).toEqual(["Cal", "Ana"]);
   await vote(benPage);
+  // Ana's page shows Ben's ballot as it comes in, sooner than a poll would.
+  await expect(anaPage.getByRole("region", { name: "Players' pick" })).toContainText("2 ballots", {
+    timeout: 5_000,
+  });
 
   // Cal ranks Ana over Ben. Ana: 2, Ben: 1.
   const calPage = await browserFor(browser, cal);
@@ -89,14 +93,13 @@ test("three players and an outsider vote, the owner closes voting, and both pick
   await expect(fan.getByRole("heading", { name: "Live standings" })).toHaveCount(0);
 
   // Ana, the owner, closes voting early.
-  await anaPage.reload();
   await anaPage.getByRole("button", { name: "End voting", exact: true }).click();
   await anaPage.getByRole("button", { name: "End voting now" }).click();
   await expect(anaPage.getByRole("heading", { name: "Results" })).toBeVisible();
 
-  // Everyone sees the same result. Players: Cal 4, Ana 3, Ben 2. Crowd: Ben 3, Ana 2, Cal 1.
+  // Everyone sees the same result, without reloading. Players: Cal 4, Ana 3, Ben 2. Crowd: Ben 3, Ana 2, Cal 1.
+  await expect(fan.getByRole("heading", { name: "Results" })).toBeVisible({ timeout: 5_000 });
   for (const page of [anaPage, fan]) {
-    if (page !== anaPage) await page.reload();
     const players = page
       .getByRole("list", { name: "Players' pick standings" })
       .getByRole("listitem");

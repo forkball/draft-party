@@ -194,7 +194,16 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       return ok(votingView(changed, await lineupsOf(client, room.row.id), now));
     });
     // The room's settings or status changed: the room server pushes it to players.
-    if (result.ok) events.emit("roomChanged", code);
+    if (result.ok) {
+      events.emit("roomChanged", code);
+      events.emit("votesChanged", code);
+    }
+    return result;
+  }
+
+  /** Tells the vote page's watchers once a change is committed, so they don't wait for a poll. */
+  function announcingVotes<T>(code: string, result: Result<T, VotingError>) {
+    if (result.ok) events.emit("votesChanged", code);
     return result;
   }
 
@@ -240,7 +249,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       ranking: string[],
       signedOutOf: string | null = null,
     ): Promise<Result<Ballot, VotingError>> {
-      return withVotingRoom(code, async (client, room, now) => {
+      const result = await withVotingRoom(code, async (client, room, now) => {
         if (isClosed(room, now)) return fail("voting_closed");
         const lineups = await lineupsOf(client, room.row.id);
         const voterKind = voterKindOf(room, lineups, voterId, signedOutOf);
@@ -270,6 +279,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
         if (!inserted) return fail("already_voted");
         return ok(toBallot(inserted));
       });
+      return announcingVotes(code, result);
     },
 
     /**
@@ -278,7 +288,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
      * again changes nothing. The crowd can't abstain.
      */
     async abstain(code: string, playerId: string): Promise<Result<void, VotingError>> {
-      return withVotingRoom(code, async (client, room, now) => {
+      const result = await withVotingRoom(code, async (client, room, now) => {
         if (isClosed(room, now)) return fail("voting_closed");
         const lineups = await lineupsOf(client, room.row.id);
         if (voterKindOf(room, lineups, playerId) !== "player") return fail("not_eligible");
@@ -292,6 +302,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
         );
         return ok(undefined);
       });
+      return announcingVotes(code, result);
     },
 
     /**
