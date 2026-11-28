@@ -40,9 +40,21 @@ test("shows each lineup as billed, with tiers, prices, and what was spent and le
   const ana = within(screen.getByRole("list", { name: "Ana's lineup" }));
   expect(
     ana.getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " ").trim()),
-  ).toEqual(["Headliner Radiohead $12", "Sub-headliner Björk $8"]);
+  ).toEqual([
+    "Headliner Radiohead on Spotify (opens in a new tab) $12",
+    "Sub-headliner Björk on Spotify (opens in a new tab) $8",
+  ]);
   expect(screen.getByText("Spent $20 · $10 left")).toBeTruthy();
   expect(screen.getByText("Spent $9 · $21 left")).toBeTruthy();
+});
+
+test("each artist links to a Spotify search for their name, in a new tab", () => {
+  render(ResultsView, { code: "K7MPQ2", access: "public", results, load: never });
+
+  const link = screen.getByRole("link", { name: "Björk on Spotify (opens in a new tab)" });
+  expect(link.getAttribute("href")).toBe("https://open.spotify.com/search/Bj%C3%B6rk");
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(link.getAttribute("rel")).toBe("noopener noreferrer");
 });
 
 test("the draft settings say which genres the room drafted from, and the budget", async () => {
