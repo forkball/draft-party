@@ -3,6 +3,7 @@ import { io } from "socket.io-client";
 import { account, guestToken, renewGuestToken } from "#lib/api/endpoints.ts";
 import type { RoomSocket } from "./live-draft-events.ts";
 import { LiveRoom } from "./live-room.svelte.ts";
+import { watchVotes, type VoteWatchHandlers } from "#lib/voting/watch.ts";
 
 /**
  * Opens a room's live connection to the room server, as this browser's player.
@@ -11,10 +12,19 @@ import { LiveRoom } from "./live-room.svelte.ts";
 export async function openLiveRoom(code: string): Promise<LiveRoom> {
   // Asking who we are also makes sure the stored token is still accepted.
   const { playerId } = await account().me();
-  const socket: RoomSocket = io(PUBLIC_API_URL, {
+  return new LiveRoom(roomServerSocket(), code, playerId, renewGuestToken);
+}
+
+/** A socket to the room server, as this browser's player. Not connected yet. */
+export function roomServerSocket(): RoomSocket {
+  return io(PUBLIC_API_URL, {
     autoConnect: false,
     // A function, so every reconnect sends the current token.
     auth: (send) => void guestToken().then((token) => send({ token })),
   });
-  return new LiveRoom(socket, code, playerId, renewGuestToken);
+}
+
+/** Watches room `code`'s vote on the room server. Returns a function that stops. */
+export function openVoteWatch(code: string, handlers: VoteWatchHandlers): () => void {
+  return watchVotes(roomServerSocket(), code, handlers, renewGuestToken);
 }

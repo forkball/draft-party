@@ -46,7 +46,7 @@ export interface Services {
   voting: VotingService;
   /** A signed-in player's drafts, and how their votes went. */
   history: HistoryService;
-  /** `roomChanged` after joins, leaves, settings changes and voting changes. */
+  /** `roomChanged` after joins, leaves, settings changes and voting changes, and `votesChanged` after ballots, abstentions and voting changes. */
   roomEvents: RoomEvents;
   /** The drafts running on this machine, by room code. */
   liveRooms: LiveRooms;

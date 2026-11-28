@@ -196,6 +196,98 @@ test("head-to-head: the page picks up the opponent's concession while it's open"
   expect(screen.getByRole("heading", { name: "Live standings" })).toBeTruthy();
 });
 
+describe("live updates", () => {
+  /** A fake room server connection, which the test tells about changes. */
+  function liveApi(overrides: Partial<VoteApi> = {}) {
+    let handlers: Parameters<NonNullable<VoteApi["watch"]>>[0] | undefined;
+    const stop = vi.fn();
+    const api = fakeApi({
+      ...overrides,
+      watch: vi.fn((given) => {
+        handlers = given;
+        return stop;
+      }),
+    });
+    return {
+      api,
+      stop,
+      changed: () => handlers!.onChange(),
+      live: (on: boolean) => handlers!.onLive(on),
+    };
+  }
+
+  test("another ballot shows at once, without waiting for a poll", async () => {
+    let ballots = 1;
+    const { api, changed, live } = liveApi({
+      ballot: vi.fn(async () =>
+        ballotResponse({ voterKind: "crowd", ballot: { ranking: ["ana"], createdAt: "x" } }),
+      ),
+      votes: vi.fn(async () => counts(ballots)),
+    });
+    show(api, 3_600_000);
+
+    expect(await screen.findByText("1 ballot in.", { exact: false })).toBeTruthy();
+    live(true);
+    ballots = 2;
+    changed();
+    expect(await screen.findByText("2 ballots in.", { exact: false })).toBeTruthy();
+  });
+
+  test("the owner closing voting shows the results at once", async () => {
+    let closed = false;
+    const { api, changed } = liveApi({
+      ballot: vi.fn(async () =>
+        ballotResponse({ ballot: { ranking: ["ben", "cal"], createdAt: "x" } }, { closed }),
+      ),
+      votes: vi.fn(async () => ({
+        ...counts(2),
+        final: closed,
+        tallies: { players: pick({ ben: 3, cal: 1 }), crowd: null },
+      })),
+    });
+    show(api, 3_600_000);
+
+    expect(await screen.findByRole("heading", { name: "Live standings" })).toBeTruthy();
+    closed = true;
+    changed();
+    expect(await screen.findByRole("heading", { name: "Results" })).toBeTruthy();
+  });
+
+  test("changes that arrive while the page is reading come in one more read", async () => {
+    let release = () => {};
+    const { api, changed } = liveApi();
+    show(api, 3_600_000);
+    await screen.findByRole("heading", { name: "Your vote" });
+    const ballot = vi.mocked(api.ballot);
+    ballot.mockImplementation(
+      () => new Promise((resolve) => (release = () => resolve(ballotResponse({})))),
+    );
+
+    changed();
+    changed();
+    changed();
+    expect(ballot).toHaveBeenCalledTimes(2);
+    release();
+    await waitFor(() => expect(ballot).toHaveBeenCalledTimes(3));
+    release();
+  });
+
+  test("stops listening once voting has closed", async () => {
+    const { api, stop } = liveApi({
+      ballot: vi.fn(async () => ballotResponse({}, { closed: true })),
+      votes: vi.fn(async () => ({
+        ...counts(0),
+        final: true,
+        tallies: { players: pick({ ana: 0, ben: 0, cal: 0 }, { ballots: 0 }), crowd: null },
+      })),
+    });
+    show(api);
+    expect(await screen.findByRole("heading", { name: "Results" })).toBeTruthy();
+    expect(api.watch).not.toHaveBeenCalled();
+    expect(stop).not.toHaveBeenCalled();
+  });
+});
+
 test("head-to-head: conceding after the opponent already did shows their concession", async () => {
   const user = userEvent.setup();
   const ballot = vi

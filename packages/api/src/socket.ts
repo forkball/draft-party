@@ -31,6 +31,8 @@ export const SOCKET_ERROR_CODES = [
   "pool_too_small",
   // A draft action for a room with no draft running: still in the lobby, or already voting.
   "draft_not_running",
+  // `voting:watch`: the room is still in the lobby or drafting.
+  "voting_not_open",
   // Something unexpected failed on the server, like the database.
   "internal_error",
 ] as const satisfies readonly ErrorCode[];
@@ -58,6 +60,16 @@ export type RoomJoinAck = Ack<{
   /** The room's players with at least one connected socket, this one included. */
   connectedPlayerIds: string[];
 }>;
+
+/**
+ * `voting:watch`: get `voting:changed` for a room's vote, from the end of the
+ * draft on. Anyone can watch, as anyone can read the ballot counts over HTTP. Call
+ * it again after reconnecting.
+ */
+export const VotingWatchPayloadSchema = z.strictObject({ code: RoomCodeSchema });
+export type VotingWatchPayload = z.input<typeof VotingWatchPayloadSchema>;
+
+export type VotingWatchAck = Ack;
 
 /** `room:start`: start the draft. Owner only. Everyone in the room then gets `draft:started`. */
 export const RoomStartPayloadSchema = z.strictObject({ code: RoomCodeSchema });
@@ -112,6 +124,7 @@ type DraftPassEvent = (payload: DraftPassPayload, ack: (response: DraftActionAck
 export interface ClientToServerEvents {
   "room:join": (payload: RoomJoinPayload, ack: (response: RoomJoinAck) => void) => void;
   "room:start": (payload: RoomStartPayload, ack: (response: RoomStartAck) => void) => void;
+  "voting:watch": (payload: VotingWatchPayload, ack: (response: VotingWatchAck) => void) => void;
   "draft:setOffer": DraftActionEvent;
   "draft:open": DraftActionEvent;
   "draft:bid": DraftActionEvent;
@@ -120,7 +133,8 @@ export interface ClientToServerEvents {
 }
 
 // --- Server → client ---
-// Each goes to every socket that joined the room, with `room:join`.
+// Each goes to every socket that joined the room, with `room:join`, except
+// `voting:changed`, which goes to the sockets watching its vote.
 
 /** A player joined or left the lobby, or the owner changed a setting. */
 export interface RoomUpdatedPayload {
@@ -159,6 +173,14 @@ export interface DraftUpdatePayload {
   serverNow: number;
 }
 
+/**
+ * A ballot, an abstention, or the owner's change to voting was saved. It says
+ * only that something changed: each client reads what it may see over HTTP.
+ */
+export interface VotingChangedPayload {
+  code: string;
+}
+
 export interface ServerToClientEvents {
   "room:updated": (payload: RoomUpdatedPayload) => void;
   "room:deleted": (payload: RoomDeletedPayload) => void;
@@ -166,4 +188,5 @@ export interface ServerToClientEvents {
   "draft:started": (payload: DraftStartedPayload) => void;
   /** The draft changed. The last one has `view.phase` `complete`, and the room then moves to voting. */
   "draft:update": (payload: DraftUpdatePayload) => void;
+  "voting:changed": (payload: VotingChangedPayload) => void;
 }

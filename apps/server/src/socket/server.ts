@@ -3,6 +3,7 @@ import {
   DraftPassPayloadSchema,
   RoomJoinPayloadSchema,
   RoomStartPayloadSchema,
+  VotingWatchPayloadSchema,
   type ClientToServerEvents,
   type DraftUpdatePayload,
   type ServerToClientEvents,
@@ -70,6 +71,12 @@ export const RECOVERY_RETRY_MS = 2_000;
 /** The Socket.IO room that a room's updates are sent to. */
 export const channel = (code: string) => `room:${code}`;
 
+/**
+ * The Socket.IO room that a room's `voting:changed` goes to. Apart from the
+ * room's own, since anyone with the link can watch the vote, not only players.
+ */
+export const votingChannel = (code: string) => `voting:${code}`;
+
 type Event = keyof ClientToServerEvents;
 type AckOf<E extends Event> = Parameters<Parameters<ClientToServerEvents[E]>[1]>[0];
 
@@ -85,7 +92,7 @@ export function createRoomServer(
   services: Services,
   log: Logger,
 ): RoomServer {
-  const { config, rooms, liveRooms, roomEvents, clock, scheduler, draftStore } = services;
+  const { config, rooms, voting, liveRooms, roomEvents, clock, scheduler, draftStore } = services;
   const io: RoomIo = new Server(httpServer, {
     // CORS headers for the long-polling transport. allowRequest is what rejects
     // other origins, for WebSockets too, which CORS doesn't cover.
@@ -284,6 +291,15 @@ export function createRoomServer(
       return { ok: true };
     });
 
+    handle(socket, "voting:watch", VotingWatchPayloadSchema, async ({ code }) => {
+      // Fails the same way as reading the ballot over HTTP, and only that way.
+      const result = await voting.getBallot(code, null);
+      if (!result.ok)
+        return failure(result.error === "voting_not_open" ? result.error : "room_not_found");
+      await socket.join(votingChannel(code));
+      return { ok: true };
+    });
+
     /** A draft action, as this socket's player: clients never say who they are. */
     function handleAction(
       event: "draft:setOffer" | "draft:open" | "draft:bid",
@@ -351,6 +367,11 @@ export function createRoomServer(
   };
   roomEvents.on("roomChanged", onRoomChanged);
 
+  const onVotesChanged = (code: string) => {
+    io.to(votingChannel(code)).emit("voting:changed", { code });
+  };
+  roomEvents.on("votesChanged", onVotesChanged);
+
   return {
     io,
     recover() {
@@ -369,6 +390,7 @@ export function createRoomServer(
         log.error({ rooms: [...liveRooms.keys()] }, "live rooms didn't finish saving in time");
       }
       roomEvents.off("roomChanged", onRoomChanged);
+      roomEvents.off("votesChanged", onVotesChanged);
       // A connection closes once it has sent what's buffered, like the last
       // acknowledgements. The engine's own close discards that, so it waits.
       const connections = [...new Set([...io.of("/").sockets.values()].map((s) => s.conn))].map(
