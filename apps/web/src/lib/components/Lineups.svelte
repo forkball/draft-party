@@ -4,6 +4,11 @@
   import * as Card from "./ui/card/index.ts";
 
   let { players }: { players: PlayerResults[] } = $props();
+
+  // The catalog has no Spotify IDs, so the link searches by name. For most acts the artist is
+  // the top result.
+  const spotifySearch = (name: string) =>
+    `https://open.spotify.com/search/${encodeURIComponent(name)}`;
 </script>
 
 <ul class="flex flex-col gap-4">
@@ -23,7 +28,16 @@
                 <span class="w-24 shrink-0 text-xs text-muted-foreground">
                   {tierLabel(entry.tier)}
                 </span>
-                <span class="flex-1 font-medium [overflow-wrap:anywhere]">{entry.name}</span>
+                <!-- eslint-disable svelte/no-navigation-without-resolve -- an external link, not a route -->
+                <a
+                  href={spotifySearch(entry.name)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="flex-1 font-medium underline-offset-4 [overflow-wrap:anywhere] hover:underline"
+                >
+                  {entry.name} <span class="sr-only">on Spotify (opens in a new tab)</span>
+                </a>
+                <!-- eslint-enable svelte/no-navigation-without-resolve -->
                 <span class="font-mono text-sm tabular-nums">${entry.price}</span>
               </li>
             {:else}
