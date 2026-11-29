@@ -12,7 +12,6 @@ import {
   MAX_PLAYERS,
   nextDeadline,
   openerAfterSkip,
-  SKIPS_PER_PLAYER,
   splitTiers,
   startDraft,
   type Action,
@@ -127,7 +126,7 @@ describe("startDraft", () => {
       name: "Ana",
       budget: 30,
       lineup: [],
-      skipsLeft: SKIPS_PER_PLAYER,
+      skipsLeft: 3,
     });
     expect(state.settings).toEqual({
       openTimeoutMs: 15_000,
@@ -138,9 +137,16 @@ describe("startDraft", () => {
 
   test("uses the settings it's given", () => {
     const { state } = start({
-      settings: { budget: 500, openTimeoutMs: 5_000, bidTimeoutMs: 60_000, lotBreakMs: 0 },
+      settings: {
+        budget: 500,
+        openTimeoutMs: 5_000,
+        bidTimeoutMs: 60_000,
+        skipsPerPlayer: 0,
+        lotBreakMs: 0,
+      },
     });
     expect(state.players.ben?.budget).toBe(500);
+    expect(state.players.ben?.skipsLeft).toBe(0);
     expect(state.settings).toEqual({
       openTimeoutMs: 5_000,
       bidTimeoutMs: 60_000,
@@ -181,6 +187,8 @@ describe("startDraft", () => {
     ["an open timeout too short", { settings: { openTimeoutMs: 4_999 } }, "invalid_settings"],
     ["an open timeout too long", { settings: { openTimeoutMs: 60_001 } }, "invalid_settings"],
     ["a NaN bid timeout", { settings: { bidTimeoutMs: NaN } }, "invalid_settings"],
+    ["too many skips", { settings: { skipsPerPlayer: 11 } }, "invalid_settings"],
+    ["a negative skip count", { settings: { skipsPerPlayer: -1 } }, "invalid_settings"],
     ["a negative lot break", { settings: { lotBreakMs: -1 } }, "invalid_settings"],
     ["a lot break too long", { settings: { lotBreakMs: 60_001 } }, "invalid_settings"],
     [
@@ -671,8 +679,8 @@ describe("skipping the opening", () => {
 
   test("each skip uses one of the player's skips, and with none left they have to open", () => {
     const after = must(opening, skip("ana"), T0 + 1_000).state;
-    expect(after.players.ana!.skipsLeft).toBe(SKIPS_PER_PLAYER - 1);
-    expect(after.players.ben!.skipsLeft).toBe(SKIPS_PER_PLAYER);
+    expect(after.players.ana!.skipsLeft).toBe(2);
+    expect(after.players.ben!.skipsLeft).toBe(3);
 
     const out: DraftState = {
       ...opening,
@@ -686,9 +694,7 @@ describe("skipping the opening", () => {
     let state = must(opening, skip("ana"), T0 + 1_000).state;
     state = must(state, skip("ben"), T0 + 2_000).state;
     state = must(state, skip("cal"), T0 + 3_000).state;
-    expect(Object.values(state.players).map((p) => p.skipsLeft)).toEqual(
-      Array(3).fill(SKIPS_PER_PLAYER - 1),
-    );
+    expect(Object.values(state.players).map((p) => p.skipsLeft)).toEqual(Array(3).fill(2));
   });
 
   test("a draft where every artist is skipped once before opening completes", () => {

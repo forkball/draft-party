@@ -31,6 +31,8 @@
     <dl class={list}>
       <dt>Budget per player</dt>
       <dd>${settings.budget}</dd>
+      <dt>Skips per player</dt>
+      <dd>{settings.skipsPerPlayer}</dd>
       <dt>Opening offer</dt>
       <dd>{settings.openTimeoutSec}s</dd>
       <dt>Bid countdown</dt>

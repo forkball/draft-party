@@ -1,4 +1,4 @@
-import { LOT_BREAK_MS, SKIPS_PER_PLAYER, startDraft, type DraftState } from "@draft/game";
+import { AUCTION_SETTINGS, LOT_BREAK_MS, startDraft, type DraftState } from "@draft/game";
 import { expect, test } from "vitest";
 import { testCatalog } from "../test/catalog.ts";
 import { readSnapshot } from "./snapshot.ts";
@@ -36,15 +36,15 @@ test("a snapshot keeps each player's skips left", () => {
   expect(readSnapshot(saved({ ...state, players }), NOW).players.ana!.skipsLeft).toBe(2);
 });
 
-test("a snapshot saved before skips were limited gives every player all their skips", () => {
+test("a snapshot saved before skips were limited gives every player the default skips", () => {
   const state = started();
   const players = Object.fromEntries(
     Object.entries(state.players).map(([id, { skipsLeft: _, ...player }]) => [id, player]),
   );
   const read = readSnapshot(saved({ ...state, players } as unknown as DraftState), NOW);
   expect(Object.values(read.players).map((p) => p.skipsLeft)).toEqual([
-    SKIPS_PER_PLAYER,
-    SKIPS_PER_PLAYER,
+    AUCTION_SETTINGS.skipsPerPlayer.default,
+    AUCTION_SETTINGS.skipsPerPlayer.default,
   ]);
 });
 

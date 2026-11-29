@@ -14,6 +14,7 @@ Before the draft starts, the room owner configures:
 - **Visibility:** **private** (default), reachable only by link or code, or **public**, listed on the home page as an open lobby until the draft starts
 - **Budget:** how much each player can spend (default: **$30**)
 - **Timers:** the opening time limit (default **15s**) and the bidding countdown (default **10s**)
+- **Skips per player:** how many times each player can skip opening over the whole draft, from **0 to 10** (default **3**). See Skipping, below
 - **Genres:** which genres the artists come from (default: **any genre**, the whole catalog). See [Room settings](festival.md#room-settings)
 - **Voting audience:** whether voting is for players only, or also open to people outside the group (see [Voting](#voting)). The room owner can change this when the draft ends.
 - **Voting window:** how long voting stays open (default **24 hours**). The room owner can change it when the draft ends too.
@@ -62,7 +63,7 @@ Skipping:
 - Skipping only gives up the opening. A player who skipped can still bid once someone opens, unless every other player skipped too.
 - If the time limit runs out, the offer field is submitted as usual, so a player who's away still opens.
 - The last player who could open can't skip if no other artist is left anywhere in the pool.
-- **Each player has 5 skips for the whole draft.** Every skip uses one, including the last one that drops an artist. With none left, a player has to open when it's their turn. The Skip button shows how many they have left.
+- **Each player has a set number of skips for the whole draft**, the room's skips per player (3 unless the owner changes it). Every skip uses one, including the last one that drops an artist. With none left, a player has to open when it's their turn. The Skip button shows how many they have left.
 
 ## Draft order
 
@@ -185,7 +186,7 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 
 - Create and join rooms by link or code
 - Home page listing your rooms, recent results and public open lobbies
-- Room settings: visibility, genres, budget, timers, voting audience, voting window
+- Room settings: visibility, genres, budget, timers, skips per player, voting audience, voting window
 - Live auction with countdown timers and real-time bid updates
 - A random, rotating draft order that decides who makes the opening offer and who wins ties
 - Budget enforcement, and continuing the draft until every lineup has 5 artists

@@ -338,7 +338,7 @@ A snapshot that can't be read (`src/live/snapshot.ts` dry-runs it) is logged wit
 
 Every game rule lives in `packages/game` (`@draft/game`), so the server and the browser agree on them exactly: the server enforces them, and the web app uses them to show which bids are valid. Apps don't hard-code rules.
 
-The fixed numbers are in `src/rules.ts`: room size, the longest player name, lineup size, tier count, pool depth, the break between lots, and the limits and defaults for the budget and the two countdowns. `@draft/api` builds its room settings schema from them.
+The fixed numbers are in `src/rules.ts`: room size, the longest player name, lineup size, tier count, pool depth, the break between lots, and the limits and defaults for the budget, the two countdowns and the skips per player. `@draft/api` builds its room settings schema from them.
 
 A draft starts with `startDraft({ players, pool, settings, seed, now, order? })`. It splits the pool into tiers, shuffles the draft order and puts the first lot up, and returns `{ ok: true, state, events }` or `{ ok: false, reason }`. It checks all of its input, even though `@draft/api` validates it too: 2–8 players with unique IDs, settings within their limits, a pool with unique IDs and enough artists in every tier. `pool` is `{ id, name, popularity }[]`, the same shape as the catalog's `Artist`, but `@draft/game` doesn't depend on `@draft/catalog`. `order` sets the draft order instead of shuffling it, for tests and replays only.
 

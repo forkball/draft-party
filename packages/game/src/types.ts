@@ -62,7 +62,7 @@ export interface PoolArtist {
 
 export interface DraftPlayer extends Player {
   name: string;
-  /** How many more times they can skip opening. Starts at `SKIPS_PER_PLAYER`. */
+  /** How many more times they can skip opening. Starts at the room's `skipsPerPlayer`. */
   skipsLeft: number;
 }
 
@@ -97,6 +97,7 @@ export interface DraftOptions {
     budget?: number;
     openTimeoutMs?: number;
     bidTimeoutMs?: number;
+    skipsPerPlayer?: number;
     lotBreakMs?: number;
   };
   /** Seeds the random generator, as a 32-bit unsigned integer. */

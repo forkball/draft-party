@@ -28,7 +28,7 @@
     genres?: readonly RoomGenre[] | null;
   } = $props();
 
-  const { budget, openTimeoutSec, bidTimeoutSec } = AUCTION_SETTINGS;
+  const { budget, openTimeoutSec, bidTimeoutSec, skipsPerPlayer } = AUCTION_SETTINGS;
   const uid = $props.id();
 
   type Visibility = RoomSettings["visibility"];
@@ -133,14 +133,23 @@
 
   <fieldset class="flex min-w-0 flex-col gap-4">
     <legend class={groupTitle}>Auction</legend>
-    <NumberField
-      label="Budget per player"
-      unit="$"
-      unitBefore
-      min={budget.min}
-      max={budget.max}
-      bind:value={settings.budget}
-    />
+    <div class="grid grid-cols-2 gap-3">
+      <NumberField
+        label="Budget per player"
+        unit="$"
+        unitBefore
+        min={budget.min}
+        max={budget.max}
+        bind:value={settings.budget}
+      />
+      <NumberField
+        label="Skips per player"
+        unit="skips"
+        min={skipsPerPlayer.min}
+        max={skipsPerPlayer.max}
+        bind:value={settings.skipsPerPlayer}
+      />
+    </div>
     <div class="grid grid-cols-2 gap-3">
       <NumberField
         label="Opening offer"

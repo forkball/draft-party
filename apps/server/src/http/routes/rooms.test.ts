@@ -40,6 +40,7 @@ describeWithDatabase("room routes", () => {
           budget: 30,
           openTimeoutSec: 15,
           bidTimeoutSec: 10,
+          skipsPerPlayer: 3,
           votingAudience: "players",
           votingWindowHours: 24,
           visibility: "private",
