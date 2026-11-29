@@ -377,6 +377,7 @@ export function createRoomService({
               budget: settings.budget,
               openTimeoutMs: settings.openTimeoutSec * 1000,
               bidTimeoutMs: settings.bidTimeoutSec * 1000,
+              skipsPerPlayer: settings.skipsPerPlayer,
               lotBreakMs,
             },
             // A 32-bit seed: the draft order and every pick follow from it.

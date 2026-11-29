@@ -9,7 +9,6 @@ import {
   MAX_PLAYERS,
   MIN_PLAYERS,
   POOL_DEPTH_PER_PLAYER,
-  SKIPS_PER_PLAYER,
   TIER_COUNT,
 } from "./rules.ts";
 import type {
@@ -57,15 +56,12 @@ export function startDraft(options: DraftOptions): StartResult {
   let order = options.order;
   if (!order) [order, rngState] = shuffle(rngState, ids);
 
-  const { budget, ...timeouts } = settings;
+  const { budget, skipsPerPlayer, ...timeouts } = settings;
   const state: DraftState = {
     settings: timeouts,
     // `Object.fromEntries` makes an ID like "__proto__" an ordinary key.
     players: Object.fromEntries(
-      players.map(({ id, name }) => [
-        id,
-        { name, budget, lineup: [], skipsLeft: SKIPS_PER_PLAYER },
-      ]),
+      players.map(({ id, name }) => [id, { name, budget, lineup: [], skipsLeft: skipsPerPlayer }]),
     ),
     lot: null,
     phase: "drafting",
@@ -360,6 +356,7 @@ function readSettings(input: NonNullable<DraftOptions["settings"]>) {
   const budget = read(input.budget, AUCTION_SETTINGS.budget);
   const openTimeoutMs = read(input.openTimeoutMs, ms(AUCTION_SETTINGS.openTimeoutSec));
   const bidTimeoutMs = read(input.bidTimeoutMs, ms(AUCTION_SETTINGS.bidTimeoutSec));
+  const skipsPerPlayer = read(input.skipsPerPlayer, AUCTION_SETTINGS.skipsPerPlayer);
   const lotBreakMs = read(input.lotBreakMs, {
     min: 0,
     max: MAX_LOT_BREAK_MS,
@@ -369,11 +366,12 @@ function readSettings(input: NonNullable<DraftOptions["settings"]>) {
     budget === undefined ||
     openTimeoutMs === undefined ||
     bidTimeoutMs === undefined ||
+    skipsPerPlayer === undefined ||
     lotBreakMs === undefined
   ) {
     return;
   }
-  return { budget, openTimeoutMs, bidTimeoutMs, lotBreakMs };
+  return { budget, openTimeoutMs, bidTimeoutMs, skipsPerPlayer, lotBreakMs };
 }
 
 type Range = { min: number; max: number; default: number };

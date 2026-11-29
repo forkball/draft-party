@@ -582,7 +582,13 @@ describeWithDatabase("room service", () => {
 
     test("fixes the pool and the draft order, and saves the first state and event", async () => {
       const { owner, player, others, code } = await lobby(1);
-      value(await rooms.updateSettings(code, owner, { budget: 50, openTimeoutSec: 20 }));
+      value(
+        await rooms.updateSettings(code, owner, {
+          budget: 50,
+          openTimeoutSec: 20,
+          skipsPerPlayer: 1,
+        }),
+      );
       // The change cleared their ready.
       for (const id of others) value(await rooms.setReady(code, id, true));
       changed = [];
@@ -598,6 +604,7 @@ describeWithDatabase("room service", () => {
         lotBreakMs: LOT_BREAK_MS,
       });
       expect(Object.values(state.players).map((p) => p.budget)).toEqual([50, 50, 50]);
+      expect(Object.values(state.players).map((p) => p.skipsLeft)).toEqual([1, 1, 1]);
       expect(state.lot).toMatchObject({ openerId: state.order[0], phase: "opening", tier: 1 });
       expect(state.lot!.deadline).toBe(NOW + 20_000);
 
@@ -632,6 +639,7 @@ describeWithDatabase("room service", () => {
                 budget: 50,
                 openTimeoutMs: 20_000,
                 bidTimeoutMs: 10_000,
+                skipsPerPlayer: 1,
                 lotBreakMs: LOT_BREAK_MS,
               },
               seed: expect.any(Number),

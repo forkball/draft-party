@@ -1,8 +1,8 @@
 import {
   apply,
+  AUCTION_SETTINGS,
   LOT_BREAK_MS,
   nextDeadline,
-  SKIPS_PER_PLAYER,
   type DraftPlayer,
   type DraftState,
   type GameSettings,
@@ -27,7 +27,10 @@ export function readSnapshot(saved: unknown, now: number): DraftState {
   const players = Object.fromEntries(
     Object.entries(snapshot.players).map(([id, player]) => {
       const saved: Partial<DraftPlayer> = player;
-      return [id, { ...player, skipsLeft: saved.skipsLeft ?? SKIPS_PER_PLAYER }];
+      return [
+        id,
+        { ...player, skipsLeft: saved.skipsLeft ?? AUCTION_SETTINGS.skipsPerPlayer.default },
+      ];
     }),
   );
   const state: DraftState = {

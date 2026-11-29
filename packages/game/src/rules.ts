@@ -18,15 +18,16 @@ export const DISPLAY_NAME_MAX = 12;
 /** Every lineup has this many artists. A player with a full lineup can't bid. */
 export const LINEUP_SIZE = 5;
 
-/** Room settings for the auction: each player's budget in dollars, and the two countdowns. */
+/**
+ * Room settings for the auction: each player's budget in dollars, the two countdowns, and
+ * how many times each player can skip opening over a whole draft.
+ */
 export const AUCTION_SETTINGS = {
   budget: { min: 5, max: 500, default: 30 },
   openTimeoutSec: { min: 5, max: 60, default: 15 },
   bidTimeoutSec: { min: 5, max: 60, default: 10 },
+  skipsPerPlayer: { min: 0, max: 10, default: 3 },
 } as const;
-
-/** How many times each player can skip opening over a whole draft. */
-export const SKIPS_PER_PLAYER = 5;
 
 /** The pool splits into this many popularity tiers, one per lineup slot. Tier 1 is the headliners. */
 export const TIER_COUNT = 5;

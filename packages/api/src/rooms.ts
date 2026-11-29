@@ -11,7 +11,7 @@ import { z } from "zod";
 export { GENRES, type Genre } from "@draft/catalog/genres";
 export { DEFAULT_MAX_PLAYERS, MAX_PLAYERS, MIN_PLAYERS } from "@draft/game";
 
-const { budget, openTimeoutSec, bidTimeoutSec } = AUCTION_SETTINGS;
+const { budget, openTimeoutSec, bidTimeoutSec, skipsPerPlayer } = AUCTION_SETTINGS;
 
 /** Room codes use characters that can't be mistaken for each other: no 0/O or 1/I/L. */
 export const ROOM_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -45,6 +45,8 @@ export const RoomSettingsSchema = z.object({
   openTimeoutSec: z.int().min(openTimeoutSec.min).max(openTimeoutSec.max),
   /** The bidding countdown, reset by every bid. */
   bidTimeoutSec: z.int().min(bidTimeoutSec.min).max(bidTimeoutSec.max),
+  /** How many times each player can skip opening over the whole draft. */
+  skipsPerPlayer: z.int().min(skipsPerPlayer.min).max(skipsPerPlayer.max),
   /** Who can vote on the lineups. */
   votingAudience: z.enum(["players", "link", "public"]),
   /** How long voting stays open. */
@@ -64,6 +66,7 @@ export const DEFAULT_ROOM_SETTINGS: Readonly<RoomSettings> = Object.freeze({
   budget: budget.default,
   openTimeoutSec: openTimeoutSec.default,
   bidTimeoutSec: bidTimeoutSec.default,
+  skipsPerPlayer: skipsPerPlayer.default,
   votingAudience: "players",
   votingWindowHours: 24,
   visibility: "private",
