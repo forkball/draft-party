@@ -6,6 +6,7 @@
   let {
     code,
     url,
+    text = `Join my Draft Party room: ${code}`,
     label = "Share link",
     variant = "secondary",
     compact = false,
@@ -13,6 +14,8 @@
   }: {
     code: string;
     url: string;
+    /** What the share sheet says with the link. */
+    text?: string;
     label?: string;
     variant?: ButtonVariant;
     /**
@@ -33,7 +36,7 @@
   $effect(() => () => clearTimeout(timer));
 
   async function share() {
-    const data = { title: "Draft Party", text: `Join my Draft Party room: ${code}`, url };
+    const data = { title: "Draft Party", text, url };
     // The share sheet on phones; the clipboard where there's none (most desktops).
     if (navigator.share && navigator.canShare?.(data) !== false) {
       try {

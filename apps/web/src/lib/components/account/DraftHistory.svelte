@@ -69,7 +69,7 @@
     {:else}
       <ul class="flex flex-col gap-2">
         {#each rooms as room (room.code)}
-          {@const won = room.playersPick?.place === 1}
+          {@const won = room.result?.place === 1}
           <li>
             <!-- The vote page is the room once its draft is over: lineups, ballot and results. -->
             <!-- Every card is two lines on each side, cut short rather than wrapped, so they're all the same height. -->
@@ -104,7 +104,7 @@
                   {#if won}<TrophyIcon
                       class="mr-1 inline size-4 align-[-3px]"
                       aria-hidden="true"
-                    />{/if}{#if room.playersPick}{placed(room.playersPick)}{:else}Voting open{/if}
+                    />{/if}{#if room.result}{placed(room.result)}{:else}Voting open{/if}
                 </span>
                 <span class="whitespace-nowrap">{drafted(room.draftedAt)}</span>
               </span>

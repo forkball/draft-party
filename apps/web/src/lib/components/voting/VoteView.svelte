@@ -3,6 +3,7 @@
     Ballot,
     BallotFormat,
     BallotResponse,
+    Pick,
     ResultsResponse,
     VotesResponse,
     VotingView,
@@ -14,10 +15,12 @@
   import { authPage } from "#lib/session/return-room.ts";
   import { AUDIENCE_LABELS } from "#lib/rooms/settings.ts";
   import { timeLeft, type VoteApi } from "#lib/voting/ballot.ts";
+  import { voteShareText } from "#lib/voting/share.ts";
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
   import ErrorAlert from "../ErrorAlert.svelte";
   import DraftSettings from "../DraftSettings.svelte";
   import Lineups from "../Lineups.svelte";
+  import ShareButton from "../ShareButton.svelte";
   import * as Card from "../ui/card/index.ts";
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";
   import Standings from "./Standings.svelte";
@@ -57,7 +60,9 @@
   // svelte-ignore state_referenced_locally
   let now = $state(clock());
 
-  const results = $derived(serverResults ?? loadedResults);
+  // What this browser loaded with its own token wins: the server's copy hides the
+  // names from everyone while voting is open, players included.
+  const results = $derived(loadedResults ?? serverResults);
   const voting = $derived(ballot?.voting);
   const closed = $derived(!!voting && (voting.closed || Date.parse(voting.closesAt) <= now));
   const you = $derived(ballot?.you);
@@ -70,7 +75,7 @@
   const ranking = $derived(!settled && !!you?.voterKind);
   const nameOf = (playerId: string) =>
     ballot?.lineups.find((lineup) => lineup.playerId === playerId)?.displayName ?? "Unknown";
-  const ballotCount = $derived(votes ? votes.ballots.players + votes.ballots.crowd : 0);
+  const ballotCount = $derived(votes?.ballots ?? 0);
   const candidates = $derived(
     (you?.candidates ?? []).map((playerId) => ({ playerId, displayName: nameOf(playerId) })),
   );
@@ -91,7 +96,9 @@
       api.votes(),
       // Only to show the owner's controls: without it, the page still works.
       api.room().catch(() => null),
-      serverResults ? Promise.resolve(null) : api.results().catch(() => null),
+      serverResults && !serverResults.anonymous
+        ? Promise.resolve(null)
+        : api.results().catch(() => null),
     ]).then(
       ([b, v, room, r]) => {
         if (!current) return;
@@ -115,6 +122,17 @@
     if (closed && votes && !votes.final && !refreshedOnClose) {
       refreshedOnClose = true;
       void refreshVotes();
+    }
+  });
+  // The names show once voting closes: the lineups loaded while it was open have labels.
+  let namesRequested = false;
+  $effect(() => {
+    if (closed && results?.anonymous && !namesRequested) {
+      namesRequested = true;
+      api.results().then(
+        (r) => (loadedResults = r),
+        () => {},
+      );
     }
   });
 
@@ -221,17 +239,14 @@
   }
 </script>
 
-{#snippet standings(tallies: NonNullable<VotesResponse["tallies"]>, format: BallotFormat)}
-  <Standings title="Players' pick" pick={tallies.players} {format} {nameOf} />
-  {#if tallies.crowd}
-    <Standings
-      title="Crowd pick"
-      empty={closed ? "Nobody outside the group voted." : "No votes from outside the group yet."}
-      pick={tallies.crowd}
-      {format}
-      {nameOf}
-    />
-  {/if}
+{#snippet standings(tally: Pick, format: BallotFormat)}
+  <Standings
+    empty={closed ? undefined : "No votes yet."}
+    live={!closed}
+    pick={tally}
+    {format}
+    {nameOf}
+  />
 {/snippet}
 
 {#snippet lineups()}
@@ -266,7 +281,7 @@
     <Card.Header>
       <Card.Title>
         <h2 bind:this={cardHeading} tabindex="-1" class="outline-none">
-          {closed ? "Results" : settled && votes.tallies ? "Live standings" : "Your vote"}
+          {closed ? "Results" : settled && votes.tally ? "Live standings" : "Your vote"}
         </h2>
       </Card.Title>
       <Card.Description>
@@ -323,8 +338,8 @@
             {/if}
           </div>
         {/if}
-        {#if votes.tallies}
-          {@render standings(votes.tallies, voting.format)}
+        {#if votes.tally}
+          {@render standings(votes.tally, voting.format)}
         {:else if closed}
           <p role="status" class="text-muted-foreground">Loading the results…</p>
         {:else}
@@ -351,6 +366,17 @@
       close={api.close}
       onchange={votingChanged}
     />
+  {:else if !closed && voting.audience !== "players"}
+    <!-- Anyone with the link can vote, so anyone here can pass it on. -->
+    <div class="flex flex-wrap items-center gap-2">
+      <ShareButton
+        {code}
+        url={shareUrl}
+        text={voteShareText(code, voting.audience)}
+        label="Share the vote"
+        variant="outline"
+      />
+    </div>
   {/if}
 {/if}
 

@@ -50,6 +50,7 @@ import { readSettings, withLockedRoom, type RoomRow } from "../db/rooms.ts";
 import { isUniqueViolation, withTransaction } from "../db/transaction.ts";
 import { isDeepEnough, poolFor } from "../artists/catalog.ts";
 import { fail, ok, type Result } from "../shared/result.ts";
+import { anonymize } from "../voting/anonymous.ts";
 import { roomStatus } from "../voting/window.ts";
 import { generateRoomCode } from "./codes.ts";
 import type { RoomError, StartDraftError } from "./errors.ts";
@@ -105,6 +106,8 @@ export function createRoomService({
     client: Pool | PoolClient,
     room: RoomRow,
     viewerPlayerId?: string,
+    /** The view goes to the room's players only, so it can name everyone. */
+    forPlayers = false,
   ): Promise<RoomView> {
     const rows = await listPlayers.run({ room_id: room.id }, client);
     const players: RoomPlayer[] = rows.map((row) => ({
@@ -114,17 +117,23 @@ export function createRoomService({
       ready: row.ready || row.player_id === room.owner_player_id,
     }));
     const settings = readSettings(room.settings);
+    const status = roomStatus(room, clock());
+    const joined = players.some((player) => player.playerId === viewerPlayerId);
+    // While voting is open, only players see who drafted which lineup, as on the ballot.
+    const anonymous = status === "voting" && !joined && !forPlayers;
     return {
       code: room.code,
-      status: roomStatus(room, clock()),
+      status,
       settings,
-      players,
+      players: anonymous
+        ? anonymize(room.id, players).map((player) => ({ ...player, isOwner: false }))
+        : players,
       maxPlayers: settings.maxPlayers,
       createdAt: room.created_at.toISOString(),
       ...(viewerPlayerId !== undefined && {
         you: {
           playerId: viewerPlayerId,
-          joined: players.some((player) => player.playerId === viewerPlayerId),
+          joined,
           isOwner: room.owner_player_id === viewerPlayerId,
         },
       }),
@@ -180,11 +189,19 @@ export function createRoomService({
       }
     },
 
-    /** The room with this code, and whether the viewer (if any) is in it. */
-    async getRoom(code: string, viewerPlayerId?: string): Promise<Result<RoomView, RoomError>> {
+    /**
+     * The room with this code, and whether the viewer (if any) is in it. While
+     * voting is open, someone who isn't a player gets the players' names hidden,
+     * unless `forPlayers` says the view only goes to the room's players.
+     */
+    async getRoom(
+      code: string,
+      viewerPlayerId?: string,
+      { forPlayers = false }: { forPlayers?: boolean } = {},
+    ): Promise<Result<RoomView, RoomError>> {
       const [room] = await findRoomByCode.run({ code }, db);
       if (!room) return fail("room_not_found");
-      return ok(await view(db, room, viewerPlayerId));
+      return ok(await view(db, room, viewerPlayerId, forPlayers));
     },
 
     /**

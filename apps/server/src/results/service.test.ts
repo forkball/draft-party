@@ -67,9 +67,10 @@ describeWithDatabase("results service", () => {
 
   test("returns every lineup, billed by tier then price, with spent and remaining", async () => {
     const { code, ana, ben } = await finished({ votingAudience: "link" });
-    const response = value(await results.getResults(code, null));
+    const response = value(await results.getResults(code, ana));
     expect(response.code).toBe(code);
     expect(response.status).toBe("voting");
+    expect(response.anonymous).toBe(false);
     expect(response.votingAudience).toBe("link");
     expect(response.genres).toEqual([]);
     expect(response.budget).toBe(30);
@@ -93,14 +94,30 @@ describeWithDatabase("results service", () => {
   });
 
   test("lists players in draft order", async () => {
-    const { code } = await finished({ votingAudience: "public" });
+    const { code, ana } = await finished({ votingAudience: "public" });
     const { rows } = await db.pool.query<{ player_id: string }>(
       `select player_id from room_players p join rooms r on r.id = p.room_id
        where r.code = $1 order by draft_position`,
       [code],
     );
-    const response = value(await results.getResults(code, null));
+    const response = value(await results.getResults(code, ana));
     expect(response.players.map((p) => p.playerId)).toEqual(rows.map((r) => r.player_id));
+  });
+
+  test("while voting is open, hides the players' names from anyone else, until it closes", async () => {
+    const { code, ana } = await finished({ votingAudience: "link" });
+    for (const viewer of [randomUUID(), null]) {
+      const response = value(await results.getResults(code, viewer));
+      expect(response.anonymous).toBe(true);
+      expect(response.players.map((p) => p.displayName)).toEqual(["Lineup A", "Lineup B"]);
+      expect(response.players.map((p) => p.lineup.length).sort()).toEqual([1, 3]);
+    }
+
+    const voting = createVotingService({ db: db.pool, events: new RoomEvents(), clock: () => now });
+    value(await voting.closeVoting(code, ana));
+    const closed = value(await results.getResults(code, null));
+    expect(closed.anonymous).toBe(false);
+    expect(closed.players.map((p) => p.displayName).sort()).toEqual(["Ana", "Ben"]);
   });
 
   describe("in a players-only room", () => {

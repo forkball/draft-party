@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { accountState } from "#lib/session/account.svelte.ts";
   import { apiClient, rooms, voting } from "#lib/api/endpoints.ts";
@@ -9,6 +10,10 @@
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
+  // The room's own address, without whatever query or hash this visit came with.
+  const shareUrl = $derived(
+    new URL(resolve("/vote/[code]", { code: data.code }), page.url.origin).href,
+  );
 
   function apiFor(code: string): VoteApi {
     const client = apiClient();
@@ -37,7 +42,7 @@
     code={data.code}
     access={data.access}
     results={data.results}
-    shareUrl={page.url.href}
+    {shareUrl}
     api={apiFor(data.code)}
     guest={!!accountState.me && !accountState.account}
   />

@@ -120,7 +120,7 @@ describeWithDatabase("account service", () => {
       expect(ballot.you.ballot?.ranking).toEqual([ben, cal]);
       expect(value(await voting.getBallot(code, ben)).you.ballot?.ranking).toEqual([playerId, cal]);
       const votes = value(await voting.getVotes(code, playerId));
-      expect(votes.ballots).toEqual({ players: 2, crowd: 0 });
+      expect(votes.ballots).toBe(2);
     });
 
     test("moves an abstention with its seat, in a room someone else owns", async () => {

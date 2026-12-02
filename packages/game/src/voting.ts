@@ -1,10 +1,11 @@
+import { shuffle } from "./random.ts";
 import { MIN_PLAYERS } from "./rules.ts";
 import type { PlayerId } from "./types.ts";
 
 /** Two lineups are voted on head-to-head. Three or more are ranked. */
 export type BallotFormat = "head_to_head" | "ranked";
 
-/** Players vote in the players' pick. Everyone else votes in the crowd pick. */
+/** Who's voting: a player in the room, or anyone else (the crowd). Every ballot counts the same. */
 export type VoterKind = "player" | "crowd";
 
 export function ballotFormat(lineupCount: number): BallotFormat {
@@ -55,7 +56,6 @@ export interface TallyLineup {
 }
 
 export interface TallyBallot {
-  voterKind: VoterKind;
   /** Best first, as `checkBallot` accepted it. */
   ranking: readonly PlayerId[];
 }
@@ -84,37 +84,35 @@ export interface Pick {
   tiebreak: Tiebreak;
 }
 
-export interface Tally {
-  /** From players' ballots only. */
-  players: Pick;
-  /** From everyone else's. */
-  crowd: Pick;
-}
-
 /**
- * Counts the ballots into the players' pick and the crowd pick. A head-to-head
- * ballot is one vote for its pick. On a ranked ballot, last place gets 1 point,
- * the next one up 2, and so on. Entries that aren't lineups are ignored, so the
- * ballots should have passed `checkBallot`.
+ * Counts every ballot, the players' and the crowd's alike, into one result. A
+ * head-to-head ballot is one vote for its pick. On a ranked ballot, last place
+ * gets 1 point, the next one up 2, and so on. Entries that aren't lineups are
+ * ignored, so the ballots should have passed `checkBallot`.
  *
  * The highest score wins. On a tie, the lineup that spent less wins, and
  * exactly equal spending shares the win. With no ballots, every lineup scores
  * 0, so spending alone decides.
  */
-export function tallyVotes(
-  lineups: readonly TallyLineup[],
-  ballots: readonly TallyBallot[],
-): Tally {
-  return {
-    players: pick(
-      lineups,
-      ballots.filter((ballot) => ballot.voterKind === "player"),
-    ),
-    crowd: pick(
-      lineups,
-      ballots.filter((ballot) => ballot.voterKind === "crowd"),
-    ),
-  };
+export function tallyVotes(lineups: readonly TallyLineup[], ballots: readonly TallyBallot[]): Pick {
+  return pick(lineups, ballots);
+}
+
+/**
+ * The order lineups are shown in while their players' names are hidden, and so
+ * which one is "Lineup A". Shuffled, so it doesn't give away the draft order, but
+ * the same every time for the same `seed` (the room) and lineups.
+ */
+export function anonymousOrder<T extends string>(seed: string, lineupIds: readonly T[]): T[] {
+  // FNV-1a: any string into a generator state.
+  let hash = 0x811c9dc5;
+  for (const char of seed) hash = Math.imul(hash ^ char.codePointAt(0)!, 0x01000193) >>> 0;
+  return shuffle(hash, [...lineupIds].sort())[0];
+}
+
+/** The name a lineup goes by while names are hidden: "Lineup A" for the first in `anonymousOrder`. */
+export function anonymousLabel(index: number): string {
+  return `Lineup ${String.fromCharCode(65 + index)}`;
 }
 
 function pick(lineups: readonly TallyLineup[], ballots: readonly TallyBallot[]): Pick {

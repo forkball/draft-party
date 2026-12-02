@@ -89,7 +89,7 @@ describeWithDatabase("history service", () => {
         status: "voting",
         players: expect.arrayContaining(["Ana", "Ben"]),
         displayName: "Ben",
-        playersPick: null,
+        result: null,
       },
     ]);
   });
@@ -125,15 +125,15 @@ describeWithDatabase("history service", () => {
     const forBen = await history.getHistory(ben);
     expect(forBen.rooms[0]).toMatchObject({
       status: "closed",
-      playersPick: { place: 1, tied: false },
+      result: { place: 1, tied: false },
     });
     expect(forBen.totals).toEqual({ drafts: 1, wins: 1 });
     const forAna = await history.getHistory(ana);
-    expect(forAna.rooms[0]!.playersPick).toEqual({ place: 2, tied: false });
+    expect(forAna.rooms[0]!.result).toEqual({ place: 2, tied: false });
     expect(forAna.totals).toEqual({ drafts: 1, wins: 0 });
   });
 
-  test("leaves out the crowd's ballots, so a crowd pick win isn't a win", async () => {
+  test("counts the crowd's ballots with the players'", async () => {
     const ana = randomUUID();
     const ben = randomUUID();
     const code = await drafted(
@@ -145,9 +145,10 @@ describeWithDatabase("history service", () => {
     value(await voting.submitBallot(code, randomUUID(), [ana]));
     value(await voting.closeVoting(code, ana));
 
+    // Ben has Ana's vote, but Ana has two from the crowd.
     const { totals, rooms: listed } = await history.getHistory(ana);
-    expect(listed[0]!.playersPick).toEqual({ place: 2, tied: false });
-    expect(totals).toEqual({ drafts: 1, wins: 0 });
+    expect(listed[0]!.result).toEqual({ place: 1, tied: false });
+    expect(totals).toEqual({ drafts: 1, wins: 1 });
   });
 
   test("counts a vote whose window ran out as closed", async () => {
@@ -157,10 +158,10 @@ describeWithDatabase("history service", () => {
     now = DONE + 24 * HOUR;
 
     const [room] = (await history.getHistory(ana)).rooms;
-    // No ballots: the cheaper lineup wins the players' pick on spend.
+    // No ballots: the cheaper lineup wins on spend.
     expect(room).toMatchObject({
       status: "closed",
-      playersPick: { place: 1, tied: false },
+      result: { place: 1, tied: false },
     });
   });
 
@@ -193,7 +194,7 @@ describeWithDatabase("history service", () => {
     // No ballots, so spend alone places them: 1, 1, 3, 3.
     value(await voting.closeVoting(code, ana));
 
-    const placed = async (id: string) => (await history.getHistory(id)).rooms[0]!.playersPick;
+    const placed = async (id: string) => (await history.getHistory(id)).rooms[0]!.result;
     expect(await placed(ben)).toEqual({ place: 1, tied: true });
     expect(await placed(cal)).toEqual({ place: 3, tied: true });
     expect((await history.getHistory(ana)).totals.wins).toBe(1);

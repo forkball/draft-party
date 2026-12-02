@@ -1,5 +1,5 @@
 import type { HistoryResponse, HistoryRoom, PickOutcome } from "@draft/api";
-import { tallyVotes, type Standing, type VoterKind } from "@draft/game";
+import { tallyVotes, type Standing } from "@draft/game";
 import type { Pool } from "../db/pool.ts";
 import {
   listBallotsInRoomsOfPlayer,
@@ -54,23 +54,22 @@ export function createHistoryService({ db, clock }: HistoryServiceOptions) {
         const you = roomLineups.find((lineup) => lineup.playerId === playerId);
         const status = roomStatus(room, now);
 
-        let playersPick: PickOutcome | null = null;
+        let result: PickOutcome | null = null;
         // Tallies only count once they're final, so a win can't be taken back.
         if (status === "closed") {
           const tally = tallyVotes(
             roomLineups,
             (ballotsByRoom.get(room.id) ?? []).map((ballot) => ({
-              voterKind: ballot.voter_kind as VoterKind,
               ranking: ballot.ranking as string[],
             })),
           );
           // With no ballots, every score is 0 and spend alone decides, as the
           // home page's recent results say.
-          const { standings } = tally.players;
+          const { standings } = tally;
           const yours = standings.find((standing) => standing.playerId === playerId);
           if (yours) {
             const level = (s: Standing) => s.score === yours.score && s.spent === yours.spent;
-            playersPick = {
+            result = {
               place: standings.findIndex(level) + 1,
               tied: standings.filter(level).length > 1,
             };
@@ -87,14 +86,14 @@ export function createHistoryService({ db, clock }: HistoryServiceOptions) {
           players: roomLineups.map((lineup) => lineup.displayName),
           // The query only lists rooms the player is in.
           displayName: you?.displayName ?? "",
-          playersPick,
+          result,
         };
       });
 
       return {
         totals: {
           drafts: history.length,
-          wins: history.filter((room) => room.playersPick?.place === 1).length,
+          wins: history.filter((room) => room.result?.place === 1).length,
         },
         rooms: history,
       };

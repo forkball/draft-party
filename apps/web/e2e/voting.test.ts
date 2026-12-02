@@ -2,14 +2,14 @@ import { expect, test, type Page } from "@playwright/test";
 import { browserFor, guest, lobby, playDraft } from "./helpers.ts";
 
 // Three players draft (quickly, over the room server, the way the web app does),
-// then vote on the vote page with one outsider. The owner closes voting, and both
-// picks must match the ballots cast.
+// then vote on the vote page with one outsider, who sees the lineups without
+// names. The owner closes voting, and the result must count every ballot.
 
 const ranking = (page: Page) => page.getByRole("list", { name: "Your ranking, best first" });
 const rowNames = async (page: Page) =>
   (await ranking(page).getByRole("listitem").allTextContents()).map(
-    // "1 Ana 2 pts": the position, then the name.
-    (text) => text.match(/^\s*\d+\s*([A-Za-z]+)/)![1]!,
+    // "1 Ana 2 pts" or "1 Lineup A 3 pts": the position, then the name or label.
+    (text) => text.match(/^\s*\d+\s*(Lineup [A-Z]|[A-Za-z]+)/)![1]!,
   );
 
 /** Orders the ballot from the keyboard: each lineup's handle moves up with the ↑ key. */
@@ -45,7 +45,11 @@ async function vote(page: Page) {
   await expect(page.getByRole("list", { name: "Your ballot" })).toBeVisible();
 }
 
-test("three players and an outsider vote, the owner closes voting, and both picks match", async ({
+/** What a lineup holds, to tell which label is whose. */
+const lineupOf = (page: Page, name: string) =>
+  page.getByRole("list", { name: `${name}'s lineup` }).textContent();
+
+test("three players and an outsider vote, the owner closes voting, and the result counts them all", async ({
   browser,
   request,
 }) => {
@@ -74,9 +78,7 @@ test("three players and an outsider vote, the owner closes voting, and both pick
   expect(await rowNames(benPage)).toEqual(["Cal", "Ana"]);
   await vote(benPage);
   // Ana's page shows Ben's ballot as it comes in, sooner than a poll would.
-  await expect(anaPage.getByRole("region", { name: "Players' pick" })).toContainText("2 ballots", {
-    timeout: 5_000,
-  });
+  await expect(anaPage.getByText(/^2 ballots/)).toBeVisible({ timeout: 5_000 });
 
   // Cal ranks Ana over Ben. Ana: 2, Ben: 1.
   const calPage = await browserFor(browser, cal);
@@ -84,10 +86,21 @@ test("three players and an outsider vote, the owner closes voting, and both pick
   await arrange(calPage, ["Ana", "Ben"]);
   await vote(calPage);
 
-  // An outsider with the link ranks all three: Ben 3, Ana 2, Cal 1.
+  // An outsider with the link sees labels, not names, and ranks all three: Ana 3, Ben 2, Cal 1.
   const fan = await browserFor(browser);
   await fan.goto(`/vote/${code}`);
-  await arrange(fan, ["Ben", "Ana", "Cal"]);
+  await expect(fan.getByRole("heading", { name: "Lineup A" })).toBeVisible();
+  await expect(fan.getByRole("list", { name: "Ana's lineup" })).toHaveCount(0);
+  const labelOf: Record<string, string> = {};
+  for (const name of ["Ana", "Ben", "Cal"]) {
+    for (const label of ["Lineup A", "Lineup B", "Lineup C"]) {
+      if ((await lineupOf(fan, label)) === (await lineupOf(anaPage, name))) labelOf[name] = label;
+    }
+  }
+  await arrange(
+    fan,
+    ["Ana", "Ben", "Cal"].map((name) => labelOf[name]!),
+  );
   await vote(fan);
   await expect(fan.getByText(/4 ballots in/)).toBeVisible();
   await expect(fan.getByRole("heading", { name: "Live standings" })).toHaveCount(0);
@@ -97,14 +110,12 @@ test("three players and an outsider vote, the owner closes voting, and both pick
   await anaPage.getByRole("button", { name: "End voting now" }).click();
   await expect(anaPage.getByRole("heading", { name: "Results" })).toBeVisible();
 
-  // Everyone sees the same result, without reloading. Players: Cal 4, Ana 3, Ben 2. Crowd: Ben 3, Ana 2, Cal 1.
+  // Everyone sees the same result, with names, without reloading.
+  // Players: Cal 4, Ana 3, Ben 2. Outsider: Ana 3, Ben 2, Cal 1.
   await expect(fan.getByRole("heading", { name: "Results" })).toBeVisible({ timeout: 5_000 });
   for (const page of [anaPage, fan]) {
-    const players = page
-      .getByRole("list", { name: "Players' pick standings" })
-      .getByRole("listitem");
-    await expect(players).toHaveText([/Cal.*4 points/, /Ana.*3 points/, /Ben.*2 points/]);
-    const crowd = page.getByRole("list", { name: "Crowd pick standings" }).getByRole("listitem");
-    await expect(crowd).toHaveText([/Ben.*3 points/, /Ana.*2 points/, /Cal.*1 point/]);
+    const standings = page.getByRole("list", { name: "Standings" }).getByRole("listitem");
+    await expect(standings).toHaveText([/Ana.*6 points/, /Cal.*5 points/, /Ben.*4 points/]);
   }
+  await expect(fan.getByRole("list", { name: "Ana's lineup" })).toBeVisible();
 });

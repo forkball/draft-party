@@ -6,6 +6,7 @@ import { findRoomByCode } from "../db/queries/rooms.queries.ts";
 import { listLineups } from "../db/queries/votes.queries.ts";
 import { readSettings } from "../db/rooms.ts";
 import type { Result } from "../shared/result.ts";
+import { anonymize } from "../voting/anonymous.ts";
 import { roomStatus } from "../voting/window.ts";
 import type { ResultsError } from "./errors.ts";
 
@@ -20,7 +21,8 @@ export function createResultsService({ db, clock }: ResultsServiceOptions) {
   return {
     /**
      * Every lineup, once the draft has finished. In rooms where only the players
-     * vote, only the players can see them, the same audience as the vote.
+     * vote, only the players can see them, the same audience as the vote. Anyone
+     * else sees them without the players' names until voting closes.
      */
     async getResults(
       code: string,
@@ -41,7 +43,7 @@ export function createResultsService({ db, clock }: ResultsServiceOptions) {
       }
 
       const picks = await listPicks.run({ room_id: room.id }, db);
-      const players: PlayerResults[] = lineups.map((lineup) => ({
+      const results: PlayerResults[] = lineups.map((lineup) => ({
         playerId: lineup.player_id,
         displayName: lineup.display_name,
         spent: lineup.spent,
@@ -51,6 +53,8 @@ export function createResultsService({ db, clock }: ResultsServiceOptions) {
           .map(({ artist_id, name, tier, price }) => ({ artistId: artist_id, name, tier, price }))
           .sort(compareBilling),
       }));
+      const anonymous = status === "voting" && !isPlayer;
+      const players = anonymous ? anonymize(room.id, results) : results;
       return {
         ok: true,
         value: {
@@ -59,6 +63,7 @@ export function createResultsService({ db, clock }: ResultsServiceOptions) {
           votingAudience: settings.votingAudience,
           genres: settings.genres,
           budget: settings.budget,
+          anonymous,
           players,
         },
       };

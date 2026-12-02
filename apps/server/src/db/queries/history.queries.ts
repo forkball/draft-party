@@ -91,7 +91,6 @@ export interface IListBallotsInRoomsOfPlayerParams {
 export interface IListBallotsInRoomsOfPlayerResult {
   ranking: Json;
   room_id: string;
-  voter_kind: string;
 }
 
 /** 'ListBallotsInRoomsOfPlayer' query type */
@@ -100,17 +99,16 @@ export interface IListBallotsInRoomsOfPlayerQuery {
   result: IListBallotsInRoomsOfPlayerResult;
 }
 
-const listBallotsInRoomsOfPlayerIR: any = {"usedParamSet":{"player_id":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":294,"b":304}]}],"statement":"-- The players' ballots in those rooms, for the players' pick. The history\n-- doesn't show the crowd pick.\nSELECT b.room_id, b.voter_kind, b.ranking\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nJOIN ballots b ON b.room_id = me.room_id AND b.voter_kind = 'player'\nWHERE me.player_id = :player_id! AND r.status IN ('voting', 'closed')"};
+const listBallotsInRoomsOfPlayerIR: any = {"usedParamSet":{"player_id":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":228,"b":238}]}],"statement":"-- Every ballot in those rooms, the players' and the crowd's: they count together.\nSELECT b.room_id, b.ranking\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nJOIN ballots b ON b.room_id = me.room_id\nWHERE me.player_id = :player_id! AND r.status IN ('voting', 'closed')"};
 
 /**
  * Query generated from SQL:
  * ```
- * -- The players' ballots in those rooms, for the players' pick. The history
- * -- doesn't show the crowd pick.
- * SELECT b.room_id, b.voter_kind, b.ranking
+ * -- Every ballot in those rooms, the players' and the crowd's: they count together.
+ * SELECT b.room_id, b.ranking
  * FROM room_players me
  * JOIN rooms r ON r.id = me.room_id
- * JOIN ballots b ON b.room_id = me.room_id AND b.voter_kind = 'player'
+ * JOIN ballots b ON b.room_id = me.room_id
  * WHERE me.player_id = :player_id! AND r.status IN ('voting', 'closed')
  * ```
  */
