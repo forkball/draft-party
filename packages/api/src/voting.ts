@@ -36,6 +36,7 @@ export interface VotingView {
 /** A lineup on the ballot. */
 export interface BallotLineup {
   playerId: string;
+  /** The player's name, or a label like "Lineup A" while names are hidden (`anonymous`). */
   displayName: string;
 }
 
@@ -50,7 +51,13 @@ export interface Ballot {
 /** `GET /api/rooms/:code/ballot`. */
 export interface BallotResponse {
   voting: VotingView;
-  /** Every lineup, in draft order. */
+  /**
+   * Players' names are hidden from you until voting closes, because you're not a
+   * player: each lineup's `displayName` is a label like "Lineup A", and the
+   * lineups come in that order.
+   */
+  anonymous: boolean;
+  /** Every lineup, in draft order, or in label order when `anonymous`. */
   lineups: BallotLineup[];
   you: {
     /**
@@ -85,14 +92,13 @@ export interface BallotResponse {
 export interface VotesResponse {
   /** Voting has closed, so the tallies won't change. */
   final: boolean;
-  /** How many ballots are in. */
-  ballots: { players: number; crowd: number };
+  /** How many ballots are in, the players' and everyone else's. */
+  ballots: number;
   /**
-   * While voting is open, only for players who've voted or abstained. Once it closes, for
-   * everyone. `crowd` is `null` when only the players vote and none from the
-   * crowd ever did.
+   * Every ballot counted together. While voting is open, only for players who've
+   * voted, abstained or been conceded to. Once it closes, for everyone.
    */
-  tallies: { players: Pick; crowd: Pick | null } | null;
+  tally: Pick | null;
 }
 
 /**
@@ -105,7 +111,7 @@ export interface FinishedRoomSummary {
   players: number;
   /** ISO 8601. When the window ran out, or the owner closed voting. */
   votingEndedAt: string;
-  /** The players' pick winners' names, in draft order. More than one when they share the win. */
+  /** The winners' names, in draft order. More than one when they share the win. */
   winners: string[];
   /** You're one of the winners. */
   youWon: boolean;

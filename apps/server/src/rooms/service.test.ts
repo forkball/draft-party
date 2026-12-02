@@ -120,6 +120,34 @@ describeWithDatabase("room service", () => {
     test("fails with room_not_found for an unknown code", async () => {
       expect(await rooms.getRoom("ZZZZZZ")).toEqual(failure("room_not_found"));
     });
+
+    test("while voting is open, hides who's who from anyone but the players", async () => {
+      const { owner, stranger, code } = await lobby();
+      // The window is long past NOW only for closed rooms: this one is still open.
+      await db.pool.query(
+        `update rooms set status = 'voting', draft_completed_at = $2,
+          voting_closes_at = $2::timestamptz + interval '1 day' where code = $1`,
+        [code, new Date(NOW)],
+      );
+      const players = async (viewer?: string, options?: { forPlayers: boolean }) =>
+        value(await rooms.getRoom(code, viewer, options)).players.map(
+          ({ displayName, isOwner }) => [displayName, isOwner],
+        );
+      expect(await players(owner)).toEqual([
+        ["Ana", true],
+        ["Ben", false],
+      ]);
+      // The room server's updates only go to the players.
+      expect(await players(undefined, { forPlayers: true })).toEqual(await players(owner));
+      for (const viewer of [stranger, undefined]) {
+        expect(await players(viewer)).toEqual([
+          ["Lineup A", false],
+          ["Lineup B", false],
+        ]);
+      }
+      await setStatus(code, "closed");
+      expect((await players(stranger)).map(([name]) => name).sort()).toEqual(["Ana", "Ben"]);
+    });
   });
 
   describe("no new room while in an open one", () => {

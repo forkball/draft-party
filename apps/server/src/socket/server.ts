@@ -339,7 +339,8 @@ export function createRoomServer(
   const pending = new Map<string, Promise<void>>();
 
   async function pushRoomUpdate(code: string) {
-    const result = await rooms.getRoom(code);
+    // Only the room's players are in its channel.
+    const result = await rooms.getRoom(code, undefined, { forPlayers: true });
     if (!result.ok) {
       // getRoom only fails with room_not_found: the owner deleted the room.
       io.to(channel(code)).emit("room:deleted", { code });

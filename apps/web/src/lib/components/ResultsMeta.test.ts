@@ -14,6 +14,7 @@ const results = (votingAudience: ResultsResponse["votingAudience"]): ResultsResp
   votingAudience,
   genres: [],
   budget: 30,
+  anonymous: false,
   players: [
     {
       playerId: "a",

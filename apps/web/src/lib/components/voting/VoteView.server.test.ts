@@ -15,6 +15,7 @@ const results: ResultsResponse = {
   votingAudience: "link",
   genres: [],
   budget: 30,
+  anonymous: false,
   players: [
     {
       playerId: "a",

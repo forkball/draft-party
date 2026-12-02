@@ -17,22 +17,26 @@
     access: "public" | "players_only" | "not_finished";
     /** What the server loaded, or `null` if it couldn't. */
     results: ResultsResponse | null;
-    /** Loads the lineups with this browser's guest token, for players-only rooms. */
+    /**
+     * Loads the lineups with this browser's guest token: for players-only rooms,
+     * and for players to see the names the server's copy hides while voting is open.
+     */
     load: () => Promise<ResultsResponse>;
   } = $props();
 
   let fetched = $state<ResultsResponse | null>(null);
   let failure = $state<unknown>(null);
-  const results = $derived(loaded ?? fetched);
+  const results = $derived(fetched ?? loaded);
 
   $effect(() => {
-    if (access !== "players_only") return;
+    if (access !== "players_only" && !loaded?.anonymous) return;
     let current = true;
     fetched = null;
     failure = null;
     load().then(
       (value) => current && (fetched = value),
-      (error: unknown) => current && (failure = error),
+      // With the server's copy to fall back on, a failure only means no names.
+      (error: unknown) => current && !loaded && (failure = error),
     );
     return () => (current = false);
   });
@@ -53,6 +57,11 @@
   {#if results.status === "voting"}
     <p>
       Voting is open. <a href={resolve("/vote/[code]", { code })}>Vote on the lineups</a>
+    </p>
+  {/if}
+  {#if results.anonymous}
+    <p class="text-sm text-muted-foreground">
+      Who drafted which lineup stays hidden until voting ends.
     </p>
   {/if}
   <Lineups players={results.players} />

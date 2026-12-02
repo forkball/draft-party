@@ -79,6 +79,7 @@ describeWithDatabase("voting routes", () => {
           closesAt: new Date(DONE + 24 * HOUR).toISOString(),
           closed: false,
         },
+        anonymous: false,
         lineups: expect.arrayContaining([
           { playerId: ana.playerId, displayName: "Ana" },
           { playerId: ben.playerId, displayName: "Ben" },
@@ -224,7 +225,7 @@ describeWithDatabase("voting routes", () => {
       const mine = await call(app, ana, "GET", `/api/rooms/${code}/ballot`);
       expect(mine.json<BallotResponse>().you.abstained).toBe(true);
       const votes = await call(app, ana, "GET", `/api/rooms/${code}/votes`);
-      expect(votes.json<VotesResponse>().tallies).not.toBeNull();
+      expect(votes.json<VotesResponse>().tally).not.toBeNull();
     });
 
     test("an outsider can't abstain", async () => {
@@ -250,15 +251,15 @@ describeWithDatabase("voting routes", () => {
       const response = await call(app, ana, "GET", `/api/rooms/${code}/votes`);
       expect(response.statusCode).toBe(200);
       const votes = response.json<VotesResponse>();
-      expect(votes).toMatchObject({ final: false, ballots: { players: 1, crowd: 0 } });
-      expect(votes.tallies?.players.winners).toEqual([ben.playerId]);
+      expect(votes).toMatchObject({ final: false, ballots: 1 });
+      expect(votes.tally?.winners).toEqual([ben.playerId]);
     });
 
     test("while open, the player who was conceded to sees the live tallies", async () => {
       const { code, ana, ben } = await voting();
       await ballot(ana, code, [ben.playerId]);
       const votes = (await call(app, ben, "GET", `/api/rooms/${code}/votes`)).json<VotesResponse>();
-      expect(votes.tallies?.players.winners).toEqual([ben.playerId]);
+      expect(votes.tally?.winners).toEqual([ben.playerId]);
     });
 
     test.each(["a player who hasn't voted", "a request with no token"])(
@@ -271,8 +272,8 @@ describeWithDatabase("voting routes", () => {
         const response = await call(app, viewer, "GET", `/api/rooms/${code}/votes`);
         expect(response.json()).toEqual({
           final: false,
-          ballots: { players: 0, crowd: 1 },
-          tallies: null,
+          ballots: 1,
+          tally: null,
         });
       },
     );
@@ -285,7 +286,7 @@ describeWithDatabase("voting routes", () => {
         await call(app, null, "GET", `/api/rooms/${code}/votes`)
       ).json<VotesResponse>();
       expect(votes.final).toBe(true);
-      expect(votes.tallies?.players.winners).toEqual([ben.playerId]);
+      expect(votes.tally?.winners).toEqual([ben.playerId]);
     });
   });
 

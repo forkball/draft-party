@@ -7,7 +7,7 @@
 
   const names = new Intl.ListFormat("en", { type: "conjunction" });
 
-  /** Who won the players' pick, the result everyone in the room gets. */
+  /** Who won the vote. */
   function outcome({ winners, youWon }: FinishedRoomSummary): string {
     if (youWon) return winners.length > 1 ? "You shared the win" : "You won";
     if (winners.length > 1) return `${names.format(winners)} shared the win`;

@@ -33,6 +33,7 @@ import {
 import { readSettings, withLockedRoom, type RoomRow } from "../db/rooms.ts";
 import type { RoomEvents } from "../rooms/events.ts";
 import { fail, ok, type Result } from "../shared/result.ts";
+import { anonymize } from "./anonymous.ts";
 import type { VotingError } from "./errors.ts";
 import { isVotingClosed } from "./window.ts";
 
@@ -127,15 +128,12 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     return room.settings.votingAudience === "players" ? null : "crowd";
   }
 
-  /** Both picks, from every ballot in so far. */
+  /** The result so far, from every ballot in, the players' and the crowd's alike. */
   async function tallyOf(client: Pool | PoolClient, roomId: string, lineups: Lineup[]) {
     const rows = await listBallots.run({ room_id: roomId }, client);
     return tallyVotes(
       lineups,
-      rows.map((ballot) => ({
-        voterKind: ballot.voter_kind as VoterKind,
-        ranking: ballot.ranking as string[],
-      })),
+      rows.map((ballot) => ({ ranking: ballot.ranking as string[] })),
     );
   }
 
@@ -220,11 +218,17 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       if (!room.ok) return room;
       const lineups = await lineupsOf(db, row.id);
       const voterKind = voterKindOf(room.value, lineups, viewerId, signedOutOf);
-      const ids = lineups.map((lineup) => lineup.playerId);
       const conceded = await opponentConceded(db, row.id, lineups, viewerId);
+      const voting = votingView(room.value, lineups, clock());
+      // Names stay hidden from everyone but the players until voting closes.
+      const anonymous = !voting.closed && !plays(lineups, viewerId);
+      const shown = anonymous ? anonymize(row.id, lineups) : lineups;
+      // In the order shown, so a ballot that starts in draft order can't give it away.
+      const ids = shown.map((lineup) => lineup.playerId);
       return ok({
-        voting: votingView(room.value, lineups, clock()),
-        lineups: lineups.map(({ playerId, displayName }) => ({ playerId, displayName })),
+        voting,
+        anonymous,
+        lineups: shown.map(({ playerId, displayName }) => ({ playerId, displayName })),
         you: {
           voterKind,
           candidates: voterKind
@@ -320,7 +324,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       if (!room.ok) return room;
       const final = isClosed(room.value, clock());
       const [counts] = await countBallots.run({ room_id: row.id }, db);
-      const ballots = { players: counts!.players, crowd: counts!.crowd };
+      const ballots = counts!.players + counts!.crowd;
 
       const lineups = await lineupsOf(db, row.id);
       let visible = final;
@@ -331,16 +335,8 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
           (await abstainedIn(db, row.id, viewerId)) ||
           (await opponentConceded(db, row.id, lineups, viewerId));
       }
-      if (!visible) return ok({ final, ballots, tallies: null });
-
-      const tally = await tallyOf(db, row.id, lineups);
-      // Only the players' pick, unless the crowd could vote or ever did.
-      const withCrowd = room.value.settings.votingAudience !== "players" || ballots.crowd > 0;
-      return ok({
-        final,
-        ballots,
-        tallies: { players: tally.players, crowd: withCrowd ? tally.crowd : null },
-      });
+      if (!visible) return ok({ final, ballots, tally: null });
+      return ok({ final, ballots, tally: await tallyOf(db, row.id, lineups) });
     },
 
     /**
@@ -383,7 +379,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
 
     /**
      * The player's rooms whose vote ended in the past week, most recent first,
-     * with who won the players' pick. They've left the player's active rooms.
+     * with who won. They've left the player's active rooms.
      */
     async listFinishedRoomsForPlayer(playerId: string): Promise<FinishedRoomSummary[]> {
       const now = clock();
@@ -399,7 +395,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       return Promise.all(
         rows.map(async (row) => {
           const lineups = await lineupsOf(db, row.id);
-          const { winners } = (await tallyOf(db, row.id, lineups)).players;
+          const { winners } = await tallyOf(db, row.id, lineups);
           return {
             code: row.code,
             players: row.player_count,

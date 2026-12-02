@@ -3,6 +3,7 @@
     Ballot,
     BallotFormat,
     BallotResponse,
+    Pick,
     ResultsResponse,
     VotesResponse,
     VotingView,
@@ -59,7 +60,9 @@
   // svelte-ignore state_referenced_locally
   let now = $state(clock());
 
-  const results = $derived(serverResults ?? loadedResults);
+  // What this browser loaded with its own token wins: the server's copy hides the
+  // names from everyone while voting is open, players included.
+  const results = $derived(loadedResults ?? serverResults);
   const voting = $derived(ballot?.voting);
   const closed = $derived(!!voting && (voting.closed || Date.parse(voting.closesAt) <= now));
   const you = $derived(ballot?.you);
@@ -72,7 +75,7 @@
   const ranking = $derived(!settled && !!you?.voterKind);
   const nameOf = (playerId: string) =>
     ballot?.lineups.find((lineup) => lineup.playerId === playerId)?.displayName ?? "Unknown";
-  const ballotCount = $derived(votes ? votes.ballots.players + votes.ballots.crowd : 0);
+  const ballotCount = $derived(votes?.ballots ?? 0);
   const candidates = $derived(
     (you?.candidates ?? []).map((playerId) => ({ playerId, displayName: nameOf(playerId) })),
   );
@@ -93,7 +96,9 @@
       api.votes(),
       // Only to show the owner's controls: without it, the page still works.
       api.room().catch(() => null),
-      serverResults ? Promise.resolve(null) : api.results().catch(() => null),
+      serverResults && !serverResults.anonymous
+        ? Promise.resolve(null)
+        : api.results().catch(() => null),
     ]).then(
       ([b, v, room, r]) => {
         if (!current) return;
@@ -117,6 +122,17 @@
     if (closed && votes && !votes.final && !refreshedOnClose) {
       refreshedOnClose = true;
       void refreshVotes();
+    }
+  });
+  // The names show once voting closes: the lineups loaded while it was open have labels.
+  let namesRequested = false;
+  $effect(() => {
+    if (closed && results?.anonymous && !namesRequested) {
+      namesRequested = true;
+      api.results().then(
+        (r) => (loadedResults = r),
+        () => {},
+      );
     }
   });
 
@@ -223,25 +239,14 @@
   }
 </script>
 
-{#snippet standings(tallies: NonNullable<VotesResponse["tallies"]>, format: BallotFormat)}
+{#snippet standings(tally: Pick, format: BallotFormat)}
   <Standings
-    title="Players' pick"
-    empty={closed ? undefined : "No votes from the players yet."}
+    empty={closed ? undefined : "No votes yet."}
     live={!closed}
-    pick={tallies.players}
+    pick={tally}
     {format}
     {nameOf}
   />
-  {#if tallies.crowd}
-    <Standings
-      title="Crowd pick"
-      live={!closed}
-      empty={closed ? "Nobody outside the group voted." : "No votes from outside the group yet."}
-      pick={tallies.crowd}
-      {format}
-      {nameOf}
-    />
-  {/if}
 {/snippet}
 
 {#snippet lineups()}
@@ -249,6 +254,12 @@
   {#if access !== "not_finished" && results}
     <section class="flex flex-col gap-3" aria-labelledby="lineups-heading">
       <h2 id="lineups-heading" class="text-xl font-semibold">The lineups</h2>
+      {#if results.anonymous && (!ballot || ballot.anonymous)}
+        <p class="text-sm text-muted-foreground">
+          Who drafted which lineup stays hidden until voting ends, so the lineups are judged on
+          their own.
+        </p>
+      {/if}
       <!-- Waits for the ballot, so it doesn't show here and then jump into the ballot. -->
       {#if ballot && !ranking}
         <DraftSettings genres={results.genres} budget={results.budget} />
@@ -276,7 +287,7 @@
     <Card.Header>
       <Card.Title>
         <h2 bind:this={cardHeading} tabindex="-1" class="outline-none">
-          {closed ? "Results" : settled && votes.tallies ? "Live standings" : "Your vote"}
+          {closed ? "Results" : settled && votes.tally ? "Live standings" : "Your vote"}
         </h2>
       </Card.Title>
       <Card.Description>
@@ -333,8 +344,8 @@
             {/if}
           </div>
         {/if}
-        {#if votes.tallies}
-          {@render standings(votes.tallies, voting.format)}
+        {#if votes.tally}
+          {@render standings(votes.tally, voting.format)}
         {:else if closed}
           <p role="status" class="text-muted-foreground">Loading the results…</p>
         {:else}

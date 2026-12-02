@@ -39,6 +39,7 @@ function ballotResponse(
 ): BallotResponse {
   return {
     voting: votingView(voting),
+    anonymous: false,
     lineups: players,
     you: {
       voterKind: "player",
@@ -67,10 +68,10 @@ const pick = (scores: Record<string, number>, overrides: Partial<Pick> = {}): Pi
   };
 };
 
-const counts = (players: number, crowd = 0): VotesResponse => ({
+const counts = (ballots: number): VotesResponse => ({
   final: false,
-  ballots: { players, crowd },
-  tallies: null,
+  ballots,
+  tally: null,
 });
 
 const owner = { you: { playerId: "p1", joined: true, isOwner: true } } as RoomView;
@@ -112,8 +113,8 @@ test("head-to-head: a player concedes, confirms, and then sees the live standing
     .mockResolvedValueOnce(counts(0))
     .mockResolvedValueOnce({
       final: false,
-      ballots: { players: 1, crowd: 0 },
-      tallies: { players: pick({ ben: 1, ana: 0 }, { ballots: 1 }), crowd: null },
+      ballots: 1,
+      tally: pick({ ben: 1, ana: 0 }, { ballots: 1 }),
     });
   const api = fakeApi({
     ballot: async () =>
@@ -141,7 +142,7 @@ test("head-to-head: a player concedes, confirms, and then sees the live standing
   expect(within(screen.getByRole("list", { name: "Your ballot" })).getByText("Ben")).toBeTruthy();
   // Read-only: nothing to vote with any more.
   expect(screen.queryByRole("button", { name: /Concede|Confirm vote|^Vote$/ })).toBeNull();
-  const standings = screen.getByRole("list", { name: "Players' pick standings" });
+  const standings = screen.getByRole("list", { name: "Standings" });
   expect(standings.textContent).toMatch(/Ben.*1 vote/);
 });
 
@@ -155,8 +156,8 @@ test("head-to-head: once the opponent concedes, the other player has nothing to 
       ),
     votes: async () => ({
       final: false,
-      ballots: { players: 1, crowd: 0 },
-      tallies: { players: pick({ ben: 1, ana: 0 }, { ballots: 1 }), crowd: null },
+      ballots: 1,
+      tally: pick({ ben: 1, ana: 0 }, { ballots: 1 }),
     }),
   });
   show(api);
@@ -165,7 +166,7 @@ test("head-to-head: once the opponent concedes, the other player has nothing to 
   expect(screen.queryByRole("button", { name: /Concede|Vote/ })).toBeNull();
   expect(screen.queryByRole("button", { name: "Abstain" })).toBeNull();
   expect(screen.getByRole("heading", { name: "Live standings" })).toBeTruthy();
-  const standings = screen.getByRole("list", { name: "Players' pick standings" });
+  const standings = screen.getByRole("list", { name: "Standings" });
   expect(standings.textContent).toMatch(/Ben.*1 vote/);
 });
 
@@ -177,8 +178,8 @@ const headToHead = (you: Partial<BallotResponse["you"]>) =>
   );
 const conceded: VotesResponse = {
   final: false,
-  ballots: { players: 1, crowd: 0 },
-  tallies: { players: pick({ ben: 1, ana: 0 }, { ballots: 1 }), crowd: null },
+  ballots: 1,
+  tally: pick({ ben: 1, ana: 0 }, { ballots: 1 }),
 };
 
 test("head-to-head: the page picks up the opponent's concession while it's open", async () => {
@@ -242,7 +243,7 @@ describe("live updates", () => {
       votes: vi.fn(async () => ({
         ...counts(2),
         final: closed,
-        tallies: { players: pick({ ben: 3, cal: 1 }), crowd: null },
+        tally: pick({ ben: 3, cal: 1 }),
       })),
     });
     show(api, 3_600_000);
@@ -278,7 +279,7 @@ describe("live updates", () => {
       votes: vi.fn(async () => ({
         ...counts(0),
         final: true,
-        tallies: { players: pick({ ana: 0, ben: 0, cal: 0 }, { ballots: 0 }), crowd: null },
+        tally: pick({ ana: 0, ben: 0, cal: 0 }, { ballots: 0 }),
       })),
     });
     show(api);
@@ -413,29 +414,26 @@ test("someone who can't vote sees why, and no ballot", async () => {
   expect(screen.queryByRole("button", { name: "Vote" })).toBeNull();
 });
 
-test("once voting closes, everyone sees both picks, with the tiebreak explained", async () => {
+test("once voting closes, everyone sees the result, with the tiebreak explained", async () => {
   const api = fakeApi({
     ballot: async () =>
       ballotResponse({ voterKind: null }, { closed: true, closesAt: new Date(NOW).toISOString() }),
     votes: async () => ({
       final: true,
-      ballots: { players: 3, crowd: 1 },
-      tallies: {
-        players: pick({ cal: 4, ana: 3, ben: 2 }, { ballots: 3 }),
-        crowd: pick({ ben: 3, ana: 3, cal: 0 }, { ballots: 1, tiebreak: "spend" }),
-      },
+      ballots: 4,
+      tally: pick({ ben: 5, ana: 5, cal: 2 }, { ballots: 4, tiebreak: "spend" }),
     }),
   });
   show(api);
 
   expect(await screen.findByRole("heading", { name: "Results" })).toBeTruthy();
   expect(screen.getByText("Voting has closed.")).toBeTruthy();
-  expect(screen.getByRole("list", { name: "Players' pick standings" }).textContent).toMatch(
-    /Cal.*4 points.*Ana.*3 points.*Ben.*2 points/,
+  expect(screen.getByRole("list", { name: "Standings" }).textContent).toMatch(
+    /Ben.*5 points.*Ana.*5 points.*Cal.*2 points/,
   );
-  expect(screen.getByRole("list", { name: "Crowd pick standings" })).toBeTruthy();
+  expect(screen.getByText(/4 ballots/)).toBeTruthy();
   expect(
-    screen.getByText("Tied at the top, so the lineup that spent less wins: Ben."),
+    screen.getByText(/Tied at the top, so the lineup that spent less wins: Ben\./),
   ).toBeTruthy();
   expect(screen.queryByRole("region", { name: "Owner controls" })).toBeNull();
 });
@@ -459,8 +457,8 @@ test("the owner closes voting early, after confirming, and then sees the results
     .mockResolvedValueOnce(counts(1))
     .mockResolvedValue({
       final: true,
-      ballots: { players: 1, crowd: 0 },
-      tallies: { players: pick({ ben: 2, cal: 1, ana: 0 }, { ballots: 1 }), crowd: null },
+      ballots: 1,
+      tally: pick({ ben: 2, cal: 1, ana: 0 }, { ballots: 1 }),
     });
   const api = fakeApi({ room: async () => owner, votes });
   show(api);
@@ -585,46 +583,92 @@ test("live standings show the order so far, with no winner, tiebreak or spend", 
     ballot: async () => ballotResponse({ abstained: true }),
     votes: async () => ({
       final: false,
-      ballots: { players: 0, crowd: 1 },
-      tallies: {
-        players: pick({ ben: 0, ana: 0, cal: 0 }, { ballots: 0, tiebreak: "spend" }),
-        crowd: pick({ ben: 3, ana: 3, cal: 0 }, { ballots: 1, tiebreak: "spend" }),
-      },
+      ballots: 1,
+      tally: pick({ ben: 3, ana: 3, cal: 0 }, { ballots: 1, tiebreak: "spend" }),
     }),
   });
   show(api);
 
-  expect(await screen.findByText("No votes from the players yet.")).toBeTruthy();
-  expect(screen.queryByRole("list", { name: "Players' pick standings" })).toBeNull();
-  const crowd = screen.getByRole("list", { name: "Crowd pick standings" });
-  expect(crowd.textContent).toMatch(/Ben.*3 points.*Ana.*3 points/);
-  expect(crowd.textContent).not.toMatch(/spent/);
+  const standings = await screen.findByRole("list", { name: "Standings" });
+  expect(standings.textContent).toMatch(/Ben.*3 points.*Ana.*3 points/);
+  expect(standings.textContent).not.toMatch(/spent/);
   expect(screen.queryByLabelText("Winner")).toBeNull();
   expect(screen.queryByText(/Tied at the top/)).toBeNull();
 });
 
-test("a pick with no ballots says so, instead of crowning a winner on spend", async () => {
+test("with no ballots yet, says so, instead of crowning a winner on spend", async () => {
   const api = fakeApi({
     ballot: async () =>
       ballotResponse({
         voterKind: "player",
         candidates: ["ben", "cal"],
-        ballot: { ranking: ["ben", "cal"], createdAt: "x" },
+        abstained: true,
       }),
     votes: async () => ({
       final: false,
-      ballots: { players: 1, crowd: 0 },
-      tallies: {
-        players: pick({ ben: 2, cal: 1, ana: 0 }, { ballots: 1 }),
-        crowd: pick({ ben: 0, ana: 0, cal: 0 }, { ballots: 0, tiebreak: "spend" }),
-      },
+      ballots: 0,
+      tally: pick({ ben: 0, ana: 0, cal: 0 }, { ballots: 0, tiebreak: "spend" }),
     }),
   });
   show(api);
 
-  expect(await screen.findByText("No votes from outside the group yet.")).toBeTruthy();
-  expect(screen.queryByRole("list", { name: "Crowd pick standings" })).toBeNull();
-  expect(screen.getByRole("list", { name: "Players' pick standings" })).toBeTruthy();
+  expect(await screen.findByText("No votes yet.")).toBeTruthy();
+  expect(screen.queryByRole("list", { name: "Standings" })).toBeNull();
+  expect(screen.queryByText(/Tied at the top/)).toBeNull();
+});
+
+describe("names while voting is open", () => {
+  const serverResults = (anonymous: boolean): ResultsResponse => ({
+    code: "K7MPQ2",
+    status: "voting",
+    votingAudience: "link",
+    genres: [],
+    budget: 30,
+    anonymous,
+    players: (anonymous ? ["Lineup A", "Lineup B"] : ["Ana", "Ben"]).map((displayName, i) => ({
+      playerId: ["ben", "ana"][i]!,
+      displayName,
+      spent: 20,
+      remaining: 10,
+      lineup: [],
+    })),
+  });
+  // The server's copy hides the names from everyone: it renders without a token.
+  const showWith = (api: VoteApi) =>
+    render(VoteView, {
+      code: "K7MPQ2",
+      access: "public",
+      results: serverResults(true),
+      shareUrl: "https://draft.party/vote/K7MPQ2",
+      api,
+      clock: () => NOW,
+    });
+
+  test("someone outside the group sees labels, and why", async () => {
+    const api = fakeApi({
+      ballot: async () => ({
+        ...ballotResponse({ voterKind: "crowd", candidates: ["ben", "ana"] }),
+        anonymous: true,
+        lineups: [
+          { playerId: "ben", displayName: "Lineup A" },
+          { playerId: "ana", displayName: "Lineup B" },
+        ],
+      }),
+      results: async () => serverResults(true),
+    });
+    showWith(api);
+    expect(await screen.findByText(/stays hidden until voting ends/)).toBeTruthy();
+    expect(screen.getAllByText("Lineup A").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Ana")).toBeNull();
+  });
+
+  test("a player gets the names with their own token", async () => {
+    const api = fakeApi({ results: vi.fn(async () => serverResults(false)) });
+    showWith(api);
+    await waitFor(() => expect(api.results).toHaveBeenCalled());
+    expect(await screen.findByRole("heading", { name: "Ana" })).toBeTruthy();
+    expect(screen.queryByText(/stays hidden until voting ends/)).toBeNull();
+  });
 });
 
 describe("puts the lineups", () => {
@@ -634,6 +678,7 @@ describe("puts the lineups", () => {
     votingAudience: "link",
     genres: [],
     budget: 30,
+    anonymous: false,
     players: [
       { playerId: "ana", displayName: "Ana", spent: 20, remaining: 10, lineup: [] },
       { playerId: "ben", displayName: "Ben", spent: 20, remaining: 10, lineup: [] },
@@ -710,8 +755,8 @@ test("a guest whose browser an account in the room signed out of is told to sign
 describe("abstaining", () => {
   const live: VotesResponse = {
     final: false,
-    ballots: { players: 1, crowd: 0 },
-    tallies: { players: pick({ ben: 2, cal: 1 }, { ballots: 1 }), crowd: null },
+    ballots: 1,
+    tally: pick({ ben: 2, cal: 1 }, { ballots: 1 }),
   };
 
   test("a player confirms abstaining, which is final, and sees the live standings", async () => {

@@ -48,9 +48,9 @@ export const AUDIENCE_CHOICES: Record<RoomSettings["votingAudience"], string> = 
 export const AUDIENCE_HINTS: Record<RoomSettings["votingAudience"], string> = {
   players:
     "Only the people who drafted. Anyone else who opens the link can't vote or see the lineups.",
-  link: "Anyone you send the link to. Their votes make a separate crowd pick.",
+  link: "Anyone you send the link to. They see the lineups without names until voting ends.",
   public:
-    "Anyone at all: the page can show up in search results. Their votes make a separate crowd pick.",
+    "Anyone at all: the page can show up in search results. They see the lineups without names until voting ends.",
 };
 
 export const GENRE_LABELS: Record<Genre, string> = {

@@ -12,7 +12,7 @@ const room = (overrides: Partial<HistoryRoom>): HistoryRoom => ({
   status: "closed",
   players: ["Ana", "Ben", "Cal"],
   displayName: "Ana",
-  playersPick: { place: 1, tied: false },
+  result: { place: 1, tied: false },
   ...overrides,
 });
 
@@ -35,13 +35,13 @@ test("shows the totals, and links each draft's card to its room", async () => {
 });
 
 test.each([
-  { playersPick: { place: 1, tied: false }, text: "1st" },
-  { playersPick: { place: 1, tied: true }, text: "Tied for 1st" },
-  { playersPick: { place: 2, tied: false }, text: "2nd" },
-  { playersPick: { place: 3, tied: true }, text: "Tied for 3rd" },
-  { playersPick: { place: 4, tied: false }, text: "4th" },
-])("says $text", async ({ playersPick, text }) => {
-  render(DraftHistory, { load: history([room({ playersPick })]) });
+  { result: { place: 1, tied: false }, text: "1st" },
+  { result: { place: 1, tied: true }, text: "Tied for 1st" },
+  { result: { place: 2, tied: false }, text: "2nd" },
+  { result: { place: 3, tied: true }, text: "Tied for 3rd" },
+  { result: { place: 4, tied: false }, text: "4th" },
+])("says $text", async ({ result, text }) => {
+  render(DraftHistory, { load: history([room({ result })]) });
 
   expect(within(await card("K7MPQ2")).getByText(text)).toBeTruthy();
 });
@@ -80,7 +80,7 @@ test("lists every genre in the pills' tooltip", async () => {
 
 test("says voting is open until it ends", async () => {
   render(DraftHistory, {
-    load: history([room({ status: "voting", playersPick: null })]),
+    load: history([room({ status: "voting", result: null })]),
   });
 
   expect(within(await card("K7MPQ2")).getByText(/Voting\s+open/)).toBeTruthy();

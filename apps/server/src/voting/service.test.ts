@@ -87,10 +87,11 @@ describeWithDatabase("voting service", () => {
           closesAt: new Date(DONE + 24 * HOUR).toISOString(),
           closed: false,
         },
-        lineups: [
-          { playerId: expect.any(String), displayName: expect.any(String) },
-          { playerId: expect.any(String), displayName: expect.any(String) },
-        ],
+        anonymous: false,
+        lineups: expect.arrayContaining([
+          { playerId: ana, displayName: "Ana" },
+          { playerId: ben, displayName: "Ben" },
+        ]),
         you: {
           voterKind: "player",
           candidates: [ben],
@@ -111,6 +112,39 @@ describeWithDatabase("voting service", () => {
         [code],
       );
       expect(ballot.lineups.map((lineup) => lineup.playerId)).toEqual(rows.map((r) => r.player_id));
+    });
+
+    test("while voting is open, hides the players' names from everyone but the players", async () => {
+      const { code, ana, ben, cal, outsider } = await voted(3, { votingAudience: "link" });
+      const players = value(await voting.getBallot(code, ben));
+      expect(players.anonymous).toBe(false);
+      const names = players.lineups.map((lineup) => lineup.displayName);
+      expect([...names].sort()).toEqual(["Ana", "Ben", "Cal"]);
+
+      for (const viewer of [outsider, null]) {
+        const ballot = value(await voting.getBallot(code, viewer));
+        expect(ballot.anonymous).toBe(true);
+        expect(ballot.lineups.map((lineup) => lineup.displayName)).toEqual([
+          "Lineup A",
+          "Lineup B",
+          "Lineup C",
+        ]);
+        expect(ballot.lineups.map((lineup) => lineup.playerId).sort()).toEqual(
+          [ana, ben, cal].sort(),
+        );
+        // The ballot starts in label order, not draft order.
+        expect(ballot.you.candidates).toEqual(ballot.lineups.map((lineup) => lineup.playerId));
+      }
+      // The same labels every time.
+      expect(value(await voting.getBallot(code, outsider)).lineups).toEqual(
+        value(await voting.getBallot(code, null)).lineups,
+      );
+
+      value(await voting.closeVoting(code, ana));
+      const closed = value(await voting.getBallot(code, outsider));
+      expect(closed.anonymous).toBe(false);
+      // Back in draft order, with names.
+      expect(closed.lineups.map((lineup) => lineup.displayName)).toEqual(names);
     });
 
     test("a player in a bigger room ranks everyone else", async () => {
@@ -311,8 +345,8 @@ describeWithDatabase("voting service", () => {
       });
       expect(value(await voting.getBallot(code, ana)).you.abstained).toBe(false);
       const votes = value(await voting.getVotes(code, cal));
-      expect(votes.ballots).toEqual({ players: 1, crowd: 0 });
-      expect(votes.tallies?.players.ballots).toBe(1);
+      expect(votes.ballots).toBe(1);
+      expect(votes.tally?.ballots).toBe(1);
     });
 
     test("abstaining again changes nothing", async () => {
@@ -402,8 +436,8 @@ describeWithDatabase("voting service", () => {
       value(await voting.submitBallot(code, ana, [ben, cal]));
       expect(value(await voting.getVotes(code, ben))).toEqual({
         final: false,
-        ballots: { players: 1, crowd: 0 },
-        tallies: null,
+        ballots: 1,
+        tally: null,
       });
     });
 
@@ -411,7 +445,7 @@ describeWithDatabase("voting service", () => {
       const { code, ana, ben } = await voted(2);
       value(await voting.submitBallot(code, ana, [ben]));
       const votes = value(await voting.getVotes(code, ben));
-      expect(votes.tallies?.players.winners).toEqual([ben]);
+      expect(votes.tally?.winners).toEqual([ben]);
     });
 
     test("while voting is open, a player who has voted gets the live tallies", async () => {
@@ -419,18 +453,15 @@ describeWithDatabase("voting service", () => {
       value(await voting.submitBallot(code, ana, [ben]));
       expect(value(await voting.getVotes(code, ana))).toEqual({
         final: false,
-        ballots: { players: 1, crowd: 0 },
-        tallies: {
-          players: {
-            ballots: 1,
-            standings: [
-              { playerId: ben, spent: 20, score: 1 },
-              { playerId: ana, spent: 25, score: 0 },
-            ],
-            winners: [ben],
-            tiebreak: "none",
-          },
-          crowd: null,
+        ballots: 1,
+        tally: {
+          ballots: 1,
+          standings: [
+            { playerId: ben, spent: 20, score: 1 },
+            { playerId: ana, spent: 25, score: 0 },
+          ],
+          winners: [ben],
+          tiebreak: "none",
         },
       });
     });
@@ -442,13 +473,13 @@ describeWithDatabase("voting service", () => {
       for (const viewer of [outsider, randomUUID(), null]) {
         expect(value(await voting.getVotes(code, viewer))).toEqual({
           final: false,
-          ballots: { players: 1, crowd: 1 },
-          tallies: null,
+          ballots: 2,
+          tally: null,
         });
       }
     });
 
-    test("once voting closes, everyone gets the final tallies, with both picks", async () => {
+    test("once voting closes, everyone gets the final tally, with every ballot in it", async () => {
       const { code, ana, ben, cal, outsider } = await voted(
         3,
         { votingAudience: "public" },
@@ -462,37 +493,41 @@ describeWithDatabase("voting service", () => {
       for (const viewer of [cal, outsider, null]) {
         const votes = value(await voting.getVotes(code, viewer));
         expect(votes.final).toBe(true);
-        expect(votes.ballots).toEqual({ players: 2, crowd: 1 });
-        // Players: Cal 2 + 1, Ana 2, Ben 1.
-        expect(votes.tallies?.players).toMatchObject({ winners: [cal], tiebreak: "none" });
-        // Crowd: Ben 3, Cal 2, Ana 1.
-        expect(votes.tallies?.crowd).toMatchObject({ winners: [ben], ballots: 1 });
+        expect(votes.ballots).toBe(3);
+        // Players: Cal 2 + 1, Ana 2, Ben 1. Crowd: Ben 3, Cal 2, Ana 1.
+        expect(votes.tally).toMatchObject({
+          ballots: 3,
+          standings: [
+            { playerId: cal, score: 5 },
+            { playerId: ben, score: 4 },
+            { playerId: ana, score: 3 },
+          ],
+          winners: [cal],
+          tiebreak: "none",
+        });
       }
     });
 
-    test("when nobody votes, the lineup that spent less wins the players' pick", async () => {
+    test("when nobody votes, the lineup that spent less wins", async () => {
       const { code, ana, ben } = await voted(2, {}, { ana: 30, ben: 27 });
       now = DONE + 24 * HOUR;
-      expect(value(await voting.getVotes(code, ana)).tallies).toEqual({
-        players: {
-          ballots: 0,
-          standings: [
-            { playerId: ben, spent: 27, score: 0 },
-            { playerId: ana, spent: 30, score: 0 },
-          ],
-          winners: [ben],
-          tiebreak: "spend",
-        },
-        crowd: null,
+      expect(value(await voting.getVotes(code, ana)).tally).toEqual({
+        ballots: 0,
+        standings: [
+          { playerId: ben, spent: 27, score: 0 },
+          { playerId: ana, spent: 30, score: 0 },
+        ],
+        winners: [ben],
+        tiebreak: "spend",
       });
     });
 
-    test("keeps the crowd pick once the crowd has voted, even if the owner then limits voting to players", async () => {
+    test("keeps the crowd's ballots once they're in, even if the owner then limits voting to players", async () => {
       const { code, ana, outsider } = await voted(2, { votingAudience: "link" });
       value(await voting.submitBallot(code, outsider, [ana]));
       value(await voting.updateVoting(code, ana, { audience: "players" }));
       value(await voting.closeVoting(code, ana));
-      expect(value(await voting.getVotes(code, null)).tallies?.crowd?.winners).toEqual([ana]);
+      expect(value(await voting.getVotes(code, null)).tally?.winners).toEqual([ana]);
     });
 
     test("fails before the draft has finished", async () => {

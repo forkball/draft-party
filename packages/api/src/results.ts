@@ -33,6 +33,12 @@ export interface ResultsResponse {
   genres: RoomSettings["genres"];
   /** Each player's budget. */
   budget: number;
-  /** In draft order. */
+  /**
+   * Players' names are hidden from you until voting closes, because you're not a
+   * player: each `displayName` is a label like "Lineup A", and the lineups come
+   * in that order.
+   */
+  anonymous: boolean;
+  /** In draft order, or in label order when `anonymous`. */
   players: PlayerResults[];
 }

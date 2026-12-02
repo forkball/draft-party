@@ -123,6 +123,12 @@ Once voting is open to anyone with the link or the public, **anyone on the votin
 
 Outside voters don't need to sign in. Each **device gets one ballot**, and rate limiting blocks bulk voting. A player who signs out can't then vote with the crowd in their own rooms from the same browser. It's not airtight, but it's good enough for voting among friends.
 
+### Hidden names
+
+While voting is open, **outside voters don't see who drafted which lineup**. Each lineup goes by a label instead, like **Lineup A**, so they judge the festivals rather than vote for their friend. The labels are shuffled once per room, so they don't follow the draft order, and stay the same for the whole vote. Players always see the names. Once voting closes, everyone does.
+
+A player can still tell a friend which lineup is theirs. Like the one-ballot-per-device rule, it's good enough for voting among friends.
+
 ### Ballot format
 
 The format depends on how many players are in the room:
@@ -142,16 +148,11 @@ Voting stays open for the **voting window** (default 24 hours), counted from the
 
 ### Results
 
-When voting is open to people outside the group, there are **two separate results**:
+There's **one result**: every ballot counts the same, the players' and outside voters' alike.
 
-- **Players' pick:** counts only the votes of the people who drafted.
-- **Crowd pick:** counts only the votes of everyone else.
+**Live standings:** while voting is open, players who have voted or abstained can see the standings so far, and so can a player whose head-to-head opponent conceded to them. Everyone else, including players who haven't voted yet and outside voters, only sees how many ballots are in. Live standings show the order so far without crowning anyone: the winner, and any tie broken on spend, only show once voting closes. Once voting closes, everyone sees the results.
 
-That way, a player who brings in lots of friends can't drown out the group. When only the players vote, there's just the players' pick.
-
-**Live standings:** while voting is open, players who have voted or abstained can see the standings so far, in both picks, and so can a player whose head-to-head opponent conceded to them. Everyone else, including players who haven't voted yet, only sees how many ballots are in. Live standings show the order so far without crowning anyone: the winner, and any tie broken on spend, only show once voting closes. Once voting closes, everyone sees the results.
-
-**Where to find them:** results are on the room's voting page, `/vote/<code>`. Once a room's vote ends, it leaves **Your rooms** on the home page and shows under **Recent results** instead, with who won the players' pick, linked to its voting page. Recent results holds the last 5 rooms on this device whose vote ended in the past week, and only shows when there's at least one.
+**Where to find them:** results are on the room's voting page, `/vote/<code>`. Once a room's vote ends, it leaves **Your rooms** on the home page and shows under **Recent results** instead, with who won, linked to its voting page. Recent results holds the last 5 rooms on this device whose vote ended in the past week, and only shows when there's at least one.
 
 **Ties:** if two lineups finish with the same number of votes or points, the lineup that **spent less** in the draft wins. If they spent exactly the same, they share the win. For example, if a 2-player head-to-head ends 3 votes to 3, the lineup that spent less wins.
 
@@ -168,19 +169,18 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 
 ## Core concepts
 
-| Term                           | Meaning                                                                                                               |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| **Room**                       | One draft session, including its settings, players and results                                                        |
-| **Room owner**                 | The player who created the room and controls its settings                                                             |
-| **Player**                     | A participant with a budget and a lineup                                                                              |
-| **Draft order**                | The rotation that decides who is the auction opener for each artist                                                   |
-| **Auction opener**             | The player who makes the opening offer (which starts the countdown) and has the tie-break edge for the current artist |
-| **Pool**                       | The set of artists that can be auctioned in this room                                                                 |
-| **Lot**                        | One artist up for auction in one round                                                                                |
-| **Bid**                        | A player's offer on the current lot                                                                                   |
-| **Lineup**                     | The 5 artists a player wins                                                                                           |
-| **Ballot**                     | One voter's head-to-head picks or ranking                                                                             |
-| **Players' pick / Crowd pick** | The separate results from players' votes and from outside votes                                                       |
+| Term               | Meaning                                                                                                               |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| **Room**           | One draft session, including its settings, players and results                                                        |
+| **Room owner**     | The player who created the room and controls its settings                                                             |
+| **Player**         | A participant with a budget and a lineup                                                                              |
+| **Draft order**    | The rotation that decides who is the auction opener for each artist                                                   |
+| **Auction opener** | The player who makes the opening offer (which starts the countdown) and has the tie-break edge for the current artist |
+| **Pool**           | The set of artists that can be auctioned in this room                                                                 |
+| **Lot**            | One artist up for auction in one round                                                                                |
+| **Bid**            | A player's offer on the current lot                                                                                   |
+| **Lineup**         | The 5 artists a player wins                                                                                           |
+| **Ballot**         | One voter's head-to-head picks or ranking                                                                             |
 
 ## Scope
 
