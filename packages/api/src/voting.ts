@@ -95,8 +95,8 @@ export interface VotesResponse {
   /** How many ballots are in, the players' and everyone else's. */
   ballots: number;
   /**
-   * Every ballot counted together. While voting is open, only for players who've
-   * voted, abstained or been conceded to. Once it closes, for everyone.
+   * Every ballot counted together. While voting is open, only for anyone who's
+   * voted, and players who've abstained or been conceded to. Once it closes, for everyone.
    */
   tally: Pick | null;
 }

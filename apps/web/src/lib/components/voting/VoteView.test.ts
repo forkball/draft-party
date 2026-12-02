@@ -320,6 +320,10 @@ test("head-to-head: a crowd voter picks a lineup, and can go back before confirm
         { format: "head_to_head" },
         lineups.slice(0, 2),
       ),
+    votes: vi
+      .fn<VoteApi["votes"]>()
+      .mockResolvedValueOnce(counts(0))
+      .mockResolvedValue({ ...counts(1), tally: pick({ ben: 1, ana: 0 }, { ballots: 1 }) }),
   });
   show(api);
 
@@ -336,11 +340,8 @@ test("head-to-head: a crowd voter picks a lineup, and can go back before confirm
   await user.click(screen.getByRole("button", { name: "Confirm vote" }));
 
   expect(api.submit).toHaveBeenCalledWith(["ben"]);
-  // A crowd voter doesn't see the standings until voting closes.
-  expect(
-    await screen.findByText(/ballots? in\. The results show here when voting closes/),
-  ).toBeTruthy();
-  expect(screen.queryByRole("heading", { name: "Live standings" })).toBeNull();
+  // Having voted, a crowd voter sees the standings so far.
+  expect(await screen.findByRole("heading", { name: "Live standings" })).toBeTruthy();
 });
 
 test("ranked: reorders with the arrow keys on a handle, shows the points, and never offers your own lineup", async () => {

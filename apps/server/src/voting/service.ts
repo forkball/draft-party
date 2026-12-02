@@ -311,8 +311,8 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
 
     /**
      * The ballot counts, and the tallies for whoever may see them: while voting
-     * is open, players who've voted, abstained or been conceded to; once it
-     * closes, everyone. Abstentions aren't counted.
+     * is open, anyone who's voted, and players who've abstained or been conceded
+     * to; once it closes, everyone. Abstentions aren't counted.
      */
     async getVotes(
       code: string,
@@ -331,7 +331,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       if (!visible && viewerId !== null) {
         const ballot = await findBallot.run({ room_id: row.id, voter_player_id: viewerId }, db);
         visible =
-          ballot[0]?.voter_kind === "player" ||
+          ballot.length > 0 ||
           (await abstainedIn(db, row.id, viewerId)) ||
           (await opponentConceded(db, row.id, lineups, viewerId));
       }

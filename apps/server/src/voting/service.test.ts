@@ -466,14 +466,21 @@ describeWithDatabase("voting service", () => {
       });
     });
 
-    test("while voting is open, outsiders, crowd voters included, only get the ballot count", async () => {
+    test("while voting is open, a crowd voter who has voted gets the live tallies", async () => {
       const { code, ana, ben, outsider } = await voted(2, { votingAudience: "link" });
       value(await voting.submitBallot(code, outsider, [ana]));
       value(await voting.submitBallot(code, ben, [ana]));
-      for (const viewer of [outsider, randomUUID(), null]) {
+      const votes = value(await voting.getVotes(code, outsider));
+      expect(votes.tally).toMatchObject({ ballots: 2, winners: [ana] });
+    });
+
+    test("while voting is open, outsiders who haven't voted only get the ballot count", async () => {
+      const { code, ana, ben } = await voted(2, { votingAudience: "link" });
+      value(await voting.submitBallot(code, ben, [ana]));
+      for (const viewer of [randomUUID(), null]) {
         expect(value(await voting.getVotes(code, viewer))).toEqual({
           final: false,
-          ballots: 2,
+          ballots: 1,
           tally: null,
         });
       }
