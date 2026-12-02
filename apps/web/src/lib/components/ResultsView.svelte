@@ -59,10 +59,5 @@
       Voting is open. <a href={resolve("/vote/[code]", { code })}>Vote on the lineups</a>
     </p>
   {/if}
-  {#if results.anonymous}
-    <p class="text-sm text-muted-foreground">
-      Who drafted which lineup stays hidden until voting ends.
-    </p>
-  {/if}
   <Lineups players={results.players} />
 {/if}

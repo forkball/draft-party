@@ -644,7 +644,7 @@ describe("names while voting is open", () => {
       clock: () => NOW,
     });
 
-  test("someone outside the group sees labels, and why", async () => {
+  test("someone outside the group sees labels, not names", async () => {
     const api = fakeApi({
       ballot: async () => ({
         ...ballotResponse({ voterKind: "crowd", candidates: ["ben", "ana"] }),
@@ -657,8 +657,7 @@ describe("names while voting is open", () => {
       results: async () => serverResults(true),
     });
     showWith(api);
-    expect(await screen.findByText(/stays hidden until voting ends/)).toBeTruthy();
-    expect(screen.getAllByText("Lineup A").length).toBeGreaterThan(0);
+    expect(await screen.findByRole("heading", { name: "Lineup A" })).toBeTruthy();
     expect(screen.queryByText("Ana")).toBeNull();
   });
 
@@ -667,7 +666,7 @@ describe("names while voting is open", () => {
     showWith(api);
     await waitFor(() => expect(api.results).toHaveBeenCalled());
     expect(await screen.findByRole("heading", { name: "Ana" })).toBeTruthy();
-    expect(screen.queryByText(/stays hidden until voting ends/)).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Lineup A" })).toBeNull();
   });
 });
 

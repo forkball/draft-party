@@ -89,7 +89,7 @@ test("three players and an outsider vote, the owner closes voting, and the resul
   // An outsider with the link sees labels, not names, and ranks all three: Ana 3, Ben 2, Cal 1.
   const fan = await browserFor(browser);
   await fan.goto(`/vote/${code}`);
-  await expect(fan.getByText(/stays hidden until voting ends/)).toBeVisible();
+  await expect(fan.getByRole("heading", { name: "Lineup A" })).toBeVisible();
   await expect(fan.getByRole("list", { name: "Ana's lineup" })).toHaveCount(0);
   const labelOf: Record<string, string> = {};
   for (const name of ["Ana", "Ben", "Cal"]) {

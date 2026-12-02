@@ -254,12 +254,6 @@
   {#if access !== "not_finished" && results}
     <section class="flex flex-col gap-3" aria-labelledby="lineups-heading">
       <h2 id="lineups-heading" class="text-xl font-semibold">The lineups</h2>
-      {#if results.anonymous && (!ballot || ballot.anonymous)}
-        <p class="text-sm text-muted-foreground">
-          Who drafted which lineup stays hidden until voting ends, so the lineups are judged on
-          their own.
-        </p>
-      {/if}
       <!-- Waits for the ballot, so it doesn't show here and then jump into the ballot. -->
       {#if ballot && !ranking}
         <DraftSettings genres={results.genres} budget={results.budget} />
