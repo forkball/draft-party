@@ -102,8 +102,12 @@ test("three players and an outsider vote, the owner closes voting, and the resul
     ["Ana", "Ben", "Cal"].map((name) => labelOf[name]!),
   );
   await vote(fan);
-  await expect(fan.getByText(/4 ballots in/)).toBeVisible();
-  await expect(fan.getByRole("heading", { name: "Live standings" })).toHaveCount(0);
+  // Having voted, the outsider sees the standings so far, still by label.
+  await expect(fan.getByRole("heading", { name: "Live standings" })).toBeVisible();
+  await expect(fan.getByText("4 ballots", { exact: true })).toBeVisible();
+  await expect(
+    fan.getByRole("list", { name: "Standings" }).getByText(labelOf["Ana"]!),
+  ).toBeVisible();
 
   // Ana, the owner, closes voting early.
   await anaPage.getByRole("button", { name: "End voting", exact: true }).click();
