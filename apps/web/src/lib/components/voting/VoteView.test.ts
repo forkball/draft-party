@@ -370,7 +370,9 @@ test("ranked: reorders with the arrow keys on a handle, shows the points, and ne
   screen.getByRole("button", { name: "Cal, number 2" }).focus();
   await user.keyboard("{ArrowUp}");
   expect(rows()).toEqual([expect.stringMatching(/Cal/), expect.stringMatching(/Ben/)]);
-  expect(screen.getByRole("status", { name: "" }).textContent).toMatch(/Cal is now number 1 of 2/);
+  expect(screen.getAllByRole("status").map((status) => status.textContent)).toContainEqual(
+    expect.stringMatching(/Cal is now number 1 of 2/),
+  );
   // The focus stays on the handle that moved, so the keys keep working.
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Cal, number 1");
   await user.keyboard("{ArrowDown}");
@@ -441,7 +443,7 @@ test("once voting closes, everyone sees both picks, with the tiebreak explained"
 test("shows the time left and who can vote while voting is open", async () => {
   show(fakeApi());
   expect(await screen.findByText("3 hours left")).toBeTruthy();
-  expect(screen.getByText(/Friends: anyone with the link/)).toBeTruthy();
+  expect(screen.getByText(/Anyone with the link/)).toBeTruthy();
 });
 
 test("the owner's controls appear only for the owner", async () => {
@@ -498,6 +500,70 @@ test("the owner changes the voting window, and an API error is shown clearly", a
   expect(update).toHaveBeenCalledTimes(2);
   // Saved: the dialog closes.
   await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("the owner opens the vote to anyone with the link from the share dialog, next to the link", async () => {
+  const user = userEvent.setup();
+  const update = vi
+    .fn<VoteApi["update"]>()
+    .mockRejectedValueOnce(apiError(403, "not_owner"))
+    .mockResolvedValueOnce(votingView({ audience: "link" }));
+  const api = fakeApi({
+    room: async () => owner,
+    ballot: async () => ballotResponse({}, { audience: "players" }),
+    update,
+  });
+  show(api);
+
+  await user.click(await screen.findByRole("button", { name: "Share" }));
+  const dialog = await screen.findByRole("dialog", { name: "Share the vote" });
+  const link = within(dialog).getByLabelText<HTMLInputElement>("Voting link");
+  expect(link.value).toBe("https://draft.party/vote/K7MPQ2");
+  const group = within(dialog).getByRole("radiogroup", { name: "Who can vote" });
+  expect(
+    within(group)
+      .getByRole("radio", { name: /Players only/ })
+      .getAttribute("aria-checked"),
+  ).toBe("true");
+
+  await user.click(within(group).getByRole("radio", { name: /Anyone with the link/ }));
+  expect(update).toHaveBeenCalledWith({ audience: "link" });
+  expect((await within(dialog).findByRole("alert")).textContent).toMatch(
+    /Only the room owner can do that/,
+  );
+  // A failed save goes back to what's saved.
+  expect(
+    within(group)
+      .getByRole("radio", { name: /Players only/ })
+      .getAttribute("aria-checked"),
+  ).toBe("true");
+
+  await user.click(within(group).getByRole("radio", { name: /Anyone with the link/ }));
+  await vi.waitFor(() =>
+    expect(
+      within(group)
+        .getByRole("radio", { name: /Anyone with the link/ })
+        .getAttribute("aria-checked"),
+    ).toBe("true"),
+  );
+  expect(within(dialog).queryByRole("alert")).toBeNull();
+  // The card says who can vote now.
+  await user.keyboard("{Escape}");
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.getByText(/3 hours left/).parentElement?.textContent).toMatch(
+    /Anyone with the link/,
+  );
+});
+
+test("anyone can pass the link on once outside voters are allowed", async () => {
+  show(fakeApi());
+  expect(await screen.findByRole("button", { name: "Share the vote" })).toBeTruthy();
+});
+
+test("a players-only vote has no share button for players", async () => {
+  show(fakeApi({ ballot: async () => ballotResponse({}, { audience: "players" }) }));
+  await screen.findByText("3 hours left");
+  expect(screen.queryByRole("button", { name: "Share the vote" })).toBeNull();
 });
 
 test("before the draft ends, says voting hasn't opened", () => {

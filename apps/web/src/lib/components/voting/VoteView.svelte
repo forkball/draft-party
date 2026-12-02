@@ -14,10 +14,12 @@
   import { authPage } from "#lib/session/return-room.ts";
   import { AUDIENCE_LABELS } from "#lib/rooms/settings.ts";
   import { timeLeft, type VoteApi } from "#lib/voting/ballot.ts";
+  import { voteShareText } from "#lib/voting/share.ts";
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
   import ErrorAlert from "../ErrorAlert.svelte";
   import DraftSettings from "../DraftSettings.svelte";
   import Lineups from "../Lineups.svelte";
+  import ShareButton from "../ShareButton.svelte";
   import * as Card from "../ui/card/index.ts";
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";
   import Standings from "./Standings.svelte";
@@ -351,6 +353,17 @@
       close={api.close}
       onchange={votingChanged}
     />
+  {:else if !closed && voting.audience !== "players"}
+    <!-- Anyone with the link can vote, so anyone here can pass it on. -->
+    <div class="flex flex-wrap items-center gap-2">
+      <ShareButton
+        {code}
+        url={shareUrl}
+        text={voteShareText(code, voting.audience)}
+        label="Share the vote"
+        variant="outline"
+      />
+    </div>
   {/if}
 {/if}
 

@@ -26,15 +26,31 @@ export const VISIBILITY_LABELS: Record<RoomSettings["visibility"], string> = {
 /** Short enough for the settings dropdown, which is half the width of a phone screen. */
 export const AUDIENCE_OPTIONS: Record<RoomSettings["votingAudience"], string> = {
   players: "Players only",
-  link: "Friends",
+  link: "With the link",
   public: "Public",
 };
 
 /** The same choices, spelled out for the read-only summary. */
 export const AUDIENCE_LABELS: Record<RoomSettings["votingAudience"], string> = {
   players: "Players only",
-  link: "Friends: anyone with the link",
+  link: "Anyone with the link",
   public: "Public: anyone browsing",
+};
+
+/** The same choices in the share dialog, where there's room to spell them out. */
+export const AUDIENCE_CHOICES: Record<RoomSettings["votingAudience"], string> = {
+  players: "Players only",
+  link: "Anyone with the link",
+  public: "Public",
+};
+
+/** What each choice means for the share link, where the owner opens voting up. */
+export const AUDIENCE_HINTS: Record<RoomSettings["votingAudience"], string> = {
+  players:
+    "Only the people who drafted. Anyone else who opens the link can't vote or see the lineups.",
+  link: "Anyone you send the link to. Their votes make a separate crowd pick.",
+  public:
+    "Anyone at all: the page can show up in search results. Their votes make a separate crowd pick.",
 };
 
 export const GENRE_LABELS: Record<Genre, string> = {

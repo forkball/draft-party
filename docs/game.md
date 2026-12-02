@@ -111,12 +111,14 @@ Voting starts within the group of players. If the room owner chose to, it also o
 
 ## Voting
 
-Voting always opens to the **players in the group**. Opening it to **anyone else is optional**. The room owner picks the audience **before the draft** as a room setting, and can **change their mind when the draft ends**, once everyone has seen the lineups. If they don't change it, the setting they picked before the draft applies.
+Voting always opens to the **players in the group**. Opening it to **anyone else is optional**. The room owner picks the audience **before the draft** as a room setting, and can **change their mind while voting is open**, once everyone has seen the lineups: the **Share** button on the voting page shows the link with the choice of who can vote next to it, and a change applies at once. If they don't change it, the setting they picked before the draft applies.
+
+Once voting is open to anyone with the link or the public, **anyone on the voting page can share the link**, players included. In a players-only vote, only the room owner has a share button.
 
 | Audience                   | Who votes                     | Setting   |
 | -------------------------- | ----------------------------- | --------- |
 | **Players only** (default) | Only the people who drafted   | Always on |
-| **Friends (link)**         | Anyone with the share link    | Optional  |
+| **Anyone with the link**   | Anyone with the share link    | Optional  |
 | **Public**                 | Anyone browsing a public feed | Optional  |
 
 Outside voters don't need to sign in. Each **device gets one ballot**, and rate limiting blocks bulk voting. A player who signs out can't then vote with the crowd in their own rooms from the same browser. It's not airtight, but it's good enough for voting among friends.

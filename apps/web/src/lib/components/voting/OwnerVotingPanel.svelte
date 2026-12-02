@@ -3,14 +3,11 @@
   import CircleStopIcon from "@lucide/svelte/icons/circle-stop";
   import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal";
   import { errorMessage } from "#lib/errors.ts";
-  import { AUDIENCE_OPTIONS } from "#lib/rooms/settings.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
   import NumberField from "../NumberField.svelte";
-  import ShareButton from "../ShareButton.svelte";
   import { Button, buttonVariants } from "../ui/button/index.ts";
   import * as Dialog from "../ui/dialog/index.ts";
-  import { Label } from "../ui/label/index.ts";
-  import * as Select from "../ui/select/index.ts";
+  import VoteShareDialog from "./VoteShareDialog.svelte";
 
   let {
     code,
@@ -28,26 +25,22 @@
     onchange: (voting: VotingView) => void;
   } = $props();
 
-  type Audience = VotingView["audience"];
   const uid = $props.id();
 
-  // One row of buttons under the owner's own vote. The settings and ending
-  // voting early each open in a dialog.
+  // One row of buttons under the owner's own vote. Sharing (with who can vote),
+  // the window and ending voting early each open in a dialog.
   let editing = $state(false);
   let confirmingClose = $state(false);
-  // svelte-ignore state_referenced_locally
-  let audience = $state<Audience>(voting.audience);
   // svelte-ignore state_referenced_locally
   let windowHours = $state(voting.windowHours);
   let busy = $state(false);
   let failure = $state<unknown>(null);
 
-  const changed = $derived(audience !== voting.audience || windowHours !== voting.windowHours);
+  const changed = $derived(windowHours !== voting.windowHours);
 
   /** Opening a dialog starts from the current settings, with no old error. */
   function opened(open: boolean) {
     if (!open) return;
-    audience = voting.audience;
     windowHours = voting.windowHours;
     failure = null;
   }
@@ -68,10 +61,7 @@
 
   function save(event: SubmitEvent) {
     event.preventDefault();
-    const patch: UpdateVotingRequest = {};
-    if (audience !== voting.audience) patch.audience = audience;
-    if (windowHours !== voting.windowHours) patch.windowHours = windowHours;
-    void run(() => update(patch));
+    void run(() => update({ windowHours }));
   }
 </script>
 
@@ -84,7 +74,7 @@
   </h2>
   <!-- Three matching buttons in one row, at every width. -->
   <div class="grid grid-cols-3 gap-2">
-    <ShareButton {code} url={shareUrl} label="Share" variant="outline" compact class="w-full" />
+    <VoteShareDialog {code} {voting} {shareUrl} {update} {onchange} />
 
     <Dialog.Root bind:open={editing} onOpenChange={opened}>
       <Dialog.Trigger class={buttonVariants({ variant: "outline", class: "w-full" })}>
@@ -100,25 +90,8 @@
               ends voting at once.
             </Dialog.Description>
           </Dialog.Header>
-          <fieldset class="grid grid-cols-2 gap-3" disabled={busy}>
+          <fieldset disabled={busy}>
             <legend class="sr-only">Voting settings</legend>
-            <div class="flex min-w-0 flex-col gap-1.5">
-              <Label for="{uid}-audience" class="block truncate leading-normal">Who can vote</Label>
-              <Select.Root
-                type="single"
-                disabled={busy}
-                bind:value={() => audience, (v) => (audience = v as Audience)}
-              >
-                <Select.Trigger id="{uid}-audience" class="w-full data-[size=default]:h-10">
-                  {AUDIENCE_OPTIONS[audience]}
-                </Select.Trigger>
-                <Select.Content>
-                  {#each Object.entries(AUDIENCE_OPTIONS) as [value, label] (value)}
-                    <Select.Item {value} {label} />
-                  {/each}
-                </Select.Content>
-              </Select.Root>
-            </div>
             <NumberField
               label="Voting window"
               unit="hours"

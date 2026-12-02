@@ -1,0 +1,125 @@
+<script lang="ts">
+  import type { UpdateVotingRequest, VotingView } from "@draft/api";
+  import Share2Icon from "@lucide/svelte/icons/share-2";
+  import { errorMessage } from "#lib/errors.ts";
+  import { AUDIENCE_CHOICES, AUDIENCE_HINTS } from "#lib/rooms/settings.ts";
+  import { voteShareText } from "#lib/voting/share.ts";
+  import ErrorAlert from "../ErrorAlert.svelte";
+  import ShareButton from "../ShareButton.svelte";
+  import { buttonVariants } from "../ui/button/index.ts";
+  import * as Dialog from "../ui/dialog/index.ts";
+  import { Input } from "../ui/input/index.ts";
+  import { Label } from "../ui/label/index.ts";
+  import * as RadioGroup from "../ui/radio-group/index.ts";
+
+  let {
+    code,
+    voting,
+    shareUrl,
+    update,
+    onchange,
+  }: {
+    code: string;
+    voting: VotingView;
+    shareUrl: string;
+    update: (patch: UpdateVotingRequest) => Promise<VotingView>;
+    onchange: (voting: VotingView) => void;
+  } = $props();
+
+  type Audience = VotingView["audience"];
+  const uid = $props.id();
+
+  let open = $state(false);
+  let busy = $state(false);
+  let failure = $state<unknown>(null);
+  // Who can vote is saved as soon as it's picked, so the link is right to send at once.
+  let saving = $state<Audience | null>(null);
+  const shown = $derived(saving ?? voting.audience);
+
+  async function choose(next: Audience) {
+    if (busy || next === voting.audience) return;
+    busy = true;
+    saving = next;
+    failure = null;
+    try {
+      onchange(await update({ audience: next }));
+    } catch (error) {
+      failure = error;
+    } finally {
+      busy = false;
+      saving = null;
+    }
+  }
+
+  function opened(value: boolean) {
+    if (value) failure = null;
+  }
+</script>
+
+<Dialog.Root bind:open onOpenChange={opened}>
+  <Dialog.Trigger class={buttonVariants({ variant: "outline", class: "w-full" })}>
+    <Share2Icon aria-hidden="true" />
+    Share
+  </Dialog.Trigger>
+  <Dialog.Content>
+    <Dialog.Header>
+      <Dialog.Title>Share the vote</Dialog.Title>
+      <Dialog.Description>
+        Choose who can vote, then send the link. You can change this until voting ends.
+      </Dialog.Description>
+    </Dialog.Header>
+
+    <div class="flex flex-col gap-3">
+      <p id="{uid}-audience" class="text-sm font-medium">Who can vote</p>
+      <RadioGroup.Root
+        value={shown}
+        onValueChange={(v) => void choose(v as Audience)}
+        disabled={busy}
+        aria-labelledby="{uid}-audience"
+      >
+        {#each Object.entries(AUDIENCE_CHOICES) as [value, label] (value)}
+          <Label
+            for="{uid}-audience-{value}"
+            class="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-data-checked:border-primary has-data-checked:bg-primary/5"
+          >
+            <RadioGroup.Item id="{uid}-audience-{value}" {value} class="mt-0.5" />
+            <span class="flex flex-col gap-0.5">
+              <span class="font-medium">{label}</span>
+              <span class="text-sm text-muted-foreground">
+                {AUDIENCE_HINTS[value as Audience]}
+              </span>
+            </span>
+          </Label>
+        {/each}
+      </RadioGroup.Root>
+    </div>
+    <span class="sr-only" role="status">{busy ? "Saving…" : ""}</span>
+    {#if failure}<ErrorAlert message={errorMessage(failure)} />{/if}
+
+    <div class="flex flex-col gap-1.5">
+      <Label for="{uid}-url">Voting link</Label>
+      <div class="flex flex-wrap gap-2">
+        <Input
+          id="{uid}-url"
+          readonly
+          value={shareUrl}
+          class="h-10 min-w-0 flex-1 basis-48"
+          onfocus={(e) => e.currentTarget.select()}
+        />
+        <ShareButton
+          {code}
+          url={shareUrl}
+          text={voteShareText(code, voting.audience)}
+          label="Copy link"
+          variant="default"
+          compact
+          class="h-10"
+        />
+      </div>
+    </div>
+
+    <Dialog.Footer>
+      <Dialog.Close class={buttonVariants({ variant: "outline" })}>Done</Dialog.Close>
+    </Dialog.Footer>
+  </Dialog.Content>
+</Dialog.Root>
