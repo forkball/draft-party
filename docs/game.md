@@ -149,7 +149,7 @@ When voting is open to people outside the group, there are **two separate result
 
 That way, a player who brings in lots of friends can't drown out the group. When only the players vote, there's just the players' pick.
 
-**Live standings:** while voting is open, players who have voted or abstained can see the standings so far, in both picks, and so can a player whose head-to-head opponent conceded to them. Everyone else, including players who haven't voted yet, only sees how many ballots are in. Once voting closes, everyone sees the results.
+**Live standings:** while voting is open, players who have voted or abstained can see the standings so far, in both picks, and so can a player whose head-to-head opponent conceded to them. Everyone else, including players who haven't voted yet, only sees how many ballots are in. Live standings show the order so far without crowning anyone: the winner, and any tie broken on spend, only show once voting closes. Once voting closes, everyone sees the results.
 
 **Where to find them:** results are on the room's voting page, `/vote/<code>`. Once a room's vote ends, it leaves **Your rooms** on the home page and shows under **Recent results** instead, with who won the players' pick, linked to its voting page. Recent results holds the last 5 rooms on this device whose vote ended in the past week, and only shows when there's at least one.
 

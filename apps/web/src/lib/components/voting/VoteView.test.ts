@@ -580,6 +580,29 @@ test("before the draft ends, says voting hasn't opened", () => {
   expect(api.ballot).not.toHaveBeenCalled();
 });
 
+test("live standings show the order so far, with no winner, tiebreak or spend", async () => {
+  const api = fakeApi({
+    ballot: async () => ballotResponse({ abstained: true }),
+    votes: async () => ({
+      final: false,
+      ballots: { players: 0, crowd: 1 },
+      tallies: {
+        players: pick({ ben: 0, ana: 0, cal: 0 }, { ballots: 0, tiebreak: "spend" }),
+        crowd: pick({ ben: 3, ana: 3, cal: 0 }, { ballots: 1, tiebreak: "spend" }),
+      },
+    }),
+  });
+  show(api);
+
+  expect(await screen.findByText("No votes from the players yet.")).toBeTruthy();
+  expect(screen.queryByRole("list", { name: "Players' pick standings" })).toBeNull();
+  const crowd = screen.getByRole("list", { name: "Crowd pick standings" });
+  expect(crowd.textContent).toMatch(/Ben.*3 points.*Ana.*3 points/);
+  expect(crowd.textContent).not.toMatch(/spent/);
+  expect(screen.queryByLabelText("Winner")).toBeNull();
+  expect(screen.queryByText(/Tied at the top/)).toBeNull();
+});
+
 test("a pick with no ballots says so, instead of crowning a winner on spend", async () => {
   const api = fakeApi({
     ballot: async () =>

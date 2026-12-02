@@ -224,10 +224,18 @@
 </script>
 
 {#snippet standings(tallies: NonNullable<VotesResponse["tallies"]>, format: BallotFormat)}
-  <Standings title="Players' pick" pick={tallies.players} {format} {nameOf} />
+  <Standings
+    title="Players' pick"
+    empty={closed ? undefined : "No votes from the players yet."}
+    live={!closed}
+    pick={tallies.players}
+    {format}
+    {nameOf}
+  />
   {#if tallies.crowd}
     <Standings
       title="Crowd pick"
+      live={!closed}
       empty={closed ? "Nobody outside the group voted." : "No votes from outside the group yet."}
       pick={tallies.crowd}
       {format}
