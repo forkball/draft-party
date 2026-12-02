@@ -36,6 +36,23 @@ export function pointsFor(index: number, count: number): number {
   return count - index;
 }
 
+const ORDINALS = ["1st", "2nd", "3rd", "4th", "5th"];
+
+/** How a ranked ballot of `count` lineups scores, in words: "Your 1st choice gets 3 points, your 2nd 2 and your 3rd 1." */
+export function pointsRule(count: number): string {
+  const rest = Array.from(
+    { length: count - 1 },
+    (_, i) => `your ${ORDINALS[i + 1]} ${pointsFor(i + 1, count)}`,
+  );
+  const tail = rest.length > 1 ? `${rest.slice(0, -1).join(", ")} and ${rest.at(-1)}` : rest[0];
+  return `Your 1st choice gets ${count} points, ${tail}.`;
+}
+
+/** The number of ballots in, as voters read it: "1 vote", "4 votes". */
+export function voteCount(ballots: number): string {
+  return `${ballots} vote${ballots === 1 ? "" : "s"}`;
+}
+
 /** A score with its unit: votes for head-to-head, points for ranked. */
 export function scoreLabel(score: number, format: BallotFormat): string {
   const unit = format === "head_to_head" ? "vote" : "point";

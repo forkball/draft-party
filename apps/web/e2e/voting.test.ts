@@ -78,7 +78,7 @@ test("three players and an outsider vote, the owner closes voting, and the resul
   expect(await rowNames(benPage)).toEqual(["Cal", "Ana"]);
   await vote(benPage);
   // Ana's page shows Ben's ballot as it comes in, sooner than a poll would.
-  await expect(anaPage.getByText(/^2 ballots/)).toBeVisible({ timeout: 5_000 });
+  await expect(anaPage.getByText(/^2 votes so far/)).toBeVisible({ timeout: 5_000 });
 
   // Cal ranks Ana over Ben. Ana: 2, Ben: 1.
   const calPage = await browserFor(browser, cal);
@@ -104,7 +104,7 @@ test("three players and an outsider vote, the owner closes voting, and the resul
   await vote(fan);
   // Having voted, the outsider sees the standings so far, still by label.
   await expect(fan.getByRole("heading", { name: "Live standings" })).toBeVisible();
-  await expect(fan.getByText("4 ballots", { exact: true })).toBeVisible();
+  await expect(fan.getByText("4 votes so far", { exact: true })).toBeVisible();
   await expect(
     fan.getByRole("list", { name: "Standings" }).getByText(labelOf["Ana"]!),
   ).toBeVisible();

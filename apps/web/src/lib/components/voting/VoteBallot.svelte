@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Ballot, BallotFormat, BallotLineup, VoterKind } from "@draft/api";
   import { errorMessage } from "#lib/errors.ts";
+  import { pointsRule } from "#lib/voting/ballot.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
   import { Button } from "../ui/button/index.ts";
   import { Label } from "../ui/label/index.ts";
@@ -74,7 +75,7 @@
     {:else if format === "head_to_head"}
       Pick the better lineup.
     {:else}
-      Rank the lineups from best to worst by dragging them.
+      Rank the lineups from best to worst by dragging them. {pointsRule(candidates.length)}
     {/if}
   </p>
   {#if step === "choose"}

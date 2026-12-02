@@ -227,11 +227,11 @@ describe("live updates", () => {
     });
     show(api, 3_600_000);
 
-    expect(await screen.findByText("1 ballot in.", { exact: false })).toBeTruthy();
+    expect(await screen.findByText("1 vote so far.", { exact: false })).toBeTruthy();
     live(true);
     ballots = 2;
     changed();
-    expect(await screen.findByText("2 ballots in.", { exact: false })).toBeTruthy();
+    expect(await screen.findByText("2 votes so far.", { exact: false })).toBeTruthy();
   });
 
   test("the owner closing voting shows the results at once", async () => {
@@ -432,7 +432,7 @@ test("once voting closes, everyone sees the result, with the tiebreak explained"
   expect(screen.getByRole("list", { name: "Standings" }).textContent).toMatch(
     /Ben.*5 points.*Ana.*5 points.*Cal.*2 points/,
   );
-  expect(screen.getByText(/4 ballots/)).toBeTruthy();
+  expect(screen.getByText(/^4 votes/)).toBeTruthy();
   expect(
     screen.getByText(/Tied at the top, so the lineup that spent less wins: Ben\./),
   ).toBeTruthy();

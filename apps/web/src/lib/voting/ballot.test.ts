@@ -1,9 +1,30 @@
 import type { Pick } from "@draft/api";
 import { describe, expect, test } from "vitest";
-import { listNames, move, pointsFor, scoreLabel, tiebreakNote, timeLeft } from "./ballot.ts";
+import {
+  listNames,
+  move,
+  pointsFor,
+  pointsRule,
+  scoreLabel,
+  tiebreakNote,
+  timeLeft,
+  voteCount,
+} from "./ballot.ts";
 
 test("points go 1 for last place, then up", () => {
   expect([0, 1, 2].map((i) => pointsFor(i, 3))).toEqual([3, 2, 1]);
+});
+
+test.each([
+  { count: 2, rule: "Your 1st choice gets 2 points, your 2nd 1." },
+  { count: 3, rule: "Your 1st choice gets 3 points, your 2nd 2 and your 3rd 1." },
+  { count: 4, rule: "Your 1st choice gets 4 points, your 2nd 3, your 3rd 2 and your 4th 1." },
+])("explains the points on a ballot of $count", ({ count, rule }) => {
+  expect(pointsRule(count)).toBe(rule);
+});
+
+test("counts votes", () => {
+  expect([0, 1, 4].map(voteCount)).toEqual(["0 votes", "1 vote", "4 votes"]);
 });
 
 test.each([

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { BallotFormat, Pick } from "@draft/api";
   import TrophyIcon from "@lucide/svelte/icons/trophy";
-  import { scoreLabel, tiebreakNote } from "#lib/voting/ballot.ts";
+  import { scoreLabel, tiebreakNote, voteCount } from "#lib/voting/ballot.ts";
 
   let {
     pick,
@@ -51,7 +51,7 @@
       {/each}
     </ol>
     <p class="text-sm text-muted-foreground">
-      {pick.ballots} ballot{pick.ballots === 1 ? "" : "s"}{#if note}. {note}{/if}
+      {voteCount(pick.ballots)}{live ? " so far" : ""}{#if note}. {note}{/if}
     </p>
   {/if}
 </div>

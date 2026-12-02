@@ -14,7 +14,7 @@
   import { errorMessage } from "#lib/errors.ts";
   import { authPage } from "#lib/session/return-room.ts";
   import { AUDIENCE_LABELS } from "#lib/rooms/settings.ts";
-  import { timeLeft, type VoteApi } from "#lib/voting/ballot.ts";
+  import { timeLeft, voteCount, type VoteApi } from "#lib/voting/ballot.ts";
   import { voteShareText } from "#lib/voting/share.ts";
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
   import ErrorAlert from "../ErrorAlert.svelte";
@@ -344,7 +344,7 @@
           <p role="status" class="text-muted-foreground">Loading the results…</p>
         {:else}
           <p>
-            {ballotCount} ballot{ballotCount === 1 ? "" : "s"} in. The results show here when voting closes.
+            {voteCount(ballotCount)} so far. The results show here when voting closes.
           </p>
         {/if}
       {/if}
