@@ -1,9 +1,45 @@
 import type { Pick } from "@draft/api";
 import { describe, expect, test } from "vitest";
-import { listNames, move, pointsFor, scoreLabel, tiebreakNote, timeLeft } from "./ballot.ts";
+import {
+  ordinal,
+  move,
+  pointsFor,
+  pointsRule,
+  scoreLabel,
+  tiebreakNote,
+  timeLeft,
+  voteCount,
+} from "./ballot.ts";
 
 test("points go 1 for last place, then up", () => {
   expect([0, 1, 2].map((i) => pointsFor(i, 3))).toEqual([3, 2, 1]);
+});
+
+test.each([
+  { places: 3, lineups: 3, rule: "Your 1st choice gets 3 points, your 2nd 2 and your 3rd 1." },
+  // A player's ballot, without their own lineup: the places are worth the same.
+  { places: 2, lineups: 3, rule: "Your 1st choice gets 3 points, your 2nd 2." },
+  { places: 3, lineups: 4, rule: "Your 1st choice gets 4 points, your 2nd 3 and your 3rd 2." },
+  // Past 3 places, it stops listing them.
+  {
+    places: 4,
+    lineups: 4,
+    rule: "Your 1st choice gets 4 points, your 2nd 3, and so on down to 1.",
+  },
+  {
+    places: 7,
+    lineups: 8,
+    rule: "Your 1st choice gets 8 points, your 2nd 7, and so on down to 2.",
+  },
+])(
+  "explains the points on a ballot of $places in a room of $lineups",
+  ({ places, lineups, rule }) => {
+    expect(pointsRule(places, lineups)).toBe(rule);
+  },
+);
+
+test("counts votes", () => {
+  expect([0, 1, 4].map(voteCount)).toEqual(["0 votes", "1 vote", "4 votes"]);
 });
 
 test.each([
@@ -32,15 +68,7 @@ describe("timeLeft", () => {
   });
 });
 
-test("lists names in a sentence", () => {
-  expect(listNames([])).toBe("");
-  expect(listNames(["Ana"])).toBe("Ana");
-  expect(listNames(["Ana", "Ben"])).toBe("Ana and Ben");
-  expect(listNames(["Ana", "Ben", "Cal"])).toBe("Ana, Ben and Cal");
-});
-
 describe("tiebreakNote", () => {
-  const names: Record<string, string> = { a: "Ana", b: "Ben" };
   const pick = (tiebreak: Pick["tiebreak"], winners: string[]): Pick => ({
     ballots: 2,
     standings: [],
@@ -48,16 +76,16 @@ describe("tiebreakNote", () => {
     tiebreak,
   });
   test("says nothing without a tie", () => {
-    expect(tiebreakNote(pick("none", ["a"]), (id) => names[id]!)).toBeNull();
+    expect(tiebreakNote(pick("none", ["a"]))).toBeNull();
   });
   test("explains a spend tiebreak", () => {
-    expect(tiebreakNote(pick("spend", ["b"]), (id) => names[id]!)).toBe(
-      "Tied at the top, so the lineup that spent less wins: Ben.",
+    expect(tiebreakNote(pick("spend", ["b"]))).toBe(
+      "Tied at the top, so the lineup that spent less wins.",
     );
   });
   test("explains a shared win", () => {
-    expect(tiebreakNote(pick("shared", ["a", "b"]), (id) => names[id]!)).toBe(
-      "Tied at the top, and they spent the same, so Ana and Ben share the win.",
+    expect(tiebreakNote(pick("shared", ["a", "b"]))).toBe(
+      "Tied at the top, and they spent the same, so they share the win.",
     );
   });
 });
@@ -68,4 +96,8 @@ test("move reorders without changing the input", () => {
   expect(move(items, 2, 0)).toEqual(["c", "a", "b"]);
   expect(move(items, 1, 5)).toEqual(["a", "c", "b"]);
   expect(items).toEqual(["a", "b", "c"]);
+});
+
+test("ordinals", () => {
+  expect([1, 2, 3, 4, 11, 21].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "21st"]);
 });

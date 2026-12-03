@@ -58,6 +58,7 @@ const pick = (scores: Record<string, number>, overrides: Partial<Pick> = {}): Pi
     playerId,
     score,
     spent: 20,
+    places: [],
   }));
   return {
     ballots: 2,
@@ -227,11 +228,11 @@ describe("live updates", () => {
     });
     show(api, 3_600_000);
 
-    expect(await screen.findByText("1 ballot in.", { exact: false })).toBeTruthy();
+    expect(await screen.findByText("1 vote so far.", { exact: false })).toBeTruthy();
     live(true);
     ballots = 2;
     changed();
-    expect(await screen.findByText("2 ballots in.", { exact: false })).toBeTruthy();
+    expect(await screen.findByText("2 votes so far.", { exact: false })).toBeTruthy();
   });
 
   test("the owner closing voting shows the results at once", async () => {
@@ -320,6 +321,10 @@ test("head-to-head: a crowd voter picks a lineup, and can go back before confirm
         { format: "head_to_head" },
         lineups.slice(0, 2),
       ),
+    votes: vi
+      .fn<VoteApi["votes"]>()
+      .mockResolvedValueOnce(counts(0))
+      .mockResolvedValue({ ...counts(1), tally: pick({ ben: 1, ana: 0 }, { ballots: 1 }) }),
   });
   show(api);
 
@@ -336,11 +341,8 @@ test("head-to-head: a crowd voter picks a lineup, and can go back before confirm
   await user.click(screen.getByRole("button", { name: "Confirm vote" }));
 
   expect(api.submit).toHaveBeenCalledWith(["ben"]);
-  // A crowd voter doesn't see the standings until voting closes.
-  expect(
-    await screen.findByText(/ballots? in\. The results show here when voting closes/),
-  ).toBeTruthy();
-  expect(screen.queryByRole("heading", { name: "Live standings" })).toBeNull();
+  // Having voted, a crowd voter sees the standings so far.
+  expect(await screen.findByRole("heading", { name: "Live standings" })).toBeTruthy();
 });
 
 test("ranked: reorders with the arrow keys on a handle, shows the points, and never offers your own lineup", async () => {
@@ -356,8 +358,9 @@ test("ranked: reorders with the arrow keys on a handle, shows the points, and ne
       .getAllByRole("listitem")
       .map((row) => row.textContent);
   expect(rows()).toEqual([
-    expect.stringMatching(/1\s*Ben\s*2 pts/),
-    expect.stringMatching(/2\s*Cal\s*1 pt/),
+    // A player's places are worth what everyone's are: 3 lineups, so 3 and 2.
+    expect.stringMatching(/1\s*Ben\s*3 pts/),
+    expect.stringMatching(/2\s*Cal\s*2 pts/),
   ]);
   expect(within(ranking).queryByText("Ana")).toBeNull();
   // No arrow buttons: the drag handle moves its lineup with the arrow keys.
@@ -428,14 +431,101 @@ test("once voting closes, everyone sees the result, with the tiebreak explained"
 
   expect(await screen.findByRole("heading", { name: "Results" })).toBeTruthy();
   expect(screen.getByText("Voting has closed.")).toBeTruthy();
-  expect(screen.getByRole("list", { name: "Standings" }).textContent).toMatch(
-    /Ben.*5 points.*Ana.*5 points.*Cal.*2 points/,
-  );
-  expect(screen.getByText(/4 ballots/)).toBeTruthy();
-  expect(
-    screen.getByText(/Tied at the top, so the lineup that spent less wins: Ben\./),
-  ).toBeTruthy();
+  const standings = screen.getByRole("table", { name: "Standings" });
+  expect(standings.textContent).toMatch(/Ben.*5.*Ana.*5.*Cal.*2/);
+  expect(within(standings).getAllByLabelText("Winner")).toHaveLength(1);
+  // The tie is settled on spend, so the tied lineups show theirs, and only they do.
+  expect(within(standings).getAllByText("$20 spent")).toHaveLength(2);
+  // The 1st column adds up to the votes, so there's no separate count.
+  expect(screen.queryByText(/^4 votes/)).toBeNull();
+  expect(screen.getByText(/Tied at the top, so the lineup that spent less wins\./)).toBeTruthy();
   expect(screen.queryByRole("region", { name: "Owner controls" })).toBeNull();
+});
+
+test("once a ranked vote closes, shows how often each lineup was placed where, and your vote", async () => {
+  const api = fakeApi({
+    ballot: async () =>
+      ballotResponse(
+        {
+          voterKind: "player",
+          candidates: ["ben", "cal"],
+          ballot: { ranking: ["cal", "ben"], createdAt: "x" },
+        },
+        { closed: true, closesAt: new Date(NOW).toISOString() },
+      ),
+    votes: async () => ({
+      final: true,
+      ballots: 3,
+      // Ana's ballot (Cal, Ben), Ben's (Cal, Ana) and an outsider's (Ben, Cal, Ana).
+      tally: pick({ cal: 6, ben: 4, ana: 2 }, { ballots: 3, winners: ["cal"] }),
+    }),
+  });
+  const places: Record<string, number[]> = { cal: [2, 1, 0], ben: [1, 1, 0], ana: [0, 1, 1] };
+  const votes = api.votes;
+  api.votes = async () => {
+    const response = await votes();
+    for (const standing of response.tally!.standings) standing.places = places[standing.playerId]!;
+    return response;
+  };
+  show(api);
+
+  const table = await screen.findByRole("table");
+  const rows = within(table)
+    .getAllByRole("row")
+    .map((row) =>
+      [...row.querySelectorAll("th, td")].map((cell) =>
+        cell.textContent?.replace(/\s+/g, " ").trim(),
+      ),
+    );
+  expect(rows).toEqual([
+    ["Lineup", "1st", "2nd", "3rd", "Points"],
+    ["Cal", "2, including your vote", "1", "0", "6"],
+    ["Ben", "1", "1, including your vote", "0", "4"],
+    ["Ana", "0", "1", "1", "2"],
+  ]);
+  expect(screen.queryByText(/votes/)).toBeNull();
+  // One table: no separate list of standings.
+  expect(screen.queryByRole("list", { name: "Standings" })).toBeNull();
+});
+
+test("once a head-to-head vote closes, shows the votes in the same table, and your pick", async () => {
+  const api = fakeApi({
+    ballot: async () =>
+      ballotResponse(
+        {
+          voterKind: "crowd",
+          candidates: ["ana", "ben"],
+          ballot: { ranking: ["ben"], createdAt: "x" },
+        },
+        { format: "head_to_head", closed: true, closesAt: new Date(NOW).toISOString() },
+        lineups.slice(0, 2),
+      ),
+    votes: async () => ({
+      final: true,
+      ballots: 4,
+      tally: pick({ ana: 2, ben: 2 }, { ballots: 4, tiebreak: "spend", winners: ["ana"] }),
+    }),
+  });
+  show(api);
+
+  const table = await screen.findByRole("table", { name: "Standings" });
+  const rows = within(table)
+    .getAllByRole("row")
+    .map((row) =>
+      [...row.querySelectorAll("th, td")].map((cell) =>
+        cell.textContent?.replace(/\s+/g, " ").trim(),
+      ),
+    );
+  // One pick per ballot: a single column of votes, with no places.
+  expect(rows).toEqual([
+    ["Lineup", "Votes"],
+    ["Ana $20 spent", "2"],
+    ["Ben $20 spent", "2, including your vote"],
+  ]);
+  expect(within(table).getAllByLabelText("Winner")).toHaveLength(1);
+  expect(screen.getByText("Tied at the top, so the lineup that spent less wins.")).toBeTruthy();
+  expect(screen.queryByText(/4 votes/)).toBeNull();
+  expect(screen.queryByRole("list", { name: "Standings" })).toBeNull();
 });
 
 test("shows the time left and who can vote while voting is open", async () => {

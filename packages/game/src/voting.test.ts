@@ -124,21 +124,34 @@ describe("tallyVotes", () => {
     expect(summary(tallyVotes(lineups(spent), ballots))).toEqual(crowd);
   });
 
-  test("ranked, 3 lineups: players' ballots score 2, 1, without their own lineup", () => {
+  test("ranked, 3 lineups: players' ballots score 3, 2, like the crowd's, without their own lineup", () => {
     const tally = tallyVotes(lineups({ ana: 20, ben: 18, cal: 19 }), [
       player("cal", "ben"), // ana
       player("cal", "ana"), // ben
       player("ana", "ben"), // cal
     ]);
     expect(summary(tally)).toEqual({
-      scores: "cal:4 ana:3 ben:2",
+      scores: "cal:6 ana:5 ben:4",
       winners: ["cal"],
       tiebreak: "none",
       ballots: 3,
     });
   });
 
-  test("ranked, 4 lineups: players' ballots score 3, 2, 1", () => {
+  test("counts how many ballots put each lineup in each place", () => {
+    const tally = tallyVotes(lineups({ ana: 20, ben: 18, cal: 19 }), [
+      player("cal", "ben"), // ana
+      player("cal", "ana"), // ben
+      crowd("ben", "cal", "ana"),
+    ]);
+    expect(Object.fromEntries(tally.standings.map((s) => [s.playerId, s.places]))).toEqual({
+      cal: [2, 1, 0],
+      ben: [1, 1, 0],
+      ana: [0, 1, 1],
+    });
+  });
+
+  test("ranked, 4 lineups: players' ballots score 4, 3, 2", () => {
     const tally = tallyVotes(lineups({ ana: 20, ben: 20, cal: 20, dee: 20 }), [
       player("ben", "cal", "dee"), // ana
       player("ana", "dee", "cal"), // ben
@@ -146,7 +159,7 @@ describe("tallyVotes", () => {
       player("ben", "cal", "ana"), // dee
     ]);
     expect(summary(tally)).toEqual({
-      scores: "ben:9 ana:5 cal:5 dee:5",
+      scores: "ben:12 ana:8 cal:8 dee:8",
       winners: ["ben"],
       tiebreak: "none",
       ballots: 4,
@@ -201,8 +214,8 @@ describe("tallyVotes", () => {
   test("standings carry each lineup's spend", () => {
     const tally = tallyVotes(lineups({ ana: 12, ben: 9 }), [crowd("ana")]);
     expect(tally.standings).toEqual([
-      { playerId: "ana", spent: 12, score: 1 },
-      { playerId: "ben", spent: 9, score: 0 },
+      { playerId: "ana", spent: 12, score: 1, places: [1, 0] },
+      { playerId: "ben", spent: 9, score: 0, places: [0, 0] },
     ]);
   });
 

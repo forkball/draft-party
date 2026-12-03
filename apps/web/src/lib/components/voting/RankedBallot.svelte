@@ -6,8 +6,15 @@
   import { cn } from "#lib/utils.ts";
   import { move, pointsFor } from "#lib/voting/ballot.ts";
 
-  /** The lineups in ranked order, best first. Reordering updates it. */
-  let { ranking = $bindable() }: { ranking: BallotLineup[] } = $props();
+  let {
+    ranking = $bindable(),
+    lineupCount,
+  }: {
+    /** The lineups in ranked order, best first. Reordering updates it. */
+    ranking: BallotLineup[];
+    /** Every lineup in the room, your own included: it sets what each place is worth. */
+    lineupCount: number;
+  } = $props();
 
   const uid = $props.id();
   let list: HTMLOListElement | undefined = $state();
@@ -49,7 +56,7 @@
 
 <ol bind:this={list} class="flex flex-col gap-2" aria-label="Your ranking, best first">
   {#each ranking as lineup, index (lineup.playerId)}
-    {@const points = pointsFor(index, ranking.length)}
+    {@const points = pointsFor(index, lineupCount)}
     <li
       animate:flip={{ duration: 200 }}
       class={cn(

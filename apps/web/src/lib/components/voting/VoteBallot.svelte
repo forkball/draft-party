@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Ballot, BallotFormat, BallotLineup, VoterKind } from "@draft/api";
   import { errorMessage } from "#lib/errors.ts";
+  import { pointsRule } from "#lib/voting/ballot.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
   import { Button } from "../ui/button/index.ts";
   import { Label } from "../ui/label/index.ts";
@@ -11,6 +12,7 @@
     format,
     voterKind,
     candidates,
+    lineupCount,
     submit,
     onvoted,
     abstain,
@@ -20,6 +22,8 @@
     voterKind: VoterKind;
     /** The lineups this voter can put on their ballot, never their own. */
     candidates: BallotLineup[];
+    /** Every lineup in the room, your own included: it sets what each place is worth. */
+    lineupCount: number;
     /** Casts the ballot: player IDs, best first. */
     submit: (ranking: string[]) => Promise<Ballot>;
     onvoted: (ballot: Ballot) => void;
@@ -74,7 +78,10 @@
     {:else if format === "head_to_head"}
       Pick the better lineup.
     {:else}
-      Rank the lineups from best to worst by dragging them.
+      Rank the lineups from best to worst by dragging them. {pointsRule(
+        candidates.length,
+        lineupCount,
+      )}
     {/if}
   </p>
   {#if step === "choose"}
@@ -109,7 +116,7 @@
         Vote
       </Button>
     {:else}
-      <RankedBallot bind:ranking />
+      <RankedBallot bind:ranking {lineupCount} />
       <Button size="lg" class="h-12 w-full text-base" onclick={() => (step = "confirm")}>
         Vote
       </Button>

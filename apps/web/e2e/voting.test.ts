@@ -62,7 +62,7 @@ test("three players and an outsider vote, the owner closes voting, and the resul
   const code = await lobby(request, [ana!, ben!, cal!], { votingAudience: "link" });
   await playDraft(code, [ana!, ben!, cal!]);
 
-  // Ana ranks Cal over Ben, from the keyboard. Cal: 2 points, Ben: 1.
+  // Ana ranks Cal over Ben, from the keyboard. Cal: 3 points, Ben: 2, as on anyone's ballot.
   const anaPage = await browserFor(browser, ana);
   await anaPage.goto(`/vote/${code}`);
   await expect(anaPage.getByRole("button", { name: "Abstain" })).toBeVisible();
@@ -70,7 +70,7 @@ test("three players and an outsider vote, the owner closes voting, and the resul
   await vote(anaPage);
   await expect(anaPage.getByRole("heading", { name: "Live standings" })).toBeVisible();
 
-  // Ben drags Cal to the top. Cal: 2, Ana: 1.
+  // Ben drags Cal to the top. Cal: 3, Ana: 2.
   const benPage = await browserFor(browser, ben);
   await benPage.goto(`/vote/${code}`);
   await expect(ranking(benPage)).toBeVisible();
@@ -78,9 +78,9 @@ test("three players and an outsider vote, the owner closes voting, and the resul
   expect(await rowNames(benPage)).toEqual(["Cal", "Ana"]);
   await vote(benPage);
   // Ana's page shows Ben's ballot as it comes in, sooner than a poll would.
-  await expect(anaPage.getByText(/^2 ballots/)).toBeVisible({ timeout: 5_000 });
+  await expect(anaPage.getByText(/^2 votes so far/)).toBeVisible({ timeout: 5_000 });
 
-  // Cal ranks Ana over Ben. Ana: 2, Ben: 1.
+  // Cal ranks Ana over Ben. Ana: 3, Ben: 2.
   const calPage = await browserFor(browser, cal);
   await calPage.goto(`/vote/${code}`);
   await arrange(calPage, ["Ana", "Ben"]);
@@ -102,8 +102,12 @@ test("three players and an outsider vote, the owner closes voting, and the resul
     ["Ana", "Ben", "Cal"].map((name) => labelOf[name]!),
   );
   await vote(fan);
-  await expect(fan.getByText(/4 ballots in/)).toBeVisible();
-  await expect(fan.getByRole("heading", { name: "Live standings" })).toHaveCount(0);
+  // Having voted, the outsider sees the standings so far, still by label.
+  await expect(fan.getByRole("heading", { name: "Live standings" })).toBeVisible();
+  await expect(fan.getByText("4 votes so far", { exact: true })).toBeVisible();
+  await expect(
+    fan.getByRole("list", { name: "Standings" }).getByText(labelOf["Ana"]!),
+  ).toBeVisible();
 
   // Ana, the owner, closes voting early.
   await anaPage.getByRole("button", { name: "End voting", exact: true }).click();
@@ -111,11 +115,22 @@ test("three players and an outsider vote, the owner closes voting, and the resul
   await expect(anaPage.getByRole("heading", { name: "Results" })).toBeVisible();
 
   // Everyone sees the same result, with names, without reloading.
-  // Players: Cal 4, Ana 3, Ben 2. Outsider: Ana 3, Ben 2, Cal 1.
+  // Players: Cal 6, Ana 5, Ben 4. Outsider: Ana 3, Ben 2, Cal 1.
   await expect(fan.getByRole("heading", { name: "Results" })).toBeVisible({ timeout: 5_000 });
   for (const page of [anaPage, fan]) {
-    const standings = page.getByRole("list", { name: "Standings" }).getByRole("listitem");
-    await expect(standings).toHaveText([/Ana.*6 points/, /Cal.*5 points/, /Ben.*4 points/]);
+    const rows = page.getByRole("table", { name: "Standings" }).getByRole("row");
+    await expect(rows).toHaveText([
+      /Lineup/,
+      /^\s*Ana[^]*8\s*$/,
+      /^\s*Cal[^]*7\s*$/,
+      /^\s*Ben[^]*6\s*$/,
+    ]);
   }
   await expect(fan.getByRole("list", { name: "Ana's lineup" })).toBeVisible();
+
+  // The outsider's own ballot is highlighted where it placed each lineup.
+  // Ana won, so hers is the first row under the header.
+  await expect(fan.getByRole("table", { name: "Standings" }).getByRole("row").nth(1)).toHaveText(
+    /Ana\s*2, including your vote\s*1\s*0\s*8/,
+  );
 });

@@ -31,9 +31,43 @@ export interface VoteApi {
   watch?: (handlers: VoteWatchHandlers) => () => void;
 }
 
-/** What a ranked position is worth: last place 1 point, the next one up 2, and so on. */
-export function pointsFor(index: number, count: number): number {
-  return count - index;
+/**
+ * What a ranked position is worth, with `lineups` in the room: 1st as many points
+ * as there are lineups, 2nd one fewer, and so on, on every ballot alike.
+ */
+export function pointsFor(index: number, lineups: number): number {
+  return lineups - index;
+}
+
+const ordinalRules = new Intl.PluralRules("en", { type: "ordinal" });
+const ordinalSuffixes: Record<string, string> = { one: "st", two: "nd", few: "rd", other: "th" };
+
+/** 1 → "1st", 2 → "2nd", 3 → "3rd". */
+export function ordinal(place: number): string {
+  return `${place}${ordinalSuffixes[ordinalRules.select(place)]}`;
+}
+
+/**
+ * How a ranked ballot of `places` lineups scores in a room of `lineups`, in words:
+ * "Your 1st choice gets 3 points, your 2nd 2 and your 3rd 1." A player's ballot
+ * has one place fewer, without their own lineup. Past 3 places it stops listing them.
+ */
+export function pointsRule(places: number, lineups: number): string {
+  if (places > 3) {
+    const [first, second, last] = [0, 1, places - 1].map((i) => pointsFor(i, lineups));
+    return `Your 1st choice gets ${first} points, your 2nd ${second}, and so on down to ${last}.`;
+  }
+  const rest = Array.from(
+    { length: places - 1 },
+    (_, i) => `your ${ordinal(i + 2)} ${pointsFor(i + 1, lineups)}`,
+  );
+  const tail = rest.length > 1 ? `${rest.slice(0, -1).join(", ")} and ${rest.at(-1)}` : rest[0];
+  return `Your 1st choice gets ${pointsFor(0, lineups)} points, ${tail}.`;
+}
+
+/** The number of ballots in, as voters read it: "1 vote", "4 votes". */
+export function voteCount(ballots: number): string {
+  return `${ballots} vote${ballots === 1 ? "" : "s"}`;
 }
 
 /** A score with its unit: votes for head-to-head, points for ranked. */
@@ -55,23 +89,15 @@ export function timeLeft(closesAt: string, now: number): string {
   return `${days} days left`;
 }
 
-/** Joins names as "Ana", "Ana and Ben", "Ana, Ben and Cal". */
-export function listNames(names: string[]): string {
-  if (names.length <= 1) return names.join("");
-  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-}
-
 /**
  * Why the winners won, when the top score was tied: the lineup that spent
  * less, or a shared win. `null` when one lineup had the top score.
  */
-export function tiebreakNote(pick: Pick, nameOf: (playerId: string) => string): string | null {
-  const winners = listNames(pick.winners.map(nameOf));
-  if (pick.tiebreak === "spend") {
-    return `Tied at the top, so the lineup that spent less wins: ${winners}.`;
-  }
+export function tiebreakNote(pick: Pick): string | null {
+  // The standings show who won and what the tied lineups spent, so no names here.
+  if (pick.tiebreak === "spend") return "Tied at the top, so the lineup that spent less wins.";
   if (pick.tiebreak === "shared") {
-    return `Tied at the top, and they spent the same, so ${winners} share the win.`;
+    return "Tied at the top, and they spent the same, so they share the win.";
   }
   return null;
 }

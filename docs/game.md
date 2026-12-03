@@ -133,12 +133,12 @@ A player can still tell a friend which lineup is theirs. Like the one-ballot-per
 
 The format depends on how many players are in the room:
 
-| Players | Format           | How it works                                                                                                                                                             |
-| ------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **2**   | **Head-to-head** | Pick the better of the two lineups. The lineup with more votes wins.                                                                                                     |
-| **3–4** | **Ranked**       | Drag the lineups into order from best to worst. Points go by position: last place gets 1 point, the next one up gets 2, and so on. The lineup with the most points wins. |
+| Players | Format           | How it works                                                                                                                                                                         |
+| ------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **2**   | **Head-to-head** | Pick the better of the two lineups. The lineup with more votes wins.                                                                                                                 |
+| **3–4** | **Ranked**       | Drag the lineups into order from best to worst. Points go by position: 1st gets as many points as there are lineups, 2nd one fewer, and so on. The lineup with the most points wins. |
 
-On a ranked ballot, players rank **every lineup except their own**.
+On a ranked ballot, players rank **every lineup except their own**. Each place is worth the same on every ballot, so with 3 lineups a player's 1st choice gets 3 points and their 2nd gets 2, the same as an outside voter's.
 
 ### When voting ends
 
@@ -150,7 +150,7 @@ Voting stays open for the **voting window** (default 24 hours), counted from the
 
 There's **one result**: every ballot counts the same, the players' and outside voters' alike.
 
-**Live standings:** while voting is open, players who have voted or abstained can see the standings so far, and so can a player whose head-to-head opponent conceded to them. Everyone else, including players who haven't voted yet and outside voters, only sees how many ballots are in. Live standings show the order so far without crowning anyone: the winner, and any tie broken on spend, only show once voting closes. Once voting closes, everyone sees the results.
+**Live standings:** while voting is open, anyone who has voted can see the standings so far, outside voters included. So can players who abstained, and a player whose head-to-head opponent conceded to them. Everyone else, including anyone who hasn't voted yet, only sees how many ballots are in. Live standings show the order so far without crowning anyone: the winner, and any tie broken on spend, only show once voting closes. Once voting closes, everyone sees the results as one table, with your own ballot highlighted. On a ranked vote, it has each lineup's points, and how many ballots put it 1st, 2nd and so on. On a head-to-head vote, it has each lineup's votes.
 
 **Where to find them:** results are on the room's voting page, `/vote/<code>`. Once a room's vote ends, it leaves **Your rooms** on the home page and shows under **Recent results** instead, with who won, linked to its voting page. Recent results holds the last 5 rooms on this device whose vote ended in the past week, and only shows when there's at least one.
 

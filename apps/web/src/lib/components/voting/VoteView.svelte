@@ -14,7 +14,7 @@
   import { errorMessage } from "#lib/errors.ts";
   import { authPage } from "#lib/session/return-room.ts";
   import { AUDIENCE_LABELS } from "#lib/rooms/settings.ts";
-  import { timeLeft, type VoteApi } from "#lib/voting/ballot.ts";
+  import { timeLeft, voteCount, type VoteApi } from "#lib/voting/ballot.ts";
   import { voteShareText } from "#lib/voting/share.ts";
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
   import ErrorAlert from "../ErrorAlert.svelte";
@@ -23,6 +23,7 @@
   import ShareButton from "../ShareButton.svelte";
   import * as Card from "../ui/card/index.ts";
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";
+  import PlaceBreakdown from "./PlaceBreakdown.svelte";
   import Standings from "./Standings.svelte";
   import VoteBallot from "./VoteBallot.svelte";
 
@@ -301,6 +302,7 @@
           format={voting.format}
           voterKind={you.voterKind}
           {candidates}
+          lineupCount={ballot.lineups.length}
           {submit}
           onvoted={voted}
           {abstain}
@@ -338,13 +340,20 @@
             {/if}
           </div>
         {/if}
-        {#if votes.tally}
+        {#if votes.tally && closed && votes.tally.ballots > 0}
+          <PlaceBreakdown
+            pick={votes.tally}
+            format={voting.format}
+            {nameOf}
+            yours={you.ballot?.ranking}
+          />
+        {:else if votes.tally}
           {@render standings(votes.tally, voting.format)}
         {:else if closed}
           <p role="status" class="text-muted-foreground">Loading the results…</p>
         {:else}
           <p>
-            {ballotCount} ballot{ballotCount === 1 ? "" : "s"} in. The results show here when voting closes.
+            {voteCount(ballotCount)} so far. The results show here when voting closes.
           </p>
         {/if}
       {/if}

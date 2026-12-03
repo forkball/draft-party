@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { BallotFormat, Pick } from "@draft/api";
   import TrophyIcon from "@lucide/svelte/icons/trophy";
-  import { scoreLabel, tiebreakNote } from "#lib/voting/ballot.ts";
+  import { scoreLabel, tiebreakNote, voteCount } from "#lib/voting/ballot.ts";
 
   let {
     pick,
@@ -22,13 +22,14 @@
     live?: boolean;
   } = $props();
 
-  const note = $derived(live ? null : tiebreakNote(pick, nameOf));
+  const note = $derived(live ? null : tiebreakNote(pick));
 </script>
 
 <div class="flex flex-col gap-2">
   {#if empty && pick.ballots === 0}
     <p class="text-sm text-muted-foreground">{empty}</p>
   {:else}
+    {#if note}<p class="text-sm text-muted-foreground">{note}</p>{/if}
     <ol class="flex flex-col divide-y" aria-label="Standings">
       {#each pick.standings as standing (standing.playerId)}
         {@const winner = !live && pick.winners.includes(standing.playerId)}
@@ -51,7 +52,7 @@
       {/each}
     </ol>
     <p class="text-sm text-muted-foreground">
-      {pick.ballots} ballot{pick.ballots === 1 ? "" : "s"}{#if note}. {note}{/if}
+      {voteCount(pick.ballots)}{live ? " so far" : ""}
     </p>
   {/if}
 </div>

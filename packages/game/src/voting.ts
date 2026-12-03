@@ -63,6 +63,11 @@ export interface TallyBallot {
 export interface Standing extends TallyLineup {
   /** Votes, for head-to-head. Points, for ranked. */
   score: number;
+  /**
+   * How many ballots put it in each place: `places[0]` is how many put it 1st.
+   * One entry per lineup, since a crowd ballot ranks them all.
+   */
+  places: number[];
 }
 
 /** How the winners were decided when the top score was tied. */
@@ -86,9 +91,11 @@ export interface Pick {
 
 /**
  * Counts every ballot, the players' and the crowd's alike, into one result. A
- * head-to-head ballot is one vote for its pick. On a ranked ballot, last place
- * gets 1 point, the next one up 2, and so on. Entries that aren't lineups are
- * ignored, so the ballots should have passed `checkBallot`.
+ * head-to-head ballot is one vote for its pick. On a ranked ballot, 1st place
+ * gets as many points as there are lineups, 2nd one fewer, and so on, so a place
+ * is worth the same on every ballot: a player's leaves out their own lineup and
+ * stops a place early. Entries that aren't lineups are ignored, so the ballots
+ * should have passed `checkBallot`.
  *
  * The highest score wins. On a tie, the lineup that spent less wins, and
  * exactly equal spending shares the win. With no ballots, every lineup scores
@@ -116,11 +123,17 @@ export function anonymousLabel(index: number): string {
 }
 
 function pick(lineups: readonly TallyLineup[], ballots: readonly TallyBallot[]): Pick {
+  const ranked = ballotFormat(lineups.length) === "ranked";
   const scores = new Map(lineups.map((lineup) => [lineup.playerId, 0]));
+  const places = new Map(
+    lineups.map((lineup) => [lineup.playerId, Array<number>(lineups.length).fill(0)]),
+  );
   for (const { ranking } of ballots) {
     for (const [index, id] of ranking.entries()) {
       const score = scores.get(id);
-      if (score !== undefined) scores.set(id, score + ranking.length - index);
+      if (score === undefined) continue;
+      scores.set(id, score + (ranked ? lineups.length - index : 1));
+      places.get(id)![index]! += 1;
     }
   }
   const standings = lineups
@@ -128,6 +141,7 @@ function pick(lineups: readonly TallyLineup[], ballots: readonly TallyBallot[]):
       playerId: lineup.playerId,
       spent: lineup.spent,
       score: scores.get(lineup.playerId)!,
+      places: places.get(lineup.playerId)!,
     }))
     .sort((a, b) => b.score - a.score || a.spent - b.spent);
 
