@@ -20,12 +20,18 @@ test.each([
   { places: 3, lineups: 3, rule: "Your 1st choice gets 3 points, your 2nd 2 and your 3rd 1." },
   // A player's ballot, without their own lineup: the places are worth the same.
   { places: 2, lineups: 3, rule: "Your 1st choice gets 3 points, your 2nd 2." },
+  { places: 3, lineups: 4, rule: "Your 1st choice gets 4 points, your 2nd 3 and your 3rd 2." },
+  // Past 3 places, it stops listing them.
   {
     places: 4,
     lineups: 4,
-    rule: "Your 1st choice gets 4 points, your 2nd 3, your 3rd 2 and your 4th 1.",
+    rule: "Your 1st choice gets 4 points, your 2nd 3, and so on down to 1.",
   },
-  { places: 3, lineups: 4, rule: "Your 1st choice gets 4 points, your 2nd 3 and your 3rd 2." },
+  {
+    places: 7,
+    lineups: 8,
+    rule: "Your 1st choice gets 8 points, your 2nd 7, and so on down to 2.",
+  },
 ])(
   "explains the points on a ballot of $places in a room of $lineups",
   ({ places, lineups, rule }) => {
