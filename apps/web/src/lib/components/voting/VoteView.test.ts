@@ -434,7 +434,8 @@ test("once voting closes, everyone sees the result, with the tiebreak explained"
   const standings = screen.getByRole("table", { name: "Standings" });
   expect(standings.textContent).toMatch(/Ben.*5.*Ana.*5.*Cal.*2/);
   expect(within(standings).getAllByLabelText("Winner")).toHaveLength(1);
-  expect(screen.getByText(/^4 votes/)).toBeTruthy();
+  // The 1st column adds up to the votes, so there's no separate count.
+  expect(screen.queryByText(/^4 votes/)).toBeNull();
   expect(
     screen.getByText(/Tied at the top, so the lineup that spent less wins: Ben\./),
   ).toBeTruthy();
@@ -482,7 +483,7 @@ test("once a ranked vote closes, shows how often each lineup was placed where, a
     ["Ben", "1", "1, including your vote", "0", "4"],
     ["Ana", "0", "1", "1", "2"],
   ]);
-  expect(screen.getByText(/^3 votes$/)).toBeTruthy();
+  expect(screen.queryByText(/votes/)).toBeNull();
   // One table: no separate list of standings.
   expect(screen.queryByRole("list", { name: "Standings" })).toBeNull();
 });

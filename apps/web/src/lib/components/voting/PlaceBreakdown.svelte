@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Pick } from "@draft/api";
   import TrophyIcon from "@lucide/svelte/icons/trophy";
-  import { ordinal, tiebreakNote, voteCount } from "#lib/voting/ballot.ts";
+  import { ordinal, tiebreakNote } from "#lib/voting/ballot.ts";
 
   // The final result of a ranked vote: the standings, with how many ballots put
   // each lineup in each place.
@@ -80,9 +80,8 @@
     </table>
   </div>
   <div class="flex flex-col items-start gap-2 text-sm text-muted-foreground">
-    <p>
-      {voteCount(pick.ballots)}{#if note}. {note}{/if}
-    </p>
+    <!-- No vote count: every ballot puts one lineup 1st, so the 1st column adds up to it. -->
+    {#if note}<p>{note}</p>{/if}
     {#if yours.length > 0}
       <!-- Screen readers hear "including your vote" in the cells, so the key is for sighted readers. -->
       <p class="flex items-center gap-1.5 rounded-lg border px-2.5 py-1" aria-hidden="true">
