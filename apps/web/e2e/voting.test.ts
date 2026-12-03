@@ -122,4 +122,11 @@ test("three players and an outsider vote, the owner closes voting, and the resul
     await expect(standings).toHaveText([/Ana.*6 points/, /Cal.*5 points/, /Ben.*4 points/]);
   }
   await expect(fan.getByRole("list", { name: "Ana's lineup" })).toBeVisible();
+
+  // Each sees where their own top pick finished, and how often each lineup was placed where.
+  await expect(fan.getByText("Your 1st choice, Ana, won.")).toBeVisible();
+  await expect(anaPage.getByText("Your 1st choice, Cal, finished 2nd.")).toBeVisible();
+  await expect(fan.getByRole("row", { name: /^Ana/ })).toHaveText(
+    /Ana\s*2, including your vote\s*1\s*0\s*6/,
+  );
 });

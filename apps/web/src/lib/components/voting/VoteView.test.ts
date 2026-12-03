@@ -58,6 +58,7 @@ const pick = (scores: Record<string, number>, overrides: Partial<Pick> = {}): Pi
     playerId,
     score,
     spent: 20,
+    places: [],
   }));
   return {
     ballots: 2,
@@ -437,6 +438,55 @@ test("once voting closes, everyone sees the result, with the tiebreak explained"
     screen.getByText(/Tied at the top, so the lineup that spent less wins: Ben\./),
   ).toBeTruthy();
   expect(screen.queryByRole("region", { name: "Owner controls" })).toBeNull();
+});
+
+test("once a ranked vote closes, shows how often each lineup was placed where, and your vote", async () => {
+  const api = fakeApi({
+    ballot: async () =>
+      ballotResponse(
+        {
+          voterKind: "player",
+          candidates: ["ben", "cal"],
+          ballot: { ranking: ["cal", "ben"], createdAt: "x" },
+        },
+        { closed: true, closesAt: new Date(NOW).toISOString() },
+      ),
+    votes: async () => ({
+      final: true,
+      ballots: 3,
+      // Ana's ballot (Cal, Ben), Ben's (Cal, Ana) and an outsider's (Ben, Cal, Ana).
+      tally: pick({ cal: 6, ben: 4, ana: 2 }, { ballots: 3, winners: ["cal"] }),
+    }),
+  });
+  const places: Record<string, number[]> = { cal: [2, 1, 0], ben: [1, 1, 0], ana: [0, 1, 1] };
+  const votes = api.votes;
+  api.votes = async () => {
+    const response = await votes();
+    for (const standing of response.tally!.standings) standing.places = places[standing.playerId]!;
+    return response;
+  };
+  show(api);
+
+  expect(await screen.findByText("Your 1st choice, Cal, won.")).toBeTruthy();
+  const table = screen.getByRole("table");
+  const rows = within(table)
+    .getAllByRole("row")
+    .map((row) =>
+      [...row.querySelectorAll("th, td")].map((cell) =>
+        cell.textContent?.replace(/\s+/g, " ").trim(),
+      ),
+    );
+  expect(rows).toEqual([
+    ["Lineup", "1st", "2nd", "3rd", "Points"],
+    ["Cal", "2, including your vote", "1", "0", "6"],
+    ["Ben", "1", "1, including your vote", "0", "4"],
+    ["Ana", "0", "1", "1", "2"],
+  ]);
+  expect(
+    screen.getByText(
+      /Players don't rank their own lineup, so their 1st choice gets 2 points, not 3\./,
+    ),
+  ).toBeTruthy();
 });
 
 test("shows the time left and who can vote while voting is open", async () => {

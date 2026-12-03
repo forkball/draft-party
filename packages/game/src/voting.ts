@@ -63,6 +63,11 @@ export interface TallyBallot {
 export interface Standing extends TallyLineup {
   /** Votes, for head-to-head. Points, for ranked. */
   score: number;
+  /**
+   * How many ballots put it in each place: `places[0]` is how many put it 1st.
+   * One entry per lineup, since a crowd ballot ranks them all.
+   */
+  places: number[];
 }
 
 /** How the winners were decided when the top score was tied. */
@@ -117,10 +122,15 @@ export function anonymousLabel(index: number): string {
 
 function pick(lineups: readonly TallyLineup[], ballots: readonly TallyBallot[]): Pick {
   const scores = new Map(lineups.map((lineup) => [lineup.playerId, 0]));
+  const places = new Map(
+    lineups.map((lineup) => [lineup.playerId, Array<number>(lineups.length).fill(0)]),
+  );
   for (const { ranking } of ballots) {
     for (const [index, id] of ranking.entries()) {
       const score = scores.get(id);
-      if (score !== undefined) scores.set(id, score + ranking.length - index);
+      if (score === undefined) continue;
+      scores.set(id, score + ranking.length - index);
+      places.get(id)![index]! += 1;
     }
   }
   const standings = lineups
@@ -128,6 +138,7 @@ function pick(lineups: readonly TallyLineup[], ballots: readonly TallyBallot[]):
       playerId: lineup.playerId,
       spent: lineup.spent,
       score: scores.get(lineup.playerId)!,
+      places: places.get(lineup.playerId)!,
     }))
     .sort((a, b) => b.score - a.score || a.spent - b.spent);
 

@@ -14,7 +14,7 @@
   import { errorMessage } from "#lib/errors.ts";
   import { authPage } from "#lib/session/return-room.ts";
   import { AUDIENCE_LABELS } from "#lib/rooms/settings.ts";
-  import { timeLeft, voteCount, type VoteApi } from "#lib/voting/ballot.ts";
+  import { timeLeft, voteCount, yourPickNote, type VoteApi } from "#lib/voting/ballot.ts";
   import { voteShareText } from "#lib/voting/share.ts";
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
   import ErrorAlert from "../ErrorAlert.svelte";
@@ -23,6 +23,7 @@
   import ShareButton from "../ShareButton.svelte";
   import * as Card from "../ui/card/index.ts";
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";
+  import PlaceBreakdown from "./PlaceBreakdown.svelte";
   import Standings from "./Standings.svelte";
   import VoteBallot from "./VoteBallot.svelte";
 
@@ -338,8 +339,16 @@
             {/if}
           </div>
         {/if}
+        {#if closed && votes.tally && you.ballot}
+          <p class="text-sm font-medium">
+            {yourPickNote(votes.tally, you.ballot.ranking, voting.format, nameOf)}
+          </p>
+        {/if}
         {#if votes.tally}
           {@render standings(votes.tally, voting.format)}
+          {#if closed && voting.format === "ranked" && votes.tally.ballots > 0}
+            <PlaceBreakdown pick={votes.tally} {nameOf} yours={you.ballot?.ranking} />
+          {/if}
         {:else if closed}
           <p role="status" class="text-muted-foreground">Loading the results…</p>
         {:else}

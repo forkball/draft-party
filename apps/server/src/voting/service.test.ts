@@ -457,8 +457,8 @@ describeWithDatabase("voting service", () => {
         tally: {
           ballots: 1,
           standings: [
-            { playerId: ben, spent: 20, score: 1 },
-            { playerId: ana, spent: 25, score: 0 },
+            { playerId: ben, spent: 20, score: 1, places: [1, 0] },
+            { playerId: ana, spent: 25, score: 0, places: [0, 0] },
           ],
           winners: [ben],
           tiebreak: "none",
@@ -504,10 +504,11 @@ describeWithDatabase("voting service", () => {
         // Players: Cal 2 + 1, Ana 2, Ben 1. Crowd: Ben 3, Cal 2, Ana 1.
         expect(votes.tally).toMatchObject({
           ballots: 3,
+          // How often each was 1st, 2nd and 3rd on the three ballots.
           standings: [
-            { playerId: cal, score: 5 },
-            { playerId: ben, score: 4 },
-            { playerId: ana, score: 3 },
+            { playerId: cal, score: 5, places: [1, 2, 0] },
+            { playerId: ben, score: 4, places: [1, 1, 0] },
+            { playerId: ana, score: 3, places: [1, 0, 1] },
           ],
           winners: [cal],
           tiebreak: "none",
@@ -521,8 +522,8 @@ describeWithDatabase("voting service", () => {
       expect(value(await voting.getVotes(code, ana)).tally).toEqual({
         ballots: 0,
         standings: [
-          { playerId: ben, spent: 27, score: 0 },
-          { playerId: ana, spent: 30, score: 0 },
+          { playerId: ben, spent: 27, score: 0, places: [0, 0] },
+          { playerId: ana, spent: 30, score: 0, places: [0, 0] },
         ],
         winners: [ben],
         tiebreak: "spend",

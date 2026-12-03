@@ -138,6 +138,19 @@ describe("tallyVotes", () => {
     });
   });
 
+  test("counts how many ballots put each lineup in each place", () => {
+    const tally = tallyVotes(lineups({ ana: 20, ben: 18, cal: 19 }), [
+      player("cal", "ben"), // ana
+      player("cal", "ana"), // ben
+      crowd("ben", "cal", "ana"),
+    ]);
+    expect(Object.fromEntries(tally.standings.map((s) => [s.playerId, s.places]))).toEqual({
+      cal: [2, 1, 0],
+      ben: [1, 1, 0],
+      ana: [0, 1, 1],
+    });
+  });
+
   test("ranked, 4 lineups: players' ballots score 3, 2, 1", () => {
     const tally = tallyVotes(lineups({ ana: 20, ben: 20, cal: 20, dee: 20 }), [
       player("ben", "cal", "dee"), // ana
@@ -201,8 +214,8 @@ describe("tallyVotes", () => {
   test("standings carry each lineup's spend", () => {
     const tally = tallyVotes(lineups({ ana: 12, ben: 9 }), [crowd("ana")]);
     expect(tally.standings).toEqual([
-      { playerId: "ana", spent: 12, score: 1 },
-      { playerId: "ben", spent: 9, score: 0 },
+      { playerId: "ana", spent: 12, score: 1, places: [1, 0] },
+      { playerId: "ben", spent: 9, score: 0, places: [0, 0] },
     ]);
   });
 
