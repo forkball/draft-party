@@ -29,6 +29,7 @@
   {#if empty && pick.ballots === 0}
     <p class="text-sm text-muted-foreground">{empty}</p>
   {:else}
+    {#if note}<p class="text-sm text-muted-foreground">{note}</p>{/if}
     <ol class="flex flex-col divide-y" aria-label="Standings">
       {#each pick.standings as standing (standing.playerId)}
         {@const winner = !live && pick.winners.includes(standing.playerId)}
@@ -51,7 +52,7 @@
       {/each}
     </ol>
     <p class="text-sm text-muted-foreground">
-      {voteCount(pick.ballots)}{live ? " so far" : ""}{#if note}. {note}{/if}
+      {voteCount(pick.ballots)}{live ? " so far" : ""}
     </p>
   {/if}
 </div>

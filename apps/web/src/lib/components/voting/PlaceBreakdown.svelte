@@ -24,6 +24,7 @@
 </script>
 
 <div class="flex flex-col gap-2">
+  {#if note}<p class="text-sm text-muted-foreground">{note}</p>{/if}
   <!-- About 5 places fit a phone. More scroll sideways under the names and points, which stay put. -->
   <div class="overflow-x-auto">
     <table class="w-max min-w-full text-sm tabular-nums" aria-label="Standings">
@@ -89,7 +90,6 @@
   </div>
   <div class="flex flex-col items-start gap-2 text-sm text-muted-foreground">
     <!-- No vote count: every ballot puts one lineup 1st, so the 1st column adds up to it. -->
-    {#if note}<p>{note}</p>{/if}
     {#if yours.length > 0}
       <!-- Screen readers hear "including your vote" in the cells, so the key is for sighted readers. -->
       <p class="flex items-center gap-1.5 rounded-lg border px-2.5 py-1" aria-hidden="true">
