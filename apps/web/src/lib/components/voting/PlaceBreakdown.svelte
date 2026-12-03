@@ -79,9 +79,7 @@
       </tbody>
     </table>
   </div>
-  <div
-    class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground"
-  >
+  <div class="flex flex-col items-start gap-2 text-sm text-muted-foreground">
     <p>
       {voteCount(pick.ballots)}{#if note}. {note}{/if}
     </p>
