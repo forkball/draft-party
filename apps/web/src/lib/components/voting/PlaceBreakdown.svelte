@@ -80,14 +80,14 @@
     </table>
   </div>
   <div
-    class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground"
+    class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground"
   >
     <p>
       {voteCount(pick.ballots)}{#if note}. {note}{/if}
     </p>
     {#if yours.length > 0}
       <!-- Screen readers hear "including your vote" in the cells, so the key is for sighted readers. -->
-      <p class="flex items-center gap-1.5" aria-hidden="true">
+      <p class="flex items-center gap-1.5 rounded-lg border px-2.5 py-1" aria-hidden="true">
         <span class="size-3 rounded-full bg-primary"></span>
         Your vote
       </p>
