@@ -35,7 +35,11 @@
       {value}<span class="sr-only">, including your vote</span>
     </span>
   {:else}
-    <span class={value === 0 ? "text-muted-foreground" : ""}>{value}</span>
+    <!-- The same box as the circle, so circled and plain numbers line up in a column. -->
+    <span
+      class="inline-flex size-6 items-center justify-center"
+      class:text-muted-foreground={value === 0}>{value}</span
+    >
   {/if}
 {/snippet}
 
