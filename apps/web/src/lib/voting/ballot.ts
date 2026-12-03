@@ -92,21 +92,6 @@ export function yourPickNote(
     : `Your 1st choice, ${nameOf(top)}, ${outcome}.`;
 }
 
-/**
- * Whether some ballots ranked fewer lineups than there are, as players' do
- * without their own: their places are worth a point less than the crowd's.
- */
-export function hasShortBallots(tally: Pick): boolean {
-  const count = tally.standings.length;
-  return tally.standings.some((standing) => {
-    const full = standing.places.reduce(
-      (sum, ballots, index) => sum + ballots * pointsFor(index, count),
-      0,
-    );
-    return full !== standing.score;
-  });
-}
-
 /** A score with its unit: votes for head-to-head, points for ranked. */
 export function scoreLabel(score: number, format: BallotFormat): string {
   const unit = format === "head_to_head" ? "vote" : "point";

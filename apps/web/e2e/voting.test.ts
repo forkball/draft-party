@@ -118,15 +118,21 @@ test("three players and an outsider vote, the owner closes voting, and the resul
   // Players: Cal 4, Ana 3, Ben 2. Outsider: Ana 3, Ben 2, Cal 1.
   await expect(fan.getByRole("heading", { name: "Results" })).toBeVisible({ timeout: 5_000 });
   for (const page of [anaPage, fan]) {
-    const standings = page.getByRole("list", { name: "Standings" }).getByRole("listitem");
-    await expect(standings).toHaveText([/Ana.*6 points/, /Cal.*5 points/, /Ben.*4 points/]);
+    const rows = page.getByRole("table", { name: "Standings" }).getByRole("row");
+    await expect(rows).toHaveText([
+      /Lineup/,
+      /^\s*Ana[^]*6\s*$/,
+      /^\s*Cal[^]*5\s*$/,
+      /^\s*Ben[^]*4\s*$/,
+    ]);
   }
   await expect(fan.getByRole("list", { name: "Ana's lineup" })).toBeVisible();
 
-  // Each sees where their own top pick finished, and how often each lineup was placed where.
+  // Each sees where their own top pick finished, and where their ballot placed each lineup.
   await expect(fan.getByText("Your 1st choice, Ana, won.")).toBeVisible();
   await expect(anaPage.getByText("Your 1st choice, Cal, finished 2nd.")).toBeVisible();
-  await expect(fan.getByRole("row", { name: /^Ana/ })).toHaveText(
+  // Ana won, so hers is the first row under the header.
+  await expect(fan.getByRole("table", { name: "Standings" }).getByRole("row").nth(1)).toHaveText(
     /Ana\s*2, including your vote\s*1\s*0\s*6/,
   );
 });

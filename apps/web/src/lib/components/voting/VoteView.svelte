@@ -344,11 +344,10 @@
             {yourPickNote(votes.tally, you.ballot.ranking, voting.format, nameOf)}
           </p>
         {/if}
-        {#if votes.tally}
+        {#if votes.tally && closed && voting.format === "ranked" && votes.tally.ballots > 0}
+          <PlaceBreakdown pick={votes.tally} {nameOf} yours={you.ballot?.ranking} />
+        {:else if votes.tally}
           {@render standings(votes.tally, voting.format)}
-          {#if closed && voting.format === "ranked" && votes.tally.ballots > 0}
-            <PlaceBreakdown pick={votes.tally} {nameOf} yours={you.ballot?.ranking} />
-          {/if}
         {:else if closed}
           <p role="status" class="text-muted-foreground">Loading the results…</p>
         {:else}

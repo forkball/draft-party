@@ -430,9 +430,9 @@ test("once voting closes, everyone sees the result, with the tiebreak explained"
 
   expect(await screen.findByRole("heading", { name: "Results" })).toBeTruthy();
   expect(screen.getByText("Voting has closed.")).toBeTruthy();
-  expect(screen.getByRole("list", { name: "Standings" }).textContent).toMatch(
-    /Ben.*5 points.*Ana.*5 points.*Cal.*2 points/,
-  );
+  const standings = screen.getByRole("table", { name: "Standings" });
+  expect(standings.textContent).toMatch(/Ben.*5.*Ana.*5.*Cal.*2/);
+  expect(within(standings).getAllByLabelText("Winner")).toHaveLength(1);
   expect(screen.getByText(/^4 votes/)).toBeTruthy();
   expect(
     screen.getByText(/Tied at the top, so the lineup that spent less wins: Ben\./),
@@ -482,11 +482,9 @@ test("once a ranked vote closes, shows how often each lineup was placed where, a
     ["Ben", "1", "1, including your vote", "0", "4"],
     ["Ana", "0", "1", "1", "2"],
   ]);
-  expect(
-    screen.getByText(
-      /Players don't rank their own lineup, so their 1st choice gets 2 points, not 3\./,
-    ),
-  ).toBeTruthy();
+  expect(screen.getByText(/^3 votes$/)).toBeTruthy();
+  // One table: no separate list of standings.
+  expect(screen.queryByRole("list", { name: "Standings" })).toBeNull();
 });
 
 test("shows the time left and who can vote while voting is open", async () => {

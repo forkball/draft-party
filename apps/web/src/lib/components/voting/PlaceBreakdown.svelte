@@ -1,7 +1,10 @@
 <script lang="ts">
   import type { Pick } from "@draft/api";
-  import { hasShortBallots, ordinal, pointsFor } from "#lib/voting/ballot.ts";
+  import TrophyIcon from "@lucide/svelte/icons/trophy";
+  import { ordinal, tiebreakNote, voteCount } from "#lib/voting/ballot.ts";
 
+  // The final result of a ranked vote: the standings, with how many ballots put
+  // each lineup in each place.
   let {
     pick,
     nameOf,
@@ -14,17 +17,11 @@
   } = $props();
 
   const places = $derived(pick.standings.length);
-  const yourPlace = (playerId: string) => yours.indexOf(playerId);
-  const note = $derived(
-    hasShortBallots(pick)
-      ? `Players don't rank their own lineup, so their 1st choice gets ${pointsFor(0, places - 1)} points, not ${pointsFor(0, places)}.`
-      : null,
-  );
+  const note = $derived(tiebreakNote(pick, nameOf));
 </script>
 
 <div class="flex flex-col gap-2">
-  <h3 class="text-sm font-semibold">How the votes placed them</h3>
-  <table class="w-full table-fixed text-sm tabular-nums">
+  <table class="w-full table-fixed text-sm tabular-nums" aria-label="Standings">
     <thead class="text-xs text-muted-foreground">
       <tr>
         <th scope="col" class="w-2/5 py-1 text-left font-medium">Lineup</th>
@@ -36,10 +33,18 @@
     </thead>
     <tbody class="divide-y">
       {#each pick.standings as standing (standing.playerId)}
-        {@const mine = yourPlace(standing.playerId)}
+        {@const winner = pick.winners.includes(standing.playerId)}
+        {@const mine = yours.indexOf(standing.playerId)}
         <tr>
-          <th scope="row" class="py-2 pr-2 text-left font-normal [overflow-wrap:anywhere]">
-            {nameOf(standing.playerId)}
+          <th scope="row" class="py-2 pr-2 text-left font-normal">
+            <span class="flex items-center gap-1.5">
+              {#if winner}
+                <TrophyIcon class="size-4 shrink-0 text-primary" aria-label="Winner" />
+              {/if}
+              <span class="[overflow-wrap:anywhere]" class:font-semibold={winner}>
+                {nameOf(standing.playerId)}
+              </span>
+            </span>
           </th>
           {#each standing.places as ballots, index (index)}
             <td class="py-1 text-center">
@@ -54,14 +59,14 @@
               {/if}
             </td>
           {/each}
-          <td class="py-1 text-right font-medium">{standing.score}</td>
+          <td class="py-1 text-right font-medium" class:font-semibold={winner}>
+            {standing.score}
+          </td>
         </tr>
       {/each}
     </tbody>
   </table>
-  <p class="text-xs text-muted-foreground">
-    Each number is how many people put that lineup in that place.
-    {#if yours.length > 0}Your vote is highlighted.{/if}
-    {#if note}{note}{/if}
+  <p class="text-sm text-muted-foreground">
+    {voteCount(pick.ballots)}{#if note}. {note}{/if}
   </p>
 </div>

@@ -2,7 +2,6 @@ import type { Pick } from "@draft/api";
 import { describe, expect, test } from "vitest";
 import {
   finishOf,
-  hasShortBallots,
   listNames,
   ordinal,
   move,
@@ -142,20 +141,5 @@ describe("after the vote", () => {
       ],
     };
     expect(finishOf(level, "ben")).toBe(2);
-  });
-
-  test("notices ballots that don't rank every lineup", () => {
-    expect(hasShortBallots(full)).toBe(false);
-    // One player's ballot: Cal 1st (2 points), Ana 2nd (1 point).
-    const player: Pick = {
-      ...full,
-      ballots: 1,
-      standings: [
-        standing("cal", 2, [1, 0, 0]),
-        standing("ana", 1, [0, 1, 0]),
-        standing("ben", 0, [0, 0, 0]),
-      ],
-    };
-    expect(hasShortBallots(player)).toBe(true);
   });
 });
