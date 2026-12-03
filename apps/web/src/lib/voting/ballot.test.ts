@@ -17,12 +17,21 @@ test("points go 1 for last place, then up", () => {
 });
 
 test.each([
-  { count: 2, rule: "Your 1st choice gets 2 points, your 2nd 1." },
-  { count: 3, rule: "Your 1st choice gets 3 points, your 2nd 2 and your 3rd 1." },
-  { count: 4, rule: "Your 1st choice gets 4 points, your 2nd 3, your 3rd 2 and your 4th 1." },
-])("explains the points on a ballot of $count", ({ count, rule }) => {
-  expect(pointsRule(count)).toBe(rule);
-});
+  { places: 3, lineups: 3, rule: "Your 1st choice gets 3 points, your 2nd 2 and your 3rd 1." },
+  // A player's ballot, without their own lineup: the places are worth the same.
+  { places: 2, lineups: 3, rule: "Your 1st choice gets 3 points, your 2nd 2." },
+  {
+    places: 4,
+    lineups: 4,
+    rule: "Your 1st choice gets 4 points, your 2nd 3, your 3rd 2 and your 4th 1.",
+  },
+  { places: 3, lineups: 4, rule: "Your 1st choice gets 4 points, your 2nd 3 and your 3rd 2." },
+])(
+  "explains the points on a ballot of $places in a room of $lineups",
+  ({ places, lineups, rule }) => {
+    expect(pointsRule(places, lineups)).toBe(rule);
+  },
+);
 
 test("counts votes", () => {
   expect([0, 1, 4].map(voteCount)).toEqual(["0 votes", "1 vote", "4 votes"]);

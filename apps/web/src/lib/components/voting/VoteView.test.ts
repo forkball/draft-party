@@ -358,8 +358,9 @@ test("ranked: reorders with the arrow keys on a handle, shows the points, and ne
       .getAllByRole("listitem")
       .map((row) => row.textContent);
   expect(rows()).toEqual([
-    expect.stringMatching(/1\s*Ben\s*2 pts/),
-    expect.stringMatching(/2\s*Cal\s*1 pt/),
+    // A player's places are worth what everyone's are: 3 lineups, so 3 and 2.
+    expect.stringMatching(/1\s*Ben\s*3 pts/),
+    expect.stringMatching(/2\s*Cal\s*2 pts/),
   ]);
   expect(within(ranking).queryByText("Ana")).toBeNull();
   // No arrow buttons: the drag handle moves its lineup with the arrow keys.

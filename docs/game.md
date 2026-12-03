@@ -133,12 +133,12 @@ A player can still tell a friend which lineup is theirs. Like the one-ballot-per
 
 The format depends on how many players are in the room:
 
-| Players | Format           | How it works                                                                                                                                                             |
-| ------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **2**   | **Head-to-head** | Pick the better of the two lineups. The lineup with more votes wins.                                                                                                     |
-| **3–4** | **Ranked**       | Drag the lineups into order from best to worst. Points go by position: last place gets 1 point, the next one up gets 2, and so on. The lineup with the most points wins. |
+| Players | Format           | How it works                                                                                                                                                                         |
+| ------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **2**   | **Head-to-head** | Pick the better of the two lineups. The lineup with more votes wins.                                                                                                                 |
+| **3–4** | **Ranked**       | Drag the lineups into order from best to worst. Points go by position: 1st gets as many points as there are lineups, 2nd one fewer, and so on. The lineup with the most points wins. |
 
-On a ranked ballot, players rank **every lineup except their own**.
+On a ranked ballot, players rank **every lineup except their own**. Each place is worth the same on every ballot, so with 3 lineups a player's 1st choice gets 3 points and their 2nd gets 2, the same as an outside voter's.
 
 ### When voting ends
 

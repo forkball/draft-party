@@ -501,14 +501,15 @@ describeWithDatabase("voting service", () => {
         const votes = value(await voting.getVotes(code, viewer));
         expect(votes.final).toBe(true);
         expect(votes.ballots).toBe(3);
-        // Players: Cal 2 + 1, Ana 2, Ben 1. Crowd: Ben 3, Cal 2, Ana 1.
+        // A place is worth the same on every ballot: 1st 3, 2nd 2, 3rd 1.
+        // Players: Cal 3 + 2, Ana 3, Ben 2. Crowd: Ben 3, Cal 2, Ana 1.
         expect(votes.tally).toMatchObject({
           ballots: 3,
           // How often each was 1st, 2nd and 3rd on the three ballots.
           standings: [
-            { playerId: cal, score: 5, places: [1, 2, 0] },
-            { playerId: ben, score: 4, places: [1, 1, 0] },
-            { playerId: ana, score: 3, places: [1, 0, 1] },
+            { playerId: cal, score: 7, places: [1, 2, 0] },
+            { playerId: ben, score: 5, places: [1, 1, 0] },
+            { playerId: ana, score: 4, places: [1, 0, 1] },
           ],
           winners: [cal],
           tiebreak: "none",

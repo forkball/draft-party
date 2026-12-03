@@ -31,9 +31,12 @@ export interface VoteApi {
   watch?: (handlers: VoteWatchHandlers) => () => void;
 }
 
-/** What a ranked position is worth: last place 1 point, the next one up 2, and so on. */
-export function pointsFor(index: number, count: number): number {
-  return count - index;
+/**
+ * What a ranked position is worth, with `lineups` in the room: 1st as many points
+ * as there are lineups, 2nd one fewer, and so on, on every ballot alike.
+ */
+export function pointsFor(index: number, lineups: number): number {
+  return lineups - index;
 }
 
 const ordinalRules = new Intl.PluralRules("en", { type: "ordinal" });
@@ -44,14 +47,18 @@ export function ordinal(place: number): string {
   return `${place}${ordinalSuffixes[ordinalRules.select(place)]}`;
 }
 
-/** How a ranked ballot of `count` lineups scores, in words: "Your 1st choice gets 3 points, your 2nd 2 and your 3rd 1." */
-export function pointsRule(count: number): string {
+/**
+ * How a ranked ballot of `places` lineups scores in a room of `lineups`, in words:
+ * "Your 1st choice gets 3 points, your 2nd 2 and your 3rd 1." A player's ballot
+ * has one place fewer, without their own lineup.
+ */
+export function pointsRule(places: number, lineups: number): string {
   const rest = Array.from(
-    { length: count - 1 },
-    (_, i) => `your ${ordinal(i + 2)} ${pointsFor(i + 1, count)}`,
+    { length: places - 1 },
+    (_, i) => `your ${ordinal(i + 2)} ${pointsFor(i + 1, lineups)}`,
   );
   const tail = rest.length > 1 ? `${rest.slice(0, -1).join(", ")} and ${rest.at(-1)}` : rest[0];
-  return `Your 1st choice gets ${count} points, ${tail}.`;
+  return `Your 1st choice gets ${pointsFor(0, lineups)} points, ${tail}.`;
 }
 
 /** The number of ballots in, as voters read it: "1 vote", "4 votes". */

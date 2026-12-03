@@ -302,6 +302,7 @@
           format={voting.format}
           voterKind={you.voterKind}
           {candidates}
+          lineupCount={ballot.lineups.length}
           {submit}
           onvoted={voted}
           {abstain}
