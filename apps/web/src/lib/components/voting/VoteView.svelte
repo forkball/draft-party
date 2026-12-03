@@ -340,8 +340,13 @@
             {/if}
           </div>
         {/if}
-        {#if votes.tally && closed && voting.format === "ranked" && votes.tally.ballots > 0}
-          <PlaceBreakdown pick={votes.tally} {nameOf} yours={you.ballot?.ranking} />
+        {#if votes.tally && closed && votes.tally.ballots > 0}
+          <PlaceBreakdown
+            pick={votes.tally}
+            format={voting.format}
+            {nameOf}
+            yours={you.ballot?.ranking}
+          />
         {:else if votes.tally}
           {@render standings(votes.tally, voting.format)}
         {:else if closed}
