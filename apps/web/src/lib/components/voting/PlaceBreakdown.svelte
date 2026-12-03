@@ -59,7 +59,7 @@
               <td class="py-1 text-center">
                 {#if mine === index}
                   <span
-                    class="inline-flex size-7 items-center justify-center rounded-md bg-primary font-semibold text-primary-foreground"
+                    class="inline-flex size-7 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground"
                   >
                     {ballots}<span class="sr-only">, including your vote</span>
                   </span>
