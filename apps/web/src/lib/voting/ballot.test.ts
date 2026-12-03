@@ -1,7 +1,6 @@
 import type { Pick } from "@draft/api";
 import { describe, expect, test } from "vitest";
 import {
-  finishOf,
   listNames,
   ordinal,
   move,
@@ -11,7 +10,6 @@ import {
   tiebreakNote,
   timeLeft,
   voteCount,
-  yourPickNote,
 } from "./ballot.ts";
 
 test("points go 1 for last place, then up", () => {
@@ -96,50 +94,4 @@ test("move reorders without changing the input", () => {
 
 test("ordinals", () => {
   expect([1, 2, 3, 4, 11, 21].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "21st"]);
-});
-
-describe("after the vote", () => {
-  const standing = (playerId: string, score: number, places: number[], spent = 20) => ({
-    playerId,
-    score,
-    spent,
-    places,
-  });
-  // Crowd ballots only: 3, 2, 1 points a place.
-  const full: Pick = {
-    ballots: 2,
-    standings: [
-      standing("cal", 5, [1, 1, 0]),
-      standing("ana", 4, [1, 0, 1]),
-      standing("ben", 3, [0, 1, 1]),
-    ],
-    winners: ["cal"],
-    tiebreak: "none",
-  };
-  const name = (id: string) => id[0]!.toUpperCase() + id.slice(1);
-
-  test("says where your top pick finished", () => {
-    expect(yourPickNote(full, ["cal", "ana", "ben"], "ranked", name)).toBe(
-      "Your 1st choice, Cal, won.",
-    );
-    expect(yourPickNote(full, ["ben", "ana", "cal"], "ranked", name)).toBe(
-      "Your 1st choice, Ben, finished 3rd.",
-    );
-    expect(yourPickNote(full, ["ana"], "head_to_head", name)).toBe(
-      "You voted for Ana, who finished 2nd.",
-    );
-    expect(yourPickNote(full, [], "ranked", name)).toBeNull();
-  });
-
-  test("lineups level on score and spend share a place", () => {
-    const level: Pick = {
-      ...full,
-      standings: [
-        standing("cal", 5, [1, 1, 0]),
-        standing("ana", 3, [0, 1, 1]),
-        standing("ben", 3, [1, 0, 1]),
-      ],
-    };
-    expect(finishOf(level, "ben")).toBe(2);
-  });
 });

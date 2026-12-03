@@ -14,7 +14,7 @@
   import { errorMessage } from "#lib/errors.ts";
   import { authPage } from "#lib/session/return-room.ts";
   import { AUDIENCE_LABELS } from "#lib/rooms/settings.ts";
-  import { timeLeft, voteCount, yourPickNote, type VoteApi } from "#lib/voting/ballot.ts";
+  import { timeLeft, voteCount, type VoteApi } from "#lib/voting/ballot.ts";
   import { voteShareText } from "#lib/voting/share.ts";
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
   import ErrorAlert from "../ErrorAlert.svelte";
@@ -338,11 +338,6 @@
               <span>You abstained.</span>
             {/if}
           </div>
-        {/if}
-        {#if closed && votes.tally && you.ballot}
-          <p class="text-sm font-medium">
-            {yourPickNote(votes.tally, you.ballot.ranking, voting.format, nameOf)}
-          </p>
         {/if}
         {#if votes.tally && closed && voting.format === "ranked" && votes.tally.ballots > 0}
           <PlaceBreakdown pick={votes.tally} {nameOf} yours={you.ballot?.ranking} />

@@ -128,9 +128,7 @@ test("three players and an outsider vote, the owner closes voting, and the resul
   }
   await expect(fan.getByRole("list", { name: "Ana's lineup" })).toBeVisible();
 
-  // Each sees where their own top pick finished, and where their ballot placed each lineup.
-  await expect(fan.getByText("Your 1st choice, Ana, won.")).toBeVisible();
-  await expect(anaPage.getByText("Your 1st choice, Cal, finished 2nd.")).toBeVisible();
+  // The outsider's own ballot is highlighted where it placed each lineup.
   // Ana won, so hers is the first row under the header.
   await expect(fan.getByRole("table", { name: "Standings" }).getByRole("row").nth(1)).toHaveText(
     /Ana\s*2, including your vote\s*1\s*0\s*6/,

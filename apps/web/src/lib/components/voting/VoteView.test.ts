@@ -467,8 +467,7 @@ test("once a ranked vote closes, shows how often each lineup was placed where, a
   };
   show(api);
 
-  expect(await screen.findByText("Your 1st choice, Cal, won.")).toBeTruthy();
-  const table = screen.getByRole("table");
+  const table = await screen.findByRole("table");
   const rows = within(table)
     .getAllByRole("row")
     .map((row) =>

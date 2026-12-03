@@ -59,39 +59,6 @@ export function voteCount(ballots: number): string {
   return `${ballots} vote${ballots === 1 ? "" : "s"}`;
 }
 
-/**
- * Where a lineup finished: 1 for the winners, otherwise its position in the
- * standings, shared with the lineups level with it on score and spend.
- */
-export function finishOf(tally: Pick, playerId: string): number {
-  if (tally.winners.includes(playerId)) return 1;
-  const own = tally.standings.find((standing) => standing.playerId === playerId);
-  if (!own) return 0;
-  const ahead = tally.standings.findIndex(
-    (standing) => standing.score === own.score && standing.spent === own.spent,
-  );
-  return ahead + 1;
-}
-
-/**
- * Where your top pick finished, once voting has closed: "Your 1st choice, Cal,
- * won." or "You voted for Ben, who finished 2nd."
- */
-export function yourPickNote(
-  tally: Pick,
-  ranking: readonly string[],
-  format: BallotFormat,
-  nameOf: (playerId: string) => string,
-): string | null {
-  const top = ranking[0];
-  if (!top) return null;
-  const place = finishOf(tally, top);
-  const outcome = place === 1 ? "won" : `finished ${ordinal(place)}`;
-  return format === "head_to_head"
-    ? `You voted for ${nameOf(top)}, who ${outcome}.`
-    : `Your 1st choice, ${nameOf(top)}, ${outcome}.`;
-}
-
 /** A score with its unit: votes for head-to-head, points for ranked. */
 export function scoreLabel(score: number, format: BallotFormat): string {
   const unit = format === "head_to_head" ? "vote" : "point";
