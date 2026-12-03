@@ -3,8 +3,7 @@
   import TrophyIcon from "@lucide/svelte/icons/trophy";
   import { ordinal, tiebreakNote } from "#lib/voting/ballot.ts";
 
-  // The final result: the standings, with how many ballots put each lineup in
-  // each place on a ranked vote, or its votes on a head-to-head one.
+  // The final result: the standings, with how many ballots put each lineup in each place.
   let {
     pick,
     format,
@@ -18,9 +17,14 @@
     yours?: readonly string[];
   } = $props();
 
-  // A head-to-head ballot is one pick, not a ranking: its score is the votes, with no places.
+  // A head-to-head ballot is one pick, which puts the other lineup 2nd. It scores votes, not points.
   const ranked = $derived(format === "ranked");
-  const places = $derived(ranked ? pick.standings.length : 0);
+  const places = $derived(pick.standings.length);
+  const order = $derived(
+    ranked || yours.length === 0
+      ? yours
+      : [yours[0]!, ...pick.standings.map((s) => s.playerId).filter((id) => id !== yours[0])],
+  );
   const note = $derived(tiebreakNote(pick));
   /** On a tie at the top, what the tied lineups spent decides it, so they show it. */
   const topScore = $derived(pick.standings[0]?.score);
@@ -63,7 +67,7 @@
       <tbody class="divide-y">
         {#each pick.standings as standing (standing.playerId)}
           {@const winner = pick.winners.includes(standing.playerId)}
-          {@const mine = yours.indexOf(standing.playerId)}
+          {@const mine = order.indexOf(standing.playerId)}
           <tr>
             <th scope="row" class="sticky left-0 z-10 bg-card py-2 pr-2 text-left font-normal">
               <span class="flex items-center gap-1.5">
@@ -80,14 +84,14 @@
                 </span>
               </span>
             </th>
-            {#each standing.places.slice(0, places) as ballots, index (index)}
+            {#each standing.places as ballots, index (index)}
               <td class="py-1 text-center">{@render count(ballots, mine === index)}</td>
             {/each}
             <td
               class="sticky right-0 z-10 bg-card py-1 pl-3 text-right font-medium"
               class:font-semibold={winner}
             >
-              {#if ranked}{standing.score}{:else}{@render count(standing.score, mine === 0)}{/if}
+              {standing.score}
             </td>
           </tr>
         {/each}
@@ -95,7 +99,7 @@
     </table>
   </div>
   <div class="flex flex-col items-start gap-2 text-sm text-muted-foreground">
-    <!-- No vote count: every ballot puts one lineup 1st, or picks one, so the table adds up to it. -->
+    <!-- No vote count: every ballot puts one lineup 1st, so the 1st column adds up to it. -->
     {#if yours.length > 0}
       <!-- Screen readers hear "including your vote" in the cells, so the key is for sighted readers. -->
       <p class="flex items-center gap-1.5 rounded-lg border px-2.5 py-1" aria-hidden="true">

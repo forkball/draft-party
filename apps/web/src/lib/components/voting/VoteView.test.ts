@@ -506,6 +506,12 @@ test("once a head-to-head vote closes, shows the votes in the same table, and yo
       tally: pick({ ana: 2, ben: 2 }, { ballots: 4, tiebreak: "spend", winners: ["ana"] }),
     }),
   });
+  const votes = api.votes;
+  api.votes = async () => {
+    const response = await votes();
+    for (const standing of response.tally!.standings) standing.places = [2, 2];
+    return response;
+  };
   show(api);
 
   const table = await screen.findByRole("table", { name: "Standings" });
@@ -516,11 +522,11 @@ test("once a head-to-head vote closes, shows the votes in the same table, and yo
         cell.textContent?.replace(/\s+/g, " ").trim(),
       ),
     );
-  // One pick per ballot: a single column of votes, with no places.
+  // Picking Ben put Ana 2nd. The score is votes, not points.
   expect(rows).toEqual([
-    ["Lineup", "Votes"],
-    ["Ana $20 spent", "2"],
-    ["Ben $20 spent", "2, including your vote"],
+    ["Lineup", "1st", "2nd", "Votes"],
+    ["Ana $20 spent", "2", "2, including your vote", "2"],
+    ["Ben $20 spent", "2, including your vote", "2", "2"],
   ]);
   expect(within(table).getAllByLabelText("Winner")).toHaveLength(1);
   expect(screen.getByText("Tied at the top, so the lineup that spent less wins.")).toBeTruthy();

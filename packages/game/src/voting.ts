@@ -65,7 +65,8 @@ export interface Standing extends TallyLineup {
   score: number;
   /**
    * How many ballots put it in each place: `places[0]` is how many put it 1st.
-   * One entry per lineup, since a crowd ballot ranks them all.
+   * One entry per lineup, since a crowd ballot ranks them all. A head-to-head
+   * pick puts the other lineup 2nd.
    */
   places: number[];
 }
@@ -134,6 +135,12 @@ function pick(lineups: readonly TallyLineup[], ballots: readonly TallyBallot[]):
       if (score === undefined) continue;
       scores.set(id, score + (ranked ? lineups.length - index : 1));
       places.get(id)![index]! += 1;
+    }
+    // A head-to-head pick puts the other lineup 2nd, so the places add up to the ballots on
+    // every row, as they do for a crowd's ranked ballot.
+    const [choice] = ranking;
+    if (!ranked && choice !== undefined && scores.has(choice)) {
+      for (const [id, counts] of places) if (id !== choice) counts[1]! += 1;
     }
   }
   const standings = lineups
