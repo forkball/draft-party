@@ -22,7 +22,7 @@
     live?: boolean;
   } = $props();
 
-  const note = $derived(live ? null : tiebreakNote(pick, nameOf));
+  const note = $derived(live ? null : tiebreakNote(pick));
 </script>
 
 <div class="flex flex-col gap-2">

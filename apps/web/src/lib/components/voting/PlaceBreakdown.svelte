@@ -17,7 +17,10 @@
   } = $props();
 
   const places = $derived(pick.standings.length);
-  const note = $derived(tiebreakNote(pick, nameOf));
+  const note = $derived(tiebreakNote(pick));
+  /** On a tie at the top, what the tied lineups spent decides it, so they show it. */
+  const topScore = $derived(pick.standings[0]?.score);
+  const showsSpend = (score: number) => pick.tiebreak !== "none" && score === topScore;
 </script>
 
 <div class="flex flex-col gap-2">
@@ -50,8 +53,13 @@
                 {#if winner}
                   <TrophyIcon class="size-4 shrink-0 text-primary" aria-label="Winner" />
                 {/if}
-                <span class="[overflow-wrap:anywhere]" class:font-semibold={winner}>
-                  {nameOf(standing.playerId)}
+                <span class="flex flex-col">
+                  <span class="[overflow-wrap:anywhere]" class:font-semibold={winner}>
+                    {nameOf(standing.playerId)}
+                  </span>
+                  {#if showsSpend(standing.score)}
+                    <span class="text-xs text-muted-foreground">${standing.spent} spent</span>
+                  {/if}
                 </span>
               </span>
             </th>

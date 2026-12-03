@@ -434,11 +434,11 @@ test("once voting closes, everyone sees the result, with the tiebreak explained"
   const standings = screen.getByRole("table", { name: "Standings" });
   expect(standings.textContent).toMatch(/Ben.*5.*Ana.*5.*Cal.*2/);
   expect(within(standings).getAllByLabelText("Winner")).toHaveLength(1);
+  // The tie is settled on spend, so the tied lineups show theirs, and only they do.
+  expect(within(standings).getAllByText("$20 spent")).toHaveLength(2);
   // The 1st column adds up to the votes, so there's no separate count.
   expect(screen.queryByText(/^4 votes/)).toBeNull();
-  expect(
-    screen.getByText(/Tied at the top, so the lineup that spent less wins: Ben\./),
-  ).toBeTruthy();
+  expect(screen.getByText(/Tied at the top, so the lineup that spent less wins\./)).toBeTruthy();
   expect(screen.queryByRole("region", { name: "Owner controls" })).toBeNull();
 });
 

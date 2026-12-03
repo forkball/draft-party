@@ -89,23 +89,15 @@ export function timeLeft(closesAt: string, now: number): string {
   return `${days} days left`;
 }
 
-/** Joins names as "Ana", "Ana and Ben", "Ana, Ben and Cal". */
-export function listNames(names: string[]): string {
-  if (names.length <= 1) return names.join("");
-  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-}
-
 /**
  * Why the winners won, when the top score was tied: the lineup that spent
  * less, or a shared win. `null` when one lineup had the top score.
  */
-export function tiebreakNote(pick: Pick, nameOf: (playerId: string) => string): string | null {
-  const winners = listNames(pick.winners.map(nameOf));
-  if (pick.tiebreak === "spend") {
-    return `Tied at the top, so the lineup that spent less wins: ${winners}.`;
-  }
+export function tiebreakNote(pick: Pick): string | null {
+  // The standings show who won and what the tied lineups spent, so no names here.
+  if (pick.tiebreak === "spend") return "Tied at the top, so the lineup that spent less wins.";
   if (pick.tiebreak === "shared") {
-    return `Tied at the top, and they spent the same, so ${winners} share the win.`;
+    return "Tied at the top, and they spent the same, so they share the win.";
   }
   return null;
 }

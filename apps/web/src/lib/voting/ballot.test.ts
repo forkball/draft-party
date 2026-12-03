@@ -1,7 +1,6 @@
 import type { Pick } from "@draft/api";
 import { describe, expect, test } from "vitest";
 import {
-  listNames,
   ordinal,
   move,
   pointsFor,
@@ -69,15 +68,7 @@ describe("timeLeft", () => {
   });
 });
 
-test("lists names in a sentence", () => {
-  expect(listNames([])).toBe("");
-  expect(listNames(["Ana"])).toBe("Ana");
-  expect(listNames(["Ana", "Ben"])).toBe("Ana and Ben");
-  expect(listNames(["Ana", "Ben", "Cal"])).toBe("Ana, Ben and Cal");
-});
-
 describe("tiebreakNote", () => {
-  const names: Record<string, string> = { a: "Ana", b: "Ben" };
   const pick = (tiebreak: Pick["tiebreak"], winners: string[]): Pick => ({
     ballots: 2,
     standings: [],
@@ -85,16 +76,16 @@ describe("tiebreakNote", () => {
     tiebreak,
   });
   test("says nothing without a tie", () => {
-    expect(tiebreakNote(pick("none", ["a"]), (id) => names[id]!)).toBeNull();
+    expect(tiebreakNote(pick("none", ["a"]))).toBeNull();
   });
   test("explains a spend tiebreak", () => {
-    expect(tiebreakNote(pick("spend", ["b"]), (id) => names[id]!)).toBe(
-      "Tied at the top, so the lineup that spent less wins: Ben.",
+    expect(tiebreakNote(pick("spend", ["b"]))).toBe(
+      "Tied at the top, so the lineup that spent less wins.",
     );
   });
   test("explains a shared win", () => {
-    expect(tiebreakNote(pick("shared", ["a", "b"]), (id) => names[id]!)).toBe(
-      "Tied at the top, and they spent the same, so Ana and Ben share the win.",
+    expect(tiebreakNote(pick("shared", ["a", "b"]))).toBe(
+      "Tied at the top, and they spent the same, so they share the win.",
     );
   });
 });
