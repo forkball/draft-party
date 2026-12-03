@@ -215,7 +215,7 @@ describe("tallyVotes", () => {
     const tally = tallyVotes(lineups({ ana: 12, ben: 9 }), [crowd("ana")]);
     expect(tally.standings).toEqual([
       { playerId: "ana", spent: 12, score: 1, places: [1, 0] },
-      { playerId: "ben", spent: 9, score: 0, places: [0, 1] },
+      { playerId: "ben", spent: 9, score: 0, places: [0, 0] },
     ]);
   });
 

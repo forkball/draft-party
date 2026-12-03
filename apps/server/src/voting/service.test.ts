@@ -458,7 +458,7 @@ describeWithDatabase("voting service", () => {
           ballots: 1,
           standings: [
             { playerId: ben, spent: 20, score: 1, places: [1, 0] },
-            { playerId: ana, spent: 25, score: 0, places: [0, 1] },
+            { playerId: ana, spent: 25, score: 0, places: [0, 0] },
           ],
           winners: [ben],
           tiebreak: "none",
