@@ -170,7 +170,22 @@ export class LiveRoom {
     return step;
   }
 
+  /** Never rejects: whatever fails is logged here, for every caller, timers included. */
   async #step(action: Action): Promise<ActionResult> {
+    try {
+      return await this.#run(action);
+    } catch (error) {
+      this.deps.log.error(
+        { err: error, code: this.code, version: this.#version, action: action.type },
+        "draft step failed",
+      );
+      // Retried like a failed save, so a draft never stalls on one bad tick.
+      if (action.type === "tick" || action.type === "resume") this.#arm(SAVE_RETRY_MS);
+      return { ok: false, code: "server_error" };
+    }
+  }
+
+  async #run(action: Action): Promise<ActionResult> {
     const { clock, store, broadcast, onComplete, log } = this.deps;
     if (this.#ended) return { ok: false, code: "draft_not_running" };
     if (this.#resumeGraceMs !== undefined && action.type !== "resume") {

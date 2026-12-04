@@ -4,6 +4,7 @@
 // the types.
 export * from "./accounts.ts";
 export * from "./artists.ts";
+export * from "./diagnostics.ts";
 export * from "./draft.ts";
 export * from "./errors.ts";
 export * from "./history.ts";

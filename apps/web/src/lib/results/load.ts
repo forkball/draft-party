@@ -27,8 +27,7 @@ export async function loadResults(
     if (cause.code === "not_a_player") return { code, results: null, access: "players_only" };
     if (cause.code === "draft_not_finished") return { code, results: null, access: "not_finished" };
     if (cause.code === "room_not_found") error(404, "There's no room with that code");
-    // SvelteKit doesn't log errors thrown with error(), so without this the cause is lost.
-    console.error(cause);
+    // Logged by the hooks, with the API call's request id.
     error(502, "The API is unreachable");
   }
 }

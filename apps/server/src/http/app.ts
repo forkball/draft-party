@@ -1,10 +1,12 @@
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
+import { randomUUID } from "node:crypto";
 import Fastify, {
   type FastifyError,
   type FastifyInstance,
   type FastifyServerOptions,
 } from "fastify";
+import { REQUEST_ID_PATTERN } from "@draft/api";
 import type { Config } from "../config.ts";
 import type { Services } from "../services.ts";
 import { createRoomServer } from "../socket/server.ts";
@@ -15,10 +17,13 @@ import type { RouteDeps } from "./route-deps.ts";
 import { accountRoutes } from "./routes/accounts.ts";
 import { adminRoutes } from "./routes/admin.ts";
 import { artistRoutes } from "./routes/artists.ts";
+import { clientErrorRoutes } from "./routes/client-errors.ts";
 import { guestRoutes } from "./routes/guests.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { roomRoutes } from "./routes/rooms.ts";
 import { votingRoutes } from "./routes/voting.ts";
+
+const REQUEST_ID_HEADER = "x-request-id";
 
 export interface BuildAppOptions {
   /** Where logs go instead of stdout (tests). */
@@ -60,6 +65,20 @@ export function buildApp(services: Services, options: BuildAppOptions = {}): Fas
     logger: loggerOptions(config, options),
     // Fly's proxy sets X-Forwarded-For and Fly-Client-IP.
     trustProxy: behindFly,
+    // The web server sends the id it logs its own API calls with, so one id finds a request
+    // in both apps' logs. Anything else gets a fresh one: the header is the caller's to set.
+    requestIdHeader: false,
+    // The web app's name for it, so one search finds a request in both apps' logs.
+    requestIdLogLabel: "requestId",
+    genReqId: (request) => {
+      const sent = request.headers[REQUEST_ID_HEADER];
+      return typeof sent === "string" && REQUEST_ID_PATTERN.test(sent) ? sent : randomUUID();
+    },
+  });
+  // Echoed back, so a caller that didn't send one can still log the API's.
+  app.addHook("onRequest", (request, reply, done) => {
+    reply.header(REQUEST_ID_HEADER, request.id);
+    done();
   });
   app.decorateRequest("playerId", null);
   app.decorateRequest("signedIn", false);
@@ -124,6 +143,7 @@ export function buildApp(services: Services, options: BuildAppOptions = {}): Fas
   app.register(roomRoutes, deps);
   app.register(artistRoutes, deps);
   app.register(votingRoutes, deps);
+  app.register(clientErrorRoutes, deps);
 
   return app;
 }

@@ -6,10 +6,16 @@ import type { Result } from "../shared/result.ts";
 import type { Catalog } from "./catalog.ts";
 import { deezerIdOf } from "./rows.ts";
 
-export type SampleError = "artist_not_found" | "no_sample" | "sample_unavailable";
+export type SampleError = "artist_not_found" | "no_sample";
+
+/** Deezer didn't answer, or not as expected. Thrown, so the route logs why. */
+export class DeezerError extends Error {
+  override name = "DeezerError";
+}
 
 /** Samples of artists: the preview of their top track on Deezer. */
 export interface SampleService {
+  /** Throws a `DeezerError` when Deezer fails. */
   sample(artistId: string): Promise<Result<ArtistSample, SampleError>>;
 }
 
@@ -118,8 +124,10 @@ export function createSampleService({
           cache.delete(deezerId);
           entry = await cached(deezerId);
         }
-      } catch {
-        return { ok: false, error: "sample_unavailable" };
+      } catch (cause) {
+        throw new DeezerError(`Deezer failed for artist ${artistId} (Deezer ID ${deezerId})`, {
+          cause,
+        });
       }
       return entry.sample ? { ok: true, value: entry.sample } : { ok: false, error: "no_sample" };
     },

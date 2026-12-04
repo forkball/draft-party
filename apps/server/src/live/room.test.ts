@@ -201,6 +201,25 @@ describe("LiveRoom", () => {
     ]);
   });
 
+  test("logs a step that throws, and retries a timer's step rather than stall", async () => {
+    const { time, deps, room } = setup();
+    const clock = deps.clock;
+    deps.clock = () => {
+      deps.clock = clock; // Only the once.
+      throw new Error("clock broke");
+    };
+    time.runNext(); // the opening countdown runs out
+    await flush();
+    expect(deps.log.error).toHaveBeenCalledWith(
+      expect.objectContaining({ code: "K7MPQ2", version: 1, action: "tick" }),
+      "draft step failed",
+    );
+    expect(time.pending).toEqual([time.now + 1_000]);
+    time.runNext();
+    await flush();
+    expect(room.version).toBe(2);
+  });
+
   describe("when saving fails", () => {
     test("keeps the old state, broadcasts nothing and acknowledges server_error", async () => {
       const { room, store, broadcasts, deps } = setup();
