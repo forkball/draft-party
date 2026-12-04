@@ -9,7 +9,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "import:lastfm": "node --env-file-if-exists=../../.env scripts/import-lastfm.ts"
+    "import:lastfm": "node --env-file-if-exists=../../.env scripts/import-lastfm.ts",
+    "backfill:deezer": "node scripts/backfill-deezer.ts"
   },
   "dependencies": {
     "yaml": "^2.9.1",

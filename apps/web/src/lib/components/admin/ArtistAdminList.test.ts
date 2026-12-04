@@ -5,11 +5,11 @@ import { adminArtist, apiError } from "../fixtures.ts";
 import ArtistAdminList from "./ArtistAdminList.svelte";
 
 const artists = [
-  adminArtist("radiohead"),
+  adminArtist("radiohead", { deezerId: 399 }),
   adminArtist("bjork", {
     name: "Björk",
     tier: 3,
-    decisions: { name: null, genres: null, tier: 3, added: false, removed: false },
+    decisions: { name: null, genres: null, tier: 3, deezerId: null, added: false, removed: false },
   }),
   adminArtist("twice", {
     tier: null,
@@ -29,7 +29,8 @@ test("lists the catalog's artists, with their tier and what admins changed", asy
   const items = within(list).getAllByRole("listitem");
   expect(items).toHaveLength(2);
   expect(items[0]!.textContent).toMatch(/Radiohead.*Headliner/);
-  expect(items[1]!.textContent).toMatch(/Björk.*Pinned.*Mid-card/);
+  expect(items[0]!.textContent).not.toMatch(/Deezer/);
+  expect(items[1]!.textContent).toMatch(/Björk.*Pinned.*No Deezer page.*Mid-card/);
   expect(within(items[0]!).getByRole("link", { name: "Radiohead" }).getAttribute("href")).toBe(
     "/admin/artists/radiohead",
   );

@@ -20,6 +20,8 @@ export interface ArtistDecisions {
   genres: Genre[] | null;
   /** The tier they're pinned to, whatever their listeners say. */
   tier: number | null;
+  /** Their Deezer artist ID, for samples, when the import's is wrong or missing. */
+  deezerId: number | null;
   /** In the catalog even when no import has them. */
   added: boolean;
   /** Out of the catalog even when the import has them. */
@@ -27,7 +29,7 @@ export interface ArtistDecisions {
 }
 
 type Field = keyof ArtistDecisions;
-const FIELDS: readonly Field[] = ["name", "genres", "tier", "added", "removed"];
+const FIELDS: readonly Field[] = ["name", "genres", "tier", "deezerId", "added", "removed"];
 
 /** What an edit changed: each field, before and after. */
 export type Changes = { [F in Field]?: [ArtistDecisions[F], ArtistDecisions[F]] };
@@ -38,6 +40,7 @@ const ChangesSchema = z.strictObject({
   // Unchecked against the genre list, which can lose a genre after the edit was made.
   genres: pair(z.array(z.string()).nullable()),
   tier: pair(z.int().nullable()),
+  deezerId: pair(z.int().nullable()),
   added: pair(z.boolean()),
   removed: pair(z.boolean()),
 });
@@ -52,6 +55,7 @@ export function decisionsOf(row: ArtistRow): ArtistDecisions {
     name: row.name,
     genres: row.genres as Genre[] | null,
     tier: row.tier,
+    deezerId: row.deezer_id,
     added: row.added,
     removed: row.removed,
   };
@@ -95,7 +99,8 @@ export async function editArtist(
   }
   if (Object.keys(changes).length === 0) return null;
 
-  await updateArtistFields.run({ id: artistId, ...after }, client);
+  const { deezerId, ...rest } = after;
+  await updateArtistFields.run({ id: artistId, ...rest, deezer_id: deezerId }, client);
   const [edit] = await insertArtistEdit.run(
     {
       artist_id: artistId,
@@ -134,6 +139,10 @@ export async function undoEdit(
 /** The name to keep for an artist, as an admin's: null when it's the import's anyway. */
 export const nameOver = (row: ArtistRow | undefined, name: string): string | null =>
   row?.lastfm_name === name ? null : name;
+
+/** The Deezer ID to keep for an artist, as an admin's: null when it's the import's anyway. */
+export const deezerIdOver = (row: ArtistRow, deezerId: number): number | null =>
+  row.import_deezer_id === deezerId ? null : deezerId;
 
 /** The genres to keep for an artist, as an admin's: null when they're the import's anyway. */
 export const genresOver = (row: ArtistRow, genres: Genre[]): Genre[] | null =>

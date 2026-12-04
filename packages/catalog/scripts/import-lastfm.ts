@@ -95,10 +95,10 @@ if (!Number.isInteger(count) || count < 60) {
   process.exit(1);
 }
 
-// Only ids and names, unvalidated: the import has to run on a file that no longer passes, as
-// after a genre is dropped from the list.
+// Only ids, names and Deezer IDs, unvalidated: the import has to run on a file that no longer
+// passes, as after a genre is dropped from the list.
 const existing = z
-  .array(z.object({ id: z.string(), name: z.string() }))
+  .array(z.object({ id: z.string(), name: z.string(), deezer: z.number().optional() }))
   .parse(parse(await readFile(DEFAULT_CATALOG_PATH, "utf8")));
 const unmapped = new Map<string, number>();
 
@@ -180,6 +180,13 @@ async function fromChart(): Promise<{ artists: Artist[]; skipped: string[] }> {
 
 const { artists, skipped } = values.chart ? await fromChart() : await fromLibraries();
 
+// Artists who stay keep their Deezer ID; the backfill looks up the new ones.
+const deezerIds = new Map(existing.flatMap((a) => (a.deezer ? [[a.id, a.deezer] as const] : [])));
+for (const artist of artists) {
+  const deezer = deezerIds.get(artist.id);
+  if (deezer !== undefined) artist.deezer = deezer;
+}
+
 await writeFile(
   DEFAULT_CATALOG_PATH,
   catalogToYaml(artists, new Date().toISOString().slice(0, 10), values.chart ? [] : USERS),
@@ -192,6 +199,12 @@ console.log(`Wrote ${artists.length} artists to ${DEFAULT_CATALOG_PATH}`);
 if (skipped.length > 0) console.log(`Skipped:\n  ${skipped.join("\n  ")}`);
 if (dropped.length > 0) console.log(`No longer in the catalog:\n  ${dropped.join("\n  ")}`);
 if (noGenres.length > 0) console.log(`No genres found:\n  ${noGenres.join("\n  ")}`);
+const noDeezer = artists.filter((a) => a.deezer === undefined).length;
+if (noDeezer > 0) {
+  console.log(
+    `${noDeezer} artists have no Deezer ID yet: run \`pnpm --filter @draft/catalog backfill:deezer\`.`,
+  );
+}
 const commonUnmapped = [...unmapped].sort((a, b) => b[1] - a[1]).slice(0, 30);
 if (commonUnmapped.length > 0) {
   console.log(

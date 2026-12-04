@@ -8,6 +8,7 @@
     name: "Name",
     genres: "Genres",
     tier: "Tier",
+    deezerId: "Deezer ID",
     added: "Added by an admin",
     removed: "Removed by an admin",
   };
@@ -20,6 +21,8 @@
         return v === null ? "the import's" : (v as string[]).join(", ") || "none";
       case "tier":
         return v === null ? "set by listeners" : `${v}. ${tierLabel(v as number)}`;
+      case "deezerId":
+        return v === null ? "the import's" : String(v);
       case "added":
       case "removed":
         return v ? "yes" : "no";

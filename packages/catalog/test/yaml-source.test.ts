@@ -22,13 +22,14 @@ describe("YamlCatalogSource", () => {
 
     const artists = await source.getArtists();
     expect(artists.length).toBeGreaterThanOrEqual(60);
-    for (const artist of artists) {
+    for (const { deezer, ...artist } of artists) {
       expect(artist).toEqual({
         id: expect.any(String),
         name: expect.any(String),
         popularity: expect.any(Number),
         genres: expect.any(Array),
       });
+      if (deezer !== undefined) expect(deezer).toBeGreaterThan(0);
     }
   });
 
@@ -73,6 +74,7 @@ describe("validation", () => {
     ["zero-popularity.yml", 'entry 1 (id "unknown-act"): popularity: must be greater than 0'],
     ["negative-popularity.yml", 'entry 1 (id "negative-act"): popularity: must be greater than 0'],
     ["bad-slug.yml", 'entry 1 (id "Not A Slug"): id: must be a lowercase slug'],
+    ["bad-deezer.yml", 'entry 1 (id "bad-deezer"): deezer: must be a Deezer artist ID'],
     ["not-a-list.yml", "must be a list of artists"],
     ["invalid-yaml.yml", "invalid-yaml.yml"],
   ])("rejects %s", async (file, message) => {

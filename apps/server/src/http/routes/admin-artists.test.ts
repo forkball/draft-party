@@ -19,7 +19,10 @@ describeWithDatabase("admin routes: editing artists", () => {
 
   beforeAll(async () => {
     // 81 artists: one removal leaves 16 per tier, the least a full room needs.
-    app = buildTestApp(db.url, {}, { catalog: testCatalog(81) });
+    const catalog = testCatalog(81);
+    catalog.artists[0]!.deezer = 892;
+    catalog.artists[76]!.deezer = 77;
+    app = buildTestApp(db.url, {}, { catalog });
     const guest = await newGuest(app);
     const response = await call(app, guest, "POST", "/api/auth/sign-up", {
       username: "artist-admin",
@@ -65,9 +68,17 @@ describeWithDatabase("admin routes: editing artists", () => {
       name: "Artist 1",
       genres: [],
       tier: 1,
+      deezerId: 892,
       imported: true,
-      lastfm: { name: "Artist 1", listeners: 81, genres: [] },
-      decisions: { name: null, genres: null, tier: null, added: false, removed: false },
+      lastfm: { name: "Artist 1", listeners: 81, genres: [], deezerId: 892 },
+      decisions: {
+        name: null,
+        genres: null,
+        tier: null,
+        deezerId: null,
+        added: false,
+        removed: false,
+      },
     });
   });
 
@@ -112,6 +123,39 @@ describeWithDatabase("admin routes: editing artists", () => {
 
     const cleared = await edit("artist-79", { genres: null });
     expect(cleared.json<AdminArtist>()).toMatchObject({ genres: [], decisions: { genres: null } });
+  });
+
+  test("sets a Deezer ID over the import's, and puts the import's back", async () => {
+    const set = await edit("artist-77", { deezerId: 399 });
+    expect(set.statusCode).toBe(200);
+    expect(set.json<AdminArtist>()).toMatchObject({
+      deezerId: 399,
+      lastfm: { deezerId: 77 },
+      decisions: { deezerId: 399 },
+    });
+
+    // The import's own ID isn't kept as theirs.
+    const same = await edit("artist-77", { deezerId: 77 });
+    expect(same.json<AdminArtist>()).toMatchObject({ deezerId: 77, decisions: { deezerId: null } });
+
+    // An artist the import matched to nothing can get one too.
+    const unmatched = await edit("artist-76", { deezerId: 1182 });
+    expect(unmatched.json<AdminArtist>()).toMatchObject({
+      deezerId: 1182,
+      decisions: { deezerId: 1182 },
+    });
+    const cleared = await edit("artist-76", { deezerId: null });
+    expect(cleared.json<AdminArtist>()).toMatchObject({
+      deezerId: null,
+      decisions: { deezerId: null },
+    });
+
+    for (const deezerId of [0, -3, 1.5, "399"]) {
+      expect((await edit("artist-76", { deezerId } as never)).statusCode).toBe(400);
+    }
+
+    const [latest] = await history("artist-76");
+    expect(latest!.changes).toEqual([{ field: "deezerId", before: 1182, after: null }]);
   });
 
   test("takes an artist out of the catalog and back, unless a tier would be too small", async () => {

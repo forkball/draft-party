@@ -59,6 +59,8 @@
       decisions.tier !== null && "Pinned",
       decisions.name !== null && artist.lastfm !== null && "Renamed",
       decisions.genres !== null && "Own genres",
+      decisions.deezerId !== null && "Own Deezer ID",
+      artist.deezerId === null && "No Deezer page",
       decisions.added && "Added",
       decisions.removed && "Removed",
       !artist.imported && !decisions.added && "Not in the import",

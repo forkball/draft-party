@@ -11,6 +11,7 @@ import {
   fetchTopTags,
   genresFromTags,
   pickFromLibraries,
+  replaceEntries,
   type ArtistInfo,
   type LibraryArtist,
 } from "../src/lastfm.ts";
@@ -330,6 +331,21 @@ describe("catalogToYaml", () => {
     const yaml = catalogToYaml(artists, "2026-11-19");
     expect(yaml).toContain("# Imported 2026-11-19 from the global top-artists chart.");
     expect(yaml).toContain("  genres: [electronic]");
+    expect(parseCatalog(parse(yaml), "inline")).toEqual(artists);
+  });
+
+  it("keeps a file's import line when its entries are rewritten", () => {
+    const file = catalogToYaml(
+      [{ id: "bjork", name: "Björk", popularity: 1, genres: [] }],
+      "2026-11-19",
+      ["someone", "someone-else"],
+    );
+    const artists = [{ id: "bjork", name: "Björk", popularity: 1, genres: [], deezer: 1424 }];
+    const yaml = replaceEntries(file, artists);
+    expect(yaml).toContain(
+      "# Imported 2026-11-19 from the all-time libraries of these Last.fm users:\n# someone, someone-else.\n\n- id: bjork",
+    );
+    expect(yaml).toContain("  deezer: 1424");
     expect(parseCatalog(parse(yaml), "inline")).toEqual(artists);
   });
 

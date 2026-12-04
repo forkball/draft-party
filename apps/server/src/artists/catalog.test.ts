@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Artist } from "@draft/catalog";
 import { MAX_PLAYERS, splitTiers, TIER_COUNT } from "@draft/game";
 import { describe, expect, test } from "vitest";
@@ -27,10 +28,12 @@ function row(i: number, overrides: Partial<ArtistRow> = {}): ArtistRow {
     lastfm_name: `Artist ${i}`,
     listeners: 1000 - i,
     lastfm_genres: [],
+    import_deezer_id: null,
     imported: true,
     name: null,
     genres: null,
     tier: null,
+    deezer_id: null,
     added: false,
     removed: false,
     ...overrides,
@@ -144,6 +147,17 @@ describe("importHash", () => {
     expect(importHash([...artists].reverse())).toBe(importHash(artists));
     const renamed = artists.map((a, i) => (i === 0 ? { ...a, name: "Someone" } : a));
     expect(importHash(renamed)).not.toBe(importHash(artists));
+    const matched = artists.map((a, i) => (i === 0 ? { ...a, deezer: 399 } : a));
+    expect(importHash(matched)).not.toBe(importHash(artists));
+  });
+
+  test("is the same as before Deezer IDs for a file without any", () => {
+    const artists = testCatalog(3).artists;
+    expect(importHash(artists)).toBe(
+      createHash("sha256")
+        .update(JSON.stringify(artists.map((a) => [a.id, a.name, a.popularity, a.genres])))
+        .digest("hex"),
+    );
   });
 });
 
@@ -183,6 +197,24 @@ describeWithDatabase("applyImport", () => {
     // Out of the import, but never deleted.
     expect(byId.get("artist-3")).toMatchObject({ imported: false });
     expect(byId.get("artist-4")).toMatchObject({ imported: true });
+  });
+
+  test("writes Deezer IDs, under an admin's", async () => {
+    const artists = testCatalog(3).artists.map((a, i) => ({ ...a, deezer: 100 + i }));
+    expect(await apply(artists)).toBe(true);
+    await db.pool.query("update artists set deezer_id = 7 where id = 'artist-2'");
+    // The next import matched artist-2 again, and artist-3 to nothing.
+    const next = artists.map((a, i) => (i === 2 ? { ...a, deezer: undefined } : a));
+    expect(await apply(next)).toBe(true);
+
+    // The test before left an artist-4, and artist-2 removed.
+    const rows = (await table()).slice(0, 3).map((r) => ({ ...r, removed: false }));
+    expect(rows.map((r) => [r.import_deezer_id, r.deezer_id])).toEqual([
+      [100, null],
+      [101, 7],
+      [null, null],
+    ]);
+    expect(catalogFromRows(rows).map((a) => a.deezer)).toEqual([100, 7, undefined]);
   });
 });
 

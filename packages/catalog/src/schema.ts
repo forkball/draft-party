@@ -15,6 +15,11 @@ export const ArtistSchema = z.strictObject({
     .array(z.enum(GENRES))
     .refine((genres) => new Set(genres).size === genres.length, "lists a genre twice")
     .default([]),
+  /**
+   * Their artist ID on Deezer, where players hear a sample of them. Missing when nothing
+   * matched them. The import keeps it, so only new artists are looked up.
+   */
+  deezer: z.int().positive("must be a Deezer artist ID").optional(),
 });
 
 export type Artist = z.infer<typeof ArtistSchema>;

@@ -90,6 +90,7 @@ export function catalogFromRows(rows: readonly ArtistRow[]): Artist[] {
     popularity,
     // A genre dropped from the list since is left out.
     genres: (row.genres ?? row.lastfm_genres).filter(isGenre),
+    ...deezerOf(row),
   });
 
   // An added artist always has a tier, so the 1 is only for rows edited by hand.
@@ -120,11 +121,18 @@ export async function lockCatalog(client: PoolClient): Promise<void> {
   await client.query("select pg_advisory_xact_lock(hashtext('catalog'))");
 }
 
+/** An artist's Deezer ID, an admin's over the import's, as a catalog entry has it. */
+function deezerOf(row: ArtistRow): Pick<Artist, "deezer"> {
+  const id = row.deezer_id ?? row.import_deezer_id;
+  return id === null ? {} : { deezer: id };
+}
+
 /** Identifies an import's artists, so the same one isn't applied twice. */
 export function importHash(artists: readonly Artist[]): string {
   const sorted = [...artists]
     .sort((a, b) => (a.id < b.id ? -1 : 1))
-    .map((a) => [a.id, a.name, a.popularity, a.genres]);
+    // Only when there is one, so files from before Deezer IDs keep their hash.
+    .map((a) => [a.id, a.name, a.popularity, a.genres, ...(a.deezer ? [a.deezer] : [])]);
   return createHash("sha256").update(JSON.stringify(sorted)).digest("hex");
 }
 
@@ -147,6 +155,7 @@ export async function applyImport(
     name: a.name,
     listeners: Math.max(1, Math.round(a.popularity)),
     genres: a.genres,
+    deezer: a.deezer ?? null,
   }));
   // As a string: pg would send an array as a Postgres array, not JSON.
   await upsertImportedArtists.run({ artists: JSON.stringify(rows) }, client);
