@@ -36,16 +36,16 @@
            line, so short screens keep room for the bid controls. -->
       <div class="flex items-center justify-between gap-3">
         <div class="flex min-w-0 flex-col items-start">
-          <div class="flex items-center gap-2">
-            <h2
-              class="text-3xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere] short:text-2xl"
-            >
-              {artistName}
-            </h2>
-            <SampleButton artistId={lot.artistId} name={artistName} />
-          </div>
+          <h2
+            class="text-3xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere] short:text-2xl"
+          >
+            {artistName}
+          </h2>
           <p class="text-sm text-muted-foreground">{tierLabel(lot.tier)}</p>
-          <SampleStatus artistId={lot.artistId} />
+          <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 short:mt-1">
+            <SampleButton artistId={lot.artistId} name={artistName} labelled />
+            <SampleStatus artistId={lot.artistId} />
+          </div>
         </div>
         {#if lot.highBid}
           <!-- Just the amount: the crown on the player cards shows who holds it. -->
