@@ -7,6 +7,7 @@ import { withTransaction } from "../db/transaction.ts";
 import {
   applyImport,
   catalogFromRows,
+  deezerCheckOf,
   createCatalog,
   importHash,
   isDeepEnough,
@@ -28,6 +29,7 @@ function row(i: number, overrides: Partial<ArtistRow> = {}): ArtistRow {
     listeners: 1000 - i,
     lastfm_genres: [],
     import_deezer_id: null,
+    import_deezer_check: null,
     imported: true,
     name: null,
     genres: null,
@@ -190,7 +192,11 @@ describeWithDatabase("applyImport", () => {
   });
 
   test("writes Deezer IDs, under an admin's", async () => {
-    const artists = testCatalog(3).artists.map((a, i) => ({ ...a, deezer: 100 + i }));
+    const artists = testCatalog(3).artists.map((a, i) => ({
+      ...a,
+      deezer: 100 + i,
+      ...(i === 0 && { deezer_check: "no-sample" as const }),
+    }));
     expect(await apply(artists)).toBe(true);
     await db.pool.query("update artists set deezer_id = 7 where id = 'artist-2'");
     // The next import matched artist-2 again, and artist-3 to nothing.
@@ -199,11 +205,12 @@ describeWithDatabase("applyImport", () => {
 
     // The test before left an artist-4, and artist-2 removed.
     const rows = (await table()).slice(0, 3).map((r) => ({ ...r, removed: false }));
-    expect(rows.map((r) => [r.import_deezer_id, r.deezer_id])).toEqual([
-      [100, null],
-      [101, 7],
-      [null, null],
+    expect(rows.map((r) => [r.import_deezer_id, r.deezer_id, r.import_deezer_check])).toEqual([
+      [100, null, "no-sample"],
+      [101, 7, null],
+      [null, null, null],
     ]);
+    expect(rows.map(deezerCheckOf)).toEqual(["no-sample", null, "not-found"]);
     expect(catalogFromRows(rows).map((a) => a.deezer)).toEqual([100, 7, undefined]);
   });
 });

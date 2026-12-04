@@ -124,10 +124,10 @@ export interface DeezerMatch {
   /** Whether their page has a sample to play. */
   preview: boolean;
   /**
-   * Why the match deserves a look by hand: other Deezer artists share the name and
-   * MusicBrainz didn't say which one it is.
+   * Whether other Deezer artists share the name and MusicBrainz didn't say which one it is:
+   * the one with the most fans is a guess worth checking.
    */
-  doubt?: string;
+  sharedName: boolean;
 }
 
 /**
@@ -163,12 +163,12 @@ export async function matchDeezer(
   const close =
     runnerUp !== undefined && (runnerUp.nb_fan ?? 0) > (best?.nb_fan ?? 0) * CLOSE_RUNNER_UP;
   const bestHasPreview = best !== undefined && (await hasPreview(best.id));
-  if (best && bestHasPreview && !close) return { id: best.id, preview: true };
+  if (best && bestHasPreview && !close) return { id: best.id, preview: true, sharedName: false };
 
   // 2. Unsure: MusicBrainz's links, when one of them is live and has a sample.
   const linked = await musicBrainzLinks(name, key, fetchFn, musicbrainz);
   for (const artist of linked) {
-    if (await hasPreview(artist.id)) return { id: artist.id, preview: true };
+    if (await hasPreview(artist.id)) return { id: artist.id, preview: true, sharedName: false };
   }
 
   // 3. Still the search's pick, flagged when it's a guess. A page without a sample can get
@@ -177,14 +177,12 @@ export async function matchDeezer(
     return {
       id: best.id,
       preview: bestHasPreview,
-      ...(close && {
-        doubt: `${exact.length} Deezer artists are called that; took the one with the most fans`,
-      }),
+      sharedName: close,
     };
   }
   const fallback = linked[0];
-  if (fallback) return { id: fallback.id, preview: false };
-  return { id: null, preview: false };
+  if (fallback) return { id: fallback.id, preview: false, sharedName: false };
+  return { id: null, preview: false, sharedName: false };
 }
 
 /**

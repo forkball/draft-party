@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
+import type { AdminArtist } from "@draft/api";
 import { adminArtist, apiError } from "../fixtures.ts";
 import ArtistAdminList from "./ArtistAdminList.svelte";
 
@@ -17,10 +18,14 @@ const artists = [
   }),
 ];
 
-function setup(add = vi.fn(async () => adminArtist("big-thief", { tier: 2 }))) {
-  const load = vi.fn(async () => ({ artists, genres: ["rock", "jazz"] }));
-  render(ArtistAdminList, { load, add });
-  return { load, add };
+function setup(
+  add = vi.fn(async () => adminArtist("big-thief", { tier: 2 })),
+  list: AdminArtist[] = artists,
+) {
+  const load = vi.fn(async () => ({ artists: list, genres: ["rock", "jazz"] }));
+  const confirmDeezer = vi.fn(async (artist: AdminArtist) => artist);
+  render(ArtistAdminList, { load, add, confirmDeezer });
+  return { load, add, confirmDeezer };
 }
 
 test("lists the catalog's artists, with their tier and what admins changed", async () => {
@@ -74,4 +79,39 @@ test("explains an addition that was turned away", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
 
   expect((await screen.findByRole("alert")).textContent).toMatch(/already in the catalog/);
+});
+
+test("lists the catalog's Deezer pages to check, and confirms one", async () => {
+  const whitney = adminArtist("whitney", { deezerId: 990112, deezerCheck: "shared-name" });
+  const { load, confirmDeezer } = setup(undefined, [
+    whitney,
+    adminArtist("over-the-garden-wall", { deezerId: 1255726, deezerCheck: "no-sample" }),
+    adminArtist("lucy", { deezerCheck: "not-found" }),
+    adminArtist("gone", { tier: null, deezerCheck: "not-found" }),
+    adminArtist("radiohead", { deezerId: 399 }),
+  ]);
+  const list = await screen.findByRole("list", { name: "Deezer pages to check" });
+  const items = within(list).getAllByRole("listitem");
+  expect(items.map((item) => within(item).getAllByRole("link")[0]!.textContent)).toEqual([
+    "Whitney",
+    "Over The Garden Wall",
+    "Lucy",
+  ]);
+  expect(items[0]!.textContent).toMatch(/Other artists on Deezer have this name/);
+  expect(
+    within(items[0]!)
+      .getByRole("link", { name: /Their page/ })
+      .getAttribute("href"),
+  ).toBe("https://www.deezer.com/artist/990112");
+  // Without a page there's nothing to confirm: the fix is on the artist's page.
+  expect(within(items[2]!).queryByRole("button")).toBeNull();
+
+  await userEvent.click(within(items[0]!).getByRole("button", { name: "It's Whitney" }));
+  expect(confirmDeezer).toHaveBeenCalledWith(whitney);
+  expect(load).toHaveBeenCalledTimes(2);
+});
+
+test("says when there's nothing to check", async () => {
+  setup(undefined, [adminArtist("radiohead", { deezerId: 399 })]);
+  expect(await screen.findByText("Nothing to check.")).toBeTruthy();
 });

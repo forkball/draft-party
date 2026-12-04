@@ -14,7 +14,7 @@ import { withTransaction } from "../db/transaction.ts";
 import { carryOverCatalogEdits } from "./edits.ts";
 import { deezerIdOf, displayName, isListed, type ArtistRow } from "./rows.ts";
 
-export { deezerIdOf, displayName, isListed, type ArtistRow } from "./rows.ts";
+export { deezerCheckOf, deezerIdOf, displayName, isListed, type ArtistRow } from "./rows.ts";
 
 /** The artists drafts start from: the `artists` table, kept up to date with the import. */
 export interface Catalog extends CatalogSource {
@@ -128,7 +128,7 @@ export async function lockCatalog(client: PoolClient): Promise<void> {
 export function importHash(artists: readonly Artist[]): string {
   const sorted = [...artists]
     .sort((a, b) => (a.id < b.id ? -1 : 1))
-    .map((a) => [a.id, a.name, a.popularity, a.genres, a.deezer ?? null]);
+    .map((a) => [a.id, a.name, a.popularity, a.genres, a.deezer ?? null, a.deezer_check ?? null]);
   return createHash("sha256").update(JSON.stringify(sorted)).digest("hex");
 }
 
@@ -152,6 +152,7 @@ export async function applyImport(
     listeners: Math.max(1, Math.round(a.popularity)),
     genres: a.genres,
     deezer: a.deezer ?? null,
+    deezer_check: a.deezer_check ?? null,
   }));
   // As a string: pg would send an array as a Postgres array, not JSON.
   await upsertImportedArtists.run({ artists: JSON.stringify(rows) }, client);

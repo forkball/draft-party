@@ -15,6 +15,7 @@ import { parseArgs } from "node:util";
 import type { Artist } from "../src/schema.ts";
 import { parse } from "yaml";
 import { z } from "zod";
+import { DEEZER_CHECKS } from "../src/deezer-links.ts";
 import { DEFAULT_CATALOG_PATH } from "../src/yaml-source.ts";
 import {
   aggregateLibraries,
@@ -98,7 +99,14 @@ if (!Number.isInteger(count) || count < 60) {
 // Only ids, names and Deezer IDs, unvalidated: the import has to run on a file that no longer
 // passes, as after a genre is dropped from the list.
 const existing = z
-  .array(z.object({ id: z.string(), name: z.string(), deezer: z.number().optional() }))
+  .array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      deezer: z.number().optional(),
+      deezer_check: z.enum(DEEZER_CHECKS).optional(),
+    }),
+  )
   .parse(parse(await readFile(DEFAULT_CATALOG_PATH, "utf8")));
 const unmapped = new Map<string, number>();
 
@@ -180,9 +188,13 @@ async function fromChart(): Promise<{ artists: Artist[]; skipped: string[] }> {
 
 const { artists, skipped } = values.chart ? await fromChart() : await fromLibraries();
 
-// Artists who stay keep their Deezer ID; the backfill looks up the new ones.
-const deezerIds = new Map(existing.map((a) => [a.id, a.deezer]));
-for (const artist of artists) artist.deezer = deezerIds.get(artist.id);
+// Artists who stay keep their Deezer ID, and whether it needs a check; the backfill looks up
+// the new ones.
+const kept = new Map(existing.map((a) => [a.id, a]));
+for (const artist of artists) {
+  artist.deezer = kept.get(artist.id)?.deezer;
+  artist.deezer_check = kept.get(artist.id)?.deezer_check;
+}
 
 await writeFile(
   DEFAULT_CATALOG_PATH,

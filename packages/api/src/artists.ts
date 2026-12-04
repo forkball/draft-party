@@ -174,7 +174,7 @@ export interface ArtistDecisions {
   genres: string[] | null;
   /** The tier they're pinned to, whatever their listeners say. */
   tier: number | null;
-  /** Their Deezer artist ID, when the import's is wrong or missing. */
+  /** Their Deezer artist ID, when the import's is wrong or missing, or to confirm it. */
   deezerId: number | null;
   /** In the catalog even when no import has them. */
   added: boolean;
@@ -193,6 +193,8 @@ export interface AdminArtist {
   tier: number | null;
   /** The Deezer artist ID players' samples come from, or null for none. */
   deezerId: number | null;
+  /** Why an admin should check their Deezer page, or null when there's nothing to check. */
+  deezerCheck: AdminDeezerCheck | null;
   /** Whether the latest import has them. */
   imported: boolean;
   /** What the import said, or null for an artist only admins have added. */
@@ -234,7 +236,11 @@ export interface ArtistEditView {
 /** A genre, as the server's list names it. */
 export const GenreNameSchema = z.string().min(1).max(30);
 
-export { deezerArtistUrl, parseDeezerId } from "@draft/catalog/deezer-links";
+import type { DeezerCheck } from "@draft/catalog/deezer-links";
+export { deezerArtistUrl, parseDeezerId, type DeezerCheck } from "@draft/catalog/deezer-links";
+
+/** Why an admin should check an artist's Deezer page: the backfill's reason, or that there's none. */
+export type AdminDeezerCheck = DeezerCheck | "not-found";
 
 /** A Deezer artist ID, as in `https://www.deezer.com/artist/399`. */
 export const DeezerIdSchema = z.int().positive();

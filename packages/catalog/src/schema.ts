@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEEZER_CHECKS } from "./deezer-links.ts";
 import { GENRES } from "./genres.ts";
 
 /** Lowercase letters and digits, in groups joined by single hyphens: `the-national`. */
@@ -20,6 +21,8 @@ export const ArtistSchema = z.strictObject({
    * matched them. The import keeps it, so only new artists are looked up.
    */
   deezer: z.int().positive("must be a Deezer artist ID").optional(),
+  /** Why the backfill wasn't sure of `deezer`, for an admin to check. */
+  deezer_check: z.enum(DEEZER_CHECKS).optional(),
 });
 
 export type Artist = z.infer<typeof ArtistSchema>;

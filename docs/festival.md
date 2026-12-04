@@ -58,11 +58,12 @@ Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity`, `gen
   popularity: 8522662 # Last.fm listeners; bigger = more popular, only the order matters
   genres: [rock, indie] # most fitting first; optional
   deezer: 399 # their Deezer artist ID, for samples; optional
+  deezer_check: shared-name # why the backfill wasn't sure of it; optional
 ```
 
 - **Popularity is a ranking, not a tier.** It's the artist's Last.fm listener count, and only the order matters.
 - **Genres** come from a fixed list in `packages/catalog/src/genres.ts`: pop, rock, indie, hip-hop, rnb, electronic, folk and jazz, the eight the import's Last.fm users listen to most. Tags for other genres map to the nearest of them: metal and punk to rock, country to folk, and K-pop and Latin pop to pop. An artist can have up to three, or none. Rooms draft from the genres their owner picks (see [Room settings](#room-settings)). The list is also exported as `@draft/catalog/genres`, which `@draft/api` builds the room setting from, so `genres.ts` runs in the browser too and imports nothing.
-- **Deezer** is where players will hear a sample of each artist: the ID of their page, as in `deezer.com/artist/399`. The backfill fills it in (see [Deezer IDs](#deezer-ids)). It's missing for an artist nothing matched.
+- **Deezer** is where players will hear a sample of each artist: the ID of their page, as in `deezer.com/artist/399`. The backfill fills it in (see [Deezer IDs](#deezer-ids)). It's missing for an artist nothing matched. `deezer_check` says why the backfill wasn't sure of it, for an admin to check: `shared-name` or `no-sample`.
 - **Rules:** ids and names are unique (names ignoring case), popularity is greater than 0, genres are from the list, without repeats, and a Deezer ID is a positive whole number. Loading fails if the file breaks one, with an error naming each bad entry.
 - **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A full 8-player room needs 80.
 - **Editing:** never change an `id`: lineups and votes refer to it. Hand edits to the file are lost the next time the import runs, so change the catalog by accepting suggestions instead (see [Reviewing](#reviewing)). `pnpm --filter @draft/catalog test` checks the file.
@@ -73,8 +74,8 @@ Code reads the catalog through the `CatalogSource` interface in `@draft/catalog`
 
 The catalog is the `artists` table. Each row has two kinds of columns:
 
-- **What the import says:** `lastfm_name`, `listeners`, `lastfm_genres`, `import_deezer_id`, and `imported`, whether the latest import has the artist.
-- **What admins decided:** `name`, `genres` and `deezer_id` when they differ from the import's, a pinned `tier`, `added` (in the catalog even when no import has them) and `removed` (out of it even when the import has them).
+- **What the import says:** `lastfm_name`, `listeners`, `lastfm_genres`, `import_deezer_id`, `import_deezer_check`, and `imported`, whether the latest import has the artist.
+- **What admins decided:** `name` and `genres` when they differ from the import's, `deezer_id` when they set or confirmed one, a pinned `tier`, `added` (in the catalog even when no import has them) and `removed` (out of it even when the import has them).
 
 An artist is in the catalog when they're imported or added, and not removed. Their name, genres and Deezer ID are the admins' if set, or else the import's. Tiers come from popularity (listeners), so an artist pinned to a tier gets the popularity of the artist in the middle of it, and keeps landing there as imports change the numbers. Game code still reads tiers from popularity alone. Rows are never deleted, because lineups and votes refer to artists by `id`.
 
@@ -108,7 +109,7 @@ This replaces `artists.yml` with the artists a group of players listen to: the L
 - **Requests:** each artist it looks up takes two, for listeners and for tags. They start 250 ms apart, to stay under Last.fm's limit of 5 a second, without waiting for the answer to the one before. A request gives up after 10 seconds, because Last.fm now and then never answers, and a failed one is retried four times, waiting longer each time. A full run takes about 7 minutes. On a laptop, keep it awake for that long (on a Mac, prefix the command with `caffeinate -i`): if it sleeps, every request in flight fails and the import stops without writing anything.
 - **Genres:** tags map to genres through `TAG_GENRES` in `packages/catalog/src/lastfm.ts`, and tags that aren't genres, like "seen live" or "female vocalists", are ignored. Only tags used at least 20 on Last.fm's 0–100 scale count, and an artist keeps at most three genres, in tag order.
 - It prints the artists that got no genres and the most common tags that didn't map to one, so you can add a mapping when a real genre is missing.
-- Artists who stay in the catalog keep their Deezer ID. It doesn't look up new artists' IDs: it says how many have none, and the backfill fills them in (see [Deezer IDs](#deezer-ids)).
+- Artists who stay in the catalog keep their Deezer ID and its `deezer_check`. It doesn't look up new artists' IDs: it says how many have none, and the backfill fills them in (see [Deezer IDs](#deezer-ids)).
 
 ### Deezer IDs
 
@@ -116,13 +117,13 @@ This replaces `artists.yml` with the artists a group of players listen to: the L
 pnpm --filter @draft/catalog backfill:deezer [--all]
 ```
 
-This fills in the `deezer` ID of each artist in `artists.yml` that has none, and changes nothing else, so the diff is one line per artist. It needs no key, and runs by hand like the import: review the diff before committing, and merging it deploys it (see [Catalog edits](#catalog-edits)). `--all` looks everyone up again, replacing the IDs the file has. It saves every 20 artists, so a run that stops can be started again and picks up where it left off. The matching is in `packages/catalog/src/deezer.ts`, and reading an ID from a link in `deezer-links.ts`, which the admin page shares as `@draft/catalog/deezer-links`, re-exported by `@draft/api`:
+This fills in the `deezer` ID of each artist in `artists.yml` that has none, and its `deezer_check` when it isn't sure, and changes nothing else. It needs no key, and runs by hand like the import: review the diff before committing, and merging it deploys it (see [Catalog edits](#catalog-edits)). `--all` looks everyone up again, replacing the IDs the file has. It saves every 20 artists, so a run that stops can be started again and picks up where it left off. The matching is in `packages/catalog/src/deezer.ts`, and reading an ID from a link in `deezer-links.ts`, which the admin page shares as `@draft/catalog/deezer-links`, re-exported by `@draft/api`:
 
 1. **Deezer's search:** the artist with exactly the name (ignoring case, accents, punctuation, "&" and a leading "The") and the most fans. When that one has a sample and no other artist with the name has more than a tenth of their fans, that's them.
 2. **MusicBrainz**, when the search is unsure: several artists share the name, or the pick has no sample. MusicBrainz links the artist to their Deezer page. Those links can point at a deleted or empty duplicate page, so only a page with a sample counts, and of several, the one with the most fans.
 3. Otherwise the search's pick still stands, even without a sample, since it can get one later.
 
-At the end it lists the artists it found no page for, the ones whose page has no sample, and the guesses among artists who share a name, so an admin can check them on Deezer and fix any that are wrong (see [Editing artists](#editing-artists)).
+It marks the artists it isn't sure of with `deezer_check`: `shared-name` for a guess among artists who share a name, and `no-sample` for a page with nothing to play. Once deployed, admins check them, with those it found no page for, on `/admin/artists` (see [Checking Deezer pages](#checking-deezer-pages)). It also lists them at the end.
 
 MusicBrainz allows one request a second for each IP address, so the script asks it only when the search is unsure, and slows down when it answers 503. The whole catalog takes about 10 minutes. Node's `fetch` doesn't use a proxy by default: behind one, as in a cloud session, run it with `NODE_USE_ENV_PROXY=1`.
 
@@ -169,17 +170,21 @@ update accounts set is_admin = true where lower(username) = lower('…');
 
 #### Editing artists
 
-Admins can also change any artist directly at `/admin/artists`, linked as **Edit artists** under Review submissions on the Feedback page and from the review page. It lists every artist, in the catalog or out of it (behind a checkbox), with what admins have changed about each (pinned, renamed, own genres, own Deezer ID, added, removed) and which have no Deezer page, and has a form to add an artist in a tier, with the same rules as accepting a suggestion to add them.
+Admins can also change any artist directly at `/admin/artists`, linked as **Edit artists** under Review submissions on the Feedback page and from the review page. It lists every artist, in the catalog or out of it (behind a checkbox), with what admins have changed about each (pinned, renamed, own genres, own Deezer ID, Deezer checked, added, removed) and which have no Deezer page, and has a form to add an artist in a tier, with the same rules as accepting a suggestion to add them.
 
 Each artist's page (`/admin/artists/<id>`) shows what the import says about them, a form, and their history: every change, newest first, with who made it and whether it came from a suggestion. The form changes:
 
 - **Name:** the admins' own, or empty for the import's. It can't be another catalog artist's name (ignoring case).
 - **Genres:** the import's, or up to three picked from the list.
 - **Tier:** a pinned one, or "Set by listeners".
-- **Deezer:** the link to the artist's page on Deezer, or its ID, when the import's is wrong or missing, or empty for the import's. A share link (`link.deezer.com`) won't do, since only Deezer can tell which artist it leads to: copy the link from the artist's page in a browser. The page says which Deezer page samples come from, with a link to check it.
+- **Deezer:** the link to the artist's page on Deezer, or its ID, when the import's is wrong or missing, or empty for the import's. An admin's ID is kept even when it's the import's, as a confirmation: later imports don't change it. A share link (`link.deezer.com`) won't do, since only Deezer can tell which artist it leads to: copy the link from the artist's page in a browser. The page says which Deezer page samples come from, with a link to check it.
 - **In the catalog:** taking an artist out sets `removed`. Putting back one the latest import doesn't have also sets `added`.
 
 Saving sends only the fields the form changed, as one edit (see [Catalog edits](#catalog-edits)). It's refused when it would leave a tier with fewer artists than a full room needs, and when it would leave an artist in the catalog with neither a listener count nor a tier, such as an added artist without a pinned tier.
+
+#### Checking Deezer pages
+
+At the top of `/admin/artists`, **Deezer pages to check** lists the catalog's artists whose Deezer page an admin hasn't decided on, and that need a look: the backfill's `deezer_check` (another artist has the name, or the page has no sample), or no page at all. Each links to their page on Deezer. **It's them** confirms it, by keeping the import's ID as the admin's. When it's the wrong artist, the admin opens the artist and pastes the right one. Either takes them off the list, and undoing that edit puts them back.
 
 ### Planned
 

@@ -4,13 +4,14 @@
 //
 // Only artists without one are looked up, so it's safe to stop and run again: it saves as it
 // goes. --all looks everyone up again, replacing the IDs the file has. No key is needed.
-// Review the diff before committing, starting with the names it says to check.
+// Review the diff before committing. Artists it wasn't sure of get a `deezer_check`, and admins
+// confirm or fix them on /admin/artists.
 import { readFile, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { isMap, parseDocument } from "yaml";
 import { LookupError, matchDeezer, type DeezerMatch } from "../src/deezer.ts";
-import { deezerArtistUrl } from "../src/deezer-links.ts";
+import { deezerArtistUrl, type DeezerCheck } from "../src/deezer-links.ts";
 import { parseCatalog } from "../src/schema.ts";
 import { DEFAULT_CATALOG_PATH } from "../src/yaml-source.ts";
 
@@ -63,7 +64,7 @@ async function lookUp(name: string): Promise<DeezerMatch> {
 
 const { values } = parseArgs({ options: { all: { type: "boolean", default: false } } });
 
-// Edited in place, so the file keeps its comments and layout: only the `deezer` lines change.
+// Edited in place, so the file keeps its comments and layout: only the Deezer lines change.
 const doc = parseDocument(await readFile(DEFAULT_CATALOG_PATH, "utf8"));
 const artists = parseCatalog(doc.toJS(), DEFAULT_CATALOG_PATH);
 const entry = (i: number) => {
@@ -76,29 +77,32 @@ console.log(`Looking up ${todo.length} of ${artists.length} artists.`);
 
 const save = () =>
   writeFile(DEFAULT_CATALOG_PATH, doc.toString({ lineWidth: 0, flowCollectionPadding: false }));
-const unmatched: string[] = [];
-const noPreview: string[] = [];
-const doubts: string[] = [];
+const toCheck: string[] = [];
 for (const [done, [i, artist]] of todo.entries()) {
   const match = await lookUp(artist.name);
-  if (match.id === null) {
-    entry(i).delete("deezer");
-    unmatched.push(artist.name);
-  } else {
-    entry(i).set("deezer", match.id);
-    if (!match.preview) noPreview.push(`${artist.name}: ${deezerArtistUrl(match.id)}`);
-  }
-  if (match.doubt) doubts.push(`${artist.name}: ${deezerArtistUrl(match.id!)} (${match.doubt})`);
+  const node = entry(i);
+  const check: DeezerCheck | null =
+    match.id === null
+      ? null
+      : match.sharedName
+        ? "shared-name"
+        : match.preview
+          ? null
+          : "no-sample";
+  if (match.id === null) node.delete("deezer");
+  else node.set("deezer", match.id);
+  if (check) node.set("deezer_check", check);
+  else node.delete("deezer_check");
+  if (match.id === null) toCheck.push(`${artist.name}: no Deezer page found`);
+  else if (check) toCheck.push(`${artist.name}: ${check}, ${deezerArtistUrl(match.id)}`);
   process.stderr.write(`\r${done + 1}/${todo.length}`);
   if ((done + 1) % SAVE_EVERY === 0) await save();
 }
 process.stderr.write("\n");
 await save();
 
-const list = (title: string, names: string[]) => {
-  if (names.length > 0) console.log(`${title}:\n  ${names.join("\n  ")}`);
-};
 console.log(`Wrote ${DEFAULT_CATALOG_PATH}.`);
-list("No Deezer page found", unmatched);
-list("On Deezer, but no sample to play", noPreview);
-list("Worth checking", doubts);
+if (toCheck.length > 0) {
+  // Once deployed, admins see the same list on /admin/artists, under "Deezer pages to check".
+  console.log(`For an admin to check:\n  ${toCheck.join("\n  ")}`);
+}

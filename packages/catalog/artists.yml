@@ -998,6 +998,7 @@
   popularity: 1025143
   genres: [jazz, rnb]
   deezer: 71264
+  deezer_check: shared-name
 - id: free-nationals
   name: Free Nationals
   popularity: 1024088
@@ -1153,6 +1154,7 @@
   popularity: 757399
   genres: [hip-hop]
   deezer: 142759
+  deezer_check: shared-name
 - id: sampha
   name: Sampha
   popularity: 755389
@@ -1263,6 +1265,7 @@
   popularity: 611198
   genres: [indie, rock, pop]
   deezer: 990112
+  deezer_check: shared-name
 - id: blank-and-jones
   name: Blank & Jones
   popularity: 605787
@@ -1488,6 +1491,7 @@
   popularity: 306846
   genres: [folk]
   deezer: 1255726
+  deezer_check: no-sample
 - id: angelo-de-augustine
   name: Angelo De Augustine
   popularity: 305674
@@ -1588,6 +1592,7 @@
   popularity: 161558
   genres: [electronic, rnb]
   deezer: 189797377
+  deezer_check: shared-name
 - id: hard-life
   name: Hard Life
   popularity: 155958
@@ -1653,3 +1658,4 @@
   popularity: 23765
   genres: [indie, pop]
   deezer: 10545897
+  deezer_check: shared-name

@@ -9,6 +9,7 @@ function row(id: string, overrides: Partial<ArtistRow> = {}): ArtistRow {
     listeners: 100,
     lastfm_genres: [],
     import_deezer_id: null,
+    import_deezer_check: null,
     imported: true,
     name: null,
     genres: null,

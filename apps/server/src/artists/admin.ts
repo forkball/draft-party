@@ -14,6 +14,7 @@ import { withTransaction } from "../db/transaction.ts";
 import type { Result } from "../shared/result.ts";
 import {
   catalogFromRows,
+  deezerCheckOf,
   deezerIdOf,
   displayName,
   isDeepEnough,
@@ -26,7 +27,6 @@ import {
 } from "./catalog.ts";
 import {
   decisionsOf,
-  deezerIdOver,
   editArtist,
   makePlannedEdit,
   nameOver,
@@ -68,6 +68,7 @@ function view(row: ArtistRow, tiers: Map<string, number>): AdminArtist {
     genres: (row.genres ?? row.lastfm_genres).filter(isGenre),
     tier: tiers.get(row.id) ?? null,
     deezerId: deezerIdOf(row),
+    deezerCheck: deezerCheckOf(row),
     imported: row.imported,
     lastfm:
       row.lastfm_name === null
@@ -210,10 +211,7 @@ export function createArtistAdminService({
             update.genres = genres as ArtistDecisions["genres"];
           }
           if (request.tier !== undefined) update.tier = request.tier;
-          if (request.deezerId !== undefined) {
-            update.deezerId =
-              request.deezerId === null ? null : deezerIdOver(row, request.deezerId);
-          }
+          if (request.deezerId !== undefined) update.deezerId = request.deezerId;
           if (request.listed !== undefined) {
             update.removed = !request.listed;
             // An artist the import doesn't have is only in the catalog when added.

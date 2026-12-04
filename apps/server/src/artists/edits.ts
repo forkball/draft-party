@@ -20,7 +20,10 @@ export interface ArtistDecisions {
   genres: Genre[] | null;
   /** The tier they're pinned to, whatever their listeners say. */
   tier: number | null;
-  /** Their Deezer artist ID, for samples, when the import's is wrong or missing. */
+  /**
+   * Their Deezer artist ID, for samples, when the import's is wrong or missing. The import's
+   * own counts too: it says an admin checked it, and keeps it whatever later imports say.
+   */
   deezerId: number | null;
   /** In the catalog even when no import has them. */
   added: boolean;
@@ -138,10 +141,6 @@ export async function undoEdit(
 /** The name to keep for an artist, as an admin's: null when it's the import's anyway. */
 export const nameOver = (row: ArtistRow | undefined, name: string): string | null =>
   row?.lastfm_name === name ? null : name;
-
-/** The Deezer ID to keep for an artist, as an admin's: null when it's the import's anyway. */
-export const deezerIdOver = (row: ArtistRow, deezerId: number): number | null =>
-  row.import_deezer_id === deezerId ? null : deezerId;
 
 /** The genres to keep for an artist, as an admin's: null when they're the import's anyway. */
 export const genresOver = (row: ArtistRow, genres: Genre[]): Genre[] | null =>

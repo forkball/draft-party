@@ -22,6 +22,8 @@ describeWithDatabase("admin routes: editing artists", () => {
     const catalog = testCatalog(81);
     catalog.artists[0]!.deezer = 892;
     catalog.artists[76]!.deezer = 77;
+    catalog.artists[74]!.deezer = 75;
+    catalog.artists[74]!.deezer_check = "shared-name";
     app = buildTestApp(db.url, {}, { catalog });
     const guest = await newGuest(app);
     const response = await call(app, guest, "POST", "/api/auth/sign-up", {
@@ -69,6 +71,7 @@ describeWithDatabase("admin routes: editing artists", () => {
       genres: [],
       tier: 1,
       deezerId: 892,
+      deezerCheck: null,
       imported: true,
       lastfm: { name: "Artist 1", listeners: 81, genres: [], deezerId: 892 },
       decisions: {
@@ -134,9 +137,8 @@ describeWithDatabase("admin routes: editing artists", () => {
       decisions: { deezerId: 399 },
     });
 
-    // The import's own ID isn't kept as theirs.
-    const same = await edit("artist-77", { deezerId: 77 });
-    expect(same.json<AdminArtist>()).toMatchObject({ deezerId: 77, decisions: { deezerId: null } });
+    const back = await edit("artist-77", { deezerId: null });
+    expect(back.json<AdminArtist>()).toMatchObject({ deezerId: 77, decisions: { deezerId: null } });
 
     // An artist the import matched to nothing can get one too.
     const unmatched = await edit("artist-76", { deezerId: 1182 });
@@ -156,6 +158,34 @@ describeWithDatabase("admin routes: editing artists", () => {
 
     const [latest] = await history("artist-76");
     expect(latest!.changes).toEqual([{ field: "deezerId", before: 1182, after: null }]);
+  });
+
+  test("lists the Deezer pages to check, until an admin confirms or fixes them", async () => {
+    const checks = async () =>
+      Object.fromEntries(
+        (await list()).artists
+          .filter((a) => a.deezerCheck !== null)
+          .map((a) => [a.id, a.deezerCheck]),
+      );
+    // artist-75 shares a name; the rest of the test catalog has no Deezer page.
+    expect((await checks())["artist-75"]).toBe("shared-name");
+    expect((await checks())["artist-2"]).toBe("not-found");
+    expect((await checks())["artist-1"]).toBeUndefined();
+
+    // Confirming keeps the import's ID as the admin's: a later import can't change it.
+    const confirmed = await edit("artist-75", { deezerId: 75 });
+    expect(confirmed.json<AdminArtist>()).toMatchObject({
+      deezerId: 75,
+      deezerCheck: null,
+      decisions: { deezerId: 75 },
+    });
+    await edit("artist-2", { deezerId: 1182 });
+    expect(await checks()).not.toHaveProperty("artist-75");
+    expect(await checks()).not.toHaveProperty("artist-2");
+
+    // Undoing the confirmation puts them back on the list.
+    await edit("artist-75", { deezerId: null });
+    expect((await checks())["artist-75"]).toBe("shared-name");
   });
 
   test("takes an artist out of the catalog and back, unless a tier would be too small", async () => {

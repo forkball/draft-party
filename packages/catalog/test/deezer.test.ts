@@ -53,6 +53,7 @@ describe("matchDeezer", () => {
     expect(await matchDeezer("Radiohead", { fetchFn, musicbrainz })).toEqual({
       id: 399,
       preview: true,
+      sharedName: false,
     });
     expect(musicbrainz).not.toHaveBeenCalled();
   });
@@ -82,6 +83,7 @@ describe("matchDeezer", () => {
     expect(await matchDeezer("Whitney", { fetchFn, musicbrainz })).toEqual({
       id: 2,
       preview: true,
+      sharedName: false,
     });
   });
 
@@ -99,7 +101,7 @@ describe("matchDeezer", () => {
     expect(await matchDeezer("Mike", { fetchFn, musicbrainz })).toEqual({
       id: 1,
       preview: true,
-      doubt: "2 Deezer artists are called that; took the one with the most fans",
+      sharedName: true,
     });
   });
 
@@ -129,12 +131,13 @@ describe("matchDeezer", () => {
     const nothing = service({ "/ws/2/artist": { artists: [] } });
     expect(
       await matchDeezer("Over The Garden Wall", { fetchFn: soundtrack, musicbrainz: nothing }),
-    ).toEqual({ id: 8, preview: false });
+    ).toEqual({ id: 8, preview: false, sharedName: false });
 
     const empty = service({ "/search/artist": { data: [{ id: 3, name: "Someone Else" }] } });
     expect(await matchDeezer("Nobody", { fetchFn: empty, musicbrainz: nothing })).toEqual({
       id: null,
       preview: false,
+      sharedName: false,
     });
   });
 

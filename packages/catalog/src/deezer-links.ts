@@ -1,5 +1,13 @@
 // Deezer artist IDs and links. Runs in the browser too, so it imports nothing.
 
+/**
+ * Why the backfill wasn't sure of an artist's Deezer page, for an admin to check:
+ * - `shared-name`: other Deezer artists have the name, and it took the one with the most fans.
+ * - `no-sample`: their page has no sample to play.
+ */
+export const DEEZER_CHECKS = ["shared-name", "no-sample"] as const;
+export type DeezerCheck = (typeof DEEZER_CHECKS)[number];
+
 /** An artist's page on Deezer. */
 export const deezerArtistUrl = (id: number) => `https://www.deezer.com/artist/${id}`;
 

@@ -5,6 +5,7 @@
   import { tierLabel } from "#lib/draft/tiers.ts";
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
+  import DeezerChecks from "./DeezerChecks.svelte";
   import { Badge } from "../ui/badge/index.ts";
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
@@ -14,9 +15,12 @@
   let {
     load,
     add,
+    confirmDeezer,
   }: {
     load: () => Promise<AdminArtistsResponse>;
     add: (body: AddArtistRequest) => Promise<AdminArtist>;
+    /** Keeps an artist's Deezer ID as an admin's: they've checked it's them. */
+    confirmDeezer: (artist: AdminArtist) => Promise<AdminArtist>;
   } = $props();
 
   const uid = $props.id();
@@ -59,7 +63,8 @@
       decisions.tier !== null && "Pinned",
       decisions.name !== null && artist.lastfm !== null && "Renamed",
       decisions.genres !== null && "Own genres",
-      decisions.deezerId !== null && "Own Deezer ID",
+      decisions.deezerId !== null &&
+        (decisions.deezerId === artist.lastfm?.deezerId ? "Deezer checked" : "Own Deezer ID"),
       artist.deezerId === null && "No Deezer page",
       decisions.added && "Added",
       decisions.removed && "Removed",
@@ -84,6 +89,10 @@
     }
   }
 </script>
+
+{#if artists}
+  <DeezerChecks {artists} confirm={confirmDeezer} onconfirmed={reload} />
+{/if}
 
 <Card.Root>
   <Card.Header>
