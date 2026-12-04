@@ -16,6 +16,7 @@ import type { RouteDeps } from "./route-deps.ts";
 import { accountRoutes } from "./routes/accounts.ts";
 import { adminRoutes } from "./routes/admin.ts";
 import { artistRoutes } from "./routes/artists.ts";
+import { clientErrorRoutes } from "./routes/client-errors.ts";
 import { guestRoutes } from "./routes/guests.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { roomRoutes } from "./routes/rooms.ts";
@@ -140,6 +141,7 @@ export function buildApp(services: Services, options: BuildAppOptions = {}): Fas
   app.register(roomRoutes, deps);
   app.register(artistRoutes, deps);
   app.register(votingRoutes, deps);
+  app.register(clientErrorRoutes, deps);
 
   return app;
 }
