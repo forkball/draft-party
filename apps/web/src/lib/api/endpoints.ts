@@ -3,6 +3,7 @@ import type {
   AdminArtist,
   AdminArtistsResponse,
   ArtistEditView,
+  ArtistSample,
   EditArtistRequest,
   ArtistSuggestionRequest,
   ArtistSuggestionStatus,
@@ -145,6 +146,8 @@ export const artists = (api: ApiClient = apiClient()) => ({
   genres: () => api.get<GenresResponse>("/api/genres"),
   suggest: (body: ArtistSuggestionRequest) =>
     api.post<ArtistSuggestionResponse>("/api/artist-suggestions", body),
+  /** The preview of their top track on Deezer. Its link expires within minutes. */
+  sample: (id: string) => api.get<ArtistSample>(`/api/artists/${encodeURIComponent(id)}/sample`),
 });
 
 /** Reviewing players' submissions, and editing artists. Admins only. */

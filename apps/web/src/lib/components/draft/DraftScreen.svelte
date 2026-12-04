@@ -1,10 +1,12 @@
 <script lang="ts">
   import type { DraftArtists, DraftView, Genre } from "@draft/api";
   import { LINEUP_SIZE, openerAfterSkip } from "@draft/game";
+  import { untrack } from "svelte";
   import { serverTime } from "#lib/draft/clock.ts";
   import type { UpdateFeedback } from "#lib/draft/feedback.ts";
   import type { DraftActions } from "#lib/draft/live-draft-events.ts";
   import { claimOnly, skipCheck } from "#lib/draft/view.ts";
+  import { samplePlayer } from "#lib/samples/player.svelte.ts";
   import { headerState } from "#lib/session/header.svelte.ts";
   import { Button } from "../ui/button/index.ts";
   import DraftSettings from "../DraftSettings.svelte";
@@ -77,6 +79,19 @@
   const full = $derived(!!me && me.lineup.length >= LINEUP_SIZE);
   const broke = $derived(!!me && !full && me.budget === 0);
   const lot = $derived(view.lot);
+  // With auto-play on, each artist's sample starts as they come up. Either way, a sample
+  // stops when their lot ends, so it never plays over the next artist.
+  const lotArtist = $derived(view.phase === "complete" ? undefined : lot?.artistId);
+  $effect(() => {
+    const artistId = lotArtist;
+    // Untracked, so stopping it by hand doesn't start it again.
+    if (artistId && samplePlayer.autoplay) untrack(() => void samplePlayer.play(artistId));
+    return () => {
+      if (samplePlayer.current === artistId) samplePlayer.stop();
+    };
+  });
+  $effect(() => () => samplePlayer.stop());
+
   const canSkip = $derived(skipCheck(view, you, now) === "ok");
   const skipTo = $derived.by(() => {
     if (!canSkip) return undefined;
@@ -193,6 +208,19 @@
     You're out of money. You can still win an artist by opening at $0 when it's your turn, as long
     as nobody bids.
   </p>
+{/if}
+
+{#if view.phase !== "complete"}
+  <!-- Per device, and off at first, so phones in one room don't all play at once. -->
+  <label class="flex items-center gap-2 text-sm text-muted-foreground">
+    <input
+      type="checkbox"
+      class="size-4 accent-primary"
+      checked={samplePlayer.autoplay}
+      onchange={(e) => samplePlayer.setAutoplay(e.currentTarget.checked)}
+    />
+    Play a sample of each artist as they come up
+  </label>
 {/if}
 
 {#if me}

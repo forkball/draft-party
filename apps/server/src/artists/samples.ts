@@ -1,0 +1,114 @@
+import type { ArtistSample } from "@draft/api";
+import { z } from "zod";
+import type { Pool } from "../db/pool.ts";
+import { getArtistDeezerIds } from "../db/queries/artists.queries.ts";
+import type { Result } from "../shared/result.ts";
+import type { Catalog } from "./catalog.ts";
+import { deezerIdOf } from "./rows.ts";
+
+export type SampleError = "artist_not_found" | "no_sample" | "sample_unavailable";
+
+/** Samples of artists: the preview of their top track on Deezer. */
+export interface SampleService {
+  sample(artistId: string): Promise<Result<ArtistSample, SampleError>>;
+}
+
+/** A player waits on this, so give up long before they would. */
+const TIMEOUT_MS = 5_000;
+
+/**
+ * Deezer's preview links stop working a few minutes after they're made (`exp` in the link),
+ * so one is kept until shortly before then, long enough for the browser to start playing it.
+ */
+const EXPIRY_MARGIN_MS = 2 * 60_000;
+/** For links without an `exp`, and for "no sample", which changes rarely. */
+const DEFAULT_TTL_MS = 10 * 60_000;
+
+const TopSchema = z.object({
+  data: z.array(z.object({ title: z.string(), link: z.string(), preview: z.string().optional() })),
+});
+
+/** When a preview link stops working, from its `exp` (epoch seconds), if it says. */
+export function previewExpiry(url: string): number | undefined {
+  // As in `…mp3?hdnea=exp=1796399819~acl=…`.
+  const exp = /[?&~=]exp=(\d+)/.exec(url);
+  return exp ? Number(exp[1]) * 1000 : undefined;
+}
+
+interface Cached {
+  sample: ArtistSample | null;
+  until: number;
+}
+
+export function createSampleService({
+  db,
+  catalog,
+  clock,
+  fetchFn = fetch,
+}: {
+  db: Pool;
+  catalog: Catalog;
+  clock: () => number;
+  /** Tests pass a fake Deezer. */
+  fetchFn?: typeof fetch;
+}): SampleService {
+  // By Deezer ID, so an admin's fix takes effect at once. The catalog is a few hundred
+  // artists, so it stays small without evicting.
+  const cache = new Map<number, Promise<Cached>>();
+
+  async function fetchSample(deezerId: number): Promise<Cached> {
+    const response = await fetchFn(`https://api.deezer.com/artist/${deezerId}/top?limit=1`, {
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!response.ok) throw new Error(`Deezer: HTTP ${response.status}`);
+    const body: unknown = await response.json();
+    // Deezer answers errors with 200 and an `error` object, such as for a deleted page.
+    const top = TopSchema.safeParse(body);
+    if (!top.success) {
+      if (typeof body === "object" && body !== null && "error" in body) {
+        return { sample: null, until: clock() + DEFAULT_TTL_MS };
+      }
+      throw new Error("Deezer: unexpected answer");
+    }
+    const track = top.data.data[0];
+    if (!track?.preview) return { sample: null, until: clock() + DEFAULT_TTL_MS };
+    const expiry = previewExpiry(track.preview);
+    return {
+      sample: { previewUrl: track.preview, track: track.title, trackUrl: track.link },
+      until: expiry === undefined ? clock() + DEFAULT_TTL_MS : expiry - EXPIRY_MARGIN_MS,
+    };
+  }
+
+  /** One request per artist at a time, however many players press play. */
+  function cached(deezerId: number): Promise<Cached> {
+    const hit = cache.get(deezerId);
+    if (hit) return hit;
+    const fetching = fetchSample(deezerId);
+    cache.set(deezerId, fetching);
+    // A failure isn't kept, so the next press tries Deezer again.
+    fetching.catch(() => cache.delete(deezerId));
+    return fetching;
+  }
+
+  return {
+    async sample(artistId) {
+      await catalog.ready();
+      const [row] = await getArtistDeezerIds.run({ id: artistId }, db);
+      if (!row) return { ok: false, error: "artist_not_found" };
+      const deezerId = deezerIdOf(row);
+      if (deezerId === null) return { ok: false, error: "no_sample" };
+
+      let entry: Cached;
+      try {
+        entry = await cached(deezerId);
+        if (entry.until <= clock()) {
+          cache.delete(deezerId);
+          entry = await cached(deezerId);
+        }
+      } catch {
+        return { ok: false, error: "sample_unavailable" };
+      }
+      return entry.sample ? { ok: true, value: entry.sample } : { ok: false, error: "no_sample" };
+    },
+  };
+}

@@ -17,6 +17,7 @@ export const ERROR_STATUS = {
   not_found: 404,
   room_not_found: 404,
   artist_not_found: 404,
+  no_sample: 404,
   suggestion_not_found: 404,
   room_locked: 409,
   room_full: 409,
@@ -44,6 +45,8 @@ export const ERROR_STATUS = {
   voting_closed: 409,
   rate_limited: 429,
   internal_error: 500,
+  // Deezer didn't answer, so there's no sample right now.
+  sample_unavailable: 502,
   // Only the socket sends these.
   not_enough_players: 409,
   players_not_ready: 409,

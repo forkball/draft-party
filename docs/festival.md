@@ -63,7 +63,7 @@ Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity`, `gen
 
 - **Popularity is a ranking, not a tier.** It's the artist's Last.fm listener count, and only the order matters.
 - **Genres** come from a fixed list in `packages/catalog/src/genres.ts`: pop, rock, indie, hip-hop, rnb, electronic, folk and jazz, the eight the import's Last.fm users listen to most. Tags for other genres map to the nearest of them: metal and punk to rock, country to folk, and K-pop and Latin pop to pop. An artist can have up to three, or none. Rooms draft from the genres their owner picks (see [Room settings](#room-settings)). The list is also exported as `@draft/catalog/genres`, which `@draft/api` builds the room setting from, so `genres.ts` runs in the browser too and imports nothing.
-- **Deezer** is where players will hear a sample of each artist: the ID of their page, as in `deezer.com/artist/399`. The backfill fills it in (see [Deezer IDs](#deezer-ids)). It's missing for an artist nothing matched. `deezer_check` says why the backfill wasn't sure of it, for an admin to check: `shared-name` or `no-sample`.
+- **Deezer** is where players hear a sample of each artist (see [Samples](#samples)): the ID of their page, as in `deezer.com/artist/399`. The backfill fills it in (see [Deezer IDs](#deezer-ids)). It's missing for an artist nothing matched. `deezer_check` says why the backfill wasn't sure of it, for an admin to check: `shared-name` or `no-sample`.
 - **Rules:** ids and names are unique (names ignoring case), popularity is greater than 0, genres are from the list, without repeats, and a Deezer ID is a positive whole number. Loading fails if the file breaks one, with an error naming each bad entry.
 - **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A full 8-player room needs 80.
 - **Editing:** never change an `id`: lineups and votes refer to it. Hand edits to the file are lost the next time the import runs, so change the catalog by accepting suggestions instead (see [Reviewing](#reviewing)). `pnpm --filter @draft/catalog test` checks the file.
@@ -186,7 +186,12 @@ Saving sends only the fields the form changed, as one edit (see [Catalog edits](
 
 At the top of `/admin/artists`, **Deezer pages to check** lists the catalog's artists whose Deezer page an admin hasn't decided on, and that need a look: the backfill's `deezer_check` (another artist has the name, or the page has no sample), or no page at all. Each links to their page on Deezer. **It's them** confirms it, by keeping the import's ID as the admin's. When it's the wrong artist, the admin opens the artist and pastes the right one. Either takes them off the list, and undoing that edit puts them back.
 
+### Samples
+
+Players hear a 30-second sample of an artist, the preview of their top track on Deezer, from the play button beside them: on the draft screen's auction card, and in the lineups on the vote and results pages. One sample plays at a time, credited with a link to the track on Deezer. On the draft screen, a sample stops when the artist's lot ends, and **Play a sample of each artist as they come up** starts each one on its own. It's off at first and remembered on each device, so phones in one room don't all play at once. Browsers can refuse sound a page starts before the player has tapped it, as after a reload: the card then says to press play.
+
+The page asks `GET /api/artists/:id/sample` for the preview when it's about to play, because Deezer's links expire within minutes. The API asks Deezer for the top track of the artist's Deezer ID (see [Deezer IDs](#deezer-ids)), and keeps the answer until shortly before the link expires, so a room pressing play at once makes one request. An artist without a Deezer ID or a preview has no sample, and when Deezer doesn't answer, the button says so and can be pressed again.
+
 ### Planned
 
-- **Samples:** a play button that plays the 30-second preview of each artist's top track on Deezer, on the vote and results pages, then on the draft screen. The API fetches the preview link when it's asked, since Deezer's links expire, and a failure only means no sample.
 - **Bigger Last.fm import:** a scheduled job that builds a catalog of a few thousand artists with genre tags, and refreshes it weekly or monthly, instead of the hand-run import.

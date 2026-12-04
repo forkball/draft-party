@@ -30,6 +30,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   name_taken: "Someone in this room already has that name. Pick another one.",
   owner_cannot_leave: "As the room owner, you can't leave the room.",
   artist_not_found: "That artist isn't in the catalog anymore. Reload the page and try again.",
+  no_sample: "There's no sample of this artist.",
   artist_exists:
     "That artist is already in the catalog. Find them in the list to suggest a different tier.",
   artist_changed:
@@ -51,6 +52,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   draft_finished: "The draft has already finished, so the room can't be deleted.",
   rate_limited: "Too many tries. Wait a minute and try again.",
   internal_error: "Something went wrong on our side. Try again in a moment.",
+  sample_unavailable: "The sample didn't load. Try again in a moment.",
   not_enough_players: "You need at least 2 players to start.",
   players_not_ready: "Everyone has to be ready before the draft can start.",
   pool_too_small: "There aren't enough artists in this room's genres for this many players.",

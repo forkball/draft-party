@@ -2,6 +2,8 @@
   import type { DraftArtist, DraftView, LotView } from "@draft/api";
   import type { Snippet } from "svelte";
   import { tierLabel } from "#lib/draft/tiers.ts";
+  import SampleButton from "../SampleButton.svelte";
+  import SampleStatus from "../SampleStatus.svelte";
   import * as Card from "../ui/card/index.ts";
 
   let {
@@ -23,6 +25,7 @@
     children?: Snippet;
   } = $props();
 
+  const artistName = $derived(artist?.name ?? "Unknown artist");
   const name = (id: string) => (id === you ? "You" : (players[id]?.name ?? "Someone"));
 </script>
 
@@ -33,12 +36,16 @@
            line, so short screens keep room for the bid controls. -->
       <div class="flex items-center justify-between gap-3">
         <div class="flex min-w-0 flex-col items-start">
-          <h2
-            class="text-3xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere] short:text-2xl"
-          >
-            {artist?.name ?? "Unknown artist"}
-          </h2>
+          <div class="flex items-center gap-2">
+            <h2
+              class="text-3xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere] short:text-2xl"
+            >
+              {artistName}
+            </h2>
+            <SampleButton artistId={lot.artistId} name={artistName} />
+          </div>
           <p class="text-sm text-muted-foreground">{tierLabel(lot.tier)}</p>
+          <SampleStatus artistId={lot.artistId} />
         </div>
         {#if lot.highBid}
           <!-- Just the amount: the crown on the player cards shows who holds it. -->
