@@ -1,0 +1,86 @@
+/**
+ * What the error page's "For nerds" section shows: enough to find the cause, or the matching
+ * log line by its id, without anything private. Players paste it into chats, so it's redacted.
+ */
+export interface ErrorDetails {
+  /** Also in the log line, to find it. */
+  id: string;
+  where: "server" | "browser";
+  time: string;
+  /** The path only: queries can carry anything. */
+  path: string;
+  /** The app's build, to tell a stale tab from a bug. */
+  version: string;
+  status: number;
+  name?: string;
+  message?: string;
+  /** The top of the stack, and the causes' names and messages. */
+  stack?: string;
+  userAgent?: string;
+}
+
+const STACK_LINES = 8;
+const MAX_TEXT = 300;
+
+/** Removes what could identify someone or let a reader act as them. */
+export function redact(text: string): string {
+  return (
+    text
+      // Query strings and fragments, which can hold tokens.
+      .replace(/(https?:\/\/[^\s?#"']+)[?#][^\s"')]*/g, "$1?…")
+      .replace(/\bBearer\s+\S+/gi, "Bearer …")
+      // JWTs, as the guest and account tokens are.
+      .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, "<token>")
+      // Ending in letters, so package versions in paths ("svelte@5.57.3") stay.
+      .replace(/[\w.+-]+@[a-z\d-]+(?:\.[a-z\d-]+)*\.[a-z]{2,}\b/gi, "<email>")
+      // pnpm's store paths are long and say nothing the package name doesn't.
+      .replace(/[^\s(]*node_modules\/\.pnpm\/[^/]+\/node_modules\//g, "node_modules/")
+  );
+}
+
+const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
+
+/** The name, message and short stack of something thrown, redacted. */
+export function describeThrown(thrown: unknown): Pick<ErrorDetails, "name" | "message" | "stack"> {
+  // The error hooks must never throw, and a thrown value can be anything.
+  try {
+    return describe(thrown);
+  } catch {
+    return { name: "unknown" };
+  }
+}
+
+function describe(thrown: unknown): Pick<ErrorDetails, "name" | "message" | "stack"> {
+  if (!(thrown instanceof Error))
+    return { name: typeof thrown, message: clip(redact(String(thrown)), MAX_TEXT) };
+  const lines = (thrown.stack ?? "").split("\n").filter((line) => /^\s+at /.test(line));
+  const causes: string[] = [];
+  let cause = thrown.cause;
+  for (let depth = 0; cause !== undefined && depth < 3; depth++) {
+    causes.push(
+      cause instanceof Error
+        ? `Caused by ${cause.name}: ${cause.message}`
+        : `Caused by ${String(cause)}`,
+    );
+    cause = cause instanceof Error ? cause.cause : undefined;
+  }
+  const stack = [...lines.slice(0, STACK_LINES).map((line) => line.trim()), ...causes];
+  return {
+    name: thrown.name,
+    message: clip(redact(thrown.message), MAX_TEXT),
+    stack: stack.length > 0 ? clip(redact(stack.join("\n")), 2000) : undefined,
+  };
+}
+
+/** A short id, unique enough to find one error in a day's logs. */
+export const errorId = () => crypto.randomUUID().slice(0, 8);
+
+/** The details as plain text, for the page and for copying. */
+export function formatDetails(details: ErrorDetails): string {
+  return Object.entries(details)
+    .filter(([, value]) => value !== undefined && value !== "")
+    .map(([key, value]) =>
+      key === "stack" ? `stack:\n${String(value)}` : `${key}: ${String(value)}`,
+    )
+    .join("\n");
+}

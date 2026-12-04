@@ -5,7 +5,10 @@ declare global {
   const __DRAFT_FIXTURES__: boolean;
 
   namespace App {
-    // interface Error {}
+    interface Error {
+      /** For the error page's "For nerds" section. Set by the `handleError` hooks. */
+      details?: import("#lib/diagnostics/details.ts").ErrorDetails;
+    }
     // interface Locals {}
     // interface PageData {}
     // interface PageState {}
