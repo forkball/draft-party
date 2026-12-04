@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseDeezerId } from "./deezer-links.ts";
 
 /**
  * Finds each artist's page on Deezer, so players can hear a sample of them. Only the catalog
@@ -15,7 +16,7 @@ const DEEZER_URL = "https://api.deezer.com";
 const MUSICBRAINZ_URL = "https://musicbrainz.org/ws/2";
 
 /** MusicBrainz asks every client to say who it is. */
-export const USER_AGENT = "draft-party-catalog/1.0 (https://github.com/forkball/draft-party)";
+const USER_AGENT = "draft-party-catalog/1.0 (https://github.com/forkball/draft-party)";
 
 /** Both services now and then hang; giving up lets the caller retry. */
 const TIMEOUT_MS = 15_000;
@@ -32,7 +33,7 @@ const CLOSE_RUNNER_UP = 0.1;
 /** Deezer's error for an artist it doesn't have, or no longer has. */
 const DEEZER_NOT_FOUND = 800;
 /** Deezer's error for too many requests. */
-export const DEEZER_QUOTA = 4;
+const DEEZER_QUOTA = 4;
 
 export class LookupError extends Error {
   override name = "LookupError";
@@ -53,7 +54,7 @@ async function getJson(fetchFn: Fetch, url: string): Promise<unknown> {
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!response.ok) {
-    const retry = response.status === 429 || response.status === 503 || response.status >= 500;
+    const retry = response.status === 429 || response.status >= 500;
     throw new LookupError(`${url}: HTTP ${response.status}`, retry);
   }
   return response.json();
@@ -112,18 +113,14 @@ export function matchKey(name: string): string {
 
 /** The Deezer artist IDs in MusicBrainz links, such as `https://www.deezer.com/artist/399`. */
 export function deezerIdsFromLinks(links: readonly string[]): number[] {
-  const ids = links.flatMap((link) => {
-    const match = /^https?:\/\/(?:www\.)?deezer\.com\/(?:[a-z]{2}\/)?artist\/(\d+)/.exec(link);
-    return match ? [Number(match[1])] : [];
-  });
+  // Only links: a bare number would read as an ID.
+  const ids = links.flatMap((link) => (link.includes("/") ? (parseDeezerId(link) ?? []) : []));
   return [...new Set(ids)];
 }
 
 export interface DeezerMatch {
   /** Their Deezer artist ID, or null when nothing matched. */
   id: number | null;
-  /** Where it came from. */
-  via: "musicbrainz" | "search" | null;
   /** Whether their page has a sample to play. */
   preview: boolean;
   /**
@@ -142,9 +139,17 @@ export async function matchDeezer(
   { fetchFn = fetch, musicbrainz = fetchFn }: { fetchFn?: Fetch; musicbrainz?: Fetch } = {},
 ): Promise<DeezerMatch> {
   const key = matchKey(name);
-  const hasPreview = async (id: number) => {
-    const top = await deezer(fetchFn, `/artist/${id}/top?limit=1`, TopSchema);
-    return Boolean(top?.data[0]?.preview);
+  // Cached: the search's pick can be one of MusicBrainz's links too.
+  const previews = new Map<number, Promise<boolean>>();
+  const hasPreview = (id: number) => {
+    let preview = previews.get(id);
+    if (!preview) {
+      preview = deezer(fetchFn, `/artist/${id}/top?limit=1`, TopSchema).then((top) =>
+        Boolean(top?.data[0]?.preview),
+      );
+      previews.set(id, preview);
+    }
+    return preview;
   };
 
   // 1. Deezer's search: the exact name with the most fans, when nobody else comes close.
@@ -158,12 +163,12 @@ export async function matchDeezer(
   const close =
     runnerUp !== undefined && (runnerUp.nb_fan ?? 0) > (best?.nb_fan ?? 0) * CLOSE_RUNNER_UP;
   const bestHasPreview = best !== undefined && (await hasPreview(best.id));
-  if (best && bestHasPreview && !close) return { id: best.id, via: "search", preview: true };
+  if (best && bestHasPreview && !close) return { id: best.id, preview: true };
 
   // 2. Unsure: MusicBrainz's links, when one of them is live and has a sample.
   const linked = await musicBrainzLinks(name, key, fetchFn, musicbrainz);
   for (const artist of linked) {
-    if (await hasPreview(artist.id)) return { id: artist.id, via: "musicbrainz", preview: true };
+    if (await hasPreview(artist.id)) return { id: artist.id, preview: true };
   }
 
   // 3. Still the search's pick, flagged when it's a guess. A page without a sample can get
@@ -171,7 +176,6 @@ export async function matchDeezer(
   if (best) {
     return {
       id: best.id,
-      via: "search",
       preview: bestHasPreview,
       ...(close && {
         doubt: `${exact.length} Deezer artists are called that; took the one with the most fans`,
@@ -179,8 +183,8 @@ export async function matchDeezer(
     };
   }
   const fallback = linked[0];
-  if (fallback) return { id: fallback.id, via: "musicbrainz", preview: false };
-  return { id: null, via: null, preview: false };
+  if (fallback) return { id: fallback.id, preview: false };
+  return { id: null, preview: false };
 }
 
 /**
@@ -203,10 +207,10 @@ async function musicBrainzLinks(
     await getJson(musicbrainz, `${MUSICBRAINZ_URL}/artist/${mbArtist.id}?inc=url-rels&fmt=json`),
   );
   const links = details.relations.flatMap((r) => (r.url ? [r.url.resource] : []));
-  const linked: DeezerArtist[] = [];
-  for (const id of deezerIdsFromLinks(links)) {
-    const artist = await deezer(fetchFn, `/artist/${id}`, DeezerArtistSchema);
-    if (artist) linked.push(artist);
-  }
-  return linked.sort((a, b) => (b.nb_fan ?? 0) - (a.nb_fan ?? 0));
+  const pages = await Promise.all(
+    deezerIdsFromLinks(links).map((id) => deezer(fetchFn, `/artist/${id}`, DeezerArtistSchema)),
+  );
+  return pages
+    .filter((artist) => artist !== null)
+    .sort((a, b) => (b.nb_fan ?? 0) - (a.nb_fan ?? 0));
 }

@@ -14,6 +14,7 @@ import { withTransaction } from "../db/transaction.ts";
 import type { Result } from "../shared/result.ts";
 import {
   catalogFromRows,
+  deezerIdOf,
   displayName,
   isDeepEnough,
   isGenre,
@@ -66,7 +67,7 @@ function view(row: ArtistRow, tiers: Map<string, number>): AdminArtist {
     name: displayName(row),
     genres: (row.genres ?? row.lastfm_genres).filter(isGenre),
     tier: tiers.get(row.id) ?? null,
-    deezerId: row.deezer_id ?? row.import_deezer_id,
+    deezerId: deezerIdOf(row),
     imported: row.imported,
     lastfm:
       row.lastfm_name === null

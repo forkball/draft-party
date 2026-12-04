@@ -99,8 +99,7 @@ export async function editArtist(
   }
   if (Object.keys(changes).length === 0) return null;
 
-  const { deezerId, ...rest } = after;
-  await updateArtistFields.run({ id: artistId, ...rest, deezer_id: deezerId }, client);
+  await updateArtistFields.run({ id: artistId, ...after }, client);
   const [edit] = await insertArtistEdit.run(
     {
       artist_id: artistId,

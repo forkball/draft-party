@@ -181,11 +181,8 @@ async function fromChart(): Promise<{ artists: Artist[]; skipped: string[] }> {
 const { artists, skipped } = values.chart ? await fromChart() : await fromLibraries();
 
 // Artists who stay keep their Deezer ID; the backfill looks up the new ones.
-const deezerIds = new Map(existing.flatMap((a) => (a.deezer ? [[a.id, a.deezer] as const] : [])));
-for (const artist of artists) {
-  const deezer = deezerIds.get(artist.id);
-  if (deezer !== undefined) artist.deezer = deezer;
-}
+const deezerIds = new Map(existing.map((a) => [a.id, a.deezer]));
+for (const artist of artists) artist.deezer = deezerIds.get(artist.id);
 
 await writeFile(
   DEFAULT_CATALOG_PATH,

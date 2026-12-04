@@ -8,11 +8,11 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
+import { isMap, parseDocument } from "yaml";
 import { LookupError, matchDeezer, type DeezerMatch } from "../src/deezer.ts";
-import { replaceEntries } from "../src/lastfm.ts";
+import { deezerArtistUrl } from "../src/deezer-links.ts";
 import { parseCatalog } from "../src/schema.ts";
 import { DEFAULT_CATALOG_PATH } from "../src/yaml-source.ts";
-import { parse } from "yaml";
 
 /** MusicBrainz allows one request a second from each client. */
 const MUSICBRAINZ_GAP_MS = 1100;
@@ -63,27 +63,34 @@ async function lookUp(name: string): Promise<DeezerMatch> {
 
 const { values } = parseArgs({ options: { all: { type: "boolean", default: false } } });
 
-const file = await readFile(DEFAULT_CATALOG_PATH, "utf8");
-const artists = parseCatalog(parse(file), DEFAULT_CATALOG_PATH);
-const todo = artists.filter((a) => values.all || a.deezer === undefined);
+// Edited in place, so the file keeps its comments and layout: only the `deezer` lines change.
+const doc = parseDocument(await readFile(DEFAULT_CATALOG_PATH, "utf8"));
+const artists = parseCatalog(doc.toJS(), DEFAULT_CATALOG_PATH);
+const entry = (i: number) => {
+  const node = doc.get(i);
+  if (!isMap(node)) throw new Error(`entry ${i + 1} isn't an artist`);
+  return node;
+};
+const todo = [...artists.entries()].filter(([, a]) => values.all || a.deezer === undefined);
 console.log(`Looking up ${todo.length} of ${artists.length} artists.`);
 
-const save = () => writeFile(DEFAULT_CATALOG_PATH, replaceEntries(file, artists));
+const save = () =>
+  writeFile(DEFAULT_CATALOG_PATH, doc.toString({ lineWidth: 0, flowCollectionPadding: false }));
 const unmatched: string[] = [];
 const noPreview: string[] = [];
 const doubts: string[] = [];
-for (const [i, artist] of todo.entries()) {
+for (const [done, [i, artist]] of todo.entries()) {
   const match = await lookUp(artist.name);
   if (match.id === null) {
-    delete artist.deezer;
+    entry(i).delete("deezer");
     unmatched.push(artist.name);
   } else {
-    artist.deezer = match.id;
-    if (!match.preview) noPreview.push(`${artist.name} (${match.id})`);
+    entry(i).set("deezer", match.id);
+    if (!match.preview) noPreview.push(`${artist.name}: ${deezerArtistUrl(match.id)}`);
   }
-  if (match.doubt) doubts.push(`${artist.name} (${match.id}): ${match.doubt}`);
-  process.stderr.write(`\r${i + 1}/${todo.length}`);
-  if ((i + 1) % SAVE_EVERY === 0) await save();
+  if (match.doubt) doubts.push(`${artist.name}: ${deezerArtistUrl(match.id!)} (${match.doubt})`);
+  process.stderr.write(`\r${done + 1}/${todo.length}`);
+  if ((done + 1) % SAVE_EVERY === 0) await save();
 }
 process.stderr.write("\n");
 await save();
@@ -94,4 +101,4 @@ const list = (title: string, names: string[]) => {
 console.log(`Wrote ${DEFAULT_CATALOG_PATH}.`);
 list("No Deezer page found", unmatched);
 list("On Deezer, but no sample to play", noPreview);
-list("Worth checking on https://www.deezer.com/artist/<id>", doubts);
+list("Worth checking", doubts);

@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type { Artist } from "@draft/catalog";
 import { MAX_PLAYERS, splitTiers, TIER_COUNT } from "@draft/game";
 import { describe, expect, test } from "vitest";
@@ -149,15 +148,6 @@ describe("importHash", () => {
     expect(importHash(renamed)).not.toBe(importHash(artists));
     const matched = artists.map((a, i) => (i === 0 ? { ...a, deezer: 399 } : a));
     expect(importHash(matched)).not.toBe(importHash(artists));
-  });
-
-  test("is the same as before Deezer IDs for a file without any", () => {
-    const artists = testCatalog(3).artists;
-    expect(importHash(artists)).toBe(
-      createHash("sha256")
-        .update(JSON.stringify(artists.map((a) => [a.id, a.name, a.popularity, a.genres])))
-        .digest("hex"),
-    );
   });
 });
 

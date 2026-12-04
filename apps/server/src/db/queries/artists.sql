@@ -75,7 +75,7 @@ ON CONFLICT (id) DO NOTHING;
 
 /* @name UpdateArtistFields */
 UPDATE artists
-SET name = :name, genres = :genres, tier = :tier, deezer_id = :deezer_id, added = :added!,
+SET name = :name, genres = :genres, tier = :tier, deezer_id = :deezerId, added = :added!,
   removed = :removed!
 WHERE id = :id!;
 

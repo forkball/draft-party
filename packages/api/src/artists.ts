@@ -234,6 +234,8 @@ export interface ArtistEditView {
 /** A genre, as the server's list names it. */
 export const GenreNameSchema = z.string().min(1).max(30);
 
+export { deezerArtistUrl, parseDeezerId } from "@draft/catalog/deezer-links";
+
 /** A Deezer artist ID, as in `https://www.deezer.com/artist/399`. */
 export const DeezerIdSchema = z.int().positive();
 

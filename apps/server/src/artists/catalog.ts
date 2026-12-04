@@ -12,9 +12,9 @@ import {
 } from "../db/queries/artists.queries.ts";
 import { withTransaction } from "../db/transaction.ts";
 import { carryOverCatalogEdits } from "./edits.ts";
-import { displayName, isListed, type ArtistRow } from "./rows.ts";
+import { deezerIdOf, displayName, isListed, type ArtistRow } from "./rows.ts";
 
-export { displayName, isListed, type ArtistRow } from "./rows.ts";
+export { deezerIdOf, displayName, isListed, type ArtistRow } from "./rows.ts";
 
 /** The artists drafts start from: the `artists` table, kept up to date with the import. */
 export interface Catalog extends CatalogSource {
@@ -84,14 +84,17 @@ export function tierById(artists: readonly Artist[]): Map<string, number> {
  */
 export function catalogFromRows(rows: readonly ArtistRow[]): Artist[] {
   const listed = rows.filter(isListed);
-  const artist = (row: ArtistRow, popularity: number): Artist => ({
-    id: row.id,
-    name: displayName(row),
-    popularity,
-    // A genre dropped from the list since is left out.
-    genres: (row.genres ?? row.lastfm_genres).filter(isGenre),
-    ...deezerOf(row),
-  });
+  const artist = (row: ArtistRow, popularity: number): Artist => {
+    const deezer = deezerIdOf(row);
+    return {
+      id: row.id,
+      name: displayName(row),
+      popularity,
+      // A genre dropped from the list since is left out.
+      genres: (row.genres ?? row.lastfm_genres).filter(isGenre),
+      ...(deezer !== null && { deezer }),
+    };
+  };
 
   // An added artist always has a tier, so the 1 is only for rows edited by hand.
   const rest = listed
@@ -121,18 +124,11 @@ export async function lockCatalog(client: PoolClient): Promise<void> {
   await client.query("select pg_advisory_xact_lock(hashtext('catalog'))");
 }
 
-/** An artist's Deezer ID, an admin's over the import's, as a catalog entry has it. */
-function deezerOf(row: ArtistRow): Pick<Artist, "deezer"> {
-  const id = row.deezer_id ?? row.import_deezer_id;
-  return id === null ? {} : { deezer: id };
-}
-
 /** Identifies an import's artists, so the same one isn't applied twice. */
 export function importHash(artists: readonly Artist[]): string {
   const sorted = [...artists]
     .sort((a, b) => (a.id < b.id ? -1 : 1))
-    // Only when there is one, so files from before Deezer IDs keep their hash.
-    .map((a) => [a.id, a.name, a.popularity, a.genres, ...(a.deezer ? [a.deezer] : [])]);
+    .map((a) => [a.id, a.name, a.popularity, a.genres, a.deezer ?? null]);
   return createHash("sha256").update(JSON.stringify(sorted)).digest("hex");
 }
 

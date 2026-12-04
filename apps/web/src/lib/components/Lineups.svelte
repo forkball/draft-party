@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { PlayerResults } from "@draft/api";
   import { tierLabel } from "#lib/draft/tiers.ts";
+  import ExternalLink from "./ExternalLink.svelte";
   import * as Card from "./ui/card/index.ts";
 
   let { players }: { players: PlayerResults[] } = $props();
@@ -28,16 +29,12 @@
                 <span class="w-24 shrink-0 text-xs text-muted-foreground">
                   {tierLabel(entry.tier)}
                 </span>
-                <!-- eslint-disable svelte/no-navigation-without-resolve -- an external link, not a route -->
-                <a
+                <ExternalLink
                   href={spotifySearch(entry.name)}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  label="on Spotify (opens in a new tab)"
                   class="flex-1 font-medium underline-offset-4 [overflow-wrap:anywhere] hover:underline"
+                  >{entry.name}</ExternalLink
                 >
-                  {entry.name} <span class="sr-only">on Spotify (opens in a new tab)</span>
-                </a>
-                <!-- eslint-enable svelte/no-navigation-without-resolve -->
                 <span class="font-mono text-sm tabular-nums">${entry.price}</span>
               </li>
             {:else}

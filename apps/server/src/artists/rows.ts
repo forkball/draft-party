@@ -11,6 +11,11 @@ export function isListed(row: Pick<ArtistRow, "imported" | "added" | "removed">)
   return !row.removed && (row.imported || row.added);
 }
 
+/** The Deezer ID their samples come from: an admin's, or else the import's. */
+export function deezerIdOf(row: Pick<ArtistRow, "deezer_id" | "import_deezer_id">): number | null {
+  return row.deezer_id ?? row.import_deezer_id;
+}
+
 /** The name players see: an admin's, or else the import's. */
 export function displayName(row: Pick<ArtistRow, "name" | "lastfm_name">): string {
   // The table checks that one of them is set.
