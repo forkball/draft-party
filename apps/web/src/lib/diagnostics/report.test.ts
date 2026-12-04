@@ -17,10 +17,9 @@ const details = (overrides: Partial<ErrorDetails> = {}): ErrorDetails => ({
 });
 
 describe("createReporter", () => {
-  test("posts each error once to the API", () => {
+  test("posts errors to the API", () => {
     const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
-    const reporter = createReporter({ apiUrl: "https://api.example.com/", fetchFn });
-    reporter.report(details(), "navigation");
+    const reporter = createReporter({ apiUrl: "https://api.example.com", fetchFn });
     reporter.report(details(), "navigation");
 
     expect(fetchFn).toHaveBeenCalledOnce();
@@ -46,10 +45,6 @@ describe("toReport", () => {
     const report = toReport(details({ message: "a\nb\tc", stack: "at a\r\nat b" }), "navigation");
     expect(report.message).toBe("a b c");
     expect(report.stack).toBe("at a \nat b");
-  });
-
-  test("errors outside a navigation have no status", () => {
-    expect(toReport(details(), "rejection").status).toBeUndefined();
   });
 });
 

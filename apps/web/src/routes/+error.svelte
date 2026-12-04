@@ -6,13 +6,16 @@
 
   const details = $derived(page.error?.details ? formatDetails(page.error.details) : null);
   let copied = $state(false);
+  let reset: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => () => clearTimeout(reset));
 
   async function copy() {
     if (!details) return;
     try {
       await navigator.clipboard.writeText(details);
       copied = true;
-      setTimeout(() => (copied = false), 2000);
+      clearTimeout(reset);
+      reset = setTimeout(() => (copied = false), 2000);
     } catch {
       // No clipboard (an old browser, or not allowed): the text can still be selected.
     }

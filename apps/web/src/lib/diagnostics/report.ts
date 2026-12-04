@@ -10,7 +10,7 @@ export interface Reporter {
 
 /**
  * Sends errors from this browser to the API, which logs them: no server sees them otherwise.
- * Each once, a few per page at most, and never in the way: a report that fails is dropped.
+ * A few per page at most, and never in the way: a report that fails is dropped.
  */
 export function createReporter({
   apiUrl,
@@ -19,13 +19,13 @@ export function createReporter({
   apiUrl: string;
   fetchFn?: typeof fetch;
 }): Reporter {
-  const sent = new Set<string>();
-  const url = `${apiUrl.replace(/\/+$/, "")}/api/client-errors`;
+  let sent = 0;
+  // Validated without a trailing slash (`apiUrlSchema`).
+  const url = `${apiUrl}/api/client-errors`;
 
   return {
     report(details, kind) {
-      if (sent.has(details.id) || sent.size >= MAX_REPORTS) return;
-      sent.add(details.id);
+      if (sent++ >= MAX_REPORTS) return;
       try {
         void fetchFn(url, {
           method: "POST",
@@ -55,8 +55,7 @@ export function toReport(
     time: details.time,
     path: oneLine(details.path, 300)!,
     version: oneLine(details.version, 64)!,
-    // Errors outside a navigation have no response, so no status.
-    status: kind === "navigation" ? details.status : undefined,
+    status: details.status,
     name: oneLine(details.name, 100),
     message: oneLine(details.message, 500),
     stack: details.stack?.replace(/[^\P{Cc}\n]+/gu, " ").slice(0, 3000),

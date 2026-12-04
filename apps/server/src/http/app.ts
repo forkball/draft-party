@@ -6,6 +6,7 @@ import Fastify, {
   type FastifyInstance,
   type FastifyServerOptions,
 } from "fastify";
+import { REQUEST_ID_PATTERN } from "@draft/api";
 import type { Config } from "../config.ts";
 import type { Services } from "../services.ts";
 import { createRoomServer } from "../socket/server.ts";
@@ -23,8 +24,6 @@ import { roomRoutes } from "./routes/rooms.ts";
 import { votingRoutes } from "./routes/voting.ts";
 
 const REQUEST_ID_HEADER = "x-request-id";
-/** Short and plain, so a caller can't put anything odd in the logs. */
-const REQUEST_ID = /^[\w-]{8,64}$/;
 
 export interface BuildAppOptions {
   /** Where logs go instead of stdout (tests). */
@@ -69,14 +68,17 @@ export function buildApp(services: Services, options: BuildAppOptions = {}): Fas
     // The web server sends the id it logs its own API calls with, so one id finds a request
     // in both apps' logs. Anything else gets a fresh one: the header is the caller's to set.
     requestIdHeader: false,
+    // The web app's name for it, so one search finds a request in both apps' logs.
+    requestIdLogLabel: "requestId",
     genReqId: (request) => {
       const sent = request.headers[REQUEST_ID_HEADER];
-      return typeof sent === "string" && REQUEST_ID.test(sent) ? sent : randomUUID();
+      return typeof sent === "string" && REQUEST_ID_PATTERN.test(sent) ? sent : randomUUID();
     },
   });
   // Echoed back, so a caller that didn't send one can still log the API's.
-  app.addHook("onRequest", async (request, reply) => {
+  app.addHook("onRequest", (request, reply, done) => {
     reply.header(REQUEST_ID_HEADER, request.id);
+    done();
   });
   app.decorateRequest("playerId", null);
   app.decorateRequest("signedIn", false);

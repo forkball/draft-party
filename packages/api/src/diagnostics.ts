@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+/**
+ * The ids that tie log lines together: the web server's API calls, error pages and browser
+ * reports. Short and plain, so they can't put anything odd in a log.
+ */
+export const REQUEST_ID_PATTERN = /^[\w-]{8,64}$/;
+
 /** Plain text, on one line, so a report can't fake a log line. */
 const line = (max: number) =>
   z
@@ -13,7 +19,7 @@ const line = (max: number) =>
  */
 export const ClientErrorReportSchema = z.strictObject({
   /** The id the error page's "For nerds" section shows, to find this report. */
-  id: z.string().regex(/^[\w-]{1,64}$/),
+  id: z.string().regex(REQUEST_ID_PATTERN),
   /** Navigating (a page's load or render), an uncaught error, or an unhandled rejection. */
   kind: z.enum(["navigation", "uncaught", "rejection"]),
   time: line(40),

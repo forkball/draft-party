@@ -9,8 +9,7 @@ export const load: LayoutLoad = async ({ fetch }) => {
     return { artists: await artists(apiClient(fetch)).list() };
   } catch (cause) {
     if (cause instanceof ApiError) {
-      // SvelteKit doesn't log errors thrown with error(), so without this the cause is lost.
-      console.error(cause);
+      // Logged by the hooks, with the API call's request id.
       error(502, "Couldn't load the artists. Try again in a moment.");
     }
     throw cause;

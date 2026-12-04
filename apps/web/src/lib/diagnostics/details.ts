@@ -1,3 +1,5 @@
+import { version } from "$app/env";
+
 /**
  * What the error page's "For nerds" section shows: enough to find the cause, or the matching
  * log line by its id, without anything private. Players paste it into chats, so it's redacted.
@@ -11,7 +13,8 @@ export interface ErrorDetails {
   path: string;
   /** The app's build, to tell a stale tab from a bug. */
   version: string;
-  status: number;
+  /** None for an error outside a navigation, which has no response. */
+  status?: number;
   /** The web server's failed API call, under which the API logged it too. */
   apiRequestId?: string;
   name?: string;
@@ -71,6 +74,31 @@ function describe(thrown: unknown): Pick<ErrorDetails, "name" | "message" | "sta
     name: thrown.name,
     message: clip(redact(thrown.message), MAX_TEXT),
     stack: stack.length > 0 ? clip(redact(stack.join("\n")), 2000) : undefined,
+  };
+}
+
+/**
+ * The details of an error, for the error page and the logs. `thrown` is described only when
+ * it's unexpected: an `error()` SvelteKit already describes is passed as `message` instead.
+ */
+export function makeDetails({
+  where,
+  path,
+  status,
+  thrown,
+  ...extra
+}: Pick<ErrorDetails, "where" | "path" | "status"> & {
+  thrown?: unknown;
+} & Partial<ErrorDetails>): ErrorDetails {
+  return {
+    id: errorId(),
+    where,
+    time: new Date().toISOString(),
+    path,
+    version,
+    status,
+    ...extra,
+    ...(thrown === undefined ? {} : describeThrown(thrown)),
   };
 }
 

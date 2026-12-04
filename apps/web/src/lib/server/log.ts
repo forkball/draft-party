@@ -4,23 +4,14 @@
  * carry stacks and causes that the error page redacts.
  */
 export function logError(msg: string, fields: Record<string, unknown> = {}): void {
-  write("error", msg, fields);
-}
-
-export function logWarn(msg: string, fields: Record<string, unknown> = {}): void {
-  write("warn", msg, fields);
-}
-
-function write(level: "error" | "warn", msg: string, fields: Record<string, unknown>) {
   let line: string;
   try {
-    line = JSON.stringify({ level, msg, ...fields, err: serializeError(fields.err) });
+    line = JSON.stringify({ level: "error", msg, ...fields, err: serializeError(fields.err) });
   } catch {
     // A field that won't serialize (a cycle) still leaves a line to find.
-    line = JSON.stringify({ level, msg, unserializable: true });
+    line = JSON.stringify({ level: "error", msg, unserializable: true });
   }
-  if (level === "error") console.error(line);
-  else console.warn(line);
+  console.error(line);
 }
 
 /** Errors, with their causes, as plain objects: `JSON.stringify` drops all of it otherwise. */
