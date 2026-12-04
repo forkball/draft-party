@@ -17,6 +17,7 @@ vi.mock("#lib/samples/player.svelte.ts", async (importOriginal) => {
       previewUrl: `https://cdnt-preview.dzcdn.net/${id}.mp3`,
       track: "Top Track",
       trackUrl: "https://www.deezer.com/track/1",
+      next: [],
     })),
     createAudio: () => audio as unknown as HTMLAudioElement,
   });

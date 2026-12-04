@@ -50,6 +50,12 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
             link: "https://www.deezer.com/track/138547415",
             preview: preview(399, NOW / 1000 + 15 * 60),
           },
+          { title: "No Preview", link: "https://www.deezer.com/track/2", preview: "" },
+          {
+            title: "Karma Police",
+            link: "https://www.deezer.com/track/3",
+            preview: preview(3, NOW / 1000 + 15 * 60),
+          },
         ],
       },
       12: { data: [{ title: "Untitled", link: "https://www.deezer.com/track/1", preview: "" }] },
@@ -67,7 +73,16 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
       previewUrl: preview(399, NOW / 1000 + 15 * 60),
       track: "Creep",
       trackUrl: "https://www.deezer.com/track/138547415",
+      // Then the next tracks that have a preview.
+      next: [
+        {
+          previewUrl: preview(3, NOW / 1000 + 15 * 60),
+          track: "Karma Police",
+          trackUrl: "https://www.deezer.com/track/3",
+        },
+      ],
     });
+    expect(String(deezer.mock.calls[0]![0])).toMatch(/top\?limit=5$/);
   });
 
   test("asks Deezer once, until shortly before the link expires", async () => {
@@ -75,11 +90,11 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
     await Promise.all([sample("artist-5"), sample("artist-5")]);
     expect(deezer).toHaveBeenCalledTimes(1);
 
-    // 15 minutes to expire, kept until 2 minutes before.
-    now = NOW + 12 * 60_000;
+    // 15 minutes to expire, kept until 3.5 minutes before, so all five tracks can play.
+    now = NOW + 11 * 60_000;
     await sample("artist-5");
     expect(deezer).toHaveBeenCalledTimes(1);
-    now = NOW + 13 * 60_000;
+    now = NOW + 12 * 60_000;
     await sample("artist-5");
     expect(deezer).toHaveBeenCalledTimes(2);
   });

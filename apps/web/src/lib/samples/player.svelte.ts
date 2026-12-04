@@ -1,4 +1,4 @@
-import type { ArtistSample } from "@draft/api";
+import type { ArtistSample, SampleTrack } from "@draft/api";
 import { ApiError } from "#lib/api/client.ts";
 import { errorMessage } from "#lib/errors.ts";
 
@@ -14,8 +14,8 @@ export class SamplePlayer {
   current = $state<string | null>(null);
   /** Whether it's playing yet, rather than loading. */
   playing = $state(false);
-  /** What's playing, for credit. */
-  sample = $state<ArtistSample | null>(null);
+  /** The track playing, for credit. */
+  sample = $state<SampleTrack | null>(null);
   /** Why the last artist's sample didn't play. */
   error = $state<{ artistId: string; message: string } | null>(null);
   /**
@@ -71,12 +71,8 @@ export class SamplePlayer {
       // Asked for now rather than with the page: Deezer's links expire within minutes.
       const sample = await this.#load(artistId);
       if (this.current !== artistId) return; // Another press came first.
-      const audio = (this.#audio ??= this.#createAudio());
-      audio.onended = () => this.stop();
-      audio.src = sample.previewUrl;
-      this.sample = sample;
-      await audio.play();
-      if (this.current === artistId) this.playing = true;
+      // An API from before `next` sends just the one track.
+      await this.#play(artistId, [sample, ...(sample.next ?? [])]);
     } catch (e) {
       if (this.current !== artistId) return;
       this.stop();
@@ -90,6 +86,23 @@ export class SamplePlayer {
             : "The sample didn't play.";
       this.error = { artistId, message };
     }
+  }
+
+  /** Plays the first track, then each of the rest as the one before ends. */
+  async #play(artistId: string, [track, ...rest]: SampleTrack[]): Promise<void> {
+    if (!track) return this.stop();
+    const audio = (this.#audio ??= this.#createAudio());
+    audio.onended = () => {
+      if (this.current !== artistId) return;
+      // A later track that won't play just ends the samples: the first one did play.
+      this.#play(artistId, rest).catch(() => {
+        if (this.current === artistId) this.stop();
+      });
+    };
+    audio.src = track.previewUrl;
+    this.sample = track;
+    await audio.play();
+    if (this.current === artistId) this.playing = true;
   }
 
   stop(): void {
