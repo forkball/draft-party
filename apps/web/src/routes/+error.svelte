@@ -12,6 +12,7 @@
     try {
       await navigator.clipboard.writeText(details);
       copied = true;
+      setTimeout(() => (copied = false), 2000);
     } catch {
       // No clipboard (an old browser, or not allowed): the text can still be selected.
     }
@@ -32,10 +33,37 @@
   <!-- Closed, so it doesn't get in the way. Nothing private: it's meant to be pasted to us. -->
   <details class="mt-6 text-sm">
     <summary class="cursor-pointer text-muted-foreground">For nerds</summary>
-    <pre
-      class="mt-2 overflow-x-auto rounded-md bg-muted p-3 text-xs whitespace-pre-wrap [overflow-wrap:anywhere]">{details}</pre>
-    <Button variant="outline" size="sm" class="mt-2" onclick={copy}>
-      {copied ? "Copied" : "Copy"}
-    </Button>
+    <div class="relative mt-2">
+      <!-- Right padding, so the text never runs under the button. -->
+      <pre
+        class="overflow-x-auto rounded-md bg-muted p-3 pr-12 text-xs whitespace-pre-wrap [overflow-wrap:anywhere]">{details}</pre>
+      <!-- Inline icons rather than Lucide's: error pages render on the server, where those break. -->
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        class="absolute top-1.5 right-1.5 bg-muted"
+        aria-label={copied ? "Copied" : "Copy the details"}
+        title={copied ? "Copied" : "Copy"}
+        onclick={copy}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          class="size-4"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          {#if copied}
+            <path d="M20 6 9 17l-5-5" />
+          {:else}
+            <rect x="9" y="9" width="12" height="12" rx="2" />
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+          {/if}
+        </svg>
+      </Button>
+    </div>
   </details>
 {/if}
