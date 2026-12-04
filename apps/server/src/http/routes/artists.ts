@@ -6,6 +6,7 @@ import {
   type GenresResponse,
 } from "@draft/api";
 import type { FastifyInstance } from "fastify";
+import { DeezerError } from "../../artists/samples.ts";
 import { requirePlayer } from "../auth.ts";
 import { sendError } from "../errors.ts";
 import type { RouteDeps } from "../route-deps.ts";
@@ -36,8 +37,15 @@ export async function artistRoutes(app: FastifyInstance, { services, auth, rateL
     "/api/artists/:id/sample",
     { config: { rateLimit: rateLimit.perIp(120, "1 minute") } },
     async (request, reply) => {
-      const result = await samples.sample(request.params.id);
-      return result.ok ? result.value : sendError(reply, result.error);
+      try {
+        const result = await samples.sample(request.params.id);
+        return result.ok ? result.value : sendError(reply, result.error);
+      } catch (error) {
+        if (!(error instanceof DeezerError)) throw error;
+        // A warning: players see "no sample right now", but many of these mean Deezer changed.
+        request.log.warn({ err: error, artistId: request.params.id }, "sample from Deezer failed");
+        return sendError(reply, "sample_unavailable");
+      }
     },
   );
 

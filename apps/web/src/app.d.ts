@@ -9,7 +9,10 @@ declare global {
       /** For the error page's "For nerds" section. Set by the `handleError` hooks. */
       details?: import("#lib/diagnostics/details.ts").ErrorDetails;
     }
-    // interface Locals {}
+    interface Locals {
+      /** The API call that failed while serving this request, for the error page and logs. */
+      apiRequestId?: string;
+    }
     // interface PageData {}
     // interface PageState {}
     // interface Platform {}

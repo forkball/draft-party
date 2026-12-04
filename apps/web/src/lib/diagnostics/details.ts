@@ -12,6 +12,8 @@ export interface ErrorDetails {
   /** The app's build, to tell a stale tab from a bug. */
   version: string;
   status: number;
+  /** The web server's failed API call, under which the API logged it too. */
+  apiRequestId?: string;
   name?: string;
   message?: string;
   /** The top of the stack, and the causes' names and messages. */

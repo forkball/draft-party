@@ -1,5 +1,5 @@
 /** Types generated for queries found in "src/db/queries/drafts.sql" */
-import { PreparedQuery } from '@pgtyped/runtime';
+import { PreparedQuery } from "@pgtyped/runtime";
 
 export type DateOrString = Date | string;
 
@@ -7,13 +7,13 @@ export type Json = null | boolean | number | string | Json[] | { [key: string]: 
 
 /** 'InsertRoomArtists' parameters type */
 export interface IInsertRoomArtistsParams {
-  artists: readonly ({
-    room_id: string,
-    artist_id: string,
-    name: string,
-    popularity: number,
-    tier: number
-  })[];
+  artists: readonly {
+    room_id: string;
+    artist_id: string;
+    name: string;
+    popularity: number;
+    tier: number;
+  }[];
 }
 
 /** 'InsertRoomArtists' return type */
@@ -25,7 +25,28 @@ export interface IInsertRoomArtistsQuery {
   result: IInsertRoomArtistsResult;
 }
 
-const insertRoomArtistsIR: any = {"usedParamSet":{"artists":true},"params":[{"name":"artists","required":false,"transform":{"type":"pick_array_spread","keys":[{"name":"room_id","required":true},{"name":"artist_id","required":true},{"name":"name","required":true},{"name":"popularity","required":true},{"name":"tier","required":true}]},"locs":[{"a":77,"b":84}]}],"statement":"INSERT INTO room_artists (room_id, artist_id, name, popularity, tier)\nVALUES :artists"};
+const insertRoomArtistsIR: any = {
+  usedParamSet: { artists: true },
+  params: [
+    {
+      name: "artists",
+      required: false,
+      transform: {
+        type: "pick_array_spread",
+        keys: [
+          { name: "room_id", required: true },
+          { name: "artist_id", required: true },
+          { name: "name", required: true },
+          { name: "popularity", required: true },
+          { name: "tier", required: true },
+        ],
+      },
+      locs: [{ a: 77, b: 84 }],
+    },
+  ],
+  statement:
+    "INSERT INTO room_artists (room_id, artist_id, name, popularity, tier)\nVALUES :artists",
+};
 
 /**
  * Query generated from SQL:
@@ -34,8 +55,10 @@ const insertRoomArtistsIR: any = {"usedParamSet":{"artists":true},"params":[{"na
  * VALUES :artists
  * ```
  */
-export const insertRoomArtists = new PreparedQuery<IInsertRoomArtistsParams,IInsertRoomArtistsResult>(insertRoomArtistsIR);
-
+export const insertRoomArtists = new PreparedQuery<
+  IInsertRoomArtistsParams,
+  IInsertRoomArtistsResult
+>(insertRoomArtistsIR);
 
 /** 'SetDraftPosition' parameters type */
 export interface ISetDraftPositionParams {
@@ -53,7 +76,26 @@ export interface ISetDraftPositionQuery {
   result: ISetDraftPositionResult;
 }
 
-const setDraftPositionIR: any = {"usedParamSet":{"draft_position":true,"room_id":true,"player_id":true},"params":[{"name":"draft_position","required":true,"transform":{"type":"scalar"},"locs":[{"a":86,"b":101}]},{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":119,"b":127}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":145,"b":155}]}],"statement":"-- 1 is the first player in the draft order.\nUPDATE room_players\nSET draft_position = :draft_position!\nWHERE room_id = :room_id! AND player_id = :player_id!"};
+const setDraftPositionIR: any = {
+  usedParamSet: { draft_position: true, room_id: true, player_id: true },
+  params: [
+    {
+      name: "draft_position",
+      required: true,
+      transform: { type: "scalar" },
+      locs: [{ a: 86, b: 101 }],
+    },
+    { name: "room_id", required: true, transform: { type: "scalar" }, locs: [{ a: 119, b: 127 }] },
+    {
+      name: "player_id",
+      required: true,
+      transform: { type: "scalar" },
+      locs: [{ a: 145, b: 155 }],
+    },
+  ],
+  statement:
+    "-- 1 is the first player in the draft order.\nUPDATE room_players\nSET draft_position = :draft_position!\nWHERE room_id = :room_id! AND player_id = :player_id!",
+};
 
 /**
  * Query generated from SQL:
@@ -64,8 +106,9 @@ const setDraftPositionIR: any = {"usedParamSet":{"draft_position":true,"room_id"
  * WHERE room_id = :room_id! AND player_id = :player_id!
  * ```
  */
-export const setDraftPosition = new PreparedQuery<ISetDraftPositionParams,ISetDraftPositionResult>(setDraftPositionIR);
-
+export const setDraftPosition = new PreparedQuery<ISetDraftPositionParams, ISetDraftPositionResult>(
+  setDraftPositionIR,
+);
 
 /** 'MarkRoomDrafting' parameters type */
 export interface IMarkRoomDraftingParams {
@@ -82,7 +125,14 @@ export interface IMarkRoomDraftingQuery {
   result: IMarkRoomDraftingResult;
 }
 
-const markRoomDraftingIR: any = {"usedParamSet":{"started_at":true,"id":true},"params":[{"name":"started_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":51,"b":62}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":75,"b":78}]}],"statement":"UPDATE rooms\nSET status = 'drafting', started_at = :started_at!\nWHERE id = :id!"};
+const markRoomDraftingIR: any = {
+  usedParamSet: { started_at: true, id: true },
+  params: [
+    { name: "started_at", required: true, transform: { type: "scalar" }, locs: [{ a: 51, b: 62 }] },
+    { name: "id", required: true, transform: { type: "scalar" }, locs: [{ a: 75, b: 78 }] },
+  ],
+  statement: "UPDATE rooms\nSET status = 'drafting', started_at = :started_at!\nWHERE id = :id!",
+};
 
 /**
  * Query generated from SQL:
@@ -92,8 +142,9 @@ const markRoomDraftingIR: any = {"usedParamSet":{"started_at":true,"id":true},"p
  * WHERE id = :id!
  * ```
  */
-export const markRoomDrafting = new PreparedQuery<IMarkRoomDraftingParams,IMarkRoomDraftingResult>(markRoomDraftingIR);
-
+export const markRoomDrafting = new PreparedQuery<IMarkRoomDraftingParams, IMarkRoomDraftingResult>(
+  markRoomDraftingIR,
+);
 
 /** 'InsertRoomState' parameters type */
 export interface IInsertRoomStateParams {
@@ -111,7 +162,16 @@ export interface IInsertRoomStateQuery {
   result: IInsertRoomStateResult;
 }
 
-const insertRoomStateIR: any = {"usedParamSet":{"room_id":true,"version":true,"state":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":57,"b":65}]},{"name":"version","required":true,"transform":{"type":"scalar"},"locs":[{"a":68,"b":76}]},{"name":"state","required":true,"transform":{"type":"scalar"},"locs":[{"a":79,"b":85}]}],"statement":"INSERT INTO room_state (room_id, version, state)\nVALUES (:room_id!, :version!, :state!)"};
+const insertRoomStateIR: any = {
+  usedParamSet: { room_id: true, version: true, state: true },
+  params: [
+    { name: "room_id", required: true, transform: { type: "scalar" }, locs: [{ a: 57, b: 65 }] },
+    { name: "version", required: true, transform: { type: "scalar" }, locs: [{ a: 68, b: 76 }] },
+    { name: "state", required: true, transform: { type: "scalar" }, locs: [{ a: 79, b: 85 }] },
+  ],
+  statement:
+    "INSERT INTO room_state (room_id, version, state)\nVALUES (:room_id!, :version!, :state!)",
+};
 
 /**
  * Query generated from SQL:
@@ -120,8 +180,9 @@ const insertRoomStateIR: any = {"usedParamSet":{"room_id":true,"version":true,"s
  * VALUES (:room_id!, :version!, :state!)
  * ```
  */
-export const insertRoomState = new PreparedQuery<IInsertRoomStateParams,IInsertRoomStateResult>(insertRoomStateIR);
-
+export const insertRoomState = new PreparedQuery<IInsertRoomStateParams, IInsertRoomStateResult>(
+  insertRoomStateIR,
+);
 
 /** 'InsertRoomEvent' parameters type */
 export interface IInsertRoomEventParams {
@@ -140,7 +201,17 @@ export interface IInsertRoomEventQuery {
   result: IInsertRoomEventResult;
 }
 
-const insertRoomEventIR: any = {"usedParamSet":{"room_id":true,"version":true,"type":true,"payload":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":66,"b":74}]},{"name":"version","required":true,"transform":{"type":"scalar"},"locs":[{"a":77,"b":85}]},{"name":"type","required":true,"transform":{"type":"scalar"},"locs":[{"a":88,"b":93}]},{"name":"payload","required":true,"transform":{"type":"scalar"},"locs":[{"a":96,"b":104}]}],"statement":"INSERT INTO room_events (room_id, version, type, payload)\nVALUES (:room_id!, :version!, :type!, :payload!)"};
+const insertRoomEventIR: any = {
+  usedParamSet: { room_id: true, version: true, type: true, payload: true },
+  params: [
+    { name: "room_id", required: true, transform: { type: "scalar" }, locs: [{ a: 66, b: 74 }] },
+    { name: "version", required: true, transform: { type: "scalar" }, locs: [{ a: 77, b: 85 }] },
+    { name: "type", required: true, transform: { type: "scalar" }, locs: [{ a: 88, b: 93 }] },
+    { name: "payload", required: true, transform: { type: "scalar" }, locs: [{ a: 96, b: 104 }] },
+  ],
+  statement:
+    "INSERT INTO room_events (room_id, version, type, payload)\nVALUES (:room_id!, :version!, :type!, :payload!)",
+};
 
 /**
  * Query generated from SQL:
@@ -149,8 +220,9 @@ const insertRoomEventIR: any = {"usedParamSet":{"room_id":true,"version":true,"t
  * VALUES (:room_id!, :version!, :type!, :payload!)
  * ```
  */
-export const insertRoomEvent = new PreparedQuery<IInsertRoomEventParams,IInsertRoomEventResult>(insertRoomEventIR);
-
+export const insertRoomEvent = new PreparedQuery<IInsertRoomEventParams, IInsertRoomEventResult>(
+  insertRoomEventIR,
+);
 
 /** 'UpdateRoomState' parameters type */
 export interface IUpdateRoomStateParams {
@@ -171,7 +243,22 @@ export interface IUpdateRoomStateQuery {
   result: IUpdateRoomStateResult;
 }
 
-const updateRoomStateIR: any = {"usedParamSet":{"version":true,"state":true,"room_id":true,"expected_version":true},"params":[{"name":"version","required":true,"transform":{"type":"scalar"},"locs":[{"a":184,"b":192}]},{"name":"state","required":true,"transform":{"type":"scalar"},"locs":[{"a":203,"b":209}]},{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":247,"b":255}]},{"name":"expected_version","required":true,"transform":{"type":"scalar"},"locs":[{"a":271,"b":288}]}],"statement":"-- Only matches while the saved version is the one the change was made from, so a\n-- stale writer updates nothing instead of overwriting a newer state.\nUPDATE room_state\nSET version = :version!, state = :state!, updated_at = now()\nWHERE room_id = :room_id! AND version = :expected_version!\nRETURNING version"};
+const updateRoomStateIR: any = {
+  usedParamSet: { version: true, state: true, room_id: true, expected_version: true },
+  params: [
+    { name: "version", required: true, transform: { type: "scalar" }, locs: [{ a: 184, b: 192 }] },
+    { name: "state", required: true, transform: { type: "scalar" }, locs: [{ a: 203, b: 209 }] },
+    { name: "room_id", required: true, transform: { type: "scalar" }, locs: [{ a: 247, b: 255 }] },
+    {
+      name: "expected_version",
+      required: true,
+      transform: { type: "scalar" },
+      locs: [{ a: 271, b: 288 }],
+    },
+  ],
+  statement:
+    "-- Only matches while the saved version is the one the change was made from, so a\n-- stale writer updates nothing instead of overwriting a newer state.\nUPDATE room_state\nSET version = :version!, state = :state!, updated_at = now()\nWHERE room_id = :room_id! AND version = :expected_version!\nRETURNING version",
+};
 
 /**
  * Query generated from SQL:
@@ -184,19 +271,20 @@ const updateRoomStateIR: any = {"usedParamSet":{"version":true,"state":true,"roo
  * RETURNING version
  * ```
  */
-export const updateRoomState = new PreparedQuery<IUpdateRoomStateParams,IUpdateRoomStateResult>(updateRoomStateIR);
-
+export const updateRoomState = new PreparedQuery<IUpdateRoomStateParams, IUpdateRoomStateResult>(
+  updateRoomStateIR,
+);
 
 /** 'InsertLineupPicks' parameters type */
 export interface IInsertLineupPicksParams {
-  picks: readonly ({
-    room_id: string,
-    player_id: string,
-    artist_id: string,
-    tier: number,
-    price: number,
-    lot_number: number
-  })[];
+  picks: readonly {
+    room_id: string;
+    player_id: string;
+    artist_id: string;
+    tier: number;
+    price: number;
+    lot_number: number;
+  }[];
 }
 
 /** 'InsertLineupPicks' return type */
@@ -208,7 +296,29 @@ export interface IInsertLineupPicksQuery {
   result: IInsertLineupPicksResult;
 }
 
-const insertLineupPicksIR: any = {"usedParamSet":{"picks":true},"params":[{"name":"picks","required":false,"transform":{"type":"pick_array_spread","keys":[{"name":"room_id","required":true},{"name":"player_id","required":true},{"name":"artist_id","required":true},{"name":"tier","required":true},{"name":"price","required":true},{"name":"lot_number","required":true}]},"locs":[{"a":89,"b":94}]}],"statement":"INSERT INTO lineup_picks (room_id, player_id, artist_id, tier, price, lot_number)\nVALUES :picks"};
+const insertLineupPicksIR: any = {
+  usedParamSet: { picks: true },
+  params: [
+    {
+      name: "picks",
+      required: false,
+      transform: {
+        type: "pick_array_spread",
+        keys: [
+          { name: "room_id", required: true },
+          { name: "player_id", required: true },
+          { name: "artist_id", required: true },
+          { name: "tier", required: true },
+          { name: "price", required: true },
+          { name: "lot_number", required: true },
+        ],
+      },
+      locs: [{ a: 89, b: 94 }],
+    },
+  ],
+  statement:
+    "INSERT INTO lineup_picks (room_id, player_id, artist_id, tier, price, lot_number)\nVALUES :picks",
+};
 
 /**
  * Query generated from SQL:
@@ -217,8 +327,10 @@ const insertLineupPicksIR: any = {"usedParamSet":{"picks":true},"params":[{"name
  * VALUES :picks
  * ```
  */
-export const insertLineupPicks = new PreparedQuery<IInsertLineupPicksParams,IInsertLineupPicksResult>(insertLineupPicksIR);
-
+export const insertLineupPicks = new PreparedQuery<
+  IInsertLineupPicksParams,
+  IInsertLineupPicksResult
+>(insertLineupPicksIR);
 
 /** 'MarkRoomVoting' parameters type */
 export interface IMarkRoomVotingParams {
@@ -236,7 +348,29 @@ export interface IMarkRoomVotingQuery {
   result: IMarkRoomVotingResult;
 }
 
-const markRoomVotingIR: any = {"usedParamSet":{"draft_completed_at":true,"default_window_hours":true,"id":true},"params":[{"name":"draft_completed_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":194,"b":213},{"a":242,"b":261}]},{"name":"default_window_hours","required":true,"transform":{"type":"scalar"},"locs":[{"a":363,"b":384}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":407,"b":410}]}],"statement":"-- Voting opens for the window in the room's settings. Rooms saved before it was a\n-- setting don't store it, so they get the default.\nUPDATE rooms\nSET status = 'voting',\n  draft_completed_at = :draft_completed_at!,\n  voting_closes_at = CAST(:draft_completed_at! AS timestamptz)\n    + make_interval(hours => coalesce((settings ->> 'votingWindowHours')::int, CAST(:default_window_hours! AS int)))\nWHERE id = :id!"};
+const markRoomVotingIR: any = {
+  usedParamSet: { draft_completed_at: true, default_window_hours: true, id: true },
+  params: [
+    {
+      name: "draft_completed_at",
+      required: true,
+      transform: { type: "scalar" },
+      locs: [
+        { a: 194, b: 213 },
+        { a: 242, b: 261 },
+      ],
+    },
+    {
+      name: "default_window_hours",
+      required: true,
+      transform: { type: "scalar" },
+      locs: [{ a: 363, b: 384 }],
+    },
+    { name: "id", required: true, transform: { type: "scalar" }, locs: [{ a: 407, b: 410 }] },
+  ],
+  statement:
+    "-- Voting opens for the window in the room's settings. Rooms saved before it was a\n-- setting don't store it, so they get the default.\nUPDATE rooms\nSET status = 'voting',\n  draft_completed_at = :draft_completed_at!,\n  voting_closes_at = CAST(:draft_completed_at! AS timestamptz)\n    + make_interval(hours => coalesce((settings ->> 'votingWindowHours')::int, CAST(:default_window_hours! AS int)))\nWHERE id = :id!",
+};
 
 /**
  * Query generated from SQL:
@@ -251,8 +385,9 @@ const markRoomVotingIR: any = {"usedParamSet":{"draft_completed_at":true,"defaul
  * WHERE id = :id!
  * ```
  */
-export const markRoomVoting = new PreparedQuery<IMarkRoomVotingParams,IMarkRoomVotingResult>(markRoomVotingIR);
-
+export const markRoomVoting = new PreparedQuery<IMarkRoomVotingParams, IMarkRoomVotingResult>(
+  markRoomVotingIR,
+);
 
 /** 'SelectRunningDrafts' parameters type */
 export type ISelectRunningDraftsParams = void;
@@ -271,7 +406,12 @@ export interface ISelectRunningDraftsQuery {
   result: ISelectRunningDraftsResult;
 }
 
-const selectRunningDraftsIR: any = {"usedParamSet":{},"params":[],"statement":"-- Every draft in progress, to pick back up when the server starts.\nSELECT rooms.id AS room_id, rooms.code, room_state.version, room_state.state\nFROM rooms\nJOIN room_state ON room_state.room_id = rooms.id\nWHERE rooms.status = 'drafting'\nORDER BY rooms.started_at"};
+const selectRunningDraftsIR: any = {
+  usedParamSet: {},
+  params: [],
+  statement:
+    "-- Every draft in progress, to pick back up when the server starts.\nSELECT rooms.id AS room_id, rooms.code, room_state.version, room_state.state\nFROM rooms\nJOIN room_state ON room_state.room_id = rooms.id\nWHERE rooms.status = 'drafting'\nORDER BY rooms.started_at",
+};
 
 /**
  * Query generated from SQL:
@@ -284,6 +424,7 @@ const selectRunningDraftsIR: any = {"usedParamSet":{},"params":[],"statement":"-
  * ORDER BY rooms.started_at
  * ```
  */
-export const selectRunningDrafts = new PreparedQuery<ISelectRunningDraftsParams,ISelectRunningDraftsResult>(selectRunningDraftsIR);
-
-
+export const selectRunningDrafts = new PreparedQuery<
+  ISelectRunningDraftsParams,
+  ISelectRunningDraftsResult
+>(selectRunningDraftsIR);

@@ -225,8 +225,15 @@ export class LiveRoom {
     this.#timer = this.deps.scheduler.setTimeout(() => {
       this.#timer = undefined;
       const graceMs = this.#resumeGraceMs;
-      // Behind any actions already queued.
-      void this.#enqueue(graceMs === undefined ? { type: "tick" } : { type: "resume", graceMs });
+      const action: Action = graceMs === undefined ? { type: "tick" } : { type: "resume", graceMs };
+      // Behind any actions already queued. Nobody awaits a timer, so a failure is logged here
+      // or nowhere, and the draft would stall without a trace.
+      this.#enqueue(action).catch((error: unknown) =>
+        this.deps.log.error(
+          { err: error, code: this.code, version: this.#version, action: action.type },
+          "draft timer step failed",
+        ),
+      );
     }, delay);
   }
 

@@ -1,5 +1,5 @@
 /** Types generated for queries found in "src/db/queries/players.sql" */
-import { PreparedQuery } from '@pgtyped/runtime';
+import { PreparedQuery } from "@pgtyped/runtime";
 
 /** 'ListPlayers' parameters type */
 export interface IListPlayersParams {
@@ -20,7 +20,14 @@ export interface IListPlayersQuery {
   result: IListPlayersResult;
 }
 
-const listPlayersIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":83,"b":91}]}],"statement":"SELECT player_id, display_name, joined_at, ready\nFROM room_players\nWHERE room_id = :room_id!\nORDER BY joined_at, player_id"};
+const listPlayersIR: any = {
+  usedParamSet: { room_id: true },
+  params: [
+    { name: "room_id", required: true, transform: { type: "scalar" }, locs: [{ a: 83, b: 91 }] },
+  ],
+  statement:
+    "SELECT player_id, display_name, joined_at, ready\nFROM room_players\nWHERE room_id = :room_id!\nORDER BY joined_at, player_id",
+};
 
 /**
  * Query generated from SQL:
@@ -31,8 +38,7 @@ const listPlayersIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"r
  * ORDER BY joined_at, player_id
  * ```
  */
-export const listPlayers = new PreparedQuery<IListPlayersParams,IListPlayersResult>(listPlayersIR);
-
+export const listPlayers = new PreparedQuery<IListPlayersParams, IListPlayersResult>(listPlayersIR);
 
 /** 'InsertPlayer' parameters type */
 export interface IInsertPlayerParams {
@@ -50,7 +56,21 @@ export interface IInsertPlayerQuery {
   result: IInsertPlayerResult;
 }
 
-const insertPlayerIR: any = {"usedParamSet":{"room_id":true,"player_id":true,"display_name":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":68,"b":76}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":79,"b":89}]},{"name":"display_name","required":true,"transform":{"type":"scalar"},"locs":[{"a":92,"b":105}]}],"statement":"INSERT INTO room_players (room_id, player_id, display_name)\nVALUES (:room_id!, :player_id!, :display_name!)"};
+const insertPlayerIR: any = {
+  usedParamSet: { room_id: true, player_id: true, display_name: true },
+  params: [
+    { name: "room_id", required: true, transform: { type: "scalar" }, locs: [{ a: 68, b: 76 }] },
+    { name: "player_id", required: true, transform: { type: "scalar" }, locs: [{ a: 79, b: 89 }] },
+    {
+      name: "display_name",
+      required: true,
+      transform: { type: "scalar" },
+      locs: [{ a: 92, b: 105 }],
+    },
+  ],
+  statement:
+    "INSERT INTO room_players (room_id, player_id, display_name)\nVALUES (:room_id!, :player_id!, :display_name!)",
+};
 
 /**
  * Query generated from SQL:
@@ -59,8 +79,9 @@ const insertPlayerIR: any = {"usedParamSet":{"room_id":true,"player_id":true,"di
  * VALUES (:room_id!, :player_id!, :display_name!)
  * ```
  */
-export const insertPlayer = new PreparedQuery<IInsertPlayerParams,IInsertPlayerResult>(insertPlayerIR);
-
+export const insertPlayer = new PreparedQuery<IInsertPlayerParams, IInsertPlayerResult>(
+  insertPlayerIR,
+);
 
 /** 'DeletePlayer' parameters type */
 export interface IDeletePlayerParams {
@@ -79,7 +100,15 @@ export interface IDeletePlayerQuery {
   result: IDeletePlayerResult;
 }
 
-const deletePlayerIR: any = {"usedParamSet":{"room_id":true,"player_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":41,"b":49}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":67,"b":77}]}],"statement":"DELETE FROM room_players\nWHERE room_id = :room_id! AND player_id = :player_id!\nRETURNING player_id"};
+const deletePlayerIR: any = {
+  usedParamSet: { room_id: true, player_id: true },
+  params: [
+    { name: "room_id", required: true, transform: { type: "scalar" }, locs: [{ a: 41, b: 49 }] },
+    { name: "player_id", required: true, transform: { type: "scalar" }, locs: [{ a: 67, b: 77 }] },
+  ],
+  statement:
+    "DELETE FROM room_players\nWHERE room_id = :room_id! AND player_id = :player_id!\nRETURNING player_id",
+};
 
 /**
  * Query generated from SQL:
@@ -89,8 +118,9 @@ const deletePlayerIR: any = {"usedParamSet":{"room_id":true,"player_id":true},"p
  * RETURNING player_id
  * ```
  */
-export const deletePlayer = new PreparedQuery<IDeletePlayerParams,IDeletePlayerResult>(deletePlayerIR);
-
+export const deletePlayer = new PreparedQuery<IDeletePlayerParams, IDeletePlayerResult>(
+  deletePlayerIR,
+);
 
 /** 'SetPlayerReady' parameters type */
 export interface ISetPlayerReadyParams {
@@ -110,7 +140,16 @@ export interface ISetPlayerReadyQuery {
   result: ISetPlayerReadyResult;
 }
 
-const setPlayerReadyIR: any = {"usedParamSet":{"ready":true,"room_id":true,"player_id":true},"params":[{"name":"ready","required":true,"transform":{"type":"scalar"},"locs":[{"a":32,"b":38}]},{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":56,"b":64}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":82,"b":92}]}],"statement":"UPDATE room_players\nSET ready = :ready!\nWHERE room_id = :room_id! AND player_id = :player_id!\nRETURNING player_id"};
+const setPlayerReadyIR: any = {
+  usedParamSet: { ready: true, room_id: true, player_id: true },
+  params: [
+    { name: "ready", required: true, transform: { type: "scalar" }, locs: [{ a: 32, b: 38 }] },
+    { name: "room_id", required: true, transform: { type: "scalar" }, locs: [{ a: 56, b: 64 }] },
+    { name: "player_id", required: true, transform: { type: "scalar" }, locs: [{ a: 82, b: 92 }] },
+  ],
+  statement:
+    "UPDATE room_players\nSET ready = :ready!\nWHERE room_id = :room_id! AND player_id = :player_id!\nRETURNING player_id",
+};
 
 /**
  * Query generated from SQL:
@@ -121,8 +160,9 @@ const setPlayerReadyIR: any = {"usedParamSet":{"ready":true,"room_id":true,"play
  * RETURNING player_id
  * ```
  */
-export const setPlayerReady = new PreparedQuery<ISetPlayerReadyParams,ISetPlayerReadyResult>(setPlayerReadyIR);
-
+export const setPlayerReady = new PreparedQuery<ISetPlayerReadyParams, ISetPlayerReadyResult>(
+  setPlayerReadyIR,
+);
 
 /** 'ClearReady' parameters type */
 export interface IClearReadyParams {
@@ -138,7 +178,14 @@ export interface IClearReadyQuery {
   result: IClearReadyResult;
 }
 
-const clearReadyIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":128,"b":136}]}],"statement":"-- After the owner changes a setting, so everyone agrees to the new ones.\nUPDATE room_players\nSET ready = false\nWHERE room_id = :room_id!"};
+const clearReadyIR: any = {
+  usedParamSet: { room_id: true },
+  params: [
+    { name: "room_id", required: true, transform: { type: "scalar" }, locs: [{ a: 128, b: 136 }] },
+  ],
+  statement:
+    "-- After the owner changes a setting, so everyone agrees to the new ones.\nUPDATE room_players\nSET ready = false\nWHERE room_id = :room_id!",
+};
 
 /**
  * Query generated from SQL:
@@ -149,6 +196,4 @@ const clearReadyIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"ro
  * WHERE room_id = :room_id!
  * ```
  */
-export const clearReady = new PreparedQuery<IClearReadyParams,IClearReadyResult>(clearReadyIR);
-
-
+export const clearReady = new PreparedQuery<IClearReadyParams, IClearReadyResult>(clearReadyIR);

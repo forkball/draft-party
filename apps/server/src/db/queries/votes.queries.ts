@@ -1,5 +1,5 @@
 /** Types generated for queries found in "src/db/queries/votes.sql" */
-import { PreparedQuery } from '@pgtyped/runtime';
+import { PreparedQuery } from "@pgtyped/runtime";
 
 export type DateOrString = Date | string;
 
@@ -23,7 +23,14 @@ export interface IListLineupsQuery {
   result: IListLineupsResult;
 }
 
-const listLineupsIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":284,"b":292}]}],"statement":"-- Each player's lineup cost, in draft order. Spending breaks ties in the vote.\nSELECT rp.player_id, rp.display_name,\n  coalesce(sum(lp.price), 0) AS \"spent!\"\nFROM room_players rp\nLEFT JOIN lineup_picks lp ON lp.room_id = rp.room_id AND lp.player_id = rp.player_id\nWHERE rp.room_id = :room_id!\nGROUP BY rp.player_id, rp.display_name, rp.draft_position, rp.joined_at\nORDER BY rp.draft_position NULLS LAST, rp.joined_at, rp.player_id"};
+const listLineupsIR: any = {
+  usedParamSet: { room_id: true },
+  params: [
+    { name: "room_id", required: true, transform: { type: "scalar" }, locs: [{ a: 284, b: 292 }] },
+  ],
+  statement:
+    '-- Each player\'s lineup cost, in draft order. Spending breaks ties in the vote.\nSELECT rp.player_id, rp.display_name,\n  coalesce(sum(lp.price), 0) AS "spent!"\nFROM room_players rp\nLEFT JOIN lineup_picks lp ON lp.room_id = rp.room_id AND lp.player_id = rp.player_id\nWHERE rp.room_id = :room_id!\nGROUP BY rp.player_id, rp.display_name, rp.draft_position, rp.joined_at\nORDER BY rp.draft_position NULLS LAST, rp.joined_at, rp.player_id',
+};
 
 /**
  * Query generated from SQL:
@@ -38,8 +45,7 @@ const listLineupsIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"r
  * ORDER BY rp.draft_position NULLS LAST, rp.joined_at, rp.player_id
  * ```
  */
-export const listLineups = new PreparedQuery<IListLineupsParams,IListLineupsResult>(listLineupsIR);
-
+export const listLineups = new PreparedQuery<IListLineupsParams, IListLineupsResult>(listLineupsIR);
 
 /** 'FindBallot' parameters type */
 export interface IFindBallotParams {
@@ -60,7 +66,20 @@ export interface IFindBallotQuery {
   result: IFindBallotResult;
 }
 
-const findBallotIR: any = {"usedParamSet":{"room_id":true,"voter_player_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":68,"b":76}]},{"name":"voter_player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":100,"b":116}]}],"statement":"SELECT voter_kind, ranking, created_at\nFROM ballots\nWHERE room_id = :room_id! AND voter_player_id = :voter_player_id!"};
+const findBallotIR: any = {
+  usedParamSet: { room_id: true, voter_player_id: true },
+  params: [
+    { name: "room_id", required: true, transform: { type: "scalar" }, locs: [{ a: 68, b: 76 }] },
+    {
+      name: "voter_player_id",
+      required: true,
+      transform: { type: "scalar" },
+      locs: [{ a: 100, b: 116 }],
+    },
+  ],
+  statement:
+    "SELECT voter_kind, ranking, created_at\nFROM ballots\nWHERE room_id = :room_id! AND voter_player_id = :voter_player_id!",
+};
 
 /**
  * Query generated from SQL:
@@ -70,8 +89,7 @@ const findBallotIR: any = {"usedParamSet":{"room_id":true,"voter_player_id":true
  * WHERE room_id = :room_id! AND voter_player_id = :voter_player_id!
  * ```
  */
-export const findBallot = new PreparedQuery<IFindBallotParams,IFindBallotResult>(findBallotIR);
-
+export const findBallot = new PreparedQuery<IFindBallotParams, IFindBallotResult>(findBallotIR);
 
 /** 'InsertBallot' parameters type */
 export interface IInsertBallotParams {
@@ -95,7 +113,39 @@ export interface IInsertBallotQuery {
   result: IInsertBallotResult;
 }
 
-const insertBallotIR: any = {"usedParamSet":{"room_id":true,"voter_player_id":true,"voter_kind":true,"ranking":true,"created_at":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":179,"b":187}]},{"name":"voter_player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":190,"b":206}]},{"name":"voter_kind","required":true,"transform":{"type":"scalar"},"locs":[{"a":209,"b":220}]},{"name":"ranking","required":true,"transform":{"type":"scalar"},"locs":[{"a":223,"b":231}]},{"name":"created_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":234,"b":245}]}],"statement":"-- Ballots are final: a second one from the same voter inserts nothing and returns no row.\nINSERT INTO ballots (room_id, voter_player_id, voter_kind, ranking, created_at)\nVALUES (:room_id!, :voter_player_id!, :voter_kind!, :ranking!, :created_at!)\nON CONFLICT (room_id, voter_player_id) DO NOTHING\nRETURNING voter_kind, ranking, created_at"};
+const insertBallotIR: any = {
+  usedParamSet: {
+    room_id: true,
+    voter_player_id: true,
+    voter_kind: true,
+    ranking: true,
+    created_at: true,
+  },
+  params: [
+    { name: "room_id", required: true, transform: { type: "scalar" }, locs: [{ a: 179, b: 187 }] },
+    {
+      name: "voter_player_id",
+      required: true,
+      transform: { type: "scalar" },
+      locs: [{ a: 190, b: 206 }],
+    },
+    {
+      name: "voter_kind",
+      required: true,
+      transform: { type: "scalar" },
+      locs: [{ a: 209, b: 220 }],
+    },
+    { name: "ranking", required: true, transform: { type: "scalar" }, locs: [{ a: 223, b: 231 }] },
+    {
+      name: "created_at",
+      required: true,
+      transform: { type: "scalar" },
+      locs: [{ a: 234, b: 245 }],
+    },
+  ],
+  statement:
+    "-- Ballots are final: a second one from the same voter inserts nothing and returns no row.\nINSERT INTO ballots (room_id, voter_player_id, voter_kind, ranking, created_at)\nVALUES (:room_id!, :voter_player_id!, :voter_kind!, :ranking!, :created_at!)\nON CONFLICT (room_id, voter_player_id) DO NOTHING\nRETURNING voter_kind, ranking, created_at",
+};
 
 /**
  * Query generated from SQL:
@@ -107,8 +157,9 @@ const insertBallotIR: any = {"usedParamSet":{"room_id":true,"voter_player_id":tr
  * RETURNING voter_kind, ranking, created_at
  * ```
  */
-export const insertBallot = new PreparedQuery<IInsertBallotParams,IInsertBallotResult>(insertBallotIR);
-
+export const insertBallot = new PreparedQuery<IInsertBallotParams, IInsertBallotResult>(
+  insertBallotIR,
+);
 
 /** 'FindAbstention' parameters type */
 export interface IFindAbstentionParams {
@@ -127,7 +178,15 @@ export interface IFindAbstentionQuery {
   result: IFindAbstentionResult;
 }
 
-const findAbstentionIR: any = {"usedParamSet":{"room_id":true,"player_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":51,"b":59}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":77,"b":87}]}],"statement":"SELECT created_at\nFROM abstentions\nWHERE room_id = :room_id! AND player_id = :player_id!"};
+const findAbstentionIR: any = {
+  usedParamSet: { room_id: true, player_id: true },
+  params: [
+    { name: "room_id", required: true, transform: { type: "scalar" }, locs: [{ a: 51, b: 59 }] },
+    { name: "player_id", required: true, transform: { type: "scalar" }, locs: [{ a: 77, b: 87 }] },
+  ],
+  statement:
+    "SELECT created_at\nFROM abstentions\nWHERE room_id = :room_id! AND player_id = :player_id!",
+};
 
 /**
  * Query generated from SQL:
@@ -137,8 +196,9 @@ const findAbstentionIR: any = {"usedParamSet":{"room_id":true,"player_id":true},
  * WHERE room_id = :room_id! AND player_id = :player_id!
  * ```
  */
-export const findAbstention = new PreparedQuery<IFindAbstentionParams,IFindAbstentionResult>(findAbstentionIR);
-
+export const findAbstention = new PreparedQuery<IFindAbstentionParams, IFindAbstentionResult>(
+  findAbstentionIR,
+);
 
 /** 'InsertAbstention' parameters type */
 export interface IInsertAbstentionParams {
@@ -156,7 +216,26 @@ export interface IInsertAbstentionQuery {
   result: IInsertAbstentionResult;
 }
 
-const insertAbstentionIR: any = {"usedParamSet":{"room_id":true,"player_id":true,"created_at":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":106,"b":114}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":117,"b":127}]},{"name":"created_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":130,"b":141}]}],"statement":"-- Abstaining again keeps the first one.\nINSERT INTO abstentions (room_id, player_id, created_at)\nVALUES (:room_id!, :player_id!, :created_at!)\nON CONFLICT (room_id, player_id) DO NOTHING"};
+const insertAbstentionIR: any = {
+  usedParamSet: { room_id: true, player_id: true, created_at: true },
+  params: [
+    { name: "room_id", required: true, transform: { type: "scalar" }, locs: [{ a: 106, b: 114 }] },
+    {
+      name: "player_id",
+      required: true,
+      transform: { type: "scalar" },
+      locs: [{ a: 117, b: 127 }],
+    },
+    {
+      name: "created_at",
+      required: true,
+      transform: { type: "scalar" },
+      locs: [{ a: 130, b: 141 }],
+    },
+  ],
+  statement:
+    "-- Abstaining again keeps the first one.\nINSERT INTO abstentions (room_id, player_id, created_at)\nVALUES (:room_id!, :player_id!, :created_at!)\nON CONFLICT (room_id, player_id) DO NOTHING",
+};
 
 /**
  * Query generated from SQL:
@@ -167,8 +246,9 @@ const insertAbstentionIR: any = {"usedParamSet":{"room_id":true,"player_id":true
  * ON CONFLICT (room_id, player_id) DO NOTHING
  * ```
  */
-export const insertAbstention = new PreparedQuery<IInsertAbstentionParams,IInsertAbstentionResult>(insertAbstentionIR);
-
+export const insertAbstention = new PreparedQuery<IInsertAbstentionParams, IInsertAbstentionResult>(
+  insertAbstentionIR,
+);
 
 /** 'ListBallots' parameters type */
 export interface IListBallotsParams {
@@ -187,7 +267,13 @@ export interface IListBallotsQuery {
   result: IListBallotsResult;
 }
 
-const listBallotsIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":56,"b":64}]}],"statement":"SELECT voter_kind, ranking\nFROM ballots\nWHERE room_id = :room_id!"};
+const listBallotsIR: any = {
+  usedParamSet: { room_id: true },
+  params: [
+    { name: "room_id", required: true, transform: { type: "scalar" }, locs: [{ a: 56, b: 64 }] },
+  ],
+  statement: "SELECT voter_kind, ranking\nFROM ballots\nWHERE room_id = :room_id!",
+};
 
 /**
  * Query generated from SQL:
@@ -197,8 +283,7 @@ const listBallotsIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"r
  * WHERE room_id = :room_id!
  * ```
  */
-export const listBallots = new PreparedQuery<IListBallotsParams,IListBallotsResult>(listBallotsIR);
-
+export const listBallots = new PreparedQuery<IListBallotsParams, IListBallotsResult>(listBallotsIR);
 
 /** 'CountBallots' parameters type */
 export interface ICountBallotsParams {
@@ -217,7 +302,14 @@ export interface ICountBallotsQuery {
   result: ICountBallotsResult;
 }
 
-const countBallotsIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":158,"b":166}]}],"statement":"SELECT\n  count(*) FILTER (WHERE voter_kind = 'player') AS \"players!\",\n  count(*) FILTER (WHERE voter_kind = 'crowd') AS \"crowd!\"\nFROM ballots\nWHERE room_id = :room_id!"};
+const countBallotsIR: any = {
+  usedParamSet: { room_id: true },
+  params: [
+    { name: "room_id", required: true, transform: { type: "scalar" }, locs: [{ a: 158, b: 166 }] },
+  ],
+  statement:
+    "SELECT\n  count(*) FILTER (WHERE voter_kind = 'player') AS \"players!\",\n  count(*) FILTER (WHERE voter_kind = 'crowd') AS \"crowd!\"\nFROM ballots\nWHERE room_id = :room_id!",
+};
 
 /**
  * Query generated from SQL:
@@ -229,8 +321,9 @@ const countBallotsIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"
  * WHERE room_id = :room_id!
  * ```
  */
-export const countBallots = new PreparedQuery<ICountBallotsParams,ICountBallotsResult>(countBallotsIR);
-
+export const countBallots = new PreparedQuery<ICountBallotsParams, ICountBallotsResult>(
+  countBallotsIR,
+);
 
 /** 'UpdateVoting' parameters type */
 export interface IUpdateVotingParams {
@@ -250,7 +343,21 @@ export interface IUpdateVotingQuery {
   result: IUpdateVotingResult;
 }
 
-const updateVotingIR: any = {"usedParamSet":{"settings":true,"voting_closes_at":true,"id":true},"params":[{"name":"settings","required":true,"transform":{"type":"scalar"},"locs":[{"a":28,"b":37}]},{"name":"voting_closes_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":59,"b":76}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":89,"b":92}]}],"statement":"UPDATE rooms\nSET settings = :settings!, voting_closes_at = :voting_closes_at!\nWHERE id = :id!\nRETURNING voting_ended_at(rooms) AS voting_ended_at"};
+const updateVotingIR: any = {
+  usedParamSet: { settings: true, voting_closes_at: true, id: true },
+  params: [
+    { name: "settings", required: true, transform: { type: "scalar" }, locs: [{ a: 28, b: 37 }] },
+    {
+      name: "voting_closes_at",
+      required: true,
+      transform: { type: "scalar" },
+      locs: [{ a: 59, b: 76 }],
+    },
+    { name: "id", required: true, transform: { type: "scalar" }, locs: [{ a: 89, b: 92 }] },
+  ],
+  statement:
+    "UPDATE rooms\nSET settings = :settings!, voting_closes_at = :voting_closes_at!\nWHERE id = :id!\nRETURNING voting_ended_at(rooms) AS voting_ended_at",
+};
 
 /**
  * Query generated from SQL:
@@ -261,8 +368,9 @@ const updateVotingIR: any = {"usedParamSet":{"settings":true,"voting_closes_at":
  * RETURNING voting_ended_at(rooms) AS voting_ended_at
  * ```
  */
-export const updateVoting = new PreparedQuery<IUpdateVotingParams,IUpdateVotingResult>(updateVotingIR);
-
+export const updateVoting = new PreparedQuery<IUpdateVotingParams, IUpdateVotingResult>(
+  updateVotingIR,
+);
 
 /** 'CloseVoting' parameters type */
 export interface ICloseVotingParams {
@@ -281,7 +389,20 @@ export interface ICloseVotingQuery {
   result: ICloseVotingResult;
 }
 
-const closeVotingIR: any = {"usedParamSet":{"voting_closed_at":true,"id":true},"params":[{"name":"voting_closed_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":55,"b":72}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":85,"b":88}]}],"statement":"UPDATE rooms\nSET status = 'closed', voting_closed_at = :voting_closed_at!\nWHERE id = :id!\nRETURNING voting_ended_at(rooms) AS voting_ended_at"};
+const closeVotingIR: any = {
+  usedParamSet: { voting_closed_at: true, id: true },
+  params: [
+    {
+      name: "voting_closed_at",
+      required: true,
+      transform: { type: "scalar" },
+      locs: [{ a: 55, b: 72 }],
+    },
+    { name: "id", required: true, transform: { type: "scalar" }, locs: [{ a: 85, b: 88 }] },
+  ],
+  statement:
+    "UPDATE rooms\nSET status = 'closed', voting_closed_at = :voting_closed_at!\nWHERE id = :id!\nRETURNING voting_ended_at(rooms) AS voting_ended_at",
+};
 
 /**
  * Query generated from SQL:
@@ -292,8 +413,7 @@ const closeVotingIR: any = {"usedParamSet":{"voting_closed_at":true,"id":true},"
  * RETURNING voting_ended_at(rooms) AS voting_ended_at
  * ```
  */
-export const closeVoting = new PreparedQuery<ICloseVotingParams,ICloseVotingResult>(closeVotingIR);
-
+export const closeVoting = new PreparedQuery<ICloseVotingParams, ICloseVotingResult>(closeVotingIR);
 
 /** 'ListFinishedRoomsForPlayer' parameters type */
 export interface IListFinishedRoomsForPlayerParams {
@@ -317,7 +437,22 @@ export interface IListFinishedRoomsForPlayerQuery {
   result: IListFinishedRoomsForPlayerResult;
 }
 
-const listFinishedRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true,"now":true,"since":true,"limit":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":415,"b":425}]},{"name":"now","required":true,"transform":{"type":"scalar"},"locs":[{"a":484,"b":488}]},{"name":"since","required":true,"transform":{"type":"scalar"},"locs":[{"a":507,"b":513}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":550,"b":556}]}],"statement":"-- The rooms a player is in whose vote ended after :since, most recently ended\n-- first: the rooms ListRoomsForPlayer leaves out (see voting_ended_at).\nSELECT r.id, r.code, ended.at AS \"ended_at!\",\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS \"player_count!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nCROSS JOIN LATERAL (SELECT voting_ended_at(r) AS at) ended\nWHERE me.player_id = :player_id!\n  AND r.status IN ('voting', 'closed')\n  AND ended.at <= :now!\n  AND ended.at > :since!\nORDER BY ended.at DESC, r.id\nLIMIT :limit!"};
+const listFinishedRoomsForPlayerIR: any = {
+  usedParamSet: { player_id: true, now: true, since: true, limit: true },
+  params: [
+    {
+      name: "player_id",
+      required: true,
+      transform: { type: "scalar" },
+      locs: [{ a: 415, b: 425 }],
+    },
+    { name: "now", required: true, transform: { type: "scalar" }, locs: [{ a: 484, b: 488 }] },
+    { name: "since", required: true, transform: { type: "scalar" }, locs: [{ a: 507, b: 513 }] },
+    { name: "limit", required: true, transform: { type: "scalar" }, locs: [{ a: 550, b: 556 }] },
+  ],
+  statement:
+    "-- The rooms a player is in whose vote ended after :since, most recently ended\n-- first: the rooms ListRoomsForPlayer leaves out (see voting_ended_at).\nSELECT r.id, r.code, ended.at AS \"ended_at!\",\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS \"player_count!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nCROSS JOIN LATERAL (SELECT voting_ended_at(r) AS at) ended\nWHERE me.player_id = :player_id!\n  AND r.status IN ('voting', 'closed')\n  AND ended.at <= :now!\n  AND ended.at > :since!\nORDER BY ended.at DESC, r.id\nLIMIT :limit!",
+};
 
 /**
  * Query generated from SQL:
@@ -337,6 +472,7 @@ const listFinishedRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true,"now
  * LIMIT :limit!
  * ```
  */
-export const listFinishedRoomsForPlayer = new PreparedQuery<IListFinishedRoomsForPlayerParams,IListFinishedRoomsForPlayerResult>(listFinishedRoomsForPlayerIR);
-
-
+export const listFinishedRoomsForPlayer = new PreparedQuery<
+  IListFinishedRoomsForPlayerParams,
+  IListFinishedRoomsForPlayerResult
+>(listFinishedRoomsForPlayerIR);

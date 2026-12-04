@@ -23,6 +23,8 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
   let now = NOW;
   /** Deezer's answers, by artist ID. */
   let answers: Record<number, unknown>;
+  /** What the API logs. */
+  const lines: string[] = [];
   const deezer = vi.fn(async (input: string | URL | Request) => {
     const id = Number(/artist\/(\d+)\/top/.exec(String(input))![1]);
     const answer = answers[id];
@@ -36,7 +38,16 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
     catalog.artists[1]!.deezer = 12;
     catalog.artists[2]!.deezer = 5;
     catalog.artists[4]!.deezer = 7;
-    app = buildTestApp(db.url, {}, { catalog, clock: () => now, deezerFetch: deezer as never });
+    app = buildTestApp(
+      db.url,
+      { LOG_LEVEL: "warn" },
+      {
+        catalog,
+        clock: () => now,
+        deezerFetch: deezer as never,
+        logStream: { write: (line) => lines.push(line) },
+      },
+    );
   });
   afterAll(() => app.close());
   beforeEach(() => {
@@ -114,7 +125,18 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
   });
 
   test("says when Deezer doesn't answer, and tries again next time", async () => {
+    lines.length = 0;
     const response = await sample("artist-3");
+    const warnings = lines.map(
+      (line) => JSON.parse(line) as { level: number; msg: string; artistId?: string },
+    );
+    expect(warnings).toContainEqual(
+      expect.objectContaining({
+        level: 40,
+        msg: "sample from Deezer failed",
+        artistId: "artist-3",
+      }),
+    );
     expect(response.statusCode).toBe(502);
     expect(response.json().error.code).toBe("sample_unavailable");
 

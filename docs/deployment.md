@@ -39,6 +39,14 @@ Live at `https://draft-party-topaz.vercel.app`. Vercel builds `apps/web` on ever
 | See logs                       | The Vercel project's **Logs** tab                   |
 | Change an environment variable | **Settings → Environment Variables**, then redeploy |
 
+## Finding an error in the logs
+
+Both apps log one JSON object per line, so a field can be searched for: `fly logs -a draft-party-api` for the API, and the Vercel project's **Logs** tab for the web app.
+
+- **From an error page:** a player can copy the **For nerds** section and send it. Its `id` finds the web server's `page failed` or `unexpected error` line. Browser errors (`where: browser`) aren't logged, so the section is all there is.
+- **From the web server to the API:** every API call the web server makes carries an `x-request-id` like `web-ab12cd34`, and the API logs the request under it as `reqId`. A failed call is logged on Vercel as `API call failed` (a 5xx) or `API unreachable`, with that id, which the error page also shows as `apiRequestId`. Searching Fly's logs for it finds the API's side.
+- **On the API:** every response carries its `x-request-id`. Errors are logged at `error` level with the request's `reqId`, besides the room server's own: `socket event failed`, `draft save failed`, `draft timer step failed`, `draft broadcast failed` and `room update failed`, each with the room code. Deezer failures are warnings (`sample from Deezer failed`), since players just see no sample.
+
 ## Setting up from scratch
 
 This is already done, and only needed to recreate the services.

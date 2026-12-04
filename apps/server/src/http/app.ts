@@ -1,5 +1,6 @@
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
+import { randomUUID } from "node:crypto";
 import Fastify, {
   type FastifyError,
   type FastifyInstance,
@@ -19,6 +20,10 @@ import { guestRoutes } from "./routes/guests.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { roomRoutes } from "./routes/rooms.ts";
 import { votingRoutes } from "./routes/voting.ts";
+
+const REQUEST_ID_HEADER = "x-request-id";
+/** Short and plain, so a caller can't put anything odd in the logs. */
+const REQUEST_ID = /^[\w-]{8,64}$/;
 
 export interface BuildAppOptions {
   /** Where logs go instead of stdout (tests). */
@@ -60,6 +65,17 @@ export function buildApp(services: Services, options: BuildAppOptions = {}): Fas
     logger: loggerOptions(config, options),
     // Fly's proxy sets X-Forwarded-For and Fly-Client-IP.
     trustProxy: behindFly,
+    // The web server sends the id it logs its own API calls with, so one id finds a request
+    // in both apps' logs. Anything else gets a fresh one: the header is the caller's to set.
+    requestIdHeader: false,
+    genReqId: (request) => {
+      const sent = request.headers[REQUEST_ID_HEADER];
+      return typeof sent === "string" && REQUEST_ID.test(sent) ? sent : randomUUID();
+    },
+  });
+  // Echoed back, so a caller that didn't send one can still log the API's.
+  app.addHook("onRequest", async (request, reply) => {
+    reply.header(REQUEST_ID_HEADER, request.id);
   });
   app.decorateRequest("playerId", null);
   app.decorateRequest("signedIn", false);

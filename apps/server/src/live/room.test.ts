@@ -201,6 +201,19 @@ describe("LiveRoom", () => {
     ]);
   });
 
+  test("logs a timer step that fails, since nobody else would", async () => {
+    const { time, deps } = setup();
+    deps.clock = () => {
+      throw new Error("clock broke");
+    };
+    time.runNext(); // the opening countdown runs out
+    await flush();
+    expect(deps.log.error).toHaveBeenCalledWith(
+      expect.objectContaining({ code: "K7MPQ2", version: 1, action: "tick" }),
+      "draft timer step failed",
+    );
+  });
+
   describe("when saving fails", () => {
     test("keeps the old state, broadcasts nothing and acknowledges server_error", async () => {
       const { room, store, broadcasts, deps } = setup();

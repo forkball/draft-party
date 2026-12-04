@@ -1,5 +1,5 @@
 /** Types generated for queries found in "src/db/queries/history.sql" */
-import { PreparedQuery } from '@pgtyped/runtime';
+import { PreparedQuery } from "@pgtyped/runtime";
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
@@ -24,7 +24,19 @@ export interface IListDraftedRoomsForPlayerQuery {
   result: IListDraftedRoomsForPlayerResult;
 }
 
-const listDraftedRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":354,"b":364}]}],"statement":"-- Every room the player drafted in, newest draft first. A cancelled draft\n-- deletes its room, so every room past 'drafting' has finished lineups.\nSELECT r.id, r.code, r.status, r.settings,\n  r.draft_completed_at AS \"draft_completed_at!\", voting_ended_at(r) AS voting_ended_at\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nWHERE me.player_id = :player_id! AND r.status IN ('voting', 'closed')\nORDER BY r.draft_completed_at DESC, r.id"};
+const listDraftedRoomsForPlayerIR: any = {
+  usedParamSet: { player_id: true },
+  params: [
+    {
+      name: "player_id",
+      required: true,
+      transform: { type: "scalar" },
+      locs: [{ a: 354, b: 364 }],
+    },
+  ],
+  statement:
+    "-- Every room the player drafted in, newest draft first. A cancelled draft\n-- deletes its room, so every room past 'drafting' has finished lineups.\nSELECT r.id, r.code, r.status, r.settings,\n  r.draft_completed_at AS \"draft_completed_at!\", voting_ended_at(r) AS voting_ended_at\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nWHERE me.player_id = :player_id! AND r.status IN ('voting', 'closed')\nORDER BY r.draft_completed_at DESC, r.id",
+};
 
 /**
  * Query generated from SQL:
@@ -39,8 +51,10 @@ const listDraftedRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true},"par
  * ORDER BY r.draft_completed_at DESC, r.id
  * ```
  */
-export const listDraftedRoomsForPlayer = new PreparedQuery<IListDraftedRoomsForPlayerParams,IListDraftedRoomsForPlayerResult>(listDraftedRoomsForPlayerIR);
-
+export const listDraftedRoomsForPlayer = new PreparedQuery<
+  IListDraftedRoomsForPlayerParams,
+  IListDraftedRoomsForPlayerResult
+>(listDraftedRoomsForPlayerIR);
 
 /** 'ListLineupsInRoomsOfPlayer' parameters type */
 export interface IListLineupsInRoomsOfPlayerParams {
@@ -61,7 +75,19 @@ export interface IListLineupsInRoomsOfPlayerQuery {
   result: IListLineupsInRoomsOfPlayerResult;
 }
 
-const listLineupsInRoomsOfPlayerIR: any = {"usedParamSet":{"player_id":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":443,"b":453}]}],"statement":"-- Every lineup in the rooms ListDraftedRoomsForPlayer lists, with what it cost,\n-- in each room's draft order, the same order as ListLineups.\nSELECT rp.room_id, rp.player_id, rp.display_name,\n  coalesce(sum(lp.price), 0) AS \"spent!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nJOIN room_players rp ON rp.room_id = me.room_id\nLEFT JOIN lineup_picks lp ON lp.room_id = rp.room_id AND lp.player_id = rp.player_id\nWHERE me.player_id = :player_id! AND r.status IN ('voting', 'closed')\nGROUP BY rp.room_id, rp.player_id, rp.display_name, rp.draft_position, rp.joined_at\nORDER BY rp.room_id, rp.draft_position NULLS LAST, rp.joined_at, rp.player_id"};
+const listLineupsInRoomsOfPlayerIR: any = {
+  usedParamSet: { player_id: true },
+  params: [
+    {
+      name: "player_id",
+      required: true,
+      transform: { type: "scalar" },
+      locs: [{ a: 443, b: 453 }],
+    },
+  ],
+  statement:
+    "-- Every lineup in the rooms ListDraftedRoomsForPlayer lists, with what it cost,\n-- in each room's draft order, the same order as ListLineups.\nSELECT rp.room_id, rp.player_id, rp.display_name,\n  coalesce(sum(lp.price), 0) AS \"spent!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nJOIN room_players rp ON rp.room_id = me.room_id\nLEFT JOIN lineup_picks lp ON lp.room_id = rp.room_id AND lp.player_id = rp.player_id\nWHERE me.player_id = :player_id! AND r.status IN ('voting', 'closed')\nGROUP BY rp.room_id, rp.player_id, rp.display_name, rp.draft_position, rp.joined_at\nORDER BY rp.room_id, rp.draft_position NULLS LAST, rp.joined_at, rp.player_id",
+};
 
 /**
  * Query generated from SQL:
@@ -79,8 +105,10 @@ const listLineupsInRoomsOfPlayerIR: any = {"usedParamSet":{"player_id":true},"pa
  * ORDER BY rp.room_id, rp.draft_position NULLS LAST, rp.joined_at, rp.player_id
  * ```
  */
-export const listLineupsInRoomsOfPlayer = new PreparedQuery<IListLineupsInRoomsOfPlayerParams,IListLineupsInRoomsOfPlayerResult>(listLineupsInRoomsOfPlayerIR);
-
+export const listLineupsInRoomsOfPlayer = new PreparedQuery<
+  IListLineupsInRoomsOfPlayerParams,
+  IListLineupsInRoomsOfPlayerResult
+>(listLineupsInRoomsOfPlayerIR);
 
 /** 'ListBallotsInRoomsOfPlayer' parameters type */
 export interface IListBallotsInRoomsOfPlayerParams {
@@ -99,7 +127,19 @@ export interface IListBallotsInRoomsOfPlayerQuery {
   result: IListBallotsInRoomsOfPlayerResult;
 }
 
-const listBallotsInRoomsOfPlayerIR: any = {"usedParamSet":{"player_id":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":228,"b":238}]}],"statement":"-- Every ballot in those rooms, the players' and the crowd's: they count together.\nSELECT b.room_id, b.ranking\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nJOIN ballots b ON b.room_id = me.room_id\nWHERE me.player_id = :player_id! AND r.status IN ('voting', 'closed')"};
+const listBallotsInRoomsOfPlayerIR: any = {
+  usedParamSet: { player_id: true },
+  params: [
+    {
+      name: "player_id",
+      required: true,
+      transform: { type: "scalar" },
+      locs: [{ a: 228, b: 238 }],
+    },
+  ],
+  statement:
+    "-- Every ballot in those rooms, the players' and the crowd's: they count together.\nSELECT b.room_id, b.ranking\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nJOIN ballots b ON b.room_id = me.room_id\nWHERE me.player_id = :player_id! AND r.status IN ('voting', 'closed')",
+};
 
 /**
  * Query generated from SQL:
@@ -112,6 +152,7 @@ const listBallotsInRoomsOfPlayerIR: any = {"usedParamSet":{"player_id":true},"pa
  * WHERE me.player_id = :player_id! AND r.status IN ('voting', 'closed')
  * ```
  */
-export const listBallotsInRoomsOfPlayer = new PreparedQuery<IListBallotsInRoomsOfPlayerParams,IListBallotsInRoomsOfPlayerResult>(listBallotsInRoomsOfPlayerIR);
-
-
+export const listBallotsInRoomsOfPlayer = new PreparedQuery<
+  IListBallotsInRoomsOfPlayerParams,
+  IListBallotsInRoomsOfPlayerResult
+>(listBallotsInRoomsOfPlayerIR);
