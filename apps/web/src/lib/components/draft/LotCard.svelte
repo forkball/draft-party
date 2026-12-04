@@ -42,10 +42,6 @@
             {artistName}
           </h2>
           <p class="text-sm text-muted-foreground">{tierLabel(lot.tier)}</p>
-          <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 short:mt-1">
-            <SampleButton artistId={lot.artistId} name={artistName} labelled />
-            <SampleStatus artistId={lot.artistId} />
-          </div>
         </div>
         {#if lot.highBid}
           <!-- Just the amount: the crown on the player cards shows who holds it. -->
@@ -63,6 +59,12 @@
             <span class="sr-only">, {name(lot.highBid.playerId)}</span>
           </p>
         {/if}
+      </div>
+      <!-- Across the card rather than under the name, so the high bid doesn't squeeze what's
+           playing under the button. -->
+      <div class="flex items-center gap-2">
+        <SampleButton artistId={lot.artistId} name={artistName} labelled />
+        <SampleStatus artistId={lot.artistId} class="min-w-0" />
       </div>
       {#if !lot.highBid}
         <p class="text-muted-foreground">
