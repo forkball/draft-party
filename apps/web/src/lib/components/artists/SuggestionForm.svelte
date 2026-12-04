@@ -12,11 +12,11 @@
   import { errorMessage } from "#lib/errors.ts";
   import { GENRE_LABELS, genresLabel } from "#lib/rooms/settings.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
+  import ArtistPicker from "./ArtistPicker.svelte";
   import { Button } from "../ui/button/index.ts";
   import { Input } from "../ui/input/index.ts";
   import { Label } from "../ui/label/index.ts";
   import * as RadioGroup from "../ui/radio-group/index.ts";
-  import * as Select from "../ui/select/index.ts";
 
   let {
     artists,
@@ -60,14 +60,13 @@
   let busy = $state(false);
   let error = $state("");
 
-  // Server-rendered, and the radio buttons and the select do nothing until the
+  // Server-rendered, and the radio buttons and the artist picker do nothing until the
   // page hydrates. Until then they're off, rather than ignoring taps.
   let hydrated = $state(false);
   onMount(() => (hydrated = true));
   const locked = $derived(busy || !hydrated);
 
   const artist = $derived(artists.find((a) => a.id === artistId));
-  const byTier = $derived(tiers.map((t) => artists.filter((a) => a.tier === t)));
 
   // A genre change starts from the artist's genres, and changes from there.
   let genresFor: string | undefined;
@@ -166,26 +165,13 @@
       <Label for="{uid}-artist">
         {kind === "other" ? "Artist (optional)" : "Artist"}
       </Label>
-      <Select.Root type="single" disabled={locked} bind:value={artistId}>
-        <Select.Trigger id="{uid}-artist" class="w-full data-[size=default]:h-10">
-          {artist ? artist.name : "Pick an artist"}
-        </Select.Trigger>
-        <Select.Content class="max-h-80">
-          {#if kind === "other"}
-            <Select.Item value="" label="No particular artist" />
-          {/if}
-          {#each byTier as group, i (i)}
-            {#if group.length > 0}
-              <Select.Group>
-                <Select.GroupHeading>{tierLabel(i + 1)}</Select.GroupHeading>
-                {#each group as a (a.id)}
-                  <Select.Item value={a.id} label={a.name} />
-                {/each}
-              </Select.Group>
-            {/if}
-          {/each}
-        </Select.Content>
-      </Select.Root>
+      <ArtistPicker
+        {artists}
+        id="{uid}-artist"
+        disabled={locked}
+        optional={kind === "other"}
+        bind:value={artistId}
+      />
     </div>
   {:else}
     <div class="flex min-w-0 flex-col gap-1.5">

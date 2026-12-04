@@ -10,6 +10,11 @@ const artists: CatalogArtist[] = [
   { id: "big-thief", name: "Big Thief", tier: 3, genres: ["folk"] },
 ];
 
+// jsdom has no layout, so the picker's list stays positioned out of sight, and
+// counts as hidden, without accessible names.
+const options = () =>
+  screen.queryAllByRole("option", { hidden: true }).map((o) => o.textContent.trim());
+
 const send = () => screen.getByRole<HTMLButtonElement>("button", { name: "Send suggestion" });
 
 function setup(props: Partial<{ kind: ArtistSuggestionKind; artistId: string }> = {}) {
@@ -22,7 +27,7 @@ function setup(props: Partial<{ kind: ArtistSuggestionKind; artistId: string }> 
 test("moves the artist the player came from to another tier, with a reason", async () => {
   const { submit, onsubmitted } = setup({ kind: "tier", artistId: "big-thief" });
 
-  expect(screen.getByLabelText("Artist").textContent).toContain("Big Thief");
+  expect(screen.getByLabelText<HTMLInputElement>("Artist").value).toBe("Big Thief");
   // Their own tier isn't on offer.
   expect(screen.getByLabelText<HTMLButtonElement>(/Mid-card \(now\)/).disabled).toBe(true);
   expect(send().disabled).toBe(true);
@@ -103,9 +108,37 @@ test("changes an artist's genres, starting from the ones they have", async () =>
   });
 });
 
+test("finds an artist by typing part of their name", async () => {
+  const { submit } = setup({ kind: "remove" });
+
+  await userEvent.type(screen.getByLabelText("Artist"), "thief");
+  expect(options()).toEqual(["Big Thief"]);
+  await userEvent.keyboard("{Enter}");
+  expect(screen.getByLabelText<HTMLInputElement>("Artist").value).toBe("Big Thief");
+  await userEvent.click(send());
+
+  expect(submit).toHaveBeenCalledWith({ kind: "remove", artistId: "big-thief" });
+});
+
+test("says when no artist matches the search", async () => {
+  setup({ kind: "remove" });
+
+  await userEvent.type(screen.getByLabelText("Artist"), "Phoebe");
+
+  expect(screen.getByText(/No artist matches “Phoebe”/)).toBeTruthy();
+  expect(send().disabled).toBe(true);
+});
+
 test("picking another artist starts from their genres", async () => {
   setup({ kind: "genres", artistId: "radiohead" });
   expect(screen.getByText(/Now: Rock, Indie/)).toBeTruthy();
+  await userEvent.clear(screen.getByLabelText("Artist"));
+  await userEvent.type(screen.getByLabelText("Artist"), "big{Enter}");
+  expect(screen.getByText(/Now: Folk/)).toBeTruthy();
+});
+
+test("can't change genres to none", async () => {
+  setup({ kind: "genres", artistId: "radiohead" });
   // Can't change genres to none.
   await userEvent.click(screen.getByRole("button", { name: "Rock" }));
   await userEvent.click(screen.getByRole("button", { name: "Indie" }));
@@ -125,7 +158,7 @@ test("sends anything else as a note, about the artist the player came from", asy
 
 test("ignores an artist that isn't in the catalog", () => {
   setup({ kind: "tier", artistId: "nobody" });
-  expect(screen.getByLabelText("Artist").textContent).toContain("Pick an artist");
+  expect(screen.getByLabelText<HTMLInputElement>("Artist").value).toBe("");
 });
 
 test("shows a readable error and lets the player try again", async () => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { nameMatches } from "#lib/artists/search.ts";
   import type { AddArtistRequest, AdminArtist, AdminArtistsResponse } from "@draft/api";
   import { resolve } from "$app/paths";
   import { TIER_COUNT } from "@draft/game";
@@ -45,15 +46,9 @@
   }
   reload();
 
-  // Accents don't matter when searching: "bjork" finds Björk.
-  const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
-  const shown = $derived.by(() => {
-    const query = fold(filter.trim());
-    return (artists ?? []).filter(
-      (a) => (showOutside || a.tier !== null) && (!query || fold(a.name).includes(query)),
-    );
-  });
+  const shown = $derived(
+    (artists ?? []).filter((a) => (showOutside || a.tier !== null) && nameMatches(a.name, filter)),
+  );
   const outsideCount = $derived((artists ?? []).filter((a) => a.tier === null).length);
 
   /** What admins changed about an artist, as short labels. */
