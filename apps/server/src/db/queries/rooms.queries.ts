@@ -1,5 +1,5 @@
 /** Types generated for queries found in "src/db/queries/rooms.sql" */
-import { PreparedQuery } from "@pgtyped/runtime";
+import { PreparedQuery } from '@pgtyped/runtime';
 
 export type DateOrString = Date | string;
 
@@ -31,14 +31,7 @@ export interface IFindRoomByCodeQuery {
   result: IFindRoomByCodeResult;
 }
 
-const findRoomByCodeIR: any = {
-  usedParamSet: { code: true },
-  params: [
-    { name: "code", required: true, transform: { type: "scalar" }, locs: [{ a: 200, b: 205 }] },
-  ],
-  statement:
-    "SELECT id, code, owner_player_id, status, settings, created_at, started_at, draft_completed_at,\n  voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at\nFROM rooms\nWHERE code = :code!",
-};
+const findRoomByCodeIR: any = {"usedParamSet":{"code":true},"params":[{"name":"code","required":true,"transform":{"type":"scalar"},"locs":[{"a":200,"b":205}]}],"statement":"SELECT id, code, owner_player_id, status, settings, created_at, started_at, draft_completed_at,\n  voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at\nFROM rooms\nWHERE code = :code!"};
 
 /**
  * Query generated from SQL:
@@ -49,9 +42,8 @@ const findRoomByCodeIR: any = {
  * WHERE code = :code!
  * ```
  */
-export const findRoomByCode = new PreparedQuery<IFindRoomByCodeParams, IFindRoomByCodeResult>(
-  findRoomByCodeIR,
-);
+export const findRoomByCode = new PreparedQuery<IFindRoomByCodeParams,IFindRoomByCodeResult>(findRoomByCodeIR);
+
 
 /** 'LockRoomByCode' parameters type */
 export interface ILockRoomByCodeParams {
@@ -78,14 +70,7 @@ export interface ILockRoomByCodeQuery {
   result: ILockRoomByCodeResult;
 }
 
-const lockRoomByCodeIR: any = {
-  usedParamSet: { code: true },
-  params: [
-    { name: "code", required: true, transform: { type: "scalar" }, locs: [{ a: 297, b: 302 }] },
-  ],
-  statement:
-    "-- Locks the room's row until the transaction ends, so joins and leaves for the same room run one at a time.\nSELECT id, code, owner_player_id, status, settings, created_at, draft_completed_at,\n  voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at\nFROM rooms\nWHERE code = :code!\nFOR UPDATE",
-};
+const lockRoomByCodeIR: any = {"usedParamSet":{"code":true},"params":[{"name":"code","required":true,"transform":{"type":"scalar"},"locs":[{"a":297,"b":302}]}],"statement":"-- Locks the room's row until the transaction ends, so joins and leaves for the same room run one at a time.\nSELECT id, code, owner_player_id, status, settings, created_at, draft_completed_at,\n  voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at\nFROM rooms\nWHERE code = :code!\nFOR UPDATE"};
 
 /**
  * Query generated from SQL:
@@ -98,9 +83,8 @@ const lockRoomByCodeIR: any = {
  * FOR UPDATE
  * ```
  */
-export const lockRoomByCode = new PreparedQuery<ILockRoomByCodeParams, ILockRoomByCodeResult>(
-  lockRoomByCodeIR,
-);
+export const lockRoomByCode = new PreparedQuery<ILockRoomByCodeParams,ILockRoomByCodeResult>(lockRoomByCodeIR);
+
 
 /** 'LockOwner' parameters type */
 export interface ILockOwnerParams {
@@ -118,19 +102,7 @@ export interface ILockOwnerQuery {
   result: ILockOwnerResult;
 }
 
-const lockOwnerIR: any = {
-  usedParamSet: { player_id: true },
-  params: [
-    {
-      name: "player_id",
-      required: true,
-      transform: { type: "scalar" },
-      locs: [{ a: 144, b: 154 }],
-    },
-  ],
-  statement:
-    "-- Until the transaction ends, so one player's room creations run one at a time.\nSELECT pg_advisory_xact_lock(hashtextextended('room-owner:' || :player_id!, 0))",
-};
+const lockOwnerIR: any = {"usedParamSet":{"player_id":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":144,"b":154}]}],"statement":"-- Until the transaction ends, so one player's room creations run one at a time.\nSELECT pg_advisory_xact_lock(hashtextextended('room-owner:' || :player_id!, 0))"};
 
 /**
  * Query generated from SQL:
@@ -139,7 +111,8 @@ const lockOwnerIR: any = {
  * SELECT pg_advisory_xact_lock(hashtextextended('room-owner:' || :player_id!, 0))
  * ```
  */
-export const lockOwner = new PreparedQuery<ILockOwnerParams, ILockOwnerResult>(lockOwnerIR);
+export const lockOwner = new PreparedQuery<ILockOwnerParams,ILockOwnerResult>(lockOwnerIR);
+
 
 /** 'FindOpenRoomOf' parameters type */
 export interface IFindOpenRoomOfParams {
@@ -157,19 +130,7 @@ export interface IFindOpenRoomOfQuery {
   result: IFindOpenRoomOfResult;
 }
 
-const findOpenRoomOfIR: any = {
-  usedParamSet: { player_id: true },
-  params: [
-    {
-      name: "player_id",
-      required: true,
-      transform: { type: "scalar" },
-      locs: [{ a: 173, b: 183 }],
-    },
-  ],
-  statement:
-    "-- A room the player is in, as owner or guest, that's still in the lobby or drafting.\nSELECT r.code\nFROM room_players p\nJOIN rooms r ON r.id = p.room_id\nWHERE p.player_id = :player_id! AND r.status IN ('lobby', 'drafting')\nLIMIT 1",
-};
+const findOpenRoomOfIR: any = {"usedParamSet":{"player_id":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":173,"b":183}]}],"statement":"-- A room the player is in, as owner or guest, that's still in the lobby or drafting.\nSELECT r.code\nFROM room_players p\nJOIN rooms r ON r.id = p.room_id\nWHERE p.player_id = :player_id! AND r.status IN ('lobby', 'drafting')\nLIMIT 1"};
 
 /**
  * Query generated from SQL:
@@ -182,9 +143,8 @@ const findOpenRoomOfIR: any = {
  * LIMIT 1
  * ```
  */
-export const findOpenRoomOf = new PreparedQuery<IFindOpenRoomOfParams, IFindOpenRoomOfResult>(
-  findOpenRoomOfIR,
-);
+export const findOpenRoomOf = new PreparedQuery<IFindOpenRoomOfParams,IFindOpenRoomOfResult>(findOpenRoomOfIR);
+
 
 /** 'InsertRoom' parameters type */
 export interface IInsertRoomParams {
@@ -209,21 +169,7 @@ export interface IInsertRoomQuery {
   result: IInsertRoomResult;
 }
 
-const insertRoomIR: any = {
-  usedParamSet: { code: true, owner_player_id: true, settings: true },
-  params: [
-    { name: "code", required: true, transform: { type: "scalar" }, locs: [{ a: 60, b: 65 }] },
-    {
-      name: "owner_player_id",
-      required: true,
-      transform: { type: "scalar" },
-      locs: [{ a: 68, b: 84 }],
-    },
-    { name: "settings", required: true, transform: { type: "scalar" }, locs: [{ a: 87, b: 96 }] },
-  ],
-  statement:
-    "INSERT INTO rooms (code, owner_player_id, settings)\nVALUES (:code!, :owner_player_id!, :settings!)\nRETURNING id, code, owner_player_id, status, settings, created_at",
-};
+const insertRoomIR: any = {"usedParamSet":{"code":true,"owner_player_id":true,"settings":true},"params":[{"name":"code","required":true,"transform":{"type":"scalar"},"locs":[{"a":60,"b":65}]},{"name":"owner_player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":68,"b":84}]},{"name":"settings","required":true,"transform":{"type":"scalar"},"locs":[{"a":87,"b":96}]}],"statement":"INSERT INTO rooms (code, owner_player_id, settings)\nVALUES (:code!, :owner_player_id!, :settings!)\nRETURNING id, code, owner_player_id, status, settings, created_at"};
 
 /**
  * Query generated from SQL:
@@ -233,7 +179,8 @@ const insertRoomIR: any = {
  * RETURNING id, code, owner_player_id, status, settings, created_at
  * ```
  */
-export const insertRoom = new PreparedQuery<IInsertRoomParams, IInsertRoomResult>(insertRoomIR);
+export const insertRoom = new PreparedQuery<IInsertRoomParams,IInsertRoomResult>(insertRoomIR);
+
 
 /** 'UpdateRoomSettings' parameters type */
 export interface IUpdateRoomSettingsParams {
@@ -250,14 +197,7 @@ export interface IUpdateRoomSettingsQuery {
   result: IUpdateRoomSettingsResult;
 }
 
-const updateRoomSettingsIR: any = {
-  usedParamSet: { settings: true, id: true },
-  params: [
-    { name: "settings", required: true, transform: { type: "scalar" }, locs: [{ a: 28, b: 37 }] },
-    { name: "id", required: true, transform: { type: "scalar" }, locs: [{ a: 50, b: 53 }] },
-  ],
-  statement: "UPDATE rooms\nSET settings = :settings!\nWHERE id = :id!",
-};
+const updateRoomSettingsIR: any = {"usedParamSet":{"settings":true,"id":true},"params":[{"name":"settings","required":true,"transform":{"type":"scalar"},"locs":[{"a":28,"b":37}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":50,"b":53}]}],"statement":"UPDATE rooms\nSET settings = :settings!\nWHERE id = :id!"};
 
 /**
  * Query generated from SQL:
@@ -267,10 +207,8 @@ const updateRoomSettingsIR: any = {
  * WHERE id = :id!
  * ```
  */
-export const updateRoomSettings = new PreparedQuery<
-  IUpdateRoomSettingsParams,
-  IUpdateRoomSettingsResult
->(updateRoomSettingsIR);
+export const updateRoomSettings = new PreparedQuery<IUpdateRoomSettingsParams,IUpdateRoomSettingsResult>(updateRoomSettingsIR);
+
 
 /** 'ListRoomsForPlayer' parameters type */
 export interface IListRoomsForPlayerParams {
@@ -294,21 +232,7 @@ export interface IListRoomsForPlayerQuery {
   result: IListRoomsForPlayerResult;
 }
 
-const listRoomsForPlayerIR: any = {
-  usedParamSet: { player_id: true, now: true, limit: true },
-  params: [
-    {
-      name: "player_id",
-      required: true,
-      transform: { type: "scalar" },
-      locs: [{ a: 422, b: 432 }],
-    },
-    { name: "now", required: true, transform: { type: "scalar" }, locs: [{ a: 492, b: 496 }] },
-    { name: "limit", required: true, transform: { type: "scalar" }, locs: [{ a: 538, b: 544 }] },
-  ],
-  statement:
-    '-- The active rooms a player is in, most recently joined first. A room whose\n-- vote has ended (see voting_ended_at) is left out, here rather than after the\n-- LIMIT so old rooms can\'t crowd out active ones.\nSELECT r.code, r.status, r.owner_player_id, r.settings,\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS "player_count!"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nWHERE me.player_id = :player_id!\n  AND (voting_ended_at(r) IS NULL OR voting_ended_at(r) > :now!)\nORDER BY me.joined_at DESC, r.id\nLIMIT :limit!',
-};
+const listRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true,"now":true,"limit":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":422,"b":432}]},{"name":"now","required":true,"transform":{"type":"scalar"},"locs":[{"a":492,"b":496}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":538,"b":544}]}],"statement":"-- The active rooms a player is in, most recently joined first. A room whose\n-- vote has ended (see voting_ended_at) is left out, here rather than after the\n-- LIMIT so old rooms can't crowd out active ones.\nSELECT r.code, r.status, r.owner_player_id, r.settings,\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS \"player_count!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nWHERE me.player_id = :player_id!\n  AND (voting_ended_at(r) IS NULL OR voting_ended_at(r) > :now!)\nORDER BY me.joined_at DESC, r.id\nLIMIT :limit!"};
 
 /**
  * Query generated from SQL:
@@ -326,10 +250,8 @@ const listRoomsForPlayerIR: any = {
  * LIMIT :limit!
  * ```
  */
-export const listRoomsForPlayer = new PreparedQuery<
-  IListRoomsForPlayerParams,
-  IListRoomsForPlayerResult
->(listRoomsForPlayerIR);
+export const listRoomsForPlayer = new PreparedQuery<IListRoomsForPlayerParams,IListRoomsForPlayerResult>(listRoomsForPlayerIR);
+
 
 /** 'ListOpenLobbies' parameters type */
 export interface IListOpenLobbiesParams {
@@ -351,20 +273,7 @@ export interface IListOpenLobbiesQuery {
   result: IListOpenLobbiesResult;
 }
 
-const listOpenLobbiesIR: any = {
-  usedParamSet: { default_max_players: true, limit: true },
-  params: [
-    {
-      name: "default_max_players",
-      required: true,
-      transform: { type: "scalar" },
-      locs: [{ a: 560, b: 580 }],
-    },
-    { name: "limit", required: true, transform: { type: "scalar" }, locs: [{ a: 622, b: 628 }] },
-  ],
-  statement:
-    "-- Public rooms in the lobby with a free seat, newest first. Rooms saved before\n-- maxPlayers was a setting don't store it, so they get the default.\nSELECT r.code, r.status, r.settings, counts.player_count AS \"player_count!\"\nFROM rooms r\nCROSS JOIN LATERAL (\n  SELECT count(*) AS player_count FROM room_players p WHERE p.room_id = r.id\n) counts\n-- These two conditions match the rooms_open_lobbies_idx partial index.\nWHERE r.status = 'lobby'\n  AND r.settings ->> 'visibility' = 'public'\n  AND counts.player_count < coalesce((r.settings ->> 'maxPlayers')::int, :default_max_players!)\nORDER BY r.created_at DESC, r.id\nLIMIT :limit!",
-};
+const listOpenLobbiesIR: any = {"usedParamSet":{"default_max_players":true,"limit":true},"params":[{"name":"default_max_players","required":true,"transform":{"type":"scalar"},"locs":[{"a":560,"b":580}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":622,"b":628}]}],"statement":"-- Public rooms in the lobby with a free seat, newest first. Rooms saved before\n-- maxPlayers was a setting don't store it, so they get the default.\nSELECT r.code, r.status, r.settings, counts.player_count AS \"player_count!\"\nFROM rooms r\nCROSS JOIN LATERAL (\n  SELECT count(*) AS player_count FROM room_players p WHERE p.room_id = r.id\n) counts\n-- These two conditions match the rooms_open_lobbies_idx partial index.\nWHERE r.status = 'lobby'\n  AND r.settings ->> 'visibility' = 'public'\n  AND counts.player_count < coalesce((r.settings ->> 'maxPlayers')::int, :default_max_players!)\nORDER BY r.created_at DESC, r.id\nLIMIT :limit!"};
 
 /**
  * Query generated from SQL:
@@ -384,9 +293,8 @@ const listOpenLobbiesIR: any = {
  * LIMIT :limit!
  * ```
  */
-export const listOpenLobbies = new PreparedQuery<IListOpenLobbiesParams, IListOpenLobbiesResult>(
-  listOpenLobbiesIR,
-);
+export const listOpenLobbies = new PreparedQuery<IListOpenLobbiesParams,IListOpenLobbiesResult>(listOpenLobbiesIR);
+
 
 /** 'DeleteRoom' parameters type */
 export interface IDeleteRoomParams {
@@ -402,14 +310,7 @@ export interface IDeleteRoomQuery {
   result: IDeleteRoomResult;
 }
 
-const deleteRoomIR: any = {
-  usedParamSet: { id: true },
-  params: [
-    { name: "id", required: true, transform: { type: "scalar" }, locs: [{ a: 113, b: 116 }] },
-  ],
-  statement:
-    "-- Its players, and everything else about the room, go with it (on delete cascade).\nDELETE FROM rooms\nWHERE id = :id!",
-};
+const deleteRoomIR: any = {"usedParamSet":{"id":true},"params":[{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":113,"b":116}]}],"statement":"-- Its players, and everything else about the room, go with it (on delete cascade).\nDELETE FROM rooms\nWHERE id = :id!"};
 
 /**
  * Query generated from SQL:
@@ -419,4 +320,6 @@ const deleteRoomIR: any = {
  * WHERE id = :id!
  * ```
  */
-export const deleteRoom = new PreparedQuery<IDeleteRoomParams, IDeleteRoomResult>(deleteRoomIR);
+export const deleteRoom = new PreparedQuery<IDeleteRoomParams,IDeleteRoomResult>(deleteRoomIR);
+
+

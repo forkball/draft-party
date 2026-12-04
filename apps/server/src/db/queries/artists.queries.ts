@@ -1,9 +1,9 @@
 /** Types generated for queries found in "src/db/queries/artists.sql" */
-import { PreparedQuery } from "@pgtyped/runtime";
+import { PreparedQuery } from '@pgtyped/runtime';
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
-export type stringArray = string[];
+export type stringArray = (string)[];
 
 /** 'InsertArtistSuggestion' parameters type */
 export interface IInsertArtistSuggestionParams {
@@ -29,67 +29,7 @@ export interface IInsertArtistSuggestionQuery {
   result: IInsertArtistSuggestionResult;
 }
 
-const insertArtistSuggestionIR: any = {
-  usedParamSet: {
-    player_id: true,
-    kind: true,
-    artist_id: true,
-    artist_name: true,
-    current_tier: true,
-    suggested_tier: true,
-    current_genres: true,
-    suggested_genres: true,
-    note: true,
-  },
-  params: [
-    {
-      name: "player_id",
-      required: true,
-      transform: { type: "scalar" },
-      locs: [{ a: 159, b: 169 }],
-    },
-    { name: "kind", required: true, transform: { type: "scalar" }, locs: [{ a: 172, b: 177 }] },
-    {
-      name: "artist_id",
-      required: false,
-      transform: { type: "scalar" },
-      locs: [{ a: 180, b: 189 }],
-    },
-    {
-      name: "artist_name",
-      required: false,
-      transform: { type: "scalar" },
-      locs: [{ a: 192, b: 203 }],
-    },
-    {
-      name: "current_tier",
-      required: false,
-      transform: { type: "scalar" },
-      locs: [{ a: 206, b: 218 }],
-    },
-    {
-      name: "suggested_tier",
-      required: false,
-      transform: { type: "scalar" },
-      locs: [{ a: 221, b: 235 }],
-    },
-    {
-      name: "current_genres",
-      required: false,
-      transform: { type: "scalar" },
-      locs: [{ a: 242, b: 256 }],
-    },
-    {
-      name: "suggested_genres",
-      required: false,
-      transform: { type: "scalar" },
-      locs: [{ a: 259, b: 275 }],
-    },
-    { name: "note", required: false, transform: { type: "scalar" }, locs: [{ a: 278, b: 282 }] },
-  ],
-  statement:
-    "INSERT INTO artist_suggestions\n  (player_id, kind, artist_id, artist_name, current_tier, suggested_tier, current_genres,\n    suggested_genres, note)\nVALUES\n  (:player_id!, :kind!, :artist_id, :artist_name, :current_tier, :suggested_tier,\n    :current_genres, :suggested_genres, :note)\nRETURNING id",
-};
+const insertArtistSuggestionIR: any = {"usedParamSet":{"player_id":true,"kind":true,"artist_id":true,"artist_name":true,"current_tier":true,"suggested_tier":true,"current_genres":true,"suggested_genres":true,"note":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":159,"b":169}]},{"name":"kind","required":true,"transform":{"type":"scalar"},"locs":[{"a":172,"b":177}]},{"name":"artist_id","required":false,"transform":{"type":"scalar"},"locs":[{"a":180,"b":189}]},{"name":"artist_name","required":false,"transform":{"type":"scalar"},"locs":[{"a":192,"b":203}]},{"name":"current_tier","required":false,"transform":{"type":"scalar"},"locs":[{"a":206,"b":218}]},{"name":"suggested_tier","required":false,"transform":{"type":"scalar"},"locs":[{"a":221,"b":235}]},{"name":"current_genres","required":false,"transform":{"type":"scalar"},"locs":[{"a":242,"b":256}]},{"name":"suggested_genres","required":false,"transform":{"type":"scalar"},"locs":[{"a":259,"b":275}]},{"name":"note","required":false,"transform":{"type":"scalar"},"locs":[{"a":278,"b":282}]}],"statement":"INSERT INTO artist_suggestions\n  (player_id, kind, artist_id, artist_name, current_tier, suggested_tier, current_genres,\n    suggested_genres, note)\nVALUES\n  (:player_id!, :kind!, :artist_id, :artist_name, :current_tier, :suggested_tier,\n    :current_genres, :suggested_genres, :note)\nRETURNING id"};
 
 /**
  * Query generated from SQL:
@@ -103,10 +43,8 @@ const insertArtistSuggestionIR: any = {
  * RETURNING id
  * ```
  */
-export const insertArtistSuggestion = new PreparedQuery<
-  IInsertArtistSuggestionParams,
-  IInsertArtistSuggestionResult
->(insertArtistSuggestionIR);
+export const insertArtistSuggestion = new PreparedQuery<IInsertArtistSuggestionParams,IInsertArtistSuggestionResult>(insertArtistSuggestionIR);
+
 
 /** 'ListArtistSuggestions' parameters type */
 export interface IListArtistSuggestionsParams {
@@ -136,15 +74,7 @@ export interface IListArtistSuggestionsQuery {
   result: IListArtistSuggestionsResult;
 }
 
-const listArtistSuggestionsIR: any = {
-  usedParamSet: { status: true, limit: true },
-  params: [
-    { name: "status", required: true, transform: { type: "scalar" }, locs: [{ a: 274, b: 281 }] },
-    { name: "limit", required: true, transform: { type: "scalar" }, locs: [{ a: 316, b: 322 }] },
-  ],
-  statement:
-    'SELECT s.id, s.kind, s.artist_id, s.artist_name, s.current_tier, s.suggested_tier,\n  s.current_genres, s.suggested_genres, s.note, s.status, s.created_at, a.username AS "username?"\nFROM artist_suggestions s\nLEFT JOIN accounts a ON a.player_id = s.player_id\nWHERE s.status = :status!\nORDER BY s.created_at DESC\nLIMIT :limit!',
-};
+const listArtistSuggestionsIR: any = {"usedParamSet":{"status":true,"limit":true},"params":[{"name":"status","required":true,"transform":{"type":"scalar"},"locs":[{"a":274,"b":281}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":316,"b":322}]}],"statement":"SELECT s.id, s.kind, s.artist_id, s.artist_name, s.current_tier, s.suggested_tier,\n  s.current_genres, s.suggested_genres, s.note, s.status, s.created_at, a.username AS \"username?\"\nFROM artist_suggestions s\nLEFT JOIN accounts a ON a.player_id = s.player_id\nWHERE s.status = :status!\nORDER BY s.created_at DESC\nLIMIT :limit!"};
 
 /**
  * Query generated from SQL:
@@ -158,10 +88,8 @@ const listArtistSuggestionsIR: any = {
  * LIMIT :limit!
  * ```
  */
-export const listArtistSuggestions = new PreparedQuery<
-  IListArtistSuggestionsParams,
-  IListArtistSuggestionsResult
->(listArtistSuggestionsIR);
+export const listArtistSuggestions = new PreparedQuery<IListArtistSuggestionsParams,IListArtistSuggestionsResult>(listArtistSuggestionsIR);
+
 
 /** 'SetArtistSuggestionStatus' parameters type */
 export interface ISetArtistSuggestionStatusParams {
@@ -180,14 +108,7 @@ export interface ISetArtistSuggestionStatusQuery {
   result: ISetArtistSuggestionStatusResult;
 }
 
-const setArtistSuggestionStatusIR: any = {
-  usedParamSet: { status: true, id: true },
-  params: [
-    { name: "status", required: true, transform: { type: "scalar" }, locs: [{ a: 39, b: 46 }] },
-    { name: "id", required: true, transform: { type: "scalar" }, locs: [{ a: 59, b: 62 }] },
-  ],
-  statement: "UPDATE artist_suggestions\nSET status = :status!\nWHERE id = :id!\nRETURNING id",
-};
+const setArtistSuggestionStatusIR: any = {"usedParamSet":{"status":true,"id":true},"params":[{"name":"status","required":true,"transform":{"type":"scalar"},"locs":[{"a":39,"b":46}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":59,"b":62}]}],"statement":"UPDATE artist_suggestions\nSET status = :status!\nWHERE id = :id!\nRETURNING id"};
 
 /**
  * Query generated from SQL:
@@ -198,10 +119,8 @@ const setArtistSuggestionStatusIR: any = {
  * RETURNING id
  * ```
  */
-export const setArtistSuggestionStatus = new PreparedQuery<
-  ISetArtistSuggestionStatusParams,
-  ISetArtistSuggestionStatusResult
->(setArtistSuggestionStatusIR);
+export const setArtistSuggestionStatus = new PreparedQuery<ISetArtistSuggestionStatusParams,ISetArtistSuggestionStatusResult>(setArtistSuggestionStatusIR);
+
 
 /** 'GetArtistSuggestionForUpdate' parameters type */
 export interface IGetArtistSuggestionForUpdateParams {
@@ -225,14 +144,7 @@ export interface IGetArtistSuggestionForUpdateQuery {
   result: IGetArtistSuggestionForUpdateResult;
 }
 
-const getArtistSuggestionForUpdateIR: any = {
-  usedParamSet: { id: true },
-  params: [
-    { name: "id", required: true, transform: { type: "scalar" }, locs: [{ a: 117, b: 120 }] },
-  ],
-  statement:
-    "SELECT id, kind, artist_id, artist_name, suggested_tier, suggested_genres, status\nFROM artist_suggestions\nWHERE id = :id!\nFOR UPDATE",
-};
+const getArtistSuggestionForUpdateIR: any = {"usedParamSet":{"id":true},"params":[{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":117,"b":120}]}],"statement":"SELECT id, kind, artist_id, artist_name, suggested_tier, suggested_genres, status\nFROM artist_suggestions\nWHERE id = :id!\nFOR UPDATE"};
 
 /**
  * Query generated from SQL:
@@ -243,10 +155,8 @@ const getArtistSuggestionForUpdateIR: any = {
  * FOR UPDATE
  * ```
  */
-export const getArtistSuggestionForUpdate = new PreparedQuery<
-  IGetArtistSuggestionForUpdateParams,
-  IGetArtistSuggestionForUpdateResult
->(getArtistSuggestionForUpdateIR);
+export const getArtistSuggestionForUpdate = new PreparedQuery<IGetArtistSuggestionForUpdateParams,IGetArtistSuggestionForUpdateResult>(getArtistSuggestionForUpdateIR);
+
 
 /** 'ListCatalogEditsToCarryOver' parameters type */
 export type IListCatalogEditsToCarryOverParams = void;
@@ -267,12 +177,7 @@ export interface IListCatalogEditsToCarryOverQuery {
   result: IListCatalogEditsToCarryOverResult;
 }
 
-const listCatalogEditsToCarryOverIR: any = {
-  usedParamSet: {},
-  params: [],
-  statement:
-    'SELECT e.suggestion_id, e.kind, e.artist_id, e.name, e.tier, s.artist_name AS "suggested_name?"\nFROM catalog_edits e\nJOIN artist_suggestions s ON s.id = e.suggestion_id\nORDER BY e.id',
-};
+const listCatalogEditsToCarryOverIR: any = {"usedParamSet":{},"params":[],"statement":"SELECT e.suggestion_id, e.kind, e.artist_id, e.name, e.tier, s.artist_name AS \"suggested_name?\"\nFROM catalog_edits e\nJOIN artist_suggestions s ON s.id = e.suggestion_id\nORDER BY e.id"};
 
 /**
  * Query generated from SQL:
@@ -283,10 +188,8 @@ const listCatalogEditsToCarryOverIR: any = {
  * ORDER BY e.id
  * ```
  */
-export const listCatalogEditsToCarryOver = new PreparedQuery<
-  IListCatalogEditsToCarryOverParams,
-  IListCatalogEditsToCarryOverResult
->(listCatalogEditsToCarryOverIR);
+export const listCatalogEditsToCarryOver = new PreparedQuery<IListCatalogEditsToCarryOverParams,IListCatalogEditsToCarryOverResult>(listCatalogEditsToCarryOverIR);
+
 
 /** 'LatestCatalogImport' parameters type */
 export type ILatestCatalogImportParams = void;
@@ -302,11 +205,7 @@ export interface ILatestCatalogImportQuery {
   result: ILatestCatalogImportResult;
 }
 
-const latestCatalogImportIR: any = {
-  usedParamSet: {},
-  params: [],
-  statement: "SELECT hash FROM catalog_imports ORDER BY id DESC LIMIT 1",
-};
+const latestCatalogImportIR: any = {"usedParamSet":{},"params":[],"statement":"SELECT hash FROM catalog_imports ORDER BY id DESC LIMIT 1"};
 
 /**
  * Query generated from SQL:
@@ -314,10 +213,8 @@ const latestCatalogImportIR: any = {
  * SELECT hash FROM catalog_imports ORDER BY id DESC LIMIT 1
  * ```
  */
-export const latestCatalogImport = new PreparedQuery<
-  ILatestCatalogImportParams,
-  ILatestCatalogImportResult
->(latestCatalogImportIR);
+export const latestCatalogImport = new PreparedQuery<ILatestCatalogImportParams,ILatestCatalogImportResult>(latestCatalogImportIR);
+
 
 /** 'InsertCatalogImport' parameters type */
 export interface IInsertCatalogImportParams {
@@ -334,14 +231,7 @@ export interface IInsertCatalogImportQuery {
   result: IInsertCatalogImportResult;
 }
 
-const insertCatalogImportIR: any = {
-  usedParamSet: { hash: true, artists: true },
-  params: [
-    { name: "hash", required: true, transform: { type: "scalar" }, locs: [{ a: 52, b: 57 }] },
-    { name: "artists", required: true, transform: { type: "scalar" }, locs: [{ a: 60, b: 68 }] },
-  ],
-  statement: "INSERT INTO catalog_imports (hash, artists) VALUES (:hash!, :artists!)",
-};
+const insertCatalogImportIR: any = {"usedParamSet":{"hash":true,"artists":true},"params":[{"name":"hash","required":true,"transform":{"type":"scalar"},"locs":[{"a":52,"b":57}]},{"name":"artists","required":true,"transform":{"type":"scalar"},"locs":[{"a":60,"b":68}]}],"statement":"INSERT INTO catalog_imports (hash, artists) VALUES (:hash!, :artists!)"};
 
 /**
  * Query generated from SQL:
@@ -349,10 +239,8 @@ const insertCatalogImportIR: any = {
  * INSERT INTO catalog_imports (hash, artists) VALUES (:hash!, :artists!)
  * ```
  */
-export const insertCatalogImport = new PreparedQuery<
-  IInsertCatalogImportParams,
-  IInsertCatalogImportResult
->(insertCatalogImportIR);
+export const insertCatalogImport = new PreparedQuery<IInsertCatalogImportParams,IInsertCatalogImportResult>(insertCatalogImportIR);
+
 
 /** 'UpsertImportedArtists' parameters type */
 export interface IUpsertImportedArtistsParams {
@@ -368,14 +256,7 @@ export interface IUpsertImportedArtistsQuery {
   result: IUpsertImportedArtistsResult;
 }
 
-const upsertImportedArtistsIR: any = {
-  usedParamSet: { artists: true },
-  params: [
-    { name: "artists", required: true, transform: { type: "scalar" }, locs: [{ a: 214, b: 222 }] },
-  ],
-  statement:
-    "INSERT INTO artists\n  (id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported)\nSELECT a.id, a.name, a.listeners, a.genres, a.deezer, a.deezer_check, true\nFROM jsonb_to_recordset(:artists!)\n  AS a (id text, name text, listeners bigint, genres text[], deezer bigint, deezer_check text)\nON CONFLICT (id) DO UPDATE SET\n  lastfm_name = excluded.lastfm_name,\n  listeners = excluded.listeners,\n  lastfm_genres = excluded.lastfm_genres,\n  import_deezer_id = excluded.import_deezer_id,\n  import_deezer_check = excluded.import_deezer_check,\n  imported = true",
-};
+const upsertImportedArtistsIR: any = {"usedParamSet":{"artists":true},"params":[{"name":"artists","required":true,"transform":{"type":"scalar"},"locs":[{"a":214,"b":222}]}],"statement":"INSERT INTO artists\n  (id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported)\nSELECT a.id, a.name, a.listeners, a.genres, a.deezer, a.deezer_check, true\nFROM jsonb_to_recordset(:artists!)\n  AS a (id text, name text, listeners bigint, genres text[], deezer bigint, deezer_check text)\nON CONFLICT (id) DO UPDATE SET\n  lastfm_name = excluded.lastfm_name,\n  listeners = excluded.listeners,\n  lastfm_genres = excluded.lastfm_genres,\n  import_deezer_id = excluded.import_deezer_id,\n  import_deezer_check = excluded.import_deezer_check,\n  imported = true"};
 
 /**
  * Query generated from SQL:
@@ -394,10 +275,8 @@ const upsertImportedArtistsIR: any = {
  *   imported = true
  * ```
  */
-export const upsertImportedArtists = new PreparedQuery<
-  IUpsertImportedArtistsParams,
-  IUpsertImportedArtistsResult
->(upsertImportedArtistsIR);
+export const upsertImportedArtists = new PreparedQuery<IUpsertImportedArtistsParams,IUpsertImportedArtistsResult>(upsertImportedArtistsIR);
+
 
 /** 'UnlistArtistsNotIn' parameters type */
 export interface IUnlistArtistsNotInParams {
@@ -413,14 +292,7 @@ export interface IUnlistArtistsNotInQuery {
   result: IUnlistArtistsNotInResult;
 }
 
-const unlistArtistsNotInIR: any = {
-  usedParamSet: { ids: true },
-  params: [
-    { name: "ids", required: true, transform: { type: "scalar" }, locs: [{ a: 70, b: 74 }] },
-  ],
-  statement:
-    "UPDATE artists SET imported = false\nWHERE imported AND NOT (id = ANY (:ids!::text[]))",
-};
+const unlistArtistsNotInIR: any = {"usedParamSet":{"ids":true},"params":[{"name":"ids","required":true,"transform":{"type":"scalar"},"locs":[{"a":70,"b":74}]}],"statement":"UPDATE artists SET imported = false\nWHERE imported AND NOT (id = ANY (:ids!::text[]))"};
 
 /**
  * Query generated from SQL:
@@ -429,10 +301,8 @@ const unlistArtistsNotInIR: any = {
  * WHERE imported AND NOT (id = ANY (:ids!::text[]))
  * ```
  */
-export const unlistArtistsNotIn = new PreparedQuery<
-  IUnlistArtistsNotInParams,
-  IUnlistArtistsNotInResult
->(unlistArtistsNotInIR);
+export const unlistArtistsNotIn = new PreparedQuery<IUnlistArtistsNotInParams,IUnlistArtistsNotInResult>(unlistArtistsNotInIR);
+
 
 /** 'ListArtistRows' parameters type */
 export type IListArtistRowsParams = void;
@@ -460,12 +330,7 @@ export interface IListArtistRowsQuery {
   result: IListArtistRowsResult;
 }
 
-const listArtistRowsIR: any = {
-  usedParamSet: {},
-  params: [],
-  statement:
-    "SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,\n  name, genres, tier, deezer_id, added, removed\nFROM artists",
-};
+const listArtistRowsIR: any = {"usedParamSet":{},"params":[],"statement":"SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,\n  name, genres, tier, deezer_id, added, removed\nFROM artists"};
 
 /**
  * Query generated from SQL:
@@ -475,9 +340,8 @@ const listArtistRowsIR: any = {
  * FROM artists
  * ```
  */
-export const listArtistRows = new PreparedQuery<IListArtistRowsParams, IListArtistRowsResult>(
-  listArtistRowsIR,
-);
+export const listArtistRows = new PreparedQuery<IListArtistRowsParams,IListArtistRowsResult>(listArtistRowsIR);
+
 
 /** 'GetArtistRowForUpdate' parameters type */
 export interface IGetArtistRowForUpdateParams {
@@ -507,14 +371,7 @@ export interface IGetArtistRowForUpdateQuery {
   result: IGetArtistRowForUpdateResult;
 }
 
-const getArtistRowForUpdateIR: any = {
-  usedParamSet: { id: true },
-  params: [
-    { name: "id", required: true, transform: { type: "scalar" }, locs: [{ a: 171, b: 174 }] },
-  ],
-  statement:
-    "SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,\n  name, genres, tier, deezer_id, added, removed\nFROM artists\nWHERE id = :id!\nFOR UPDATE",
-};
+const getArtistRowForUpdateIR: any = {"usedParamSet":{"id":true},"params":[{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":171,"b":174}]}],"statement":"SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,\n  name, genres, tier, deezer_id, added, removed\nFROM artists\nWHERE id = :id!\nFOR UPDATE"};
 
 /**
  * Query generated from SQL:
@@ -526,10 +383,8 @@ const getArtistRowForUpdateIR: any = {
  * FOR UPDATE
  * ```
  */
-export const getArtistRowForUpdate = new PreparedQuery<
-  IGetArtistRowForUpdateParams,
-  IGetArtistRowForUpdateResult
->(getArtistRowForUpdateIR);
+export const getArtistRowForUpdate = new PreparedQuery<IGetArtistRowForUpdateParams,IGetArtistRowForUpdateResult>(getArtistRowForUpdateIR);
+
 
 /** 'InsertArtist' parameters type */
 export interface IInsertArtistParams {
@@ -547,21 +402,7 @@ export interface IInsertArtistQuery {
   result: IInsertArtistResult;
 }
 
-const insertArtistIR: any = {
-  usedParamSet: { id: true, lastfm_name: true, name: true },
-  params: [
-    { name: "id", required: true, transform: { type: "scalar" }, locs: [{ a: 52, b: 55 }] },
-    {
-      name: "lastfm_name",
-      required: false,
-      transform: { type: "scalar" },
-      locs: [{ a: 58, b: 69 }],
-    },
-    { name: "name", required: false, transform: { type: "scalar" }, locs: [{ a: 72, b: 76 }] },
-  ],
-  statement:
-    "INSERT INTO artists (id, lastfm_name, name)\nVALUES (:id!, :lastfm_name, :name)\nON CONFLICT (id) DO NOTHING",
-};
+const insertArtistIR: any = {"usedParamSet":{"id":true,"lastfm_name":true,"name":true},"params":[{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":52,"b":55}]},{"name":"lastfm_name","required":false,"transform":{"type":"scalar"},"locs":[{"a":58,"b":69}]},{"name":"name","required":false,"transform":{"type":"scalar"},"locs":[{"a":72,"b":76}]}],"statement":"INSERT INTO artists (id, lastfm_name, name)\nVALUES (:id!, :lastfm_name, :name)\nON CONFLICT (id) DO NOTHING"};
 
 /**
  * Query generated from SQL:
@@ -571,9 +412,8 @@ const insertArtistIR: any = {
  * ON CONFLICT (id) DO NOTHING
  * ```
  */
-export const insertArtist = new PreparedQuery<IInsertArtistParams, IInsertArtistResult>(
-  insertArtistIR,
-);
+export const insertArtist = new PreparedQuery<IInsertArtistParams,IInsertArtistResult>(insertArtistIR);
+
 
 /** 'UpdateArtistFields' parameters type */
 export interface IUpdateArtistFieldsParams {
@@ -595,28 +435,7 @@ export interface IUpdateArtistFieldsQuery {
   result: IUpdateArtistFieldsResult;
 }
 
-const updateArtistFieldsIR: any = {
-  usedParamSet: {
-    name: true,
-    genres: true,
-    tier: true,
-    deezerId: true,
-    added: true,
-    removed: true,
-    id: true,
-  },
-  params: [
-    { name: "name", required: false, transform: { type: "scalar" }, locs: [{ a: 26, b: 30 }] },
-    { name: "genres", required: false, transform: { type: "scalar" }, locs: [{ a: 42, b: 48 }] },
-    { name: "tier", required: false, transform: { type: "scalar" }, locs: [{ a: 58, b: 62 }] },
-    { name: "deezerId", required: false, transform: { type: "scalar" }, locs: [{ a: 77, b: 85 }] },
-    { name: "added", required: true, transform: { type: "scalar" }, locs: [{ a: 96, b: 102 }] },
-    { name: "removed", required: true, transform: { type: "scalar" }, locs: [{ a: 117, b: 125 }] },
-    { name: "id", required: true, transform: { type: "scalar" }, locs: [{ a: 138, b: 141 }] },
-  ],
-  statement:
-    "UPDATE artists\nSET name = :name, genres = :genres, tier = :tier, deezer_id = :deezerId, added = :added!,\n  removed = :removed!\nWHERE id = :id!",
-};
+const updateArtistFieldsIR: any = {"usedParamSet":{"name":true,"genres":true,"tier":true,"deezerId":true,"added":true,"removed":true,"id":true},"params":[{"name":"name","required":false,"transform":{"type":"scalar"},"locs":[{"a":26,"b":30}]},{"name":"genres","required":false,"transform":{"type":"scalar"},"locs":[{"a":42,"b":48}]},{"name":"tier","required":false,"transform":{"type":"scalar"},"locs":[{"a":58,"b":62}]},{"name":"deezerId","required":false,"transform":{"type":"scalar"},"locs":[{"a":77,"b":85}]},{"name":"added","required":true,"transform":{"type":"scalar"},"locs":[{"a":96,"b":102}]},{"name":"removed","required":true,"transform":{"type":"scalar"},"locs":[{"a":117,"b":125}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":138,"b":141}]}],"statement":"UPDATE artists\nSET name = :name, genres = :genres, tier = :tier, deezer_id = :deezerId, added = :added!,\n  removed = :removed!\nWHERE id = :id!"};
 
 /**
  * Query generated from SQL:
@@ -627,10 +446,8 @@ const updateArtistFieldsIR: any = {
  * WHERE id = :id!
  * ```
  */
-export const updateArtistFields = new PreparedQuery<
-  IUpdateArtistFieldsParams,
-  IUpdateArtistFieldsResult
->(updateArtistFieldsIR);
+export const updateArtistFields = new PreparedQuery<IUpdateArtistFieldsParams,IUpdateArtistFieldsResult>(updateArtistFieldsIR);
+
 
 /** 'InsertArtistEdit' parameters type */
 export interface IInsertArtistEditParams {
@@ -652,34 +469,7 @@ export interface IInsertArtistEditQuery {
   result: IInsertArtistEditResult;
 }
 
-const insertArtistEditIR: any = {
-  usedParamSet: {
-    artist_id: true,
-    player_id: true,
-    suggestion_id: true,
-    undoes: true,
-    changes: true,
-  },
-  params: [
-    { name: "artist_id", required: true, transform: { type: "scalar" }, locs: [{ a: 88, b: 98 }] },
-    {
-      name: "player_id",
-      required: false,
-      transform: { type: "scalar" },
-      locs: [{ a: 101, b: 110 }],
-    },
-    {
-      name: "suggestion_id",
-      required: false,
-      transform: { type: "scalar" },
-      locs: [{ a: 113, b: 126 }],
-    },
-    { name: "undoes", required: false, transform: { type: "scalar" }, locs: [{ a: 129, b: 135 }] },
-    { name: "changes", required: true, transform: { type: "scalar" }, locs: [{ a: 138, b: 146 }] },
-  ],
-  statement:
-    "INSERT INTO artist_edits (artist_id, player_id, suggestion_id, undoes, changes)\nVALUES (:artist_id!, :player_id, :suggestion_id, :undoes, :changes!)\nRETURNING id",
-};
+const insertArtistEditIR: any = {"usedParamSet":{"artist_id":true,"player_id":true,"suggestion_id":true,"undoes":true,"changes":true},"params":[{"name":"artist_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":88,"b":98}]},{"name":"player_id","required":false,"transform":{"type":"scalar"},"locs":[{"a":101,"b":110}]},{"name":"suggestion_id","required":false,"transform":{"type":"scalar"},"locs":[{"a":113,"b":126}]},{"name":"undoes","required":false,"transform":{"type":"scalar"},"locs":[{"a":129,"b":135}]},{"name":"changes","required":true,"transform":{"type":"scalar"},"locs":[{"a":138,"b":146}]}],"statement":"INSERT INTO artist_edits (artist_id, player_id, suggestion_id, undoes, changes)\nVALUES (:artist_id!, :player_id, :suggestion_id, :undoes, :changes!)\nRETURNING id"};
 
 /**
  * Query generated from SQL:
@@ -689,9 +479,8 @@ const insertArtistEditIR: any = {
  * RETURNING id
  * ```
  */
-export const insertArtistEdit = new PreparedQuery<IInsertArtistEditParams, IInsertArtistEditResult>(
-  insertArtistEditIR,
-);
+export const insertArtistEdit = new PreparedQuery<IInsertArtistEditParams,IInsertArtistEditResult>(insertArtistEditIR);
+
 
 /** 'ActiveSuggestionEdits' parameters type */
 export interface IActiveSuggestionEditsParams {
@@ -712,19 +501,7 @@ export interface IActiveSuggestionEditsQuery {
   result: IActiveSuggestionEditsResult;
 }
 
-const activeSuggestionEditsIR: any = {
-  usedParamSet: { suggestion_ids: true },
-  params: [
-    {
-      name: "suggestion_ids",
-      required: true,
-      transform: { type: "scalar" },
-      locs: [{ a: 329, b: 344 }],
-    },
-  ],
-  statement:
-    "-- Each suggestion's edit that still stands: the latest that isn't an undo and hasn't been\n-- undone. A suggestion accepted, reopened and accepted again has one per acceptance.\nSELECT DISTINCT ON (e.suggestion_id) e.suggestion_id AS \"suggestion_id!\", e.id, e.artist_id, e.changes\nFROM artist_edits e\nWHERE e.suggestion_id = ANY (:suggestion_ids!::uuid[])\n  AND e.undoes IS NULL\n  AND NOT EXISTS (SELECT 1 FROM artist_edits u WHERE u.undoes = e.id)\nORDER BY e.suggestion_id, e.id DESC",
-};
+const activeSuggestionEditsIR: any = {"usedParamSet":{"suggestion_ids":true},"params":[{"name":"suggestion_ids","required":true,"transform":{"type":"scalar"},"locs":[{"a":329,"b":344}]}],"statement":"-- Each suggestion's edit that still stands: the latest that isn't an undo and hasn't been\n-- undone. A suggestion accepted, reopened and accepted again has one per acceptance.\nSELECT DISTINCT ON (e.suggestion_id) e.suggestion_id AS \"suggestion_id!\", e.id, e.artist_id, e.changes\nFROM artist_edits e\nWHERE e.suggestion_id = ANY (:suggestion_ids!::uuid[])\n  AND e.undoes IS NULL\n  AND NOT EXISTS (SELECT 1 FROM artist_edits u WHERE u.undoes = e.id)\nORDER BY e.suggestion_id, e.id DESC"};
 
 /**
  * Query generated from SQL:
@@ -739,10 +516,8 @@ const activeSuggestionEditsIR: any = {
  * ORDER BY e.suggestion_id, e.id DESC
  * ```
  */
-export const activeSuggestionEdits = new PreparedQuery<
-  IActiveSuggestionEditsParams,
-  IActiveSuggestionEditsResult
->(activeSuggestionEditsIR);
+export const activeSuggestionEdits = new PreparedQuery<IActiveSuggestionEditsParams,IActiveSuggestionEditsResult>(activeSuggestionEditsIR);
+
 
 /** 'ListArtistEdits' parameters type */
 export interface IListArtistEditsParams {
@@ -766,19 +541,7 @@ export interface IListArtistEditsQuery {
   result: IListArtistEditsResult;
 }
 
-const listArtistEditsIR: any = {
-  usedParamSet: { artist_id: true },
-  params: [
-    {
-      name: "artist_id",
-      required: true,
-      transform: { type: "scalar" },
-      locs: [{ a: 257, b: 267 }],
-    },
-  ],
-  statement:
-    'SELECT e.id, e.created_at, e.suggestion_id, e.undoes, e.changes, a.username AS "username?",\n  EXISTS (SELECT 1 FROM artist_edits u WHERE u.undoes = e.id) AS "undone!"\nFROM artist_edits e\nLEFT JOIN accounts a ON a.player_id = e.player_id\nWHERE e.artist_id = :artist_id!\nORDER BY e.id DESC',
-};
+const listArtistEditsIR: any = {"usedParamSet":{"artist_id":true},"params":[{"name":"artist_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":257,"b":267}]}],"statement":"SELECT e.id, e.created_at, e.suggestion_id, e.undoes, e.changes, a.username AS \"username?\",\n  EXISTS (SELECT 1 FROM artist_edits u WHERE u.undoes = e.id) AS \"undone!\"\nFROM artist_edits e\nLEFT JOIN accounts a ON a.player_id = e.player_id\nWHERE e.artist_id = :artist_id!\nORDER BY e.id DESC"};
 
 /**
  * Query generated from SQL:
@@ -791,9 +554,8 @@ const listArtistEditsIR: any = {
  * ORDER BY e.id DESC
  * ```
  */
-export const listArtistEdits = new PreparedQuery<IListArtistEditsParams, IListArtistEditsResult>(
-  listArtistEditsIR,
-);
+export const listArtistEdits = new PreparedQuery<IListArtistEditsParams,IListArtistEditsResult>(listArtistEditsIR);
+
 
 /** 'GetArtistDeezerIds' parameters type */
 export interface IGetArtistDeezerIdsParams {
@@ -812,11 +574,7 @@ export interface IGetArtistDeezerIdsQuery {
   result: IGetArtistDeezerIdsResult;
 }
 
-const getArtistDeezerIdsIR: any = {
-  usedParamSet: { id: true },
-  params: [{ name: "id", required: true, transform: { type: "scalar" }, locs: [{ a: 59, b: 62 }] }],
-  statement: "SELECT deezer_id, import_deezer_id FROM artists WHERE id = :id!",
-};
+const getArtistDeezerIdsIR: any = {"usedParamSet":{"id":true},"params":[{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":59,"b":62}]}],"statement":"SELECT deezer_id, import_deezer_id FROM artists WHERE id = :id!"};
 
 /**
  * Query generated from SQL:
@@ -824,7 +582,6 @@ const getArtistDeezerIdsIR: any = {
  * SELECT deezer_id, import_deezer_id FROM artists WHERE id = :id!
  * ```
  */
-export const getArtistDeezerIds = new PreparedQuery<
-  IGetArtistDeezerIdsParams,
-  IGetArtistDeezerIdsResult
->(getArtistDeezerIdsIR);
+export const getArtistDeezerIds = new PreparedQuery<IGetArtistDeezerIdsParams,IGetArtistDeezerIdsResult>(getArtistDeezerIdsIR);
+
+
