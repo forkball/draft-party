@@ -242,6 +242,19 @@ export { deezerArtistUrl, parseDeezerId, type DeezerCheck } from "@draft/catalog
 /** Why an admin should check an artist's Deezer page: the backfill's reason, or that there's none. */
 export type AdminDeezerCheck = DeezerCheck | "not-found";
 
+/**
+ * `GET /api/artists/:id/sample`: the 30-second preview of the artist's top track on Deezer.
+ * Deezer's links expire after a few minutes, so ask for one when it's about to play.
+ */
+export interface ArtistSample {
+  /** The MP3. */
+  previewUrl: string;
+  /** The track's title. */
+  track: string;
+  /** The track's page on Deezer, for credit. */
+  trackUrl: string;
+}
+
 /** A Deezer artist ID, as in `https://www.deezer.com/artist/399`. */
 export const DeezerIdSchema = z.int().positive();
 

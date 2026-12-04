@@ -1,5 +1,6 @@
 import {
   ArtistSuggestionRequestSchema,
+  type ArtistSample,
   type ArtistSuggestionResponse,
   type CatalogArtist,
   type GenresResponse,
@@ -12,7 +13,7 @@ import { parse } from "../validate.ts";
 
 /** Browsing the artist catalog, and suggesting changes to it. */
 export async function artistRoutes(app: FastifyInstance, { services, auth, rateLimit }: RouteDeps) {
-  const { artists } = services;
+  const { artists, samples } = services;
 
   app.get<{ Reply: CatalogArtist[] }>(
     "/api/artists",
@@ -26,6 +27,17 @@ export async function artistRoutes(app: FastifyInstance, { services, auth, rateL
     async () => {
       const genres = await artists.listRoomGenres();
       return { genres: [...genres.keys()], maxPlayers: Object.fromEntries(genres) };
+    },
+  );
+
+  // Open to anyone, like the results it plays on. Each press is at most one Deezer request a
+  // few minutes, thanks to the cache, so the limit is only against scripts.
+  app.get<{ Params: { id: string }; Reply: ArtistSample }>(
+    "/api/artists/:id/sample",
+    { config: { rateLimit: rateLimit.perIp(120, "1 minute") } },
+    async (request, reply) => {
+      const result = await samples.sample(request.params.id);
+      return result.ok ? result.value : sendError(reply, result.error);
     },
   );
 

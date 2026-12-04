@@ -1,0 +1,103 @@
+import type { ArtistSample } from "@draft/api";
+import { ApiError } from "#lib/api/client.ts";
+import { errorMessage } from "#lib/errors.ts";
+
+/** Where the browser remembers whether the draft plays each artist's sample by itself. */
+export const AUTOPLAY_KEY = "draft-party:samples-autoplay";
+
+/**
+ * Plays artists' samples, one at a time: starting one stops the last. One per page, shared by
+ * every play button, so two lineups never play over each other.
+ */
+export class SamplePlayer {
+  /** The artist whose sample is loading or playing. */
+  current = $state<string | null>(null);
+  /** Whether it's playing yet, rather than loading. */
+  playing = $state(false);
+  /** What's playing, for credit. */
+  sample = $state<ArtistSample | null>(null);
+  /** Why the last artist's sample didn't play. */
+  error = $state<{ artistId: string; message: string } | null>(null);
+  /**
+   * Whether the draft plays each artist's sample as they come up. Off until this device turns
+   * it on, so a room full of phones doesn't play at once.
+   */
+  autoplay = $state(false);
+
+  #audio: HTMLAudioElement | undefined;
+  readonly #load: (artistId: string) => Promise<ArtistSample>;
+  readonly #createAudio: () => HTMLAudioElement;
+
+  constructor({
+    // Imported on the first press, so the components that hold a play button don't need the
+    // API's settings to render, as in their tests.
+    load = async (id: string) => (await import("#lib/api/endpoints.ts")).artists().sample(id),
+    createAudio = () => new Audio(),
+  }: {
+    load?: (artistId: string) => Promise<ArtistSample>;
+    createAudio?: () => HTMLAudioElement;
+  } = {}) {
+    this.#load = load;
+    this.#createAudio = createAudio;
+    // Storage can throw (private browsing, blocked storage, the server): then it's off.
+    try {
+      this.autoplay = localStorage.getItem(AUTOPLAY_KEY) === "on";
+    } catch {
+      this.autoplay = false;
+    }
+  }
+
+  setAutoplay(on: boolean): void {
+    this.autoplay = on;
+    try {
+      localStorage.setItem(AUTOPLAY_KEY, on ? "on" : "off");
+    } catch {
+      // Not remembered, that's all.
+    }
+  }
+
+  /** Plays the artist's sample, unless it's already playing. */
+  async play(artistId: string): Promise<void> {
+    if (this.current !== artistId) await this.toggle(artistId);
+  }
+
+  /** Plays the artist's sample, or stops it if it's the one playing. */
+  async toggle(artistId: string): Promise<void> {
+    if (this.current === artistId) return this.stop();
+    this.stop();
+    this.current = artistId;
+    this.error = null;
+    try {
+      // Asked for now rather than with the page: Deezer's links expire within minutes.
+      const sample = await this.#load(artistId);
+      if (this.current !== artistId) return; // Another press came first.
+      const audio = (this.#audio ??= this.#createAudio());
+      audio.onended = () => this.stop();
+      audio.src = sample.previewUrl;
+      this.sample = sample;
+      await audio.play();
+      if (this.current === artistId) this.playing = true;
+    } catch (e) {
+      if (this.current !== artistId) return;
+      this.stop();
+      // Browsers refuse sound the page starts on its own until the player has tapped it,
+      // which can happen to auto-play after a reload.
+      const message =
+        e instanceof ApiError
+          ? errorMessage(e)
+          : e instanceof DOMException && e.name === "NotAllowedError"
+            ? "Your browser didn't let the sample start on its own. Press play to hear it."
+            : "The sample didn't play.";
+      this.error = { artistId, message };
+    }
+  }
+
+  stop(): void {
+    this.#audio?.pause();
+    this.current = null;
+    this.playing = false;
+    this.sample = null;
+  }
+}
+
+export const samplePlayer = new SamplePlayer();

@@ -1,6 +1,7 @@
 import { createAccountService, type AccountService } from "./accounts/service.ts";
 import { createArtistAdminService, type ArtistAdminService } from "./artists/admin.ts";
 import { createCatalog, type Catalog } from "./artists/catalog.ts";
+import { createSampleService, type SampleService } from "./artists/samples.ts";
 import { createArtistService, type ArtistService } from "./artists/service.ts";
 import { YamlCatalogSource, type CatalogSource } from "@draft/catalog";
 import { createGuestTokens, type GuestTokens } from "./auth/guest-token.ts";
@@ -39,6 +40,8 @@ export interface Services {
   artists: ArtistService;
   /** Admins editing artists directly. */
   artistAdmin: ArtistAdminService;
+  /** Samples of artists, from Deezer. */
+  samples: SampleService;
   rooms: RoomService;
   /** The finished lineups. */
   results: ResultsService;
@@ -61,6 +64,8 @@ export interface ServiceOptions {
   scheduler?: Scheduler;
   /** The import the catalog is kept up to date with. Tests pass a small one. */
   catalog?: CatalogSource;
+  /** How samples reach Deezer. Tests pass a fake one. */
+  deezerFetch?: typeof fetch;
 }
 
 export function createServices(
@@ -69,6 +74,7 @@ export function createServices(
     clock = Date.now,
     scheduler = realScheduler,
     catalog: source = new YamlCatalogSource(config.catalogPath),
+    deezerFetch = fetch,
   }: ServiceOptions = {},
 ): Services {
   // The pool connects lazily, so the API starts even while the database is down.
@@ -86,6 +92,7 @@ export function createServices(
     catalog,
     artists: createArtistService({ db, catalog }),
     artistAdmin: createArtistAdminService({ db, catalog }),
+    samples: createSampleService({ db, catalog, clock, fetchFn: deezerFetch }),
     rooms: createRoomService({
       db,
       events: roomEvents,

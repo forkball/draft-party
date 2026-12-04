@@ -1,10 +1,16 @@
 <script lang="ts">
   import type { PlayerResults } from "@draft/api";
   import { tierLabel } from "#lib/draft/tiers.ts";
+  import { samplePlayer } from "#lib/samples/player.svelte.ts";
   import ExternalLink from "./ExternalLink.svelte";
+  import SampleButton from "./SampleButton.svelte";
+  import SampleStatus from "./SampleStatus.svelte";
   import * as Card from "./ui/card/index.ts";
 
   let { players }: { players: PlayerResults[] } = $props();
+
+  // The player outlives the page, so a sample stops when the lineups go.
+  $effect(() => () => samplePlayer.stop());
 
   // The catalog has no Spotify IDs, so the link searches by name. For most acts the artist is
   // the top result.
@@ -25,10 +31,11 @@
         <Card.Content>
           <ol class="flex flex-col divide-y" aria-label="{player.displayName}'s lineup">
             {#each player.lineup as entry (entry.artistId)}
-              <li class="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
+              <li class="flex flex-wrap items-center gap-x-3 py-2 first:pt-0 last:pb-0">
                 <span class="w-24 shrink-0 text-xs text-muted-foreground">
                   {tierLabel(entry.tier)}
                 </span>
+                <SampleButton artistId={entry.artistId} name={entry.name} />
                 <ExternalLink
                   href={spotifySearch(entry.name)}
                   label="on Spotify (opens in a new tab)"
@@ -36,6 +43,8 @@
                   >{entry.name}</ExternalLink
                 >
                 <span class="font-mono text-sm tabular-nums">${entry.price}</span>
+                <!-- Under the name, past the tier and the button. -->
+                <SampleStatus artistId={entry.artistId} class="basis-full pl-[9.5rem]" />
               </li>
             {:else}
               <li class="text-sm text-muted-foreground italic">No artists</li>

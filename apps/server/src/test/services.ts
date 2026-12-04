@@ -24,5 +24,7 @@ export function createTestServices(
   env: NodeJS.ProcessEnv = {},
   options: ServiceOptions = {},
 ): Services {
-  return createServices(loadConfig(testEnv(databaseUrl, env)), options);
+  // Tests never reach the real Deezer: one that needs it passes a fake.
+  const deezerFetch = () => Promise.reject(new Error("no Deezer in tests"));
+  return createServices(loadConfig(testEnv(databaseUrl, env)), { deezerFetch, ...options });
 }

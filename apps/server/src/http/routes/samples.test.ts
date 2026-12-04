@@ -1,0 +1,109 @@
+import type { ArtistSample } from "@draft/api";
+import type { FastifyInstance } from "fastify";
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { previewExpiry } from "../../artists/samples.ts";
+import { testCatalog } from "../../test/catalog.ts";
+import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
+import { buildTestApp, call } from "../../test/http.ts";
+
+const NOW = 1_796_000_000_000;
+const preview = (id: number, exp: number) =>
+  `https://cdnt-preview.dzcdn.net/api/1/1/${id}.mp3?hdnea=exp=${exp}~acl=/api/1/1/${id}.mp3*~hmac=abc`;
+
+describe("previewExpiry", () => {
+  test("reads when a Deezer preview link stops working", () => {
+    expect(previewExpiry(preview(1, 1796399819))).toBe(1796399819_000);
+    expect(previewExpiry("https://example.com/a.mp3")).toBeUndefined();
+  });
+});
+
+describeWithDatabase("GET /api/artists/:id/sample", () => {
+  const db = useTestDatabase();
+  let app: FastifyInstance;
+  let now = NOW;
+  /** Deezer's answers, by artist ID. */
+  let answers: Record<number, unknown>;
+  const deezer = vi.fn(async (input: string | URL | Request) => {
+    const id = Number(/artist\/(\d+)\/top/.exec(String(input))![1]);
+    const answer = answers[id];
+    if (answer === "down") return new Response("", { status: 503 });
+    return Response.json(answer ?? { error: { code: 800, message: "no data" } });
+  });
+
+  beforeAll(() => {
+    const catalog = testCatalog();
+    catalog.artists[0]!.deezer = 399;
+    catalog.artists[1]!.deezer = 12;
+    catalog.artists[2]!.deezer = 5;
+    catalog.artists[4]!.deezer = 7;
+    app = buildTestApp(db.url, {}, { catalog, clock: () => now, deezerFetch: deezer as never });
+  });
+  afterAll(() => app.close());
+  beforeEach(() => {
+    now = NOW;
+    deezer.mockClear();
+    answers = {
+      399: {
+        data: [
+          {
+            title: "Creep",
+            link: "https://www.deezer.com/track/138547415",
+            preview: preview(399, NOW / 1000 + 15 * 60),
+          },
+        ],
+      },
+      12: { data: [{ title: "Untitled", link: "https://www.deezer.com/track/1", preview: "" }] },
+      5: "down",
+    };
+    answers[7] = answers[399];
+  });
+
+  const sample = (id: string) => call(app, null, "GET", `/api/artists/${id}/sample`);
+
+  test("plays the preview of their top track on Deezer, without a token", async () => {
+    const response = await sample("artist-1");
+    expect(response.statusCode).toBe(200);
+    expect(response.json<ArtistSample>()).toEqual({
+      previewUrl: preview(399, NOW / 1000 + 15 * 60),
+      track: "Creep",
+      trackUrl: "https://www.deezer.com/track/138547415",
+    });
+  });
+
+  test("asks Deezer once, until shortly before the link expires", async () => {
+    // The service keeps answers between tests, so this one has an artist of its own.
+    await Promise.all([sample("artist-5"), sample("artist-5")]);
+    expect(deezer).toHaveBeenCalledTimes(1);
+
+    // 15 minutes to expire, kept until 2 minutes before.
+    now = NOW + 12 * 60_000;
+    await sample("artist-5");
+    expect(deezer).toHaveBeenCalledTimes(1);
+    now = NOW + 13 * 60_000;
+    await sample("artist-5");
+    expect(deezer).toHaveBeenCalledTimes(2);
+  });
+
+  test("says when there's no sample, or no artist", async () => {
+    // A page without a preview, a deleted page, and an artist with no Deezer page.
+    for (const id of ["artist-2", "artist-4"]) {
+      expect((await sample(id)).json().error.code, id).toBe("no_sample");
+    }
+    answers[399] = { error: { code: 800, message: "no data" } };
+    await db.pool.query("update artists set deezer_id = 77 where id = 'artist-1'");
+    expect((await sample("artist-1")).json().error.code).toBe("no_sample");
+
+    const missing = await sample("nobody");
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json().error.code).toBe("artist_not_found");
+  });
+
+  test("says when Deezer doesn't answer, and tries again next time", async () => {
+    const response = await sample("artist-3");
+    expect(response.statusCode).toBe(502);
+    expect(response.json().error.code).toBe("sample_unavailable");
+
+    answers[5] = answers[399];
+    expect((await sample("artist-3")).statusCode).toBe(200);
+  });
+});

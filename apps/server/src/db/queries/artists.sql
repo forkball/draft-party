@@ -103,3 +103,6 @@ FROM artist_edits e
 LEFT JOIN accounts a ON a.player_id = e.player_id
 WHERE e.artist_id = :artist_id!
 ORDER BY e.id DESC;
+
+/* @name GetArtistDeezerIds */
+SELECT deezer_id, import_deezer_id FROM artists WHERE id = :id!;

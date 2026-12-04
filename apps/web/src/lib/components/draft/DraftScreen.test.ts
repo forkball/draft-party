@@ -1,12 +1,33 @@
-import { render, screen, within } from "@testing-library/svelte";
+import type { ArtistSample } from "@draft/api";
+import { render, screen, waitFor, within } from "@testing-library/svelte";
 import { flushSync } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
 import { describeUpdate } from "#lib/draft/feedback.ts";
 import { ARTISTS, SCENARIOS, viewOf, type ScenarioName } from "#lib/draft/fixtures.ts";
 import { BID_REASONS } from "#lib/draft/messages.ts";
+import { samplePlayer } from "#lib/samples/player.svelte.ts";
 import DraftScreen from "./DraftScreen.svelte";
 
-afterEach(() => vi.useRealTimers());
+// The shared sample player, with a fake Deezer and a fake audio element.
+const audio = { src: "", onended: null, play: vi.fn(async () => {}), pause: vi.fn() };
+vi.mock("#lib/samples/player.svelte.ts", async (importOriginal) => {
+  const { SamplePlayer } = await importOriginal<typeof import("#lib/samples/player.svelte.ts")>();
+  const samplePlayer = new SamplePlayer({
+    load: vi.fn(async (id): Promise<ArtistSample> => ({
+      previewUrl: `https://cdnt-preview.dzcdn.net/${id}.mp3`,
+      track: "Top Track",
+      trackUrl: "https://www.deezer.com/track/1",
+    })),
+    createAudio: () => audio as unknown as HTMLAudioElement,
+  });
+  return { SamplePlayer, samplePlayer };
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  samplePlayer.setAutoplay(false);
+  samplePlayer.stop();
+});
 
 /** Renders a scenario on its viewer's screen, at the moment it was built. */
 function renderScenario(name: ScenarioName, genres?: ("pop" | "indie")[]) {
@@ -193,4 +214,32 @@ test("draft complete: a link to voting and the billed lineup", () => {
     "Opener",
   ]);
   expect(state.phase).toBe("complete");
+});
+
+test("plays a sample of the artist up for auction, and stops it when they're gone", async () => {
+  const { state, rerender } = renderScenario("Waiting for the opener");
+  const name = ARTISTS[state.lot!.artistId]!.name;
+  within(lot())
+    .getByRole("button", { name: `Play a sample of ${name}` })
+    .click();
+  await waitFor(() => expect(within(lot()).getByRole("status").textContent).toMatch(/Top Track/));
+  expect(samplePlayer.current).toBe(state.lot!.artistId);
+
+  await rerender({
+    view: { ...viewOf(state, SCENARIOS["Waiting for the opener"].viewer), lot: null },
+  });
+  expect(samplePlayer.current).toBeNull();
+});
+
+test("with auto-play on, each artist's sample starts as they come up", async () => {
+  const { state } = renderScenario("Waiting for the opener");
+  const toggle = screen.getByRole("checkbox", { name: /Play a sample of each artist/ });
+  expect((toggle as HTMLInputElement).checked).toBe(false);
+  expect(samplePlayer.current).toBeNull();
+
+  toggle.click();
+  flushSync();
+  expect(samplePlayer.autoplay).toBe(true);
+  await waitFor(() => expect(samplePlayer.playing).toBe(true));
+  expect(samplePlayer.current).toBe(state.lot!.artistId);
 });

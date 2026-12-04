@@ -557,3 +557,31 @@ const listArtistEditsIR: any = {"usedParamSet":{"artist_id":true},"params":[{"na
 export const listArtistEdits = new PreparedQuery<IListArtistEditsParams,IListArtistEditsResult>(listArtistEditsIR);
 
 
+/** 'GetArtistDeezerIds' parameters type */
+export interface IGetArtistDeezerIdsParams {
+  id: string;
+}
+
+/** 'GetArtistDeezerIds' return type */
+export interface IGetArtistDeezerIdsResult {
+  deezer_id: number | null;
+  import_deezer_id: number | null;
+}
+
+/** 'GetArtistDeezerIds' query type */
+export interface IGetArtistDeezerIdsQuery {
+  params: IGetArtistDeezerIdsParams;
+  result: IGetArtistDeezerIdsResult;
+}
+
+const getArtistDeezerIdsIR: any = {"usedParamSet":{"id":true},"params":[{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":59,"b":62}]}],"statement":"SELECT deezer_id, import_deezer_id FROM artists WHERE id = :id!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * SELECT deezer_id, import_deezer_id FROM artists WHERE id = :id!
+ * ```
+ */
+export const getArtistDeezerIds = new PreparedQuery<IGetArtistDeezerIdsParams,IGetArtistDeezerIdsResult>(getArtistDeezerIdsIR);
+
+
