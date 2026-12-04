@@ -3,10 +3,14 @@ import { expect, test, vi } from "vitest";
 import { ApiError } from "#lib/api/client.ts";
 import { AUTOPLAY_KEY, SamplePlayer } from "./player.svelte.ts";
 
-const sample = (track: string): ArtistSample => ({
-  previewUrl: `https://cdnt-preview.dzcdn.net/${track}.mp3`,
-  track,
-  trackUrl: `https://www.deezer.com/track/${track}`,
+const track = (title: string) => ({
+  previewUrl: `https://cdnt-preview.dzcdn.net/${title}.mp3`,
+  track: title,
+  trackUrl: `https://www.deezer.com/track/${title}`,
+});
+const sample = (title: string, next: string[] = []): ArtistSample => ({
+  ...track(title),
+  next: next.map(track),
 });
 
 function fakeAudio(play: () => Promise<void> = async () => {}) {
@@ -105,4 +109,43 @@ test("remembers auto-play on this device", () => {
   setup().player.setAutoplay(true);
   expect(setup().player.autoplay).toBe(true);
   localStorage.removeItem(AUTOPLAY_KEY);
+});
+
+test("plays the artist's next tracks as each one ends, then stops", async () => {
+  const { player, audio } = setup(vi.fn(async (id: string) => sample(id, ["two", "three"])));
+  await player.toggle("radiohead");
+  expect(player.sample?.track).toBe("radiohead");
+
+  audio.onended!();
+  await vi.waitFor(() => expect(player.sample?.track).toBe("two"));
+  expect(audio.src).toBe("https://cdnt-preview.dzcdn.net/two.mp3");
+  expect(player).toMatchObject({ current: "radiohead", playing: true });
+
+  audio.onended!();
+  await vi.waitFor(() => expect(player.sample?.track).toBe("three"));
+  audio.onended!();
+  expect(player).toMatchObject({ current: null, playing: false, sample: null });
+});
+
+test("a later track that won't play ends the samples quietly", async () => {
+  let calls = 0;
+  const audio = fakeAudio(() =>
+    ++calls === 1 ? Promise.resolve() : Promise.reject(new DOMException("gone")),
+  );
+  const { player } = setup(
+    vi.fn(async (id: string) => sample(id, ["two"])),
+    audio,
+  );
+  await player.toggle("radiohead");
+  audio.onended!();
+  await vi.waitFor(() => expect(player.current).toBeNull());
+  expect(player.error).toBeNull();
+});
+
+test("plays the one track an API without `next` sends", async () => {
+  const { player, audio } = setup(vi.fn(async (id: string) => track(id) as ArtistSample));
+  await player.toggle("radiohead");
+  expect(player.playing).toBe(true);
+  audio.onended!();
+  expect(player.current).toBeNull();
 });

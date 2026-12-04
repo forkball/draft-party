@@ -16,11 +16,16 @@ export interface SampleService {
 /** A player waits on this, so give up long before they would. */
 const TIMEOUT_MS = 5_000;
 
+/** How many top tracks to play one after another: two and a half minutes of samples. */
+const TRACKS = 5;
+const PREVIEW_MS = 30_000;
+
 /**
  * Deezer's preview links stop working a few minutes after they're made (`exp` in the link),
- * so one is kept until shortly before then, long enough for the browser to start playing it.
+ * so they're kept until shortly before then: long enough for the browser to play every track,
+ * the last one starting two minutes after the first.
  */
-const EXPIRY_MARGIN_MS = 2 * 60_000;
+const EXPIRY_MARGIN_MS = TRACKS * PREVIEW_MS + 60_000;
 /** For links without an `exp`, and for "no sample", which changes rarely. */
 const DEFAULT_TTL_MS = 10 * 60_000;
 
@@ -57,9 +62,12 @@ export function createSampleService({
   const cache = new Map<number, Promise<Cached>>();
 
   async function fetchSample(deezerId: number): Promise<Cached> {
-    const response = await fetchFn(`https://api.deezer.com/artist/${deezerId}/top?limit=1`, {
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+    const response = await fetchFn(
+      `https://api.deezer.com/artist/${deezerId}/top?limit=${TRACKS}`,
+      {
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      },
+    );
     if (!response.ok) throw new Error(`Deezer: HTTP ${response.status}`);
     const body: unknown = await response.json();
     // Deezer answers errors with 200 and an `error` object, such as for a deleted page.
@@ -70,12 +78,17 @@ export function createSampleService({
       }
       throw new Error("Deezer: unexpected answer");
     }
-    const track = top.data.data[0];
-    if (!track?.preview) return { sample: null, until: clock() + DEFAULT_TTL_MS };
-    const expiry = previewExpiry(track.preview);
+    const tracks = top.data.data.flatMap((t) =>
+      t.preview ? [{ previewUrl: t.preview, track: t.title, trackUrl: t.link }] : [],
+    );
+    const [first, ...next] = tracks;
+    if (!first) return { sample: null, until: clock() + DEFAULT_TTL_MS };
+    // Kept until the first of the links expires, so every track can still play.
+    const expiries = tracks.flatMap((t) => previewExpiry(t.previewUrl) ?? []);
     return {
-      sample: { previewUrl: track.preview, track: track.title, trackUrl: track.link },
-      until: expiry === undefined ? clock() + DEFAULT_TTL_MS : expiry - EXPIRY_MARGIN_MS,
+      sample: { ...first, next },
+      until:
+        expiries.length === 0 ? clock() + DEFAULT_TTL_MS : Math.min(...expiries) - EXPIRY_MARGIN_MS,
     };
   }
 
