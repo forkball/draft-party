@@ -162,6 +162,8 @@ export interface ImportedArtist {
   /** Null for an artist the catalog had before imports were recorded. */
   listeners: number | null;
   genres: string[];
+  /** Their Deezer artist ID, or null when the import matched none. */
+  deezerId: number | null;
 }
 
 /** What admins decided about an artist, over what the import says. */
@@ -172,6 +174,8 @@ export interface ArtistDecisions {
   genres: string[] | null;
   /** The tier they're pinned to, whatever their listeners say. */
   tier: number | null;
+  /** Their Deezer artist ID, when the import's is wrong or missing, or to confirm it. */
+  deezerId: number | null;
   /** In the catalog even when no import has them. */
   added: boolean;
   /** Out of the catalog even when the import has them. */
@@ -187,6 +191,10 @@ export interface AdminArtist {
   genres: string[];
   /** The tier a draft puts them in now, or null when they're out of the catalog. */
   tier: number | null;
+  /** The Deezer artist ID players' samples come from, or null for none. */
+  deezerId: number | null;
+  /** Why an admin should check their Deezer page, or null when there's nothing to check. */
+  deezerCheck: AdminDeezerCheck | null;
   /** Whether the latest import has them. */
   imported: boolean;
   /** What the import said, or null for an artist only admins have added. */
@@ -228,15 +236,25 @@ export interface ArtistEditView {
 /** A genre, as the server's list names it. */
 export const GenreNameSchema = z.string().min(1).max(30);
 
+import type { DeezerCheck } from "@draft/catalog/deezer-links";
+export { deezerArtistUrl, parseDeezerId, type DeezerCheck } from "@draft/catalog/deezer-links";
+
+/** Why an admin should check an artist's Deezer page: the backfill's reason, or that there's none. */
+export type AdminDeezerCheck = DeezerCheck | "not-found";
+
+/** A Deezer artist ID, as in `https://www.deezer.com/artist/399`. */
+export const DeezerIdSchema = z.int().positive();
+
 /**
  * `PATCH /api/admin/artists/:id`: what to change, leaving out what stays. Null puts back the
- * import's name or genres, or lets their listeners decide their tier.
+ * import's name, genres or Deezer ID, or lets their listeners decide their tier.
  */
 export const EditArtistRequestSchema = z
   .strictObject({
     name: ArtistNameSchema.nullable().optional(),
     genres: z.array(GenreNameSchema).max(3, "can have at most 3").nullable().optional(),
     tier: TierSchema.nullable().optional(),
+    deezerId: DeezerIdSchema.nullable().optional(),
     /** Whether they're in the catalog. */
     listed: z.boolean().optional(),
   })

@@ -1,3 +1,5 @@
+import type { AdminDeezerCheck } from "@draft/api";
+import type { DeezerCheck } from "@draft/catalog/deezer-links";
 import type { IListArtistRowsResult } from "../db/queries/artists.queries.ts";
 
 /** An artist as the `artists` table has them: the import's fields and the admins'. */
@@ -9,6 +11,23 @@ export type ArtistRow = IListArtistRowsResult;
  */
 export function isListed(row: Pick<ArtistRow, "imported" | "added" | "removed">): boolean {
   return !row.removed && (row.imported || row.added);
+}
+
+/** The Deezer ID their samples come from: an admin's, or else the import's. */
+export function deezerIdOf(row: Pick<ArtistRow, "deezer_id" | "import_deezer_id">): number | null {
+  return row.deezer_id ?? row.import_deezer_id;
+}
+
+/**
+ * Why an admin should check an artist's Deezer page: the backfill's reason, or that there's
+ * none. Null once an admin has set or confirmed one.
+ */
+export function deezerCheckOf(
+  row: Pick<ArtistRow, "deezer_id" | "import_deezer_id" | "import_deezer_check">,
+): AdminDeezerCheck | null {
+  if (row.deezer_id !== null) return null;
+  if (row.import_deezer_id === null) return "not-found";
+  return row.import_deezer_check as DeezerCheck | null;
 }
 
 /** The name players see: an admin's, or else the import's. */

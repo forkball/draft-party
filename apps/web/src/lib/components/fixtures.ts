@@ -27,9 +27,18 @@ export function adminArtist(id: string, overrides: Partial<AdminArtist> = {}): A
     name,
     genres: [],
     tier: 1,
+    deezerId: null,
+    deezerCheck: null,
     imported: true,
-    lastfm: { name, listeners: 1000, genres: [] },
-    decisions: { name: null, genres: null, tier: null, added: false, removed: false },
+    lastfm: { name, listeners: 1000, genres: [], deezerId: null },
+    decisions: {
+      name: null,
+      genres: null,
+      tier: null,
+      deezerId: null,
+      added: false,
+      removed: false,
+    },
     ...overrides,
   };
 }

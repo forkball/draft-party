@@ -20,6 +20,11 @@ export interface ArtistDecisions {
   genres: Genre[] | null;
   /** The tier they're pinned to, whatever their listeners say. */
   tier: number | null;
+  /**
+   * Their Deezer artist ID, for samples, when the import's is wrong or missing. The import's
+   * own counts too: it says an admin checked it, and keeps it whatever later imports say.
+   */
+  deezerId: number | null;
   /** In the catalog even when no import has them. */
   added: boolean;
   /** Out of the catalog even when the import has them. */
@@ -27,7 +32,7 @@ export interface ArtistDecisions {
 }
 
 type Field = keyof ArtistDecisions;
-const FIELDS: readonly Field[] = ["name", "genres", "tier", "added", "removed"];
+const FIELDS: readonly Field[] = ["name", "genres", "tier", "deezerId", "added", "removed"];
 
 /** What an edit changed: each field, before and after. */
 export type Changes = { [F in Field]?: [ArtistDecisions[F], ArtistDecisions[F]] };
@@ -38,6 +43,7 @@ const ChangesSchema = z.strictObject({
   // Unchecked against the genre list, which can lose a genre after the edit was made.
   genres: pair(z.array(z.string()).nullable()),
   tier: pair(z.int().nullable()),
+  deezerId: pair(z.int().nullable()),
   added: pair(z.boolean()),
   removed: pair(z.boolean()),
 });
@@ -52,6 +58,7 @@ export function decisionsOf(row: ArtistRow): ArtistDecisions {
     name: row.name,
     genres: row.genres as Genre[] | null,
     tier: row.tier,
+    deezerId: row.deezer_id,
     added: row.added,
     removed: row.removed,
   };

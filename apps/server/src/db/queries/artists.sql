@@ -41,13 +41,17 @@ SELECT hash FROM catalog_imports ORDER BY id DESC LIMIT 1;
 INSERT INTO catalog_imports (hash, artists) VALUES (:hash!, :artists!);
 
 /* @name UpsertImportedArtists */
-INSERT INTO artists (id, lastfm_name, listeners, lastfm_genres, imported)
-SELECT a.id, a.name, a.listeners, a.genres, true
-FROM jsonb_to_recordset(:artists!) AS a (id text, name text, listeners bigint, genres text[])
+INSERT INTO artists
+  (id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported)
+SELECT a.id, a.name, a.listeners, a.genres, a.deezer, a.deezer_check, true
+FROM jsonb_to_recordset(:artists!)
+  AS a (id text, name text, listeners bigint, genres text[], deezer bigint, deezer_check text)
 ON CONFLICT (id) DO UPDATE SET
   lastfm_name = excluded.lastfm_name,
   listeners = excluded.listeners,
   lastfm_genres = excluded.lastfm_genres,
+  import_deezer_id = excluded.import_deezer_id,
+  import_deezer_check = excluded.import_deezer_check,
   imported = true;
 
 /* @name UnlistArtistsNotIn */
@@ -55,11 +59,13 @@ UPDATE artists SET imported = false
 WHERE imported AND NOT (id = ANY (:ids!::text[]));
 
 /* @name ListArtistRows */
-SELECT id, lastfm_name, listeners, lastfm_genres, imported, name, genres, tier, added, removed
+SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,
+  name, genres, tier, deezer_id, added, removed
 FROM artists;
 
 /* @name GetArtistRowForUpdate */
-SELECT id, lastfm_name, listeners, lastfm_genres, imported, name, genres, tier, added, removed
+SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,
+  name, genres, tier, deezer_id, added, removed
 FROM artists
 WHERE id = :id!
 FOR UPDATE;
@@ -71,7 +77,8 @@ ON CONFLICT (id) DO NOTHING;
 
 /* @name UpdateArtistFields */
 UPDATE artists
-SET name = :name, genres = :genres, tier = :tier, added = :added!, removed = :removed!
+SET name = :name, genres = :genres, tier = :tier, deezer_id = :deezerId, added = :added!,
+  removed = :removed!
 WHERE id = :id!;
 
 /* @name InsertArtistEdit */

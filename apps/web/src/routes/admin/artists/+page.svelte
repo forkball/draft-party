@@ -16,10 +16,14 @@
   <p class="text-muted-foreground">Loading…</p>
 {:else if accountState.account?.isAdmin}
   <p class="text-muted-foreground">
-    Every artist, in the catalog or out of it. Open one to change their name, genres or tier, take
-    them out of the catalog, or see what's been changed.
+    Every artist, in the catalog or out of it. Open one to change their name, genres, tier or Deezer
+    page, take them out of the catalog, or see what's been changed.
   </p>
-  <ArtistAdminList load={() => admin().artists()} add={(body) => admin().addArtist(body)} />
+  <ArtistAdminList
+    load={() => admin().artists()}
+    add={(body) => admin().addArtist(body)}
+    confirmDeezer={(artist) => admin().editArtist(artist.id, { deezerId: artist.deezerId })}
+  />
 {:else}
   <p>Only admins can edit artists.</p>
   <p><a href={resolve("/festival/artists")}>Browse the artists</a> instead.</p>

@@ -7,6 +7,7 @@ import { withTransaction } from "../db/transaction.ts";
 import {
   applyImport,
   catalogFromRows,
+  deezerCheckOf,
   createCatalog,
   importHash,
   isDeepEnough,
@@ -27,10 +28,13 @@ function row(i: number, overrides: Partial<ArtistRow> = {}): ArtistRow {
     lastfm_name: `Artist ${i}`,
     listeners: 1000 - i,
     lastfm_genres: [],
+    import_deezer_id: null,
+    import_deezer_check: null,
     imported: true,
     name: null,
     genres: null,
     tier: null,
+    deezer_id: null,
     added: false,
     removed: false,
     ...overrides,
@@ -144,6 +148,8 @@ describe("importHash", () => {
     expect(importHash([...artists].reverse())).toBe(importHash(artists));
     const renamed = artists.map((a, i) => (i === 0 ? { ...a, name: "Someone" } : a));
     expect(importHash(renamed)).not.toBe(importHash(artists));
+    const matched = artists.map((a, i) => (i === 0 ? { ...a, deezer: 399 } : a));
+    expect(importHash(matched)).not.toBe(importHash(artists));
   });
 });
 
@@ -183,6 +189,29 @@ describeWithDatabase("applyImport", () => {
     // Out of the import, but never deleted.
     expect(byId.get("artist-3")).toMatchObject({ imported: false });
     expect(byId.get("artist-4")).toMatchObject({ imported: true });
+  });
+
+  test("writes Deezer IDs, under an admin's", async () => {
+    const artists = testCatalog(3).artists.map((a, i) => ({
+      ...a,
+      deezer: 100 + i,
+      ...(i === 0 && { deezer_check: "no-sample" as const }),
+    }));
+    expect(await apply(artists)).toBe(true);
+    await db.pool.query("update artists set deezer_id = 7 where id = 'artist-2'");
+    // The next import matched artist-2 again, and artist-3 to nothing.
+    const next = artists.map((a, i) => (i === 2 ? { ...a, deezer: undefined } : a));
+    expect(await apply(next)).toBe(true);
+
+    // The test before left an artist-4, and artist-2 removed.
+    const rows = (await table()).slice(0, 3).map((r) => ({ ...r, removed: false }));
+    expect(rows.map((r) => [r.import_deezer_id, r.deezer_id, r.import_deezer_check])).toEqual([
+      [100, null, "no-sample"],
+      [101, 7, null],
+      [null, null, null],
+    ]);
+    expect(rows.map(deezerCheckOf)).toEqual(["no-sample", null, "not-found"]);
+    expect(catalogFromRows(rows).map((a) => a.deezer)).toEqual([100, 7, undefined]);
   });
 });
 

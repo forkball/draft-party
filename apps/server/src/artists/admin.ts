@@ -14,6 +14,8 @@ import { withTransaction } from "../db/transaction.ts";
 import type { Result } from "../shared/result.ts";
 import {
   catalogFromRows,
+  deezerCheckOf,
+  deezerIdOf,
   displayName,
   isDeepEnough,
   isGenre,
@@ -57,7 +59,7 @@ export interface ArtistAdminService {
   add(request: AddArtistRequest, adminId: string): Promise<Result<AdminArtist, ArtistEditError>>;
 }
 
-const FIELDS: readonly ArtistField[] = ["name", "genres", "tier", "added", "removed"];
+const FIELDS: readonly ArtistField[] = ["name", "genres", "tier", "deezerId", "added", "removed"];
 
 function view(row: ArtistRow, tiers: Map<string, number>): AdminArtist {
   return {
@@ -65,11 +67,18 @@ function view(row: ArtistRow, tiers: Map<string, number>): AdminArtist {
     name: displayName(row),
     genres: (row.genres ?? row.lastfm_genres).filter(isGenre),
     tier: tiers.get(row.id) ?? null,
+    deezerId: deezerIdOf(row),
+    deezerCheck: deezerCheckOf(row),
     imported: row.imported,
     lastfm:
       row.lastfm_name === null
         ? null
-        : { name: row.lastfm_name, listeners: row.listeners, genres: row.lastfm_genres },
+        : {
+            name: row.lastfm_name,
+            listeners: row.listeners,
+            genres: row.lastfm_genres,
+            deezerId: row.import_deezer_id,
+          },
     decisions: decisionsOf(row),
   };
 }
@@ -202,6 +211,7 @@ export function createArtistAdminService({
             update.genres = genres as ArtistDecisions["genres"];
           }
           if (request.tier !== undefined) update.tier = request.tier;
+          if (request.deezerId !== undefined) update.deezerId = request.deezerId;
           if (request.listed !== undefined) {
             update.removed = !request.listed;
             // An artist the import doesn't have is only in the catalog when added.

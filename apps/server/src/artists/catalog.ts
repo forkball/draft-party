@@ -12,9 +12,9 @@ import {
 } from "../db/queries/artists.queries.ts";
 import { withTransaction } from "../db/transaction.ts";
 import { carryOverCatalogEdits } from "./edits.ts";
-import { displayName, isListed, type ArtistRow } from "./rows.ts";
+import { deezerIdOf, displayName, isListed, type ArtistRow } from "./rows.ts";
 
-export { displayName, isListed, type ArtistRow } from "./rows.ts";
+export { deezerCheckOf, deezerIdOf, displayName, isListed, type ArtistRow } from "./rows.ts";
 
 /** The artists drafts start from: the `artists` table, kept up to date with the import. */
 export interface Catalog extends CatalogSource {
@@ -84,13 +84,17 @@ export function tierById(artists: readonly Artist[]): Map<string, number> {
  */
 export function catalogFromRows(rows: readonly ArtistRow[]): Artist[] {
   const listed = rows.filter(isListed);
-  const artist = (row: ArtistRow, popularity: number): Artist => ({
-    id: row.id,
-    name: displayName(row),
-    popularity,
-    // A genre dropped from the list since is left out.
-    genres: (row.genres ?? row.lastfm_genres).filter(isGenre),
-  });
+  const artist = (row: ArtistRow, popularity: number): Artist => {
+    const deezer = deezerIdOf(row);
+    return {
+      id: row.id,
+      name: displayName(row),
+      popularity,
+      // A genre dropped from the list since is left out.
+      genres: (row.genres ?? row.lastfm_genres).filter(isGenre),
+      ...(deezer !== null && { deezer }),
+    };
+  };
 
   // An added artist always has a tier, so the 1 is only for rows edited by hand.
   const rest = listed
@@ -124,7 +128,7 @@ export async function lockCatalog(client: PoolClient): Promise<void> {
 export function importHash(artists: readonly Artist[]): string {
   const sorted = [...artists]
     .sort((a, b) => (a.id < b.id ? -1 : 1))
-    .map((a) => [a.id, a.name, a.popularity, a.genres]);
+    .map((a) => [a.id, a.name, a.popularity, a.genres, a.deezer ?? null, a.deezer_check ?? null]);
   return createHash("sha256").update(JSON.stringify(sorted)).digest("hex");
 }
 
@@ -147,6 +151,8 @@ export async function applyImport(
     name: a.name,
     listeners: Math.max(1, Math.round(a.popularity)),
     genres: a.genres,
+    deezer: a.deezer ?? null,
+    deezer_check: a.deezer_check ?? null,
   }));
   // As a string: pg would send an array as a Postgres array, not JSON.
   await upsertImportedArtists.run({ artists: JSON.stringify(rows) }, client);

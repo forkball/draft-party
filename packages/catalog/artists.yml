@@ -5,6 +5,8 @@
 # - popularity: Last.fm listener count. Only the order matters, because tiers are assigned
 #   by percentile.
 # - genres: from the artist's Last.fm tags, most fitting first. Can be empty.
+# - deezer: their Deezer artist ID, for samples. Missing when nothing matched them. Fill in
+#   the missing ones with `pnpm --filter @draft/catalog backfill:deezer`.
 #
 # A full 8-player room needs at least 80 artists (5 tiers x 2 x 8 players); a test enforces it.
 #
@@ -15,1311 +17,1645 @@
   name: Coldplay
   popularity: 9359998
   genres: [rock, indie]
+  deezer: 892
 - id: rihanna
   name: Rihanna
   popularity: 8590030
   genres: [pop, rnb, electronic]
+  deezer: 564
 - id: radiohead
   name: Radiohead
   popularity: 8523943
   genres: [rock, indie]
+  deezer: 399
 - id: kanye-west
   name: Kanye West
   popularity: 8199246
   genres: [hip-hop, rnb]
+  deezer: 230
 - id: red-hot-chili-peppers
   name: Red Hot Chili Peppers
   popularity: 7452798
   genres: [rock, rnb]
+  deezer: 182
 - id: queen
   name: Queen
   popularity: 7436591
   genres: [rock]
+  deezer: 412
 - id: arctic-monkeys
   name: Arctic Monkeys
   popularity: 7382792
   genres: [indie, rock]
+  deezer: 1182
 - id: michael-jackson
   name: Michael Jackson
   popularity: 7278825
   genres: [pop, electronic, rnb]
+  deezer: 259
 - id: gorillaz
   name: Gorillaz
   popularity: 7091941
   genres: [electronic, rock, hip-hop]
+  deezer: 14
 - id: drake
   name: Drake
   popularity: 6983792
   genres: [hip-hop, rnb]
+  deezer: 246791
 - id: the-beatles
   name: The Beatles
   popularity: 6717297
   genres: [rock]
+  deezer: 1
 - id: beyonce
   name: Beyoncé
   popularity: 6605442
   genres: [rnb, pop]
+  deezer: 145
 - id: daft-punk
   name: Daft Punk
   popularity: 6504808
   genres: [electronic]
+  deezer: 27
 - id: taylor-swift
   name: Taylor Swift
   popularity: 6172728
   genres: [folk, pop]
+  deezer: 12246
 - id: madonna
   name: Madonna
   popularity: 5928745
   genres: [pop, electronic]
+  deezer: 290
 - id: the-strokes
   name: The Strokes
   popularity: 5904661
   genres: [indie, rock]
+  deezer: 569
 - id: the-weeknd
   name: The Weeknd
   popularity: 5608257
   genres: [rnb, electronic]
+  deezer: 4050205
 - id: jay-z
   name: JAY-Z
   popularity: 5543644
   genres: [hip-hop]
+  deezer: 1309
 - id: lana-del-rey
   name: Lana Del Rey
   popularity: 5511143
   genres: [indie, pop, rock]
+  deezer: 1424821
 - id: bruno-mars
   name: Bruno Mars
   popularity: 5509889
   genres: [pop, rnb]
+  deezer: 429675
 - id: mgmt
   name: MGMT
   popularity: 5446147
   genres: [electronic, indie, rock]
+  deezer: 69627
 - id: kendrick-lamar
   name: Kendrick Lamar
   popularity: 5345371
   genres: [hip-hop]
+  deezer: 525046
 - id: the-smiths
   name: The Smiths
   popularity: 5314308
   genres: [rock, indie]
+  deezer: 1297
 - id: outkast
   name: OutKast
   popularity: 5173501
   genres: [hip-hop, rnb]
+  deezer: 9
 - id: justin-bieber
   name: Justin Bieber
   popularity: 5115233
   genres: [pop, rnb]
+  deezer: 288166
 - id: fleetwood-mac
   name: Fleetwood Mac
   popularity: 5111442
   genres: [rock, rnb]
+  deezer: 169
 - id: frank-sinatra
   name: Frank Sinatra
   popularity: 5087205
   genres: [jazz]
+  deezer: 617
 - id: led-zeppelin
   name: Led Zeppelin
   popularity: 5067151
   genres: [rock]
+  deezer: 848
 - id: kid-cudi
   name: Kid Cudi
   popularity: 4847930
   genres: [hip-hop]
+  deezer: 158706
 - id: amy-winehouse
   name: Amy Winehouse
   popularity: 4782411
   genres: [rnb, jazz]
+  deezer: 9052
 - id: ariana-grande
   name: Ariana Grande
   popularity: 4764068
   genres: [pop, rnb]
+  deezer: 1562681
 - id: tame-impala
   name: Tame Impala
   popularity: 4719671
   genres: [rock, indie]
+  deezer: 134790
 - id: elvis-presley
   name: Elvis Presley
   popularity: 4632931
   genres: [rock]
+  deezer: 1125
 - id: tyler-the-creator
   name: Tyler, The Creator
   popularity: 4568486
   genres: [hip-hop]
+  deezer: 1194083
 - id: snoop-dogg
   name: Snoop Dogg
   popularity: 4553143
   genres: [hip-hop]
+  deezer: 3
 - id: frank-ocean
   name: Frank Ocean
   popularity: 4474045
   genres: [rnb, hip-hop]
+  deezer: 1350335
 - id: billie-eilish
   name: Billie Eilish
   popularity: 4463244
   genres: [pop, indie, electronic]
+  deezer: 9635624
 - id: bob-dylan
   name: Bob Dylan
   popularity: 4401300
   genres: [folk, rock]
+  deezer: 808
 - id: billy-joel
   name: Billy Joel
   popularity: 4225967
   genres: [rock, folk, pop]
+  deezer: 423
 - id: john-lennon
   name: John Lennon
   popularity: 4224608
   genres: [rock, folk]
+  deezer: 226
 - id: stevie-wonder
   name: Stevie Wonder
   popularity: 4124499
   genres: [rnb, pop]
+  deezer: 166
 - id: sufjan-stevens
   name: Sufjan Stevens
   popularity: 4108473
   genres: [folk, indie, rock]
+  deezer: 1999
 - id: childish-gambino
   name: Childish Gambino
   popularity: 4049649
   genres: [hip-hop, indie]
+  deezer: 577666
 - id: florence-the-machine
   name: Florence + the Machine
   popularity: 4022885
   genres: [indie, rock, pop]
+  deezer: 183716
 - id: j-cole
   name: J. Cole
   popularity: 4017727
   genres: [hip-hop]
+  deezer: 339209
 - id: eagles
   name: Eagles
   popularity: 3997370
   genres: [rock]
+  deezer: 210
 - id: marvin-gaye
   name: Marvin Gaye
   popularity: 3972906
   genres: [rnb]
+  deezer: 1154
 - id: doja-cat
   name: Doja Cat
   popularity: 3867861
   genres: [pop, rnb, hip-hop]
+  deezer: 5578942
 - id: john-mayer
   name: John Mayer
   popularity: 3827321
   genres: [folk, rock, pop]
+  deezer: 598
 - id: mac-miller
   name: Mac Miller
   popularity: 3759504
   genres: [hip-hop]
+  deezer: 632926
 - id: beach-house
   name: Beach House
   popularity: 3718256
   genres: [indie, pop]
+  deezer: 75055
 - id: sza
   name: SZA
   popularity: 3692173
   genres: [rnb, electronic]
+  deezer: 5531258
 - id: sade
   name: Sade
   popularity: 3651079
   genres: [rnb, jazz, electronic]
+  deezer: 202
 - id: bon-iver
   name: Bon Iver
   popularity: 3650429
   genres: [folk, indie]
+  deezer: 78668
 - id: michael-buble
   name: Michael Bublé
   popularity: 3636992
   genres: [jazz, pop]
+  deezer: 1478
 - id: kate-bush
   name: Kate Bush
   popularity: 3608201
   genres: [folk, pop, rock]
+  deezer: 1049
 - id: prince
   name: Prince
   popularity: 3601874
   genres: [rnb, pop, rock]
+  deezer: 1878
 - id: harry-styles
   name: Harry Styles
   popularity: 3551643
   genres: [pop, rock]
+  deezer: 5313805
 - id: hozier
   name: Hozier
   popularity: 3499902
   genres: [rnb, indie, folk]
+  deezer: 5062414
 - id: mitski
   name: Mitski
   popularity: 3488845
   genres: [indie, rock, pop]
+  deezer: 6630050
 - id: mac-demarco
   name: Mac DeMarco
   popularity: 3481472
   genres: [indie, rock]
+  deezer: 1619572
 - id: sabrina-carpenter
   name: Sabrina Carpenter
   popularity: 3453005
   genres: [pop, rnb]
+  deezer: 1176900
 - id: paul-mccartney
   name: Paul McCartney
   popularity: 3401563
   genres: [rock, folk]
+  deezer: 1446
 - id: steve-lacy
   name: Steve Lacy
   popularity: 3397298
   genres: [jazz, rnb]
+  deezer: 65574
 - id: air
   name: Air
   popularity: 3360800
   genres: [electronic]
+  deezer: 369
 - id: selena-gomez
   name: Selena Gomez
   popularity: 3337708
   genres: [pop, rock]
+  deezer: 292185
 - id: kali-uchis
   name: Kali Uchis
   popularity: 3259509
   genres: [rnb]
+  deezer: 6043160
 - id: empire-of-the-sun
   name: Empire of the Sun
   popularity: 3256939
   genres: [electronic, pop]
+  deezer: 185473
 - id: joji
   name: Joji
   popularity: 3215209
   genres: [rnb, indie, hip-hop]
+  deezer: 5078097
 - id: arcade-fire
   name: Arcade Fire
   popularity: 3189098
   genres: [indie, rock]
+  deezer: 1201
 - id: clairo
   name: Clairo
   popularity: 3144107
   genres: [indie, pop]
+  deezer: 11573699
 - id: nat-king-cole
   name: Nat King Cole
   popularity: 3114113
   genres: [jazz, rnb]
+  deezer: 221
 - id: cigarettes-after-sex
   name: Cigarettes After Sex
   popularity: 3104866
   genres: [indie, rock]
+  deezer: 9568982
 - id: tv-girl
   name: TV Girl
   popularity: 3093322
   genres: [indie, pop, electronic]
+  deezer: 1683410
 - id: louis-armstrong
   name: Louis Armstrong
   popularity: 3057915
   genres: [jazz, rnb]
+  deezer: 2337
 - id: jamiroquai
   name: Jamiroquai
   popularity: 3042176
   genres: [rnb, jazz, electronic]
+  deezer: 7
 - id: dean-martin
   name: Dean Martin
   popularity: 3038060
   genres: [jazz]
+  deezer: 1126
 - id: elliott-smith
   name: Elliott Smith
   popularity: 3032291
   genres: [folk, indie]
+  deezer: 1023
 - id: ella-fitzgerald
   name: Ella Fitzgerald
   popularity: 3010965
   genres: [jazz, rnb]
+  deezer: 3280
 - id: aretha-franklin
   name: Aretha Franklin
   popularity: 2975951
   genres: [rnb, jazz]
+  deezer: 2059
 - id: feist
   name: Feist
   popularity: 2962650
   genres: [indie, folk, pop]
+  deezer: 644
 - id: mazzy-star
   name: Mazzy Star
   popularity: 2925889
   genres: [indie, rock]
+  deezer: 1306
 - id: miguel
   name: Miguel
   popularity: 2871105
   genres: [rnb, hip-hop]
+  deezer: 365664
 - id: beabadoobee
   name: beabadoobee
   popularity: 2869931
   genres: [indie, pop, rock]
+  deezer: 13499081
 - id: dominic-fike
   name: Dominic Fike
   popularity: 2850178
   genres: [indie, pop]
+  deezer: 13864157
 - id: neil-young
   name: Neil Young
   popularity: 2846452
   genres: [rock, folk]
+  deezer: 1379
 - id: grimes
   name: Grimes
   popularity: 2810558
   genres: [electronic, indie, rock]
+  deezer: 807493
 - id: regina-spektor
   name: Regina Spektor
   popularity: 2762637
   genres: [indie, folk]
+  deezer: 1568
 - id: chappell-roan
   name: Chappell Roan
   popularity: 2749319
   genres: [pop, indie, electronic]
+  deezer: 12945219
 - id: don-toliver
   name: Don Toliver
   popularity: 2747187
   genres: [hip-hop, rnb]
+  deezer: 13631667
 - id: the-marias
   name: The Marías
   popularity: 2737146
   genres: [indie, pop]
+  deezer: 12607183
 - id: the-lumineers
   name: The Lumineers
   popularity: 2656571
   genres: [folk, indie, rock]
+  deezer: 793825
 - id: bts
   name: BTS
   popularity: 2605514
   genres: [pop]
+  deezer: 6982223
 - id: fleet-foxes
   name: Fleet Foxes
   popularity: 2587408
   genres: [folk, indie, rock]
+  deezer: 74444
 - id: laufey
   name: Laufey
   popularity: 2574728
   genres: [jazz, pop]
+  deezer: 12369444
 - id: george-harrison
   name: George Harrison
   popularity: 2570156
   genres: [rock, folk]
+  deezer: 1129
 - id: daniel-caesar
   name: Daniel Caesar
   popularity: 2556635
   genres: [rnb]
+  deezer: 5245183
 - id: lcd-soundsystem
   name: LCD Soundsystem
   popularity: 2538957
   genres: [electronic, indie, rock]
+  deezer: 642
 - id: djo
   name: Djo
   popularity: 2525883
   genres: [indie, pop, rock]
+  deezer: 70227002
 - id: cocteau-twins
   name: Cocteau Twins
   popularity: 2480177
   genres: [indie, rock]
+  deezer: 1041
 - id: khalid
   name: Khalid
   popularity: 2453589
   genres: [rnb, pop]
+  deezer: 362326
 - id: alt-j
   name: alt-J
   popularity: 2448818
   genres: [indie, electronic, rock]
+  deezer: 1606315
 - id: miles-davis
   name: Miles Davis
   popularity: 2447797
   genres: [jazz]
+  deezer: 1910
 - id: billie-holiday
   name: Billie Holiday
   popularity: 2422696
   genres: [jazz, rnb]
+  deezer: 1036
 - id: mf-doom
   name: MF DOOM
   popularity: 2406013
   genres: [hip-hop]
+  deezer: 2857
 - id: janet-jackson
   name: Janet Jackson
   popularity: 2393516
   genres: [pop, rnb, electronic]
+  deezer: 262
 - id: wale
   name: Wale
   popularity: 2376978
   genres: [hip-hop]
+  deezer: 281561
 - id: brenda-lee
   name: Brenda Lee
   popularity: 2365037
   genres: [folk, rock]
+  deezer: 6301
 - id: etta-james
   name: Etta James
   popularity: 2360647
   genres: [rnb, jazz]
+  deezer: 620
 - id: phoebe-bridgers
   name: Phoebe Bridgers
   popularity: 2318394
   genres: [folk, indie, rock]
+  deezer: 1058631
 - id: nick-drake
   name: Nick Drake
   popularity: 2299647
   genres: [folk]
+  deezer: 2062
 - id: men-i-trust
   name: Men I Trust
   popularity: 2293563
   genres: [indie, pop, electronic]
+  deezer: 6390014
 - id: chris-isaak
   name: Chris Isaak
   popularity: 2223131
   genres: [rock, rnb, folk]
+  deezer: 1040
 - id: leonard-cohen
   name: Leonard Cohen
   popularity: 2192840
   genres: [folk, rnb]
+  deezer: 1834
 - id: brent-faiyaz
   name: Brent Faiyaz
   popularity: 2186216
   genres: [rnb]
+  deezer: 7397124
 - id: doechii
   name: Doechii
   popularity: 2179123
   genres: [hip-hop, rnb]
+  deezer: 51965252
 - id: rex-orange-county
   name: Rex Orange County
   popularity: 2166409
   genres: [indie, pop, rnb]
+  deezer: 11361878
 - id: thundercat
   name: Thundercat
   popularity: 2164392
   genres: [rnb, electronic, jazz]
+  deezer: 546520
 - id: erykah-badu
   name: Erykah Badu
   popularity: 2152901
   genres: [rnb]
+  deezer: 2056
 - id: blood-orange
   name: Blood Orange
   popularity: 2143513
   genres: [indie, electronic, rnb]
+  deezer: 524820
 - id: james-blake
   name: James Blake
   popularity: 2015562
   genres: [electronic, rnb]
+  deezer: 812409
 - id: the-walters
   name: The Walters
   popularity: 1996305
   genres: [indie, rock, pop]
+  deezer: 4522497
 - id: ravyn-lenae
   name: Ravyn Lenae
   popularity: 1970218
   genres: [rnb]
+  deezer: 8973774
 - id: madvillain
   name: Madvillain
   popularity: 1967864
   genres: [hip-hop]
+  deezer: 3228
 - id: she-and-him
   name: She & Him
   popularity: 1952324
   genres: [folk, indie, pop]
+  deezer: 261566
 - id: faye-webster
   name: Faye Webster
   popularity: 1927005
   genres: [indie, folk]
+  deezer: 5613564
 - id: chet-baker
   name: Chet Baker
   popularity: 1924890
   genres: [jazz]
+  deezer: 5853
 - id: alphaville
   name: Alphaville
   popularity: 1909595
   genres: [pop, electronic, rock]
+  deezer: 2580
 - id: steely-dan
   name: Steely Dan
   popularity: 1875473
   genres: [rock]
+  deezer: 1156
 - id: the-cinematic-orchestra
   name: The Cinematic Orchestra
   popularity: 1827906
   genres: [jazz, electronic]
+  deezer: 3187
 - id: big-thief
   name: Big Thief
   popularity: 1785202
   genres: [indie, rock, folk]
+  deezer: 9829340
 - id: joni-mitchell
   name: Joni Mitchell
   popularity: 1776095
   genres: [folk]
+  deezer: 3283
 - id: fka-twigs
   name: FKA twigs
   popularity: 1758954
   genres: [electronic, indie]
+  deezer: 5039338
 - id: noah-kahan
   name: Noah Kahan
   popularity: 1748073
   genres: [folk, indie]
+  deezer: 11819131
 - id: brockhampton
   name: BROCKHAMPTON
   popularity: 1746117
   genres: [hip-hop]
+  deezer: 7406332
 - id: jungle
   name: Jungle
   popularity: 1731801
   genres: [electronic, rock]
+  deezer: 436163
 - id: denzel-curry
   name: Denzel Curry
   popularity: 1711971
   genres: [hip-hop]
+  deezer: 5131091
 - id: her-s
   name: Her's
   popularity: 1692285
   genres: [indie, rock, pop]
+  deezer: 10140464
 - id: olivia-dean
   name: Olivia Dean
   popularity: 1662201
   genres: [rnb, pop]
+  deezer: 75659582
 - id: stan-getz
   name: Stan Getz
   popularity: 1661859
   genres: [jazz]
+  deezer: 3458
 - id: omar-apollo
   name: Omar Apollo
   popularity: 1658198
   genres: [rnb, indie]
+  deezer: 12073184
 - id: kaytranada
   name: KAYTRANADA
   popularity: 1656247
   genres: [electronic, hip-hop]
+  deezer: 4452092
 - id: jim-croce
   name: Jim Croce
   popularity: 1650063
   genres: [folk, rock]
+  deezer: 686
 - id: earl-sweatshirt
   name: Earl Sweatshirt
   popularity: 1628381
   genres: [hip-hop]
+  deezer: 4073450
 - id: lizzy-mcalpine
   name: Lizzy McAlpine
   popularity: 1561034
   genres: [indie, pop, folk]
+  deezer: 14157839
 - id: amine
   name: Aminé
   popularity: 1527651
   genres: [hip-hop]
+  deezer: 10792606
 - id: father-john-misty
   name: Father John Misty
   popularity: 1515546
   genres: [folk, indie]
+  deezer: 1700836
 - id: vince-staples
   name: Vince Staples
   popularity: 1476921
   genres: [hip-hop]
+  deezer: 4037971
 - id: adrianne-lenker
   name: Adrianne Lenker
   popularity: 1474515
   genres: [folk, indie]
+  deezer: 1278345
 - id: jid
   name: JID
   popularity: 1452946
   genres: [hip-hop]
+  deezer: 8409650
 - id: chance-the-rapper
   name: Chance the Rapper
   popularity: 1443344
   genres: [hip-hop]
+  deezer: 4400138
 - id: the-avalanches
   name: The Avalanches
   popularity: 1436397
   genres: [electronic]
+  deezer: 2748
 - id: crosby-stills-nash-and-young
   name: Crosby, Stills, Nash & Young
   popularity: 1418885
   genres: [rock, folk]
+  deezer: 5367
 - id: fred-again
   name: Fred again..
   popularity: 1416772
   genres: [electronic]
+  deezer: 76053262
 - id: frank-zappa
   name: Frank Zappa
   popularity: 1400413
   genres: [rock, jazz]
+  deezer: 2167
 - id: jorja-smith
   name: Jorja Smith
   popularity: 1399964
   genres: [rnb, pop]
+  deezer: 9945222
 - id: the-alchemist
   name: The Alchemist
   popularity: 1399937
   genres: [hip-hop]
+  deezer: 7981
 - id: isaiah-rashad
   name: Isaiah Rashad
   popularity: 1394878
   genres: [hip-hop]
+  deezer: 5515551
 - id: paul-anka
   name: Paul Anka
   popularity: 1391230
   genres: [jazz]
+  deezer: 2153
 - id: freddie-gibbs
   name: Freddie Gibbs
   popularity: 1358896
   genres: [hip-hop]
+  deezer: 392180
 - id: illit
   name: ILLIT
   popularity: 1341028
   genres: [pop]
+  deezer: 259645622
 - id: novo-amor
   name: Novo Amor
   popularity: 1336753
   genres: [folk, indie]
+  deezer: 5549375
 - id: thee-sacred-souls
   name: Thee Sacred Souls
   popularity: 1329749
   genres: [rnb]
+  deezer: 85420562
 - id: d-angelo
   name: D'Angelo
   popularity: 1326590
   genres: [rnb]
+  deezer: 5004
 - id: japanese-breakfast
   name: Japanese Breakfast
   popularity: 1310019
   genres: [indie, pop, rock]
+  deezer: 9541274
 - id: goldlink
   name: GoldLink
   popularity: 1307240
   genres: [electronic, hip-hop]
+  deezer: 6043158
 - id: jpegmafia
   name: JPEGMAFIA
   popularity: 1286064
   genres: [hip-hop]
+  deezer: 10785056
 - id: zach-bryan
   name: Zach Bryan
   popularity: 1285950
   genres: [folk]
+  deezer: 71855892
 - id: nujabes
   name: Nujabes
   popularity: 1277432
   genres: [hip-hop, electronic]
+  deezer: 1978
 - id: toro-y-moi
   name: Toro y Moi
   popularity: 1272327
   genres: [indie, electronic, rock]
+  deezer: 390200
 - id: j-dilla
   name: J Dilla
   popularity: 1265943
   genres: [hip-hop, electronic]
+  deezer: 4064
 - id: the-internet
   name: The Internet
   popularity: 1260144
   genres: [rnb, hip-hop]
+  deezer: 668525
 - id: still-woozy
   name: Still Woozy
   popularity: 1234599
   genres: [indie, pop, electronic]
+  deezer: 12385914
 - id: gregory-alan-isakov
   name: Gregory Alan Isakov
   popularity: 1233372
   genres: [folk]
+  deezer: 398727
 - id: mareux
   name: Mareux
   popularity: 1231683
   genres: [pop, electronic]
+  deezer: 103605302
 - id: badbadnotgood
   name: BADBADNOTGOOD
   popularity: 1231455
   genres: [jazz, hip-hop, electronic]
+  deezer: 1635715
 - id: the-paper-kites
   name: The Paper Kites
   popularity: 1221977
   genres: [folk, indie]
+  deezer: 1092125
 - id: donny-hathaway
   name: Donny Hathaway
   popularity: 1218489
   genres: [rnb, jazz]
+  deezer: 4613
 - id: weyes-blood
   name: Weyes Blood
   popularity: 1208087
   genres: [folk, pop, rock]
+  deezer: 1354368
 - id: dinah-washington
   name: Dinah Washington
   popularity: 1195683
   genres: [jazz, rnb]
+  deezer: 6009
 - id: anderson-paak
   name: Anderson .Paak
   popularity: 1191647
   genres: [rnb, hip-hop]
+  deezer: 6474027
 - id: orion-sun
   name: orion sun
   popularity: 1185601
   genres: [indie, rnb]
+  deezer: 14190747
 - id: king-krule
   name: King Krule
   popularity: 1178776
   genres: [indie, electronic]
+  deezer: 1461568
 - id: minnie-riperton
   name: Minnie Riperton
   popularity: 1172923
   genres: [rnb, jazz]
+  deezer: 5455
 - id: masego
   name: Masego
   popularity: 1148481
   genres: [jazz, rnb]
+  deezer: 7814240
 - id: khruangbin
   name: Khruangbin
   popularity: 1103763
   genres: [rnb, rock]
+  deezer: 5328540
 - id: crosby-stills-and-nash
   name: Crosby, Stills & Nash
   popularity: 1102692
   genres: [folk, rock]
+  deezer: 6205
 - id: alabama-shakes
   name: Alabama Shakes
   popularity: 1090586
   genres: [rnb, rock]
+  deezer: 1624980
 - id: benee
   name: BENEE
   popularity: 1070280
   genres: [pop, indie]
+  deezer: 67244002
 - id: 6lack
   name: 6LACK
   popularity: 1068233
   genres: [rnb, hip-hop]
+  deezer: 10375188
 - id: 88rising
   name: 88rising
   popularity: 1068061
   genres: [hip-hop, rnb]
+  deezer: 14980207
 - id: sharon-van-etten
   name: Sharon Van Etten
   popularity: 1060692
   genres: [folk, indie]
+  deezer: 393596
 - id: ricky-nelson
   name: Ricky Nelson
   popularity: 1049961
   genres: [rock]
+  deezer: 12506
 - id: alice-phoebe-lou
   name: Alice Phoebe Lou
   popularity: 1043629
   genres: [folk, indie, pop]
+  deezer: 4966396
 - id: ekkstacy
   name: EKKSTACY
   popularity: 1033933
   genres: [rock, indie]
+  deezer: 73361492
 - id: gary-moore
   name: Gary Moore
   popularity: 1026011
   genres: [rock, rnb]
+  deezer: 666
 - id: leon-thomas
   name: Leon Thomas
   popularity: 1025143
   genres: [jazz, rnb]
+  deezer: 71264
+  deezer_check: shared-name
 - id: free-nationals
   name: Free Nationals
   popularity: 1024088
   genres: [rnb]
+  deezer: 52240862
 - id: michael-kiwanuka
   name: Michael Kiwanuka
   popularity: 1020064
   genres: [rnb, folk, jazz]
+  deezer: 459578
 - id: wet-leg
   name: Wet Leg
   popularity: 977955
   genres: [indie, rock, pop]
+  deezer: 134334152
 - id: quincy-jones
   name: Quincy Jones
   popularity: 960657
   genres: [jazz, rnb]
+  deezer: 978
 - id: snoh-aalegra
   name: Snoh Aalegra
   popularity: 947378
   genres: [rnb, pop]
+  deezer: 6068162
 - id: mavi
   name: Mavi
   popularity: 941543
   genres: [hip-hop]
+  deezer: 432085
 - id: umi
   name: UMI
   popularity: 932946
   genres: [rnb, hip-hop]
+  deezer: 372856
 - id: peggy-gou
   name: Peggy Gou
   popularity: 930843
   genres: [electronic]
+  deezer: 9549148
 - id: future-islands
   name: Future Islands
   popularity: 887983
   genres: [rock, electronic, pop]
+  deezer: 391228
 - id: smino
   name: Smino
   popularity: 880918
   genres: [hip-hop, rnb]
+  deezer: 9492178
 - id: bobby-caldwell
   name: Bobby Caldwell
   popularity: 870097
   genres: [rnb, jazz, pop]
+  deezer: 9261
 - id: dijon
   name: Dijon
   popularity: 867768
   genres: [rnb, indie, pop]
+  deezer: 145894
 - id: chris-de-burgh
   name: Chris de Burgh
   popularity: 866273
   genres: [pop, rock, folk]
+  deezer: 5333
 - id: fkj
   name: FKJ
   popularity: 861281
   genres: [electronic, rnb, jazz]
+  deezer: 4738512
 - id: piero-piccioni
   name: Piero Piccioni
   popularity: 855182
   genres: [jazz]
+  deezer: 2738
 - id: action-bronson
   name: Action Bronson
   popularity: 854972
   genres: [hip-hop]
+  deezer: 1436569
 - id: tom-misch
   name: Tom Misch
   popularity: 849431
   genres: [rnb, hip-hop]
+  deezer: 6006756
 - id: giveon
   name: Givēon
   popularity: 844350
   genres: [rnb]
+  deezer: 48995601
 - id: sir
   name: SiR
   popularity: 842173
   genres: [rnb]
+  deezer: 153148
 - id: wes-montgomery
   name: Wes Montgomery
   popularity: 839108
   genres: [jazz]
+  deezer: 75104
 - id: kurt-vile
   name: Kurt Vile
   popularity: 838371
   genres: [indie, rock, folk]
+  deezer: 294912
 - id: hall-and-oates
   name: Hall & Oates
   popularity: 837903
   genres: [pop, rock]
+  deezer: 3529
 - id: saba
   name: Saba
   popularity: 834959
   genres: [hip-hop]
+  deezer: 253278
 - id: cordae
   name: Cordae
   popularity: 824248
   genres: [hip-hop]
+  deezer: 4567404
 - id: idk
   name: IDK
   popularity: 815131
   genres: [hip-hop]
+  deezer: 987312
 - id: cortex
   name: Cortex
   popularity: 810119
   genres: [rock, jazz, rnb]
+  deezer: 56147
 - id: haley-heynderickx
   name: Haley Heynderickx
   popularity: 798238
   genres: [folk, indie]
+  deezer: 9502216
 - id: 070-shake
   name: 070 Shake
   popularity: 789839
   genres: [rnb, hip-hop]
+  deezer: 10087002
 - id: ab-soul
   name: Ab-Soul
   popularity: 775203
   genres: [hip-hop]
+  deezer: 1155002
 - id: lil-kim
   name: Lil' Kim
   popularity: 770007
   genres: [hip-hop]
+  deezer: 794
 - id: mike
   name: Mike
   popularity: 757399
   genres: [hip-hop]
+  deezer: 142759
+  deezer_check: shared-name
 - id: sampha
   name: Sampha
   popularity: 755389
   genres: [electronic, rnb, folk]
+  deezer: 525619
 - id: mk-gee
   name: Mk.gee
   popularity: 754689
   genres: [indie, rnb, electronic]
+  deezer: 10522875
 - id: hiatus-kaiyote
   name: Hiatus Kaiyote
   popularity: 739423
   genres: [rnb, jazz]
+  deezer: 4050763
 - id: luna-li
   name: Luna Li
   popularity: 735328
   genres: [indie, pop]
+  deezer: 12559932
 - id: l-imperatrice
   name: L'Impératrice
   popularity: 725162
   genres: [pop, electronic, rnb]
+  deezer: 4043887
 - id: billie-marten
   name: Billie Marten
   popularity: 720740
   genres: [indie, pop, folk]
+  deezer: 5869800
 - id: palace
   name: Palace
   popularity: 716617
   genres: [indie, folk, rock]
+  deezer: 181127
 - id: florist
   name: Florist
   popularity: 706688
   genres: [indie, pop, folk]
+  deezer: 1452700
 - id: sienna-spiro
   name: Sienna Spiro
   popularity: 702044
   genres: [jazz, rnb, indie]
+  deezer: 265272032
 - id: cleo-sol
   name: Cleo Sol
   popularity: 700246
   genres: [rnb]
+  deezer: 1428258
 - id: piero-umiliani
   name: Piero Umiliani
   popularity: 672034
   genres: [jazz]
+  deezer: 4916
 - id: the-handsome-family
   name: The Handsome Family
   popularity: 671135
   genres: [folk]
+  deezer: 13098
 - id: tierra-whack
   name: Tierra Whack
   popularity: 656029
   genres: [hip-hop, rnb]
+  deezer: 12041350
 - id: sault
   name: Sault
   popularity: 652291
   genres: [rnb, indie]
+  deezer: 5438687
 - id: moses-sumney
   name: Moses Sumney
   popularity: 639086
   genres: [rnb, pop, folk]
+  deezer: 5621293
 - id: larry-june
   name: Larry June
   popularity: 638846
   genres: [hip-hop]
+  deezer: 5202636
 - id: julia-jacklin
   name: Julia Jacklin
   popularity: 634419
   genres: [folk, indie]
+  deezer: 9252958
 - id: menahan-street-band
   name: Menahan Street Band
   popularity: 627457
   genres: [rnb, jazz]
+  deezer: 112235
 - id: raveena
   name: Raveena
   popularity: 624800
   genres: [rnb]
+  deezer: 1085753
 - id: gus-dapperton
   name: Gus Dapperton
   popularity: 621511
   genres: [indie, pop]
+  deezer: 12477240
 - id: yaeji
   name: Yaeji
   popularity: 613208
   genres: [electronic]
+  deezer: 9911548
 - id: whitney
   name: Whitney
   popularity: 611198
   genres: [indie, rock, pop]
+  deezer: 990112
+  deezer_check: shared-name
 - id: blank-and-jones
   name: Blank & Jones
   popularity: 605787
   genres: [electronic]
+  deezer: 3717
 - id: keaton-henson
   name: Keaton Henson
   popularity: 593584
   genres: [folk]
+  deezer: 258817
 - id: terrace-martin
   name: Terrace Martin
   popularity: 592735
   genres: [hip-hop, jazz]
+  deezer: 473496
 - id: knxwledge
   name: Knxwledge
   popularity: 587150
   genres: [hip-hop, electronic]
+  deezer: 5057451
 - id: q
   name: Q
   popularity: 581539
   genres: [rock]
+  deezer: 180567
 - id: belanova
   name: Belanova
   popularity: 569684
   genres: [pop, electronic]
+  deezer: 5839
 - id: starflyer-59
   name: Starflyer 59
   popularity: 561885
   genres: [indie, rock]
+  deezer: 9068
 - id: pale-jay
   name: Pale Jay
   popularity: 558687
   genres: [rnb, jazz]
+  deezer: 141074952
 - id: yusef-lateef
   name: Yusef Lateef
   popularity: 558593
   genres: [jazz]
+  deezer: 64449
 - id: nxworries
   name: NxWorries
   popularity: 550740
   genres: [rnb, hip-hop]
+  deezer: 7608030
 - id: mick-jenkins
   name: Mick Jenkins
   popularity: 548184
   genres: [hip-hop]
+  deezer: 5944284
 - id: leisure
   name: Leisure
   popularity: 544629
   genres: [indie, pop, electronic]
+  deezer: 1178840
 - id: banes-world
   name: Banes World
   popularity: 537177
   genres: [indie, rock]
+  deezer: 8743392
 - id: gotts-street-park
   name: Gotts Street Park
   popularity: 535650
   genres: [jazz, rnb]
+  deezer: 12268180
 - id: okay-kaya
   name: Okay Kaya
   popularity: 532475
   genres: [indie, electronic, pop]
+  deezer: 9766852
 - id: makoto-matsushita
   name: Makoto Matsushita
   popularity: 519430
   genres: [pop, rnb, jazz]
+  deezer: 65244
 - id: shakey-graves
   name: Shakey Graves
   popularity: 503829
   genres: [folk, indie]
+  deezer: 6293972
 - id: roy-ayers
   name: Roy Ayers
   popularity: 500101
   genres: [rnb, jazz]
+  deezer: 4933
 - id: yellow-days
   name: Yellow Days
   popularity: 492087
   genres: [indie, rock]
+  deezer: 11176080
 - id: love-spells
   name: Love Spells
   popularity: 488112
   genres: [electronic, indie]
+  deezer: 152129082
 - id: earthgang
   name: EARTHGANG
   popularity: 485903
   genres: [hip-hop]
+  deezer: 5898689
 - id: charlotte-day-wilson
   name: Charlotte Day Wilson
   popularity: 476143
   genres: [rnb, pop]
+  deezer: 10191206
 - id: summer-salt
   name: Summer Salt
   popularity: 465318
   genres: [indie, pop, rock]
+  deezer: 1619257
 - id: yumi-zouma
   name: Yumi Zouma
   popularity: 463980
   genres: [indie, pop, electronic]
+  deezer: 5489139
 - id: yeek
   name: YEEK
   popularity: 458205
   genres: [hip-hop]
+  deezer: 8542084
 - id: pearly-drops
   name: Pearly Drops
   popularity: 447888
   genres: [indie, pop, electronic]
+  deezer: 71974552
 - id: ezra-collective
   name: Ezra Collective
   popularity: 447610
   genres: [jazz]
+  deezer: 13882529
 - id: skinshape
   name: Skinshape
   popularity: 438851
   genres: [electronic]
+  deezer: 3668401
 - id: odeal
   name: Odeal
   popularity: 414661
   genres: [rnb, hip-hop]
+  deezer: 12224728
 - id: not-for-radio
   name: Not For Radio
   popularity: 403511
   genres: [indie, pop]
+  deezer: 342785661
 - id: the-budos-band
   name: The Budos Band
   popularity: 403056
   genres: [rnb, jazz]
+  deezer: 62379
 - id: jordan-rakei
   name: Jordan Rakei
   popularity: 400574
   genres: [rnb, jazz]
+  deezer: 6581343
 - id: dabeull
   name: Dabeull
   popularity: 396739
   genres: [rnb, electronic]
+  deezer: 1030815
 - id: sosocamo
   name: SOSOCAMO
   popularity: 396231
   genres: [hip-hop]
+  deezer: 158470612
 - id: khamari
   name: Khamari
   popularity: 369801
   genres: [rnb]
+  deezer: 8920544
 - id: brittany-howard
   name: Brittany Howard
   popularity: 365472
   genres: [rnb, rock, folk]
+  deezer: 4452217
 - id: sunset-rollercoaster
   name: 落日飛車 Sunset rollercoaster
   popularity: 352188
   genres: [pop, electronic]
+  deezer: 53424952
 - id: celestial-aeon-project
   name: Celestial Aeon Project
   popularity: 348407
   genres: [electronic]
+  deezer: 314269
 - id: sam-wills
   name: Sam Wills
   popularity: 348261
   genres: [rnb, electronic]
+  deezer: 1672236
 - id: etta-jones
   name: Etta Jones
   popularity: 342026
   genres: [jazz]
+  deezer: 79363
 - id: kokoroko
   name: Kokoroko
   popularity: 317185
   genres: [jazz]
+  deezer: 12002350
 - id: hyukoh
   name: HYUKOH
   popularity: 314182
   genres: [rock, indie]
+  deezer: 6839351
 - id: lexie-liu
   name: Lexie Liu
   popularity: 312610
   genres: [pop, electronic]
+  deezer: 13975931
 - id: jacob-banks
   name: Jacob Banks
   popularity: 309076
   genres: [rnb]
+  deezer: 4562106
 - id: over-the-garden-wall
   name: Over The Garden Wall
   popularity: 306846
   genres: [folk]
+  deezer: 1255726
+  deezer_check: no-sample
 - id: angelo-de-augustine
   name: Angelo De Augustine
   popularity: 305674
   genres: [folk]
+  deezer: 7046069
 - id: carrtoons
   name: Carrtoons
   popularity: 296769
   genres: [jazz, rnb, hip-hop]
+  deezer: 12966891
 - id: isaiah-falls
   name: Isaiah falls
   popularity: 265922
   genres: []
+  deezer: 110578812
 - id: westside-boogie
   name: WESTSIDE BOOGIE
   popularity: 263396
   genres: [hip-hop]
+  deezer: 112916302
 - id: domi-and-jd-beck
   name: DOMi & JD Beck
   popularity: 261816
   genres: [jazz]
+  deezer: 165408677
 - id: yussef-dayes
   name: Yussef Dayes
   popularity: 259231
   genres: [jazz]
+  deezer: 10918548
 - id: venna
   name: Venna
   popularity: 258510
   genres: [jazz, hip-hop]
+  deezer: 433795
 - id: sango
   name: Sango
   popularity: 249390
   genres: [hip-hop, electronic]
+  deezer: 366179
 - id: offonoff
   name: offonoff
   popularity: 235127
   genres: [jazz, rnb]
+  deezer: 3126681
 - id: karri
   name: Karri
   popularity: 228360
   genres: [rnb, folk]
+  deezer: 13501801
 - id: s-kiyotaka-and-omega-tribe
   name: S. Kiyotaka & Omega Tribe
   popularity: 226433
   genres: [pop, rock]
+  deezer: 254705652
 - id: stella-donnelly
   name: Stella Donnelly
   popularity: 220471
   genres: [folk, indie, pop]
+  deezer: 12181008
 - id: elmiene
   name: Elmiene
   popularity: 220181
   genres: [rnb, pop]
+  deezer: 153953212
 - id: minova
   name: Minova
   popularity: 214972
   genres: [indie, pop]
+  deezer: 225400545
 - id: hi-fi-set
   name: Hi-Fi Set
   popularity: 205888
   genres: [pop]
+  deezer: 13763523
 - id: naomi-sharon
   name: Naomi Sharon
   popularity: 204900
   genres: [rnb]
+  deezer: 49778722
 - id: blaze-foley
   name: Blaze Foley
   popularity: 202177
   genres: [folk]
+  deezer: 565387
 - id: larry-lovestein-and-the-velvet-revival
   name: Larry Lovestein & The Velvet Revival
   popularity: 188428
   genres: [jazz]
+  deezer: 4158163
 - id: pedro-mizutani
   name: Pedro Mizutani
   popularity: 169687
   genres: [jazz, folk, pop]
+  deezer: 197137597
 - id: brandon
   name: Brandon
   popularity: 161558
   genres: [electronic, rnb]
+  deezer: 189797377
+  deezer_check: shared-name
 - id: hard-life
   name: Hard Life
   popularity: 155958
   genres: [rnb, indie, pop]
+  deezer: 826388
 - id: the-blasting-company
   name: The Blasting Company
   popularity: 123282
   genres: [jazz]
+  deezer: 13167883
 - id: chek
   name: Chek
   popularity: 122715
   genres: [rock]
+  deezer: 766276
 - id: nectar-woode
   name: Nectar Woode
   popularity: 115101
   genres: [rnb, jazz]
+  deezer: 121463392
 - id: abstract-orchestra
   name: Abstract Orchestra
   popularity: 94527
   genres: [jazz, rnb, hip-hop]
+  deezer: 12722109
 - id: arima-ederra
   name: Arima Ederra
   popularity: 72365
   genres: [rnb]
+  deezer: 5804541
 - id: humble-the-great
   name: Humble the Great
   popularity: 70968
   genres: [rnb, pop]
+  deezer: 98854152
 - id: schoolgirl-byebye
   name: Schoolgirl byebye
   popularity: 69968
   genres: [indie, rock]
+  deezer: 10188102
 - id: pami
   name: Pami
   popularity: 64118
   genres: [indie]
+  deezer: 342203711
 - id: magnolian
   name: Magnolian
   popularity: 59091
   genres: [folk]
+  deezer: 10624081
 - id: kimiko-kasai
   name: Kimiko Kasai
   popularity: 42459
   genres: [jazz, rnb]
+  deezer: 5336119
 - id: the-runarounds
   name: The Runarounds
   popularity: 40475
   genres: [rock, pop, rnb]
+  deezer: 339165121
 - id: lucy
   name: Lücy
   popularity: 23765
   genres: [indie, pop]
+  deezer: 10545897
+  deezer_check: shared-name
