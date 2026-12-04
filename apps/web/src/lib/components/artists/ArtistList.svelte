@@ -2,6 +2,7 @@
   import type { CatalogArtist } from "@draft/api";
   import { resolve } from "$app/paths";
   import { TIER_COUNT } from "@draft/game";
+  import { nameMatches } from "#lib/artists/search.ts";
   import { tierLabel } from "#lib/draft/tiers.ts";
   import * as Card from "../ui/card/index.ts";
   import { Input } from "../ui/input/index.ts";
@@ -17,12 +18,8 @@
   const uid = $props.id();
   let filter = $state("");
 
-  // Accents don't matter when searching: "bjork" finds Björk.
-  const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
   const tiers = $derived.by(() => {
-    const query = fold(filter.trim());
-    const shown = query ? artists.filter((a) => fold(a.name).includes(query)) : artists;
+    const shown = artists.filter((a) => nameMatches(a.name, filter));
     return Array.from({ length: TIER_COUNT }, (_, i) => ({
       tier: i + 1,
       artists: shown.filter((a) => a.tier === i + 1),
