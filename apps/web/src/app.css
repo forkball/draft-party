@@ -119,32 +119,3 @@
     @apply text-primary underline-offset-4 hover:underline;
   }
 }
-
-@layer components {
-  /* A player's color as a vinyl record: grooved black disc, a sheen, and the color as the
-     center label. Set --record-label to the color; small swatches widen the label so the
-     color still reads at a few pixels. */
-  .record {
-    --record-label-size: 46%;
-    border-radius: 9999px;
-    background:
-      radial-gradient(circle, var(--background) 0 7%, transparent 7.5%),
-      radial-gradient(
-        circle,
-        var(--record-label) 0 var(--record-label-size),
-        transparent calc(var(--record-label-size) + 1%)
-      ),
-      conic-gradient(
-        from 20deg,
-        transparent 0 8%,
-        oklch(1 0 0 / 16%) 13%,
-        transparent 18% 58%,
-        oklch(1 0 0 / 16%) 63%,
-        transparent 68%
-      ),
-      repeating-radial-gradient(circle, oklch(0.18 0 0) 0 1px, oklch(0.26 0 0) 1.5px 2px);
-  }
-  .record-small {
-    --record-label-size: 52%;
-  }
-}

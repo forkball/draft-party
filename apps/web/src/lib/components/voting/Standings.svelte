@@ -1,18 +1,21 @@
 <script lang="ts">
-  import type { BallotFormat, Pick } from "@draft/api";
-  import TrophyIcon from "@lucide/svelte/icons/trophy";
+  import type { BallotFormat, Pick, PlayerColor } from "@draft/api";
   import { scoreLabel, tiebreakNote, voteCount } from "#lib/voting/ballot.ts";
+  import WinnerTrophy from "./WinnerTrophy.svelte";
 
   let {
     pick,
     format,
     nameOf,
+    colorOf = () => null,
     empty,
     live = false,
   }: {
     pick: Pick;
     format: BallotFormat;
     nameOf: (playerId: string) => string;
+    /** The player's color, for the winner's trophy. `null` while names are hidden. */
+    colorOf?: (playerId: string) => PlayerColor | null;
     /** Shown instead of the standings while the pick has no ballots, when set. */
     empty?: string;
     /**
@@ -36,7 +39,7 @@
         <li class="flex items-center gap-3 py-2">
           {#if !live}
             <span class="flex size-5 shrink-0 items-center justify-center text-primary">
-              {#if winner}<TrophyIcon class="size-4" aria-label="Winner" />{/if}
+              {#if winner}<WinnerTrophy color={colorOf(standing.playerId)} />{/if}
             </span>
           {/if}
           <span class="flex-1 [overflow-wrap:anywhere]" class:font-semibold={winner}>

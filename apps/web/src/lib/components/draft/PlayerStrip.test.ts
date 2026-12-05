@@ -82,7 +82,7 @@ test(`a full room of ${MAX_PLAYERS} shows everyone's budget`, () => {
   expect(card("Cal").textContent).toMatch(/\$30/);
 });
 
-test("marks each player with their color", () => {
+test("fills each player's lineup bar in their color", () => {
   const { state } = opening();
   render(PlayerStrip, {
     view: viewOf(state, ANA),
@@ -93,11 +93,23 @@ test("marks each player with their color", () => {
     card(name).querySelector("[data-color]")?.getAttribute("data-color");
   expect(colorOf("Ana")).toBe("teal");
   expect(colorOf("Ben")).toBe("red");
-  // A player without a color gets no swatch.
-  expect(card("Cal").querySelector("[data-color]")).toBeNull();
+  // A player without a color keeps the accent.
+  expect(colorOf("Cal")).toBeUndefined();
 });
 
-test("without colors, there are no swatches", () => {
+test("without colors, the bars use the accent", () => {
   renderStrip(opening);
   expect(document.querySelector("[data-color]")).toBeNull();
+});
+
+test("the high bidder's ring is in their color", () => {
+  const { state } = holding();
+  const view = viewOf(state, ANA);
+  const bidder = view.lot!.highBid!.playerId;
+  render(PlayerStrip, { view, you: ANA, colors: { [ANA]: "teal", [BEN]: "red", [CAL]: "pink" } });
+  const rings = [...document.querySelectorAll("[data-ring-color]")];
+  expect(rings).toHaveLength(1);
+  expect(rings[0]?.getAttribute("data-ring-color")).toBe(
+    { [ANA]: "teal", [BEN]: "red", [CAL]: "pink" }[bidder],
+  );
 });

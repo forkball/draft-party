@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { BallotFormat, Pick } from "@draft/api";
-  import TrophyIcon from "@lucide/svelte/icons/trophy";
+  import type { BallotFormat, Pick, PlayerColor } from "@draft/api";
   import { ordinal, tiebreakNote } from "#lib/voting/ballot.ts";
+  import WinnerTrophy from "./WinnerTrophy.svelte";
 
   // The final result: the standings, with how many ballots put each lineup in
   // each place on a ranked vote, or its votes on a head-to-head one.
@@ -9,11 +9,14 @@
     pick,
     format,
     nameOf,
+    colorOf = () => null,
     yours = [],
   }: {
     pick: Pick;
     format: BallotFormat;
     nameOf: (playerId: string) => string;
+    /** The player's color, for the winner's trophy. `null` while names are hidden. */
+    colorOf?: (playerId: string) => PlayerColor | null;
     /** Your ballot, best first, to highlight where you placed each lineup. */
     yours?: readonly string[];
   } = $props();
@@ -72,7 +75,7 @@
             <th scope="row" class="sticky left-0 z-10 bg-card py-2 pr-2 text-left font-normal">
               <span class="flex items-center gap-1.5">
                 {#if winner}
-                  <TrophyIcon class="size-4 shrink-0 text-primary" aria-label="Winner" />
+                  <WinnerTrophy color={colorOf(standing.playerId)} />
                 {/if}
                 <span class="flex flex-col">
                   <span class="[overflow-wrap:anywhere]" class:font-semibold={winner}>

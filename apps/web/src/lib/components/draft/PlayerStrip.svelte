@@ -4,7 +4,7 @@
   import CrownIcon from "@lucide/svelte/icons/crown";
   import { scale } from "svelte/transition";
   import { cn } from "#lib/utils.ts";
-  import PlayerSwatch from "../PlayerSwatch.svelte";
+  import { colorValue } from "#lib/players/colors.ts";
 
   let {
     view,
@@ -16,7 +16,7 @@
     you: string;
     /** Who's connected, when it's known. */
     online?: ReadonlySet<string>;
-    /** Each player's color, by player ID. */
+    /** Each player's color, by player ID, for their lineup bar. The accent without one. */
     colors?: Readonly<Record<string, PlayerColor | null>>;
   } = $props();
 
@@ -48,13 +48,18 @@
     {@const player = view.players[playerId]!}
     {@const out = outOfLot(playerId)}
     {@const away = online && !online.has(playerId)}
+    {@const color = colors[playerId] ?? null}
     <li
       class={cn(
         "flex min-w-0 flex-col gap-1 rounded-md border bg-card px-2 pt-1 pb-1.5 text-xs text-card-foreground transition-opacity",
         // The label or the crown says which: the ring only says who to watch.
         (playerId === opener || playerId === highBidder) && "ring-1 ring-primary",
+        // The high bidder's ring is in their color, a touch thicker so the color reads.
+        playerId === highBidder && color && "ring-2",
         out && "opacity-55",
       )}
+      style:--tw-ring-color={playerId === highBidder && color ? colorValue(color) : undefined}
+      data-ring-color={playerId === highBidder && color ? color : undefined}
     >
       <div class="flex h-5 min-w-0 items-center gap-1.5">
         {#if online}
@@ -65,7 +70,6 @@
             ></span>
           {/if}
         {/if}
-        <PlayerSwatch color={colors[playerId] ?? null} class="size-2.5" />
         <span class="truncate text-sm font-medium">
           {player.name}{#if playerId === you}<span class="sr-only"> (you)</span>{/if}
         </span>
@@ -95,13 +99,16 @@
           {/if}
         </span>
       </div>
-      <span class="flex gap-0.5" aria-hidden="true">
+      <!-- Filled in the player's color: the bar is how to tell the cards apart at a glance. -->
+      <span class="flex gap-0.5" aria-hidden="true" data-color={color}>
         {#each { length: LINEUP_SIZE }, i (i)}
+          {@const filled = i < player.lineup.length}
           <span
             class={cn(
-              "h-0.5 flex-1 rounded-full",
-              i < player.lineup.length ? "bg-primary" : "bg-muted-foreground/25",
+              "h-1 flex-1 rounded-full",
+              filled ? !color && "bg-primary" : "bg-muted-foreground/25",
             )}
+            style:background-color={filled && color ? colorValue(color) : undefined}
           ></span>
         {/each}
       </span>

@@ -2,8 +2,9 @@
   import { PLAYER_COLORS, type PlayerColor } from "@draft/api";
   import CheckIcon from "@lucide/svelte/icons/check";
   import { RadioGroup } from "bits-ui";
-  import { COLOR_NAMES, colorValue, isPlayerColor } from "#lib/players/colors.ts";
+  import { COLOR_NAMES, isPlayerColor } from "#lib/players/colors.ts";
   import { cn } from "#lib/utils.ts";
+  import VinylRecord from "./VinylRecord.svelte";
 
   let {
     value,
@@ -38,17 +39,21 @@
       aria-label={owner ? `${COLOR_NAMES[color]}, ${owner}'s` : COLOR_NAMES[color]}
       title={owner ? `${COLOR_NAMES[color]}: ${owner}'s` : COLOR_NAMES[color]}
       class={cn(
-        "record flex aspect-square w-full items-center justify-center ring-1 ring-foreground/15",
+        "relative flex aspect-square w-full items-center justify-center rounded-full",
         "outline-offset-2 data-[state=checked]:outline-2 data-[state=checked]:outline-foreground",
         "focus-visible:outline-3 focus-visible:outline-ring",
         "disabled:cursor-not-allowed disabled:opacity-30",
       )}
-      style="--record-label: {colorValue(color)}"
     >
       {#snippet children({ checked })}
+        <VinylRecord {color} class="absolute inset-0 size-full" />
         {#if checked}
           <!-- Over the label, where the spindle hole is. -->
-          <CheckIcon class="size-3.5 text-white drop-shadow" strokeWidth={3} aria-hidden="true" />
+          <CheckIcon
+            class="relative size-3.5 text-white drop-shadow"
+            strokeWidth={3}
+            aria-hidden="true"
+          />
         {/if}
       {/snippet}
     </RadioGroup.Item>

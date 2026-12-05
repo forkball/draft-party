@@ -76,6 +76,8 @@
   const ranking = $derived(!settled && !!you?.voterKind);
   const nameOf = (playerId: string) =>
     ballot?.lineups.find((lineup) => lineup.playerId === playerId)?.displayName ?? "Unknown";
+  const colorOf = (playerId: string) =>
+    ballot?.lineups.find((lineup) => lineup.playerId === playerId)?.color ?? null;
   const ballotCount = $derived(votes?.ballots ?? 0);
   const candidates = $derived(
     (you?.candidates ?? []).map(
@@ -254,6 +256,7 @@
     pick={tally}
     {format}
     {nameOf}
+    {colorOf}
   />
 {/snippet}
 
@@ -356,6 +359,7 @@
             pick={votes.tally}
             format={voting.format}
             {nameOf}
+            {colorOf}
             yours={you.ballot?.ranking}
           />
         {:else if votes.tally}
