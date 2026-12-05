@@ -161,3 +161,11 @@ test("won't save what isn't a Deezer artist, or no page for one that has one", a
   expect(button.disabled).toBe(true);
   expect(save).not.toHaveBeenCalled();
 });
+
+test("still shows an artist from an API without decades or listeners", async () => {
+  const { listeners: _, decades: __, ...older } = adminArtist("big-thief", { genres: ["indie"] });
+  setup(older as AdminArtist);
+  const shown = await now();
+  expect(shown.getByText("Not known yet")).toBeTruthy();
+  expect(shown.getByText("unknown")).toBeTruthy();
+});

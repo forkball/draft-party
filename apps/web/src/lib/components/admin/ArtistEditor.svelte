@@ -130,7 +130,9 @@
   }
 
   const genreLabel = (genre: string) => GENRE_LABELS[genre as Genre] ?? genre;
-  const listeners = (n: number | null) => (n === null ? "unknown" : n.toLocaleString());
+  // An API older than the web app (a preview against production) sends neither of these.
+  const listeners = (n: number | null | undefined) => (n == null ? "unknown" : n.toLocaleString());
+  const decades = $derived(artist?.decades ?? []);
 </script>
 
 {#if error}<ErrorAlert message={error} />{/if}
@@ -156,7 +158,7 @@
     <dt class="text-muted-foreground">Genres</dt>
     <dd>{artist.genres.map(genreLabel).join(", ") || "None"}</dd>
     <dt class="text-muted-foreground">Decades</dt>
-    <dd>{artist.decades.length > 0 ? decadesLabel(artist.decades) : "Not known yet"}</dd>
+    <dd>{decades.length > 0 ? decadesLabel(decades) : "Not known yet"}</dd>
     <dt class="text-muted-foreground">Deezer</dt>
     <dd>
       {#if artist.deezerId === null}
