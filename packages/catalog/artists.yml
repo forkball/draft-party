@@ -39,7 +39,7 @@
   popularity: 8216189
   genres: [hip-hop, rnb]
   deezer: 230
-  years: [2026, 2007, 2007, 2005, 2008]
+  years: [2007, 2007, 2010, 2010, 2010]
 - id: red-hot-chili-peppers
   name: Red Hot Chili Peppers
   popularity: 7463097
@@ -63,7 +63,7 @@
   popularity: 7293197
   genres: [pop, electronic, rnb]
   deezer: 259
-  years: [1982, 2014, 1982, 1991, 1987]
+  years: [1982, 1982, 1987, 1987, 2014]
 - id: gorillaz
   name: Gorillaz
   popularity: 7105746
@@ -87,7 +87,7 @@
   popularity: 6616804
   genres: [rnb, pop]
   deezer: 145
-  years: [2003, 2026, 2008, 2006, 2008]
+  years: [2008, 2003, 2024, 2008, 2026]
 - id: daft-punk
   name: Daft Punk
   popularity: 6515450
@@ -105,13 +105,13 @@
   popularity: 5941218
   genres: [pop, electronic]
   deezer: 290
-  years: [1989, 1986, 1990, 2005, 2008]
+  years: [2005, 1989, 2008, 1986, 1990]
 - id: the-strokes
   name: The Strokes
   popularity: 5914465
   genres: [indie, rock]
   deezer: 569
-  years: [2020, 2003, 2026, 2001, 2001]
+  years: [2020, 2020, 2000, 2003, 2020]
 - id: the-weeknd
   name: The Weeknd
   popularity: 5627486
@@ -177,7 +177,7 @@
   popularity: 5101236
   genres: [jazz]
   deezer: 617
-  years: [2013, 1954, 1950, 1969, 1964]
+  years: [1946, 1950, 1957, 1995, 1977]
 - id: led-zeppelin
   name: Led Zeppelin
   popularity: 5073683
@@ -213,7 +213,7 @@
   popularity: 4643265
   genres: [rock]
   deezer: 1125
-  years: [1993, 1972, 1969, 1957, 1957]
+  years: [1974, 1970, 1957, 1957, 1972]
 - id: abba
   name: ABBA
   popularity: 4617306
@@ -255,7 +255,7 @@
   popularity: 4235833
   genres: [rock, pop]
   deezer: 2179
-  years: [1963, 1966, 1964, 1998, 1965]
+  years: [1963, 1970, 1964, 1963, 1965]
 - id: john-lennon
   name: John Lennon
   popularity: 4235745
@@ -285,7 +285,7 @@
   popularity: 4120202
   genres: [folk, indie, rock]
   deezer: 1999
-  years: [2017, 2005, 2015, 2015, 2026]
+  years: [2017, 2015, 2015, 2015, 2017]
 - id: childish-gambino
   name: Childish Gambino
   popularity: 4063230
@@ -315,7 +315,7 @@
   popularity: 3982700
   genres: [rnb]
   deezer: 1154
-  years: [1982, 1971, 1993, 1973, 1973]
+  years: [1968, 1971, 1983, 1974, 1973]
 - id: doja-cat
   name: Doja Cat
   popularity: 3884546
@@ -327,7 +327,7 @@
   popularity: 3831036
   genres: [folk, rock, pop]
   deezer: 598
-  years: [2026, 2006, 2006, 2006, 2001]
+  years: [2021, 2026, 2005, 2006]
 - id: mac-miller
   name: Mac Miller
   popularity: 3770070
@@ -387,7 +387,7 @@
   popularity: 3543093
   genres: [rock, pop, electronic]
   deezer: 3106
-  years: [1984, 1985, 2017, 2017, 1990]
+  years: [1984, 1985, 1984, 1984, 1990]
 - id: hozier
   name: Hozier
   popularity: 3509571
@@ -435,7 +435,7 @@
   popularity: 3371355
   genres: [rock]
   deezer: 1415
-  years: [1970, 1966, 1986, 1984, 1964]
+  years: [1970, 1966, 1977, 1984, 1964]
 - id: air
   name: Air
   popularity: 3366899
@@ -495,7 +495,7 @@
   popularity: 3123771
   genres: [jazz, rnb]
   deezer: 221
-  years: [1949, 1960, 1964, 1959, 1990]
+  years: [1964, 1964, 1959, 1954, 1960]
 - id: cigarettes-after-sex
   name: Cigarettes After Sex
   popularity: 3117548
@@ -513,7 +513,7 @@
   popularity: 3062016
   genres: [jazz, rnb]
   deezer: 2337
-  years: [2001, 1987, 2008, 1963, 1953]
+  years: [1999, 1988, 1958, 1965]
 - id: dean-martin
   name: Dean Martin
   popularity: 3050256
@@ -525,7 +525,7 @@
   popularity: 3047844
   genres: [rnb, jazz, electronic]
   deezer: 7
-  years: [1996, 1996, 1984, 1996, 2005]
+  years: [1996, 1999, 1996, 1996, 1996]
 - id: elliott-smith
   name: Elliott Smith
   popularity: 3037468
@@ -537,7 +537,7 @@
   popularity: 3016882
   genres: [jazz, rnb]
   deezer: 3280
-  years: [1967, 1959, 2012, 1960, 1967]
+  years: [1960, 1967, 1991, 1967, 2011]
 - id: feist
   name: Feist
   popularity: 2981578
@@ -579,13 +579,13 @@
   popularity: 2853944
   genres: [rock]
   deezer: 539
-  years: [1965, 1968, 1968, 1966, 2014]
+  years: [1967, 1968, 1967, 1966, 1966]
 - id: neil-young
   name: Neil Young
   popularity: 2851820
   genres: [rock, folk]
   deezer: 1379
-  years: [1992, 1971, 1971, 1989, 1970]
+  years: [1992, 1971, 1971, 1989, 1978]
 - id: grimes
   name: Grimes
   popularity: 2818880
@@ -675,7 +675,7 @@
   popularity: 2535169
   genres: [pop, rnb]
   deezer: 2334
-  years: [1963, 1964, 1963, 2015, 1989]
+  years: [1963, 1963, 1963, 1963, 1963]
 - id: cocteau-twins
   name: Cocteau Twins
   popularity: 2491113
@@ -687,7 +687,7 @@
   popularity: 2479295
   genres: [rnb]
   deezer: 2945
-  years: [1968, 1968, 1965, 2008, 1968]
+  years: [1968, 1968, 1965, 1965, 1968]
 - id: pet-shop-boys
   name: Pet Shop Boys
   popularity: 2472334
@@ -711,13 +711,13 @@
   popularity: 2450463
   genres: [jazz]
   deezer: 1910
-  years: [1959, 1959, 1959, 1959, 2016]
+  years: [1959, 1959, 1958, 1959, 1958]
 - id: billie-holiday
   name: Billie Holiday
   popularity: 2425462
   genres: [jazz, rnb]
   deezer: 1036
-  years: [1954, 1958, 1972, 1952, 1958]
+  years: [1958, 1937, 1952, 1958, 1991]
 - id: mf-doom
   name: MF DOOM
   popularity: 2412596
@@ -741,13 +741,13 @@
   popularity: 2379663
   genres: [folk, rock]
   deezer: 6301
-  years: [1958, 1964, 1961, 2012, 2019]
+  years: [1958, 1964, 1961, 1964, 1963]
 - id: etta-james
   name: Etta James
   popularity: 2364770
   genres: [rnb, jazz]
   deezer: 620
-  years: [2008, 1960, 1960, 1962, 1960]
+  years: [1960, 1967, 1960, 1960, 1962]
 - id: phoebe-bridgers
   name: Phoebe Bridgers
   popularity: 2328846
@@ -777,13 +777,13 @@
   popularity: 2223248
   genres: [hip-hop]
   deezer: 99
-  years: [1995, 1994, 2022, 2024, 1997]
+  years: [1995, 1994, 1995, 1995, 1997]
 - id: leonard-cohen
   name: Leonard Cohen
   popularity: 2197075
   genres: [folk, rnb]
   deezer: 1834
-  years: [1988, 2016, 2012, 1984, 1967]
+  years: [1984, 1984, 1992, 1988, 1984]
 - id: brent-faiyaz
   name: Brent Faiyaz
   popularity: 2193702
@@ -873,7 +873,7 @@
   popularity: 1962810
   genres: [pop]
   deezer: 1032
-  years: [2008, 1966, 1986, 2008, 1967]
+  years: [1966, 2007, 1966, 1966, 1967]
 - id: she-and-him
   name: She & Him
   popularity: 1960334
@@ -885,7 +885,7 @@
   popularity: 1946523
   genres: [pop]
   deezer: 516
-  years: [2007, 1963, 1963, 1963, 1965]
+  years: [1963, 1963, 1963, 1963, 1965]
 - id: faye-webster
   name: Faye Webster
   popularity: 1935163
@@ -897,7 +897,7 @@
   popularity: 1928030
   genres: [jazz]
   deezer: 5853
-  years: [1954, 1995, 2015, 2005, 1956]
+  years: [1954, 1956, 1954, 1954, 1956]
 - id: alphaville
   name: Alphaville
   popularity: 1913254
@@ -939,7 +939,7 @@
   popularity: 1796439
   genres: [rock, folk]
   deezer: 905
-  years: [1966, 2009, 1967, 1966, 1967]
+  years: [1966, 1968, 1967, 1966, 1967]
 - id: big-thief
   name: Big Thief
   popularity: 1792062
@@ -951,7 +951,7 @@
   popularity: 1778575
   genres: [folk]
   deezer: 3283
-  years: [1971, 2000, 1971, 1969, 1971]
+  years: [1968, 1971, 1971, 1971, 1971]
 - id: fka-twigs
   name: FKA twigs
   popularity: 1763447
@@ -1017,7 +1017,7 @@
   popularity: 1664375
   genres: [jazz]
   deezer: 3458
-  years: [1964, 1967, 2018, 1964, 1986]
+  years: [1987, 1989, 1967, 1971, 1987]
 - id: kaytranada
   name: KAYTRANADA
   popularity: 1659574
@@ -1029,7 +1029,7 @@
   popularity: 1654879
   genres: [folk, rock]
   deezer: 686
-  years: [1973, 1972, 2014, 1972, 1972]
+  years: [1973, 1966, 1972, 1972, 1972]
 - id: earl-sweatshirt
   name: Earl Sweatshirt
   popularity: 1631109
@@ -1041,7 +1041,7 @@
   popularity: 1608546
   genres: [rock, pop]
   deezer: 3949
-  years: [1966, 1967, 2016, 2018, 1966]
+  years: [1966, 1967, 2016, 2018, 1986]
 - id: lizzy-mcalpine
   name: Lizzy McAlpine
   popularity: 1569324
@@ -1053,7 +1053,7 @@
   popularity: 1564580
   genres: [rock, folk]
   deezer: 2939
-  years: [1972, 1968, 1965, 1990, 1965]
+  years: [1970, 1973, 1965, 1969, 1965]
 - id: amine
   name: Aminé
   popularity: 1529645
@@ -1083,7 +1083,7 @@
   popularity: 1476777
   genres: [rock, pop, electronic]
   deezer: 4190
-  years: [1984, 1984, 1987, 2010, 2010]
+  years: [1985, 1985, 1985, 1985, 1997]
 - id: jid
   name: JID
   popularity: 1456300
@@ -1101,7 +1101,7 @@
   popularity: 1441414
   genres: [electronic]
   deezer: 2748
-  years: [2026, 2026, 2026, 2000, 2026]
+  years: [2026, 2026, 2000, 2026, 2026]
 - id: modern-talking
   name: Modern Talking
   popularity: 1433913
