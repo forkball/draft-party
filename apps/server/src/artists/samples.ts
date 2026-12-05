@@ -26,8 +26,8 @@ const TIMEOUT_MS = 5_000;
 const TRACKS = 5;
 const PREVIEW_MS = 30_000;
 /**
- * Deezer's top tracks include the ones the artist is only featured on, which are skipped, so
- * more are asked for than are played.
+ * Deezer's top tracks include the ones the artist is only featured on, and in December their
+ * Christmas songs, which are skipped, so more are asked for than are played.
  */
 const CANDIDATES = 25;
 
@@ -46,11 +46,25 @@ const TopSchema = z.object({
       title: z.string(),
       link: z.string(),
       preview: z.string().optional(),
+      album: z.object({ title: z.string() }).optional(),
       // The track's main artist, not those featured on it.
       artist: z.object({ id: z.number() }).optional(),
     }),
   ),
 });
+
+/**
+ * Words that mark a Christmas song, in its title or its album's: a Christmas album's covers,
+ * such as "Let It Snow", don't always say so themselves. Only phrases that rarely mean
+ * anything else, so "Santa Monica" and Three Dog Night's "Joy to the World" still play.
+ */
+const CHRISTMAS =
+  /christmas|\bx-?mas\b|\bsanta (claus|baby|tell me)|\bdear santa|jingle bell|\bsleigh|mistletoe|\brudolph|\breindeer|\bsnowman|silent night|holy night|navidad|\bno[eë]l\b|let it snow|winter wonderland|little drummer boy|deck the hall|holly jolly|happy holidays|mele kalikimaka|fairytale of new york/iu;
+
+/** Whether a track is a Christmas song, from its title and its album's. */
+export function isChristmasSong(title: string, album = ""): boolean {
+  return CHRISTMAS.test(title) || CHRISTMAS.test(album);
+}
 
 /** When a preview link stops working, from its `exp` (epoch seconds), if it says. */
 export function previewExpiry(url: string): number | undefined {
@@ -99,7 +113,7 @@ export function createSampleService({
     }
     const tracks = top.data.data
       .flatMap((t) =>
-        t.preview && t.artist?.id === deezerId
+        t.preview && t.artist?.id === deezerId && !isChristmasSong(t.title, t.album?.title)
           ? [{ previewUrl: t.preview, track: t.title, trackUrl: t.link }]
           : [],
       )

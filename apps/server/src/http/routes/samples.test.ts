@@ -1,7 +1,7 @@
 import type { ArtistSample } from "@draft/api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { previewExpiry } from "../../artists/samples.ts";
+import { isChristmasSong, previewExpiry } from "../../artists/samples.ts";
 import { testCatalog } from "../../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
 import { buildTestApp, call } from "../../test/http.ts";
@@ -14,6 +14,26 @@ describe("previewExpiry", () => {
   test("reads when a Deezer preview link stops working", () => {
     expect(previewExpiry(preview(1, 1796399819))).toBe(1796399819_000);
     expect(previewExpiry("https://example.com/a.mp3")).toBeUndefined();
+  });
+});
+
+describe("isChristmasSong", () => {
+  test("knows Christmas songs by their title or their album's", () => {
+    expect(isChristmasSong("All I Want for Christmas Is You")).toBe(true);
+    expect(isChristmasSong("Wonderful Christmastime")).toBe(true);
+    expect(isChristmasSong("Happy Xmas (War Is Over)")).toBe(true);
+    expect(isChristmasSong("Santa Tell Me")).toBe(true);
+    expect(isChristmasSong("Feliz Navidad")).toBe(true);
+    expect(isChristmasSong("Let It Snow! Let It Snow! Let It Snow!", "Merry Christmas")).toBe(true);
+    expect(isChristmasSong("Snowman", "Everyday Is Christmas")).toBe(true);
+  });
+
+  test("plays songs that only sound like it", () => {
+    expect(isChristmasSong("Creep", "Pablo Honey")).toBe(false);
+    expect(isChristmasSong("Santa Monica")).toBe(false);
+    expect(isChristmasSong("Joy to the World")).toBe(false);
+    expect(isChristmasSong("Holiday", "Madonna")).toBe(false);
+    expect(isChristmasSong("Maxmas")).toBe(false);
   });
 });
 
@@ -70,7 +90,10 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
     };
   });
 
-  /** Their top tracks: one without a preview, and one they're only featured on. */
+  /**
+   * Their top tracks: one without a preview, one they're only featured on, and a Christmas
+   * song.
+   */
   function top(artist: number) {
     return {
       data: [
@@ -93,6 +116,13 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
           artist: { id: 1000 },
         },
         {
+          title: "Last Christmas",
+          link: "https://www.deezer.com/track/5",
+          preview: preview(5, NOW / 1000 + 15 * 60),
+          album: { title: "Last Christmas" },
+          artist: { id: artist },
+        },
+        {
           title: "Karma Police",
           link: "https://www.deezer.com/track/3",
           preview: preview(3, NOW / 1000 + 15 * 60),
@@ -111,7 +141,7 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
       previewUrl: preview(399, NOW / 1000 + 15 * 60),
       track: "Creep",
       trackUrl: "https://www.deezer.com/track/138547415",
-      // Then the next of their own tracks that have a preview, skipping features.
+      // Then the next of their own tracks that have a preview, skipping features and Christmas.
       next: [
         {
           previewUrl: preview(3, NOW / 1000 + 15 * 60),
