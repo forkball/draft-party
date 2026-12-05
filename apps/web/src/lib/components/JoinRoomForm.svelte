@@ -3,6 +3,7 @@
   import type { RoomView } from "@draft/api";
   import { loadDisplayName, saveDisplayName } from "#lib/session/display-name.ts";
   import { errorMessage } from "#lib/errors.ts";
+  import { decadesLabel, genresLabel } from "#lib/rooms/settings.ts";
   import ErrorAlert from "./ErrorAlert.svelte";
   import { Button } from "./ui/button/index.ts";
   import * as Card from "./ui/card/index.ts";
@@ -24,6 +25,12 @@
   let error = $state("");
 
   const full = $derived(room.players.length >= room.maxPlayers);
+  const summary = $derived([
+    `${room.players.length} of ${room.maxPlayers} players`,
+    genresLabel(room.settings.genres),
+    // An API older than the web app (a preview against production) sends no decades.
+    decadesLabel(room.settings.decades ?? []),
+  ]);
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -44,9 +51,14 @@
   <form class="contents" onsubmit={submit} aria-labelledby="join-room-heading">
     <Card.Header>
       <Card.Title><h2 id="join-room-heading">Join this room</h2></Card.Title>
-      <Card.Description>
-        {room.players.length} of {room.maxPlayers} players:
-        {room.players.map((p) => p.displayName).join(", ")}
+      <!-- Just what decides whether to join: the rest is in "How the draft works" below,
+           and in the lobby once they've joined. Each part stays whole when a phone wraps it. -->
+      <Card.Description class="flex flex-wrap gap-x-1.5" data-testid="join-summary">
+        {#each summary as part, i (i)}
+          <span class="whitespace-nowrap">
+            {#if i > 0}<span class="mr-1.5" aria-hidden="true">·</span>{/if}{part}
+          </span>
+        {/each}
       </Card.Description>
     </Card.Header>
     <Card.Content class="gap-4">
