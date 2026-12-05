@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { deezerIdsFromLinks, LookupError, matchDeezer, matchKey } from "../src/deezer.ts";
+import { checkOf, deezerIdsFromLinks, LookupError, matchDeezer, matchKey } from "../src/deezer.ts";
 
 /** A fake service: answers each URL path from `routes`, or with Deezer's "not found". */
 function service(routes: Record<string, unknown>) {
@@ -151,5 +151,14 @@ describe("matchDeezer", () => {
     const error = await matchDeezer("Queen", { fetchFn: broken }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(LookupError);
     expect(error).toMatchObject({ retry: false });
+  });
+});
+
+describe("checkOf", () => {
+  test("flags a guess among namesakes, and a page with nothing to play", () => {
+    expect(checkOf({ id: 399, preview: true, sharedName: false })).toBeNull();
+    expect(checkOf({ id: 399, preview: true, sharedName: true })).toBe("shared-name");
+    expect(checkOf({ id: 399, preview: false, sharedName: false })).toBe("no-sample");
+    expect(checkOf({ id: null, preview: false, sharedName: false })).toBeNull();
   });
 });

@@ -90,12 +90,18 @@ An artist is in the catalog when they're imported or added, and not removed. The
 **Edits.** Every change an admin makes is a row in `artist_edits`: the artist, the admin, the suggestion it accepted if any, and each field it changed, before and after. Admins make them on the artist's page (see [Editing artists](#editing-artists)), or by accepting a suggestion:
 
 - **Tier:** pins the artist to that tier.
-- **Add:** adds the artist, with an `id` made from their name the way the import makes one, in the tier the admin picks. An artist the table already has, because an import dropped them or an admin removed them, comes back with the import's data. Anyone else is new, with no genres.
+- **Add:** adds the artist, with an `id` made from their name the way the import makes one. An artist the table already has, because an import dropped them or an admin removed them, comes back with the import's data. Anyone else is new, and is looked up first, as the import would (see [Looking up an added artist](#looking-up-an-added-artist)): their listeners, genres and Deezer page. Their tier then comes from their listeners, unless the admin pins one, and must be picked when Last.fm doesn't know them (`tier_required`).
 - **Remove:** removes the artist.
 
 Undoing an edit is another edit, which puts back what each field was before. It's refused while one of those fields has been changed again since, because that later change would be lost: undo the later one first. Imports don't count, since they don't write these fields.
 
 `createCatalog` in `apps/server/src/artists/catalog.ts` reads the table on first use and keeps the catalog in memory until the next edit. Edits and imports take the same advisory lock, so they run one at a time.
+
+### Looking up an added artist
+
+When an admin adds an artist who isn't in the table yet, on `/admin/artists` or by accepting a suggestion, the API looks them up first, outside the catalog's lock, the way the import and the Deezer backfill would: their Last.fm listener count, their genres from their Last.fm tags, and their Deezer page, with a `deezer_check` when it isn't sure (see [Deezer IDs](#deezer-ids)). It writes them to the import's columns (`listeners`, `lastfm_genres`, `import_deezer_id`, `import_deezer_check`), so their tier comes from their listeners like everyone else's, admins can change anything on their page, and a later import that has them refreshes the same columns. Their years aren't looked up, so they're in no decade until a years backfill has them, which needs them in `artists.yml`.
+
+It needs `LASTFM_API_KEY` on the API, a Fly secret in production. Without it, or when Last.fm doesn't know the artist, they're added only with a tier the admin picks. A Last.fm failure is logged as a warning (`Last.fm lookup failed`) and handled the same way, and a Deezer failure leaves them without a page for an admin to set. The lookup is in `apps/server/src/artists/lookup.ts`, using `@draft/catalog`'s Last.fm and Deezer code.
 
 ### Importing from Last.fm
 
@@ -174,7 +180,7 @@ Suggestions don't change anything until an admin accepts them. Each is a row in 
 
 Admins review them at `/admin/submissions`, reached from a **Review submissions** entry at the top of the Feedback page that only admins see, so the site menu is the same for everyone. It has a tab per status, newest first. Each submission says what it asks for, the note, and who sent it (a username, or "a guest"), with **Accept** and **Decline**, or **Reopen** once it's handled.
 
-Accepting a tier change, an addition, a removal or a genre change changes the catalog at once (see [Catalog edits](#catalog-edits)). A genre change sets the artist's genres, and they stay, even when they're the import's. Tier changes and additions have a tier picker, set to the suggested tier: the admin can pick another, and must pick one for an addition suggested without a tier. Reopening or declining an accepted suggestion undoes its change, unless the artist has been changed again since: undo the later change first. Accepting "something else" only marks it handled. Accepting is refused when:
+Accepting a tier change, an addition, a removal or a genre change changes the catalog at once (see [Catalog edits](#catalog-edits)). A genre change sets the artist's genres, and they stay, even when they're the import's. Tier changes and additions have a tier picker, set to the suggested tier: the admin can pick another. An addition's picker also offers **By listeners**, the default when none was suggested, which leaves the tier to their listeners. Reopening or declining an accepted suggestion undoes its change, unless the artist has been changed again since: undo the later change first. Accepting "something else" only marks it handled. Accepting is refused when:
 
 - the artist isn't in the catalog anymore,
 - an addition's artist already is (by `id`, so `Big  Thief` matches `Big Thief`), or
@@ -192,7 +198,7 @@ update accounts set is_admin = true where lower(username) = lower('…');
 
 #### Editing artists
 
-Admins can also change any artist directly at `/admin/artists`, linked as **Edit artists** under Review submissions on the Feedback page and from the review page. It lists every artist, in the catalog or out of it (behind a checkbox), with what admins have changed about each (pinned, renamed, own genres, own Deezer ID, Deezer checked, added, removed) and which have no Deezer page, and has a form to add an artist in a tier, with the same rules as accepting a suggestion to add them.
+Admins can also change any artist directly at `/admin/artists`, linked as **Edit artists** under Review submissions on the Feedback page and from the review page. It lists every artist, in the catalog or out of it (behind a checkbox), with what admins have changed about each (pinned, renamed, own genres, own Deezer ID, Deezer checked, added, removed) and which have no Deezer page, and has a form to add an artist, by listeners or in a tier, with the same rules as accepting a suggestion to add them. It takes their name or a link to their Last.fm page (`last.fm/music/<name>`), which holds their name exactly as Last.fm spells it, the spelling the lookup needs, accents and all: the form shows the name it read. It says which tier they landed in.
 
 Each artist's page (`/admin/artists/<id>`) shows the artist as drafts use them now, a form, and their history: every change, newest first, with who made it and whether it came from a suggestion. It doesn't show what the import said: only what's in effect. Under their name and tier, it lists their genres, decades (see [Years](#years)), Deezer page, with a link to check it, and listeners. The form starts from those values and changes:
 

@@ -59,7 +59,7 @@ test("adds an artist in a tier, and links to them", async () => {
   const { add, load } = setup();
   await screen.findByRole("list", { name: "Artists" });
 
-  await userEvent.type(screen.getByLabelText("Name"), " Big Thief ");
+  await userEvent.type(screen.getByLabelText("Name or Last.fm link"), " Big Thief ");
   await userEvent.selectOptions(screen.getByLabelText("Tier"), "2. Sub-headliner");
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
 
@@ -70,11 +70,47 @@ test("adds an artist in a tier, and links to them", async () => {
   expect(load).toHaveBeenCalledTimes(2);
 });
 
+test("adds an artist by their listeners, without a tier, and says where they landed", async () => {
+  const { add } = setup(vi.fn(async () => adminArtist("cameron-winter", { tier: 5 })));
+  await screen.findByRole("list", { name: "Artists" });
+  expect(screen.getByLabelText<HTMLSelectElement>("Tier").value).toBe("");
+
+  await userEvent.type(screen.getByLabelText("Name or Last.fm link"), "Cameron Winter");
+  await userEvent.click(screen.getByRole("button", { name: "Add" }));
+
+  expect(add).toHaveBeenCalledWith({ name: "Cameron Winter" });
+  expect(await screen.findByText(/, as Opener\./)).toBeTruthy();
+});
+
+test("adds the artist a pasted Last.fm link is for, spelled as Last.fm spells them", async () => {
+  const { add } = setup(vi.fn(async () => adminArtist("lucy", { name: "Lücy", tier: 5 })));
+  await screen.findByRole("list", { name: "Artists" });
+
+  await userEvent.type(
+    screen.getByLabelText("Name or Last.fm link"),
+    "https://www.last.fm/music/L%C3%BCcy",
+  );
+  expect(screen.getByText(/as Last\.fm spells them/).textContent).toMatch(/Adds Lücy/);
+  await userEvent.click(screen.getByRole("button", { name: "Add" }));
+
+  expect(add).toHaveBeenCalledWith({ name: "Lücy" });
+});
+
+test("says to pick a tier when Last.fm doesn't know the artist", async () => {
+  setup(vi.fn(() => Promise.reject(apiError(409, "tier_required"))));
+  await screen.findByRole("list", { name: "Artists" });
+
+  await userEvent.type(screen.getByLabelText("Name or Last.fm link"), "Nobody Knows");
+  await userEvent.click(screen.getByRole("button", { name: "Add" }));
+
+  expect((await screen.findByRole("alert")).textContent).toMatch(/Last\.fm doesn't know/);
+});
+
 test("explains an addition that was turned away", async () => {
   setup(vi.fn(() => Promise.reject(apiError(409, "artist_exists"))));
   await screen.findByRole("list", { name: "Artists" });
 
-  await userEvent.type(screen.getByLabelText("Name"), "Radiohead");
+  await userEvent.type(screen.getByLabelText("Name or Last.fm link"), "Radiohead");
   await userEvent.selectOptions(screen.getByLabelText("Tier"), "1. Headliner");
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
 

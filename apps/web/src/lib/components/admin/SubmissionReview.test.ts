@@ -134,15 +134,27 @@ test("accepted changes say whether they still stand, and where the artist is now
   expect(items[3]!.textContent).not.toMatch(/effect/);
 });
 
-test("an addition without a tier can't be accepted until the admin picks one", async () => {
+test("an addition without a tier is accepted by listeners", async () => {
   const { setStatus } = setup({ open: [{ ...add, suggestedTier: null }] });
-  const accept = await screen.findByRole<HTMLButtonElement>("button", { name: "Accept" });
-  expect(accept.disabled).toBe(true);
-
-  await userEvent.selectOptions(screen.getByLabelText("Tier"), "2. Sub-headliner");
+  expect((await screen.findByLabelText<HTMLSelectElement>("Tier")).value).toBe("listeners");
+  const accept = screen.getByRole<HTMLButtonElement>("button", { name: "Accept" });
+  expect(accept.disabled).toBe(false);
   await userEvent.click(accept);
+  expect(setStatus).toHaveBeenCalledWith("s2", "accepted", undefined);
+});
 
+test("an addition without a tier can go in a tier the admin picks", async () => {
+  const { setStatus } = setup({ open: [{ ...add, suggestedTier: null }] });
+  await userEvent.selectOptions(await screen.findByLabelText("Tier"), "2. Sub-headliner");
+  await userEvent.click(screen.getByRole("button", { name: "Accept" }));
   expect(setStatus).toHaveBeenCalledWith("s2", "accepted", 2);
+});
+
+test("an addition suggested in a tier can go in by listeners instead", async () => {
+  const { setStatus } = setup({ open: [add] });
+  await userEvent.selectOptions(await screen.findByLabelText("Tier"), "By listeners");
+  await userEvent.click(screen.getByRole("button", { name: "Accept" }));
+  expect(setStatus).toHaveBeenCalledWith("s2", "accepted", undefined);
 });
 
 test("the admin can put the artist in another tier than the one suggested", async () => {

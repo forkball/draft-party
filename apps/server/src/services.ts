@@ -1,6 +1,7 @@
 import { createAccountService, type AccountService } from "./accounts/service.ts";
 import { createArtistAdminService, type ArtistAdminService } from "./artists/admin.ts";
 import { createCatalog, type Catalog } from "./artists/catalog.ts";
+import { createArtistLookup, type LookUpArtist } from "./artists/lookup.ts";
 import { createSampleService, type SampleService } from "./artists/samples.ts";
 import { createArtistService, type ArtistService } from "./artists/service.ts";
 import { YamlCatalogSource, type CatalogSource } from "@draft/catalog";
@@ -66,6 +67,8 @@ export interface ServiceOptions {
   catalog?: CatalogSource;
   /** How samples reach Deezer. Tests pass a fake one. */
   deezerFetch?: typeof fetch;
+  /** Looks up artists admins add, on Last.fm and Deezer. Tests pass a fake one. */
+  lookUpArtist?: LookUpArtist;
 }
 
 export function createServices(
@@ -75,6 +78,7 @@ export function createServices(
     scheduler = realScheduler,
     catalog: source = new YamlCatalogSource(config.catalogPath),
     deezerFetch = fetch,
+    lookUpArtist = createArtistLookup({ apiKey: config.lastfmApiKey }),
   }: ServiceOptions = {},
 ): Services {
   // The pool connects lazily, so the API starts even while the database is down.
@@ -90,8 +94,8 @@ export function createServices(
     accounts: createAccountService({ db, events: roomEvents }),
     isAllowedOrigin: createOriginCheck(config),
     catalog,
-    artists: createArtistService({ db, catalog }),
-    artistAdmin: createArtistAdminService({ db, catalog }),
+    artists: createArtistService({ db, catalog, lookUp: lookUpArtist }),
+    artistAdmin: createArtistAdminService({ db, catalog, lookUp: lookUpArtist }),
     samples: createSampleService({ db, catalog, clock, fetchFn: deezerFetch }),
     rooms: createRoomService({
       db,

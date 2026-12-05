@@ -51,6 +51,9 @@ const EnvSchema = z.object({
       }
     }),
   CATALOG_PATH: z.string().optional(),
+  // Looks up artists admins add, so their tier comes from their listeners. Optional: without
+  // it, an admin picks the tier.
+  LASTFM_API_KEY: z.string().min(1).optional(),
   // How many guest tokens one IP can get a minute. The end-to-end tests raise it,
   // because every browser they open is a new guest.
   GUEST_RATE_LIMIT: z.coerce.number().int().min(1).default(10),
@@ -61,7 +64,11 @@ const EnvSchema = z.object({
 });
 
 /** Variables whose values never appear in error messages, because they hold secrets. */
-const SECRET_VARIABLES: ReadonlySet<string> = new Set(["DATABASE_URL", "GUEST_TOKEN_SECRET"]);
+const SECRET_VARIABLES: ReadonlySet<string> = new Set([
+  "DATABASE_URL",
+  "GUEST_TOKEN_SECRET",
+  "LASTFM_API_KEY",
+]);
 
 export interface Config {
   nodeEnv: "development" | "production" | "test";
@@ -77,6 +84,8 @@ export interface Config {
   allowedOriginPattern: RegExp | null;
   /** The artist catalog's YAML file. Unset means the one in `@draft/catalog`. */
   catalogPath: string | undefined;
+  /** For looking up artists admins add. Unset means admins pick their tier. */
+  lastfmApiKey: string | undefined;
   /** New guest tokens one IP can get a minute. */
   guestRateLimit: number;
   /** After a restart, how long players get before a countdown that ran out ends. */
@@ -118,6 +127,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     allowedOrigins: data.ALLOWED_ORIGINS,
     allowedOriginPattern: data.ALLOWED_ORIGIN_PATTERN,
     catalogPath: data.CATALOG_PATH,
+    lastfmApiKey: data.LASTFM_API_KEY,
     guestRateLimit: data.GUEST_RATE_LIMIT,
     resumeGraceMs: data.RESUME_GRACE_MS,
     lotBreakMs: data.LOT_BREAK_MS,

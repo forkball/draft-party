@@ -34,12 +34,17 @@
   // means the suggested one.
   let tierChoice = $state<Record<string, string>>({});
   const tiers = Array.from({ length: TIER_COUNT }, (_, i) => i + 1);
+  // An addition can leave its tier to the artist's listeners, which the API looks up.
+  const BY_LISTENERS = "listeners";
 
   const placesArtist = (item: ArtistSuggestionView) => item.kind === "tier" || item.kind === "add";
   const chosenTier = (item: ArtistSuggestionView): number | undefined => {
     const chosen = tierChoice[item.id];
+    if (chosen === BY_LISTENERS) return undefined;
     return chosen ? Number(chosen) : (item.suggestedTier ?? undefined);
   };
+  // A tier change needs a tier; an addition without one goes in by listeners.
+  const needsTier = (item: ArtistSuggestionView) => item.kind === "tier" && !chosenTier(item);
 
   $effect(() => {
     const status = tab;
@@ -172,9 +177,16 @@
                     id="tier-{item.id}"
                     class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-64"
                     disabled={busy === item.id}
-                    bind:value={() => (tier ? String(tier) : ""), (v) => (tierChoice[item.id] = v)}
+                    bind:value={
+                      () => (tier ? String(tier) : item.kind === "add" ? BY_LISTENERS : ""),
+                      (v) => (tierChoice[item.id] = v)
+                    }
                   >
-                    {#if !tier}<option value="" disabled>Pick a tier</option>{/if}
+                    {#if item.kind === "add"}
+                      <option value={BY_LISTENERS}>By listeners</option>
+                    {:else if !tier}
+                      <option value="" disabled>Pick a tier</option>
+                    {/if}
                     {#each tiers as t (t)}
                       <option value={String(t)}>{t}. {tierLabel(t)}</option>
                     {/each}
@@ -186,7 +198,7 @@
               {#if tab === "open"}
                 <Button
                   size="sm"
-                  disabled={busy === item.id || (placesArtist(item) && !chosenTier(item))}
+                  disabled={busy === item.id || needsTier(item)}
                   onclick={() => move(item, "accepted")}
                 >
                   Accept

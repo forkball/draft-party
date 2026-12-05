@@ -28,8 +28,8 @@ const EDIT_ERROR_CODES: Record<ArtistEditError, ErrorCode> = {
   // Checks the request schemas can't make, which are still the request's fault.
   unknown_genre: "validation_failed",
   name_required: "validation_failed",
-  tier_required: "validation_failed",
   unusable_name: "validation_failed",
+  tier_required: "tier_required",
 };
 
 const REVIEW_ERROR_CODES: Record<ReviewError, ErrorCode> = {
@@ -38,19 +38,17 @@ const REVIEW_ERROR_CODES: Record<ReviewError, ErrorCode> = {
   artist_exists: "artist_exists",
   artist_changed: "artist_changed",
   catalog_too_small: "catalog_too_small",
-  // The admin page always sends a tier and a usable name, so these are only for API callers.
-  tier_required: "validation_failed",
+  // The admin page always sends a usable name, so this is only for API callers.
   unusable_name: "validation_failed",
+  tier_required: "tier_required",
 };
 
 const sendEditError = errorSender(EDIT_ERROR_CODES, {
   unknown_genre: "Pick genres from the list, each once",
   name_required: "No import has a name for this artist, so give them one",
-  tier_required: "An artist with no listener count needs a tier",
   unusable_name: "That name has no letters to make an id from",
 });
 const sendReviewError = errorSender(REVIEW_ERROR_CODES, {
-  tier_required: "Pick a tier to add them in",
   unusable_name: "That name has no letters to make an id from",
 });
 
@@ -90,6 +88,7 @@ export async function adminRoutes(app: FastifyInstance, { services, auth }: Rout
       const result = await artists.setSuggestionStatus(id.data, body.status, {
         adminId: requirePlayer(request),
         tier: body.tier,
+        onLookupError: (error) => request.log.warn({ err: error }, "Last.fm lookup failed"),
       });
       if (!result.ok) return sendReviewError(reply, result.error);
       return reply.code(204).send();
@@ -125,7 +124,9 @@ export async function adminRoutes(app: FastifyInstance, { services, auth }: Rout
 
   app.post("/api/admin/artists", { preHandler: [auth, requireAdmin] }, async (request, reply) => {
     const body = parse(AddArtistRequestSchema, request.body);
-    const result = await artistAdmin.add(body, requirePlayer(request));
+    const result = await artistAdmin.add(body, requirePlayer(request), (error) =>
+      request.log.warn({ err: error, name: body.name }, "Last.fm lookup failed"),
+    );
     if (!result.ok) return sendEditError(reply, result.error);
     return reply.code(201).send(result.value);
   });

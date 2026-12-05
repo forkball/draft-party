@@ -10,8 +10,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { isMap, parseDocument } from "yaml";
-import { LookupError, matchDeezer, type DeezerMatch } from "../src/deezer.ts";
-import { deezerArtistUrl, type DeezerCheck } from "../src/deezer-links.ts";
+import { checkOf, LookupError, matchDeezer, type DeezerMatch } from "../src/deezer.ts";
+import { deezerArtistUrl } from "../src/deezer-links.ts";
 import { parseCatalog } from "../src/schema.ts";
 import { DEFAULT_CATALOG_PATH } from "../src/yaml-source.ts";
 import { DEEZER_GAP_MS, MUSICBRAINZ_GAP_MS, spaced } from "./spaced.ts";
@@ -54,14 +54,7 @@ const toCheck: string[] = [];
 for (const [done, [i, artist]] of todo.entries()) {
   const match = await lookUp(artist.name);
   const node = entry(i);
-  const check: DeezerCheck | null =
-    match.id === null
-      ? null
-      : match.sharedName
-        ? "shared-name"
-        : match.preview
-          ? null
-          : "no-sample";
+  const check = checkOf(match);
   // Years from another Deezer page are another artist's: the years backfill looks them up again.
   if ((match.id ?? undefined) !== artist.deezer) node.delete("years");
   if (match.id === null) node.delete("deezer");

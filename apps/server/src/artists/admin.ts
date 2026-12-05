@@ -11,6 +11,7 @@ import type { PoolClient } from "pg";
 import type { Pool } from "../db/pool.ts";
 import { listArtistEdits, listArtistRows } from "../db/queries/artists.queries.ts";
 import { withTransaction } from "../db/transaction.ts";
+import { noLookup, type LookUpArtist } from "./lookup.ts";
 import type { Result } from "../shared/result.ts";
 import {
   catalogFromRows,
@@ -55,7 +56,15 @@ export interface ArtistAdminService {
     request: EditArtistRequest,
     adminId: string,
   ): Promise<Result<AdminArtist, ArtistEditError>>;
-  add(request: AddArtistRequest, adminId: string): Promise<Result<AdminArtist, ArtistEditError>>;
+  /**
+   * Adds an artist, looking them up on Last.fm first so their listeners set their tier. A
+   * lookup that fails goes to `onLookupError`, for the logs.
+   */
+  add(
+    request: AddArtistRequest,
+    adminId: string,
+    onLookupError?: (error: unknown) => void,
+  ): Promise<Result<AdminArtist, ArtistEditError>>;
 }
 
 const FIELDS: readonly ArtistField[] = ["name", "genres", "tier", "deezerId", "added", "removed"];
@@ -105,9 +114,12 @@ class TooSmall extends Error {}
 export function createArtistAdminService({
   db,
   catalog,
+  lookUp = noLookup,
 }: {
   db: Pool;
   catalog: Catalog;
+  /** Looks up artists being added. */
+  lookUp?: LookUpArtist;
 }): ArtistAdminService {
   /**
    * Runs an edit under the catalog's lock, refusing it when it'd leave a tier too small for a
@@ -229,17 +241,25 @@ export function createArtistAdminService({
       );
     },
 
-    add(request, adminId) {
+    async add(request, adminId, onLookupError) {
       const name = request.name.trim();
+      // Before the transaction, so the catalog isn't locked while Last.fm answers.
+      const lookup = await lookUp(name, onLookupError);
       let addedId = "";
       return editing(
         () => addedId,
         async (client, rows) => {
           // The same rules as accepting a player's suggestion to add them.
           const plan = planSuggestionEdit(
-            { kind: "add", artist_id: null, artist_name: name, suggested_tier: request.tier },
+            {
+              kind: "add",
+              artist_id: null,
+              artist_name: name,
+              suggested_tier: request.tier ?? null,
+            },
             rows,
             undefined,
+            lookup,
           );
           if (!plan.ok) return plan;
           addedId = plan.value!.artistId;
