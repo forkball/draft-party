@@ -8,6 +8,7 @@
     "./deezer": "./src/deezer.ts",
     "./genres": "./src/genres.ts",
     "./lastfm": "./src/lastfm.ts",
+    "./years": "./src/years.ts",
     "./deezer-links": "./src/deezer-links.ts"
   },
   "scripts": {

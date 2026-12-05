@@ -118,3 +118,12 @@ WHERE id = :id!;
 
 /* @name GetArtistSuggestion */
 SELECT kind, artist_name, status FROM artist_suggestions WHERE id = :id!;
+
+/* @name SetArtistYears */
+UPDATE artists SET import_years = :years! WHERE id = :id!;
+
+/* @name ListAddedArtistsWithoutYears */
+SELECT id FROM artists
+WHERE added AND NOT removed AND NOT imported AND import_years = '{}'
+  AND coalesce(deezer_id, import_deezer_id) IS NOT NULL
+ORDER BY id;

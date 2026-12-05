@@ -24,7 +24,12 @@ export function createTestServices(
   env: NodeJS.ProcessEnv = {},
   options: ServiceOptions = {},
 ): Services {
-  // Tests never reach the real Deezer: one that needs it passes a fake.
+  // Tests never reach the real Deezer or MusicBrainz: one that needs them passes a fake.
   const deezerFetch = () => Promise.reject(new Error("no Deezer in tests"));
-  return createServices(loadConfig(testEnv(databaseUrl, env)), { deezerFetch, ...options });
+  const lookUpYears = () => Promise.reject(new Error("no Deezer in tests"));
+  return createServices(loadConfig(testEnv(databaseUrl, env)), {
+    deezerFetch,
+    lookUpYears,
+    ...options,
+  });
 }
