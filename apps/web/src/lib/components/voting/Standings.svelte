@@ -42,12 +42,17 @@
               {#if winner}<WinnerTrophy color={colorOf(standing.playerId)} />{/if}
             </span>
           {/if}
-          <span class="flex-1 [overflow-wrap:anywhere]" class:font-semibold={winner}>
-            {nameOf(standing.playerId)}
+          <!-- What they spent goes under the name, not beside it, so a 12-character name fits
+               on a phone instead of breaking mid-word. -->
+          <span class="flex min-w-0 flex-1 flex-col">
+            <span class="[overflow-wrap:anywhere]" class:font-semibold={winner}>
+              {nameOf(standing.playerId)}
+            </span>
+            {#if !live}
+              <span class="text-xs text-muted-foreground tabular-nums">spent ${standing.spent}</span
+              >
+            {/if}
           </span>
-          {#if !live}
-            <span class="text-xs text-muted-foreground tabular-nums">spent ${standing.spent}</span>
-          {/if}
           <span class="text-right text-sm tabular-nums">
             {scoreLabel(standing.score, format)}
           </span>
