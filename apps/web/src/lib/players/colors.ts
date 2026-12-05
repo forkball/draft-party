@@ -15,6 +15,15 @@ export const COLOR_NAMES: Readonly<Record<PlayerColor, string>> = {
 /** The CSS color, from the theme in `app.css`, so it follows light and dark. */
 export const colorValue = (color: PlayerColor) => `var(--player-${color})`;
 
+/**
+ * A marker in a player's color with text on it: a tint of the color with a ring of it.
+ * No text color reads on all eight in light and dark (white on yellow, say), so the text
+ * keeps the page's.
+ */
+export const colorMarkStyle = (color: PlayerColor) =>
+  `background-color: color-mix(in oklch, ${colorValue(color)} 30%, transparent); ` +
+  `box-shadow: inset 0 0 0 2px ${colorValue(color)}`;
+
 export function isPlayerColor(value: unknown): value is PlayerColor {
   return (PLAYER_COLORS as readonly unknown[]).includes(value);
 }

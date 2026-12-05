@@ -78,6 +78,15 @@
     ballot?.lineups.find((lineup) => lineup.playerId === playerId)?.displayName ?? "Unknown";
   const colorOf = (playerId: string) =>
     ballot?.lineups.find((lineup) => lineup.playerId === playerId)?.color ?? null;
+  /**
+   * A player's color, for the circles marking their vote. A player's candidates are every
+   * lineup but their own, so theirs is the one left out. The crowd has none.
+   */
+  const yourColor = $derived(
+    you?.voterKind === "player"
+      ? (ballot?.lineups.find((lineup) => !you.candidates.includes(lineup.playerId))?.color ?? null)
+      : null,
+  );
   const ballotCount = $derived(votes?.ballots ?? 0);
   const candidates = $derived(
     (you?.candidates ?? []).map(
@@ -361,6 +370,7 @@
             {nameOf}
             {colorOf}
             yours={you.ballot?.ranking}
+            {yourColor}
           />
         {:else if votes.tally}
           {@render standings(votes.tally, voting.format)}

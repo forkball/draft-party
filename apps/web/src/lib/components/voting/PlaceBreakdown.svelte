@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { BallotFormat, Pick, PlayerColor } from "@draft/api";
+  import { colorMarkStyle } from "#lib/players/colors.ts";
+  import { cn } from "#lib/utils.ts";
   import { ordinal, tiebreakNote } from "#lib/voting/ballot.ts";
   import WinnerTrophy from "./WinnerTrophy.svelte";
 
@@ -11,6 +13,7 @@
     nameOf,
     colorOf = () => null,
     yours = [],
+    yourColor = null,
   }: {
     pick: Pick;
     format: BallotFormat;
@@ -19,6 +22,8 @@
     colorOf?: (playerId: string) => PlayerColor | null;
     /** Your ballot, best first, to highlight where you placed each lineup. */
     yours?: readonly string[];
+    /** Your color, for the circles that mark your vote. The accent without one, as for the crowd. */
+    yourColor?: PlayerColor | null;
   } = $props();
 
   // A head-to-head ballot is one pick, not a ranking: its score is the votes, with no places.
@@ -33,7 +38,12 @@
 {#snippet count(value: number, mine: boolean)}
   {#if mine}
     <span
-      class="inline-flex size-6 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground"
+      class={cn(
+        "inline-flex size-6 items-center justify-center rounded-full font-semibold",
+        !yourColor && "bg-primary text-primary-foreground",
+      )}
+      style={yourColor ? colorMarkStyle(yourColor) : undefined}
+      data-color={yourColor ?? undefined}
     >
       {value}<span class="sr-only">, including your vote</span>
     </span>
@@ -106,7 +116,10 @@
     {#if yours.length > 0}
       <!-- Screen readers hear "including your vote" in the cells, so the key is for sighted readers. -->
       <p class="flex items-center gap-1.5 rounded-lg border px-2.5 py-1" aria-hidden="true">
-        <span class="size-3 rounded-full bg-primary"></span>
+        <span
+          class={cn("size-3 rounded-full", !yourColor && "bg-primary")}
+          style={yourColor ? colorMarkStyle(yourColor) : undefined}
+        ></span>
         Your vote
       </p>
     {/if}

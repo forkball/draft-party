@@ -31,3 +31,26 @@ test("without a color, as while names are hidden, the trophy keeps the accent", 
   expect(trophy.hasAttribute("data-color")).toBe(false);
   expect(trophy.getAttribute("class")).toMatch(/text-primary/);
 });
+
+test("the circles marking your vote are in your color", () => {
+  render(PlaceBreakdown, {
+    pick,
+    format: "ranked",
+    nameOf,
+    yours: ["ben", "ana"],
+    yourColor: "green",
+  });
+  const mine = screen.getAllByText(/including your vote/).map((text) => text.parentElement!);
+  expect(mine).toHaveLength(2);
+  for (const circle of mine) {
+    expect(circle.getAttribute("data-color")).toBe("green");
+    expect(circle.getAttribute("style")).toMatch(/--player-green/);
+  }
+});
+
+test("without your color, as for the crowd, the circles keep the accent", () => {
+  render(PlaceBreakdown, { pick, format: "ranked", nameOf, yours: ["ben", "ana"] });
+  const circle = screen.getAllByText(/including your vote/)[0]!.parentElement!;
+  expect(circle.hasAttribute("data-color")).toBe(false);
+  expect(circle.getAttribute("class")).toMatch(/bg-primary/);
+});
