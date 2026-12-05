@@ -3,6 +3,7 @@
   import { errorMessage } from "#lib/errors.ts";
   import { pointsRule } from "#lib/voting/ballot.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
+  import PlayerSwatch from "../PlayerSwatch.svelte";
   import { Button } from "../ui/button/index.ts";
   import { Label } from "../ui/label/index.ts";
   import * as RadioGroup from "../ui/radio-group/index.ts";
@@ -101,7 +102,8 @@
         {#each candidates as lineup (lineup.playerId)}
           <div class="flex items-center gap-3 rounded-lg border p-3">
             <RadioGroup.Item value={lineup.playerId} id="{uid}-{lineup.playerId}" />
-            <Label for="{uid}-{lineup.playerId}" class="flex-1 text-base">
+            <Label for="{uid}-{lineup.playerId}" class="flex-1 gap-2 text-base">
+              <PlayerSwatch color={lineup.color} />
               {lineup.displayName}
             </Label>
           </div>

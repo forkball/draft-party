@@ -8,6 +8,7 @@ const ana: AccountView = {
   username: "ana",
   email: "ana@example.com",
   displayName: "Ana",
+  color: null,
   isAdmin: false,
 };
 

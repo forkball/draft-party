@@ -1,7 +1,8 @@
 <script lang="ts">
   import { DISPLAY_NAME_MAX } from "@draft/game";
-  import type { AccountView } from "@draft/api";
+  import type { AccountView, PlayerColor } from "@draft/api";
   import { errorMessage } from "#lib/errors.ts";
+  import ColorPicker from "../ColorPicker.svelte";
   import ErrorAlert from "../ErrorAlert.svelte";
   import { Button } from "../ui/button/index.ts";
   import { Input } from "../ui/input/index.ts";
@@ -13,14 +14,16 @@
     signOut,
   }: {
     account: AccountView;
-    /** `null` clears the name. */
-    save: (displayName: string | null) => Promise<void>;
+    /** `null` clears the name or the color. */
+    save: (profile: { displayName: string | null; color: PlayerColor | null }) => Promise<void>;
     signOut: () => Promise<void>;
   } = $props();
 
   const uid = $props.id();
   // svelte-ignore state_referenced_locally
   let displayName = $state(account.displayName ?? "");
+  // svelte-ignore state_referenced_locally
+  let color = $state<PlayerColor | null>(account.color);
   let busy = $state(false);
   let saved = $state(false);
   let error = $state("");
@@ -42,7 +45,7 @@
 
   async function onsubmit(event: SubmitEvent) {
     event.preventDefault();
-    saved = await run(() => save(displayName.trim() || null));
+    saved = await run(() => save({ displayName: displayName.trim() || null, color }));
   }
 </script>
 
@@ -65,6 +68,22 @@
       oninput={() => (saved = false)}
     />
     <p class="text-sm text-muted-foreground">Filled in for you when you create or join a room.</p>
+  </div>
+  <div class="flex flex-col gap-1.5">
+    <p class="text-sm font-medium" aria-hidden="true">Your color</p>
+    <ColorPicker
+      label="Your color"
+      value={color}
+      disabled={busy}
+      onpick={(picked) => {
+        color = picked;
+        saved = false;
+      }}
+    />
+    <p class="text-sm text-muted-foreground">
+      Asked for when you create or join a room. If someone there has it, you get another, and you
+      can change it in the lobby.
+    </p>
   </div>
   {#if error}<ErrorAlert message={error} />{/if}
   <div class="flex flex-wrap items-center gap-3">

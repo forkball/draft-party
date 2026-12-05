@@ -5,6 +5,7 @@
   import { flip } from "svelte/animate";
   import { cn } from "#lib/utils.ts";
   import { move, pointsFor } from "#lib/voting/ballot.ts";
+  import PlayerSwatch from "../PlayerSwatch.svelte";
 
   let {
     ranking = $bindable(),
@@ -90,6 +91,7 @@
         <GripVerticalIcon class="size-5" />
       </button>
       <span class="w-6 shrink-0 text-center font-mono font-semibold tabular-nums">{index + 1}</span>
+      <PlayerSwatch color={lineup.color} />
       <span class="flex-1 font-medium [overflow-wrap:anywhere]">{lineup.displayName}</span>
       <span class="shrink-0 text-xs text-muted-foreground tabular-nums">
         {points} pt{points === 1 ? "" : "s"}

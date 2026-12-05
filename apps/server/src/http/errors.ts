@@ -25,6 +25,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   too_many_players: "More players have already joined than that",
   too_few_artists: "There aren't enough artists in those genres and decades for that many players",
   name_taken: "Someone in the room already has that name",
+  color_taken: "Someone in the room already has that color",
   owner_cannot_leave: "The room owner can't leave the room",
   username_taken: "That username is already taken",
   email_taken: "An account with that email already exists",

@@ -1,6 +1,6 @@
 import { MAX_PLAYERS, type BallotFormat, type Pick, type VoterKind } from "@draft/game";
 import { z } from "zod";
-import { RoomSettingsSchema } from "./rooms.ts";
+import { RoomSettingsSchema, type PlayerColor } from "./rooms.ts";
 
 export type { BallotFormat, Pick, Standing, Tiebreak, VoterKind } from "@draft/game";
 
@@ -38,6 +38,8 @@ export interface BallotLineup {
   playerId: string;
   /** The player's name, or a label like "Lineup A" while names are hidden (`anonymous`). */
   displayName: string;
+  /** The player's color. `null` while names are hidden. */
+  color: PlayerColor | null;
 }
 
 /** A ballot as submitted. Ballots are final. */

@@ -7,6 +7,7 @@
     type RoomView,
   } from "@draft/api";
   import { loadDisplayName, saveDisplayName } from "#lib/session/display-name.ts";
+  import { loadPlayerColor } from "#lib/session/player-color.ts";
   import { errorMessage } from "#lib/errors.ts";
   import { changedSettings } from "#lib/rooms/settings.ts";
   import SettingsFields from "./SettingsFields.svelte";
@@ -39,8 +40,10 @@
     try {
       saveDisplayName(displayName);
       const patch = changedSettings(DEFAULT_ROOM_SETTINGS, settings);
+      const color = loadPlayerColor();
       const room = await create({
         displayName,
+        ...(color && { color }),
         ...(Object.keys(patch).length > 0 && { settings: patch }),
       });
       oncreated(room);

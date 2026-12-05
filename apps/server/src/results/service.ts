@@ -1,4 +1,4 @@
-import type { PlayerResults, ResultsResponse } from "@draft/api";
+import type { PlayerColor, PlayerResults, ResultsResponse } from "@draft/api";
 import { compareBilling } from "@draft/game";
 import type { Pool } from "../db/pool.ts";
 import { listPicks } from "../db/queries/results.queries.ts";
@@ -46,6 +46,7 @@ export function createResultsService({ db, clock }: ResultsServiceOptions) {
       const results: PlayerResults[] = lineups.map((lineup) => ({
         playerId: lineup.player_id,
         displayName: lineup.display_name,
+        color: lineup.color as PlayerColor,
         spent: lineup.spent,
         remaining: settings.budget - lineup.spent,
         lineup: picks

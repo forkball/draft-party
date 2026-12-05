@@ -14,6 +14,7 @@ const results = (overrides: Partial<ResultsResponse> = {}): ResultsResponse => (
     {
       playerId: "a",
       displayName: "Ana",
+      color: null,
       spent: 20,
       remaining: 10,
       lineup: [
@@ -24,6 +25,7 @@ const results = (overrides: Partial<ResultsResponse> = {}): ResultsResponse => (
     {
       playerId: "b",
       displayName: "Ben",
+      color: null,
       spent: 9,
       remaining: 21,
       lineup: [{ artistId: "blur", name: "Blur", tier: 1, price: 9 }],

@@ -3,6 +3,7 @@
   import { tierLabel } from "#lib/draft/tiers.ts";
   import { samplePlayer } from "#lib/samples/player.svelte.ts";
   import ExternalLink from "./ExternalLink.svelte";
+  import PlayerSwatch from "./PlayerSwatch.svelte";
   import SampleButton from "./SampleButton.svelte";
   import SampleStatus from "./SampleStatus.svelte";
   import * as Card from "./ui/card/index.ts";
@@ -23,7 +24,11 @@
     <li>
       <Card.Root>
         <Card.Header>
-          <Card.Title><h2 class="[overflow-wrap:anywhere]">{player.displayName}</h2></Card.Title>
+          <Card.Title>
+            <h2 class="flex items-center gap-2 [overflow-wrap:anywhere]">
+              <PlayerSwatch color={player.color} />{player.displayName}
+            </h2>
+          </Card.Title>
           <Card.Description>
             Spent ${player.spent} · ${player.remaining} left
           </Card.Description>

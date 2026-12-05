@@ -37,6 +37,25 @@ export const DisplayNameSchema = z
   .max(DISPLAY_NAME_MAX, `must be at most ${DISPLAY_NAME_MAX} characters`)
   .regex(/^[^\p{Cc}]*$/u, "can't contain control characters");
 
+/**
+ * The colors a player can pick to stand for them, one for each seat in a full room, so a
+ * room never runs out. Unique in a room. In the order a new player gets them when the
+ * color they asked for is taken: the first few are the easiest to tell apart. The web
+ * app owns what each looks like, for light and dark.
+ */
+export const PLAYER_COLORS = [
+  "blue",
+  "orange",
+  "green",
+  "pink",
+  "purple",
+  "yellow",
+  "teal",
+  "red",
+] as const;
+export const PlayerColorSchema = z.enum(PLAYER_COLORS);
+export type PlayerColor = z.infer<typeof PlayerColorSchema>;
+
 /** A room's settings, all set. The owner can change them while the room is in the lobby. */
 export const RoomSettingsSchema = z.object({
   /** How many players can join. The owner can't set it below how many are already in. */
@@ -91,27 +110,40 @@ export type RoomSettingsPatch = z.infer<typeof RoomSettingsPatchSchema>;
 
 export const CreateRoomRequestSchema = z.strictObject({
   displayName: DisplayNameSchema,
+  /** The color you'd like. The creator always gets it; without one, they get the first. */
+  color: PlayerColorSchema.optional(),
   settings: RoomSettingsPatchSchema.optional(),
 });
 export type CreateRoomRequest = z.input<typeof CreateRoomRequestSchema>;
 
 export const JoinRoomRequestSchema = z.strictObject({
   displayName: DisplayNameSchema,
+  /** The color you'd like. When someone in the room has it, or without one, you get the first free one. */
+  color: PlayerColorSchema.optional(),
 });
 export type JoinRoomRequest = z.input<typeof JoinRoomRequestSchema>;
 
 export const UpdateRoomSettingsRequestSchema = RoomSettingsPatchSchema;
 export type UpdateRoomSettingsRequest = z.input<typeof UpdateRoomSettingsRequestSchema>;
 
-/** `PATCH /api/rooms/:code/players/me`: say you're ready to start, or take it back. */
-export const SetReadyRequestSchema = z.strictObject({ ready: z.boolean() });
-export type SetReadyRequest = z.input<typeof SetReadyRequestSchema>;
+/**
+ * `PATCH /api/rooms/:code/players/me`: say you're ready to start, or take it back, and
+ * change your color. At least one of them.
+ */
+export const UpdatePlayerRequestSchema = z
+  .strictObject({ ready: z.boolean().optional(), color: PlayerColorSchema.optional() })
+  .refine((body) => body.ready !== undefined || body.color !== undefined, {
+    message: "must set ready or color",
+  });
+export type UpdatePlayerRequest = z.input<typeof UpdatePlayerRequestSchema>;
 
 // --- Responses ---
 
 export interface RoomPlayer {
   playerId: string;
   displayName: string;
+  /** The color that stands for them. `null` while their name is hidden from you, during voting. */
+  color: PlayerColor | null;
   isOwner: boolean;
   /**
    * Whether they've said they're ready for the draft to start. Always true for

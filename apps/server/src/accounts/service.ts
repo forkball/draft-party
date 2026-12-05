@@ -1,4 +1,4 @@
-import type { AccountView, ErrorCode, SignInRequest, SignUpRequest } from "@draft/api";
+import type { AccountView, ErrorCode, PlayerColor, SignInRequest, SignUpRequest } from "@draft/api";
 import { v7 as uuidv7 } from "uuid";
 import type { Pool } from "../db/pool.ts";
 import {
@@ -14,7 +14,7 @@ import {
   moveRoomOwner,
   moveSeats,
   selectRoomsWithoutPlayer,
-  updateDisplayName,
+  updateAccountProfile,
   updatePasswordHash,
 } from "../db/queries/accounts.queries.ts";
 import { isUniqueViolation, withTransaction } from "../db/transaction.ts";
@@ -54,7 +54,11 @@ export interface AccountService {
     guestPlayerId?: string | null,
   ): Promise<Result<SignedIn, AccountError>>;
   getAccount(playerId: string): Promise<Account | null>;
-  setDisplayName(playerId: string, displayName: string | null): Promise<Account | null>;
+  /** Changes the fields given: `null` clears one, and one left out stays as it is. */
+  updateProfile(
+    playerId: string,
+    profile: { displayName?: string | null; color?: PlayerColor | null },
+  ): Promise<Account | null>;
 }
 
 const toAccount = (row: {
@@ -62,12 +66,14 @@ const toAccount = (row: {
   username: string;
   email: string;
   display_name: string | null;
+  color: string | null;
   is_admin: boolean;
 }): Account => ({
   playerId: row.player_id,
   username: row.username,
   email: row.email,
   displayName: row.display_name,
+  color: row.color as PlayerColor | null,
   isAdmin: row.is_admin,
 });
 
@@ -170,9 +176,15 @@ export function createAccountService({ db, events }: AccountServiceOptions): Acc
       return { ok: true, value: account };
     },
 
-    async setDisplayName(playerId, displayName) {
-      const [row] = await updateDisplayName.run(
-        { player_id: playerId, display_name: displayName },
+    async updateProfile(playerId, { displayName, color }) {
+      const [row] = await updateAccountProfile.run(
+        {
+          player_id: playerId,
+          set_display_name: displayName !== undefined,
+          display_name: displayName ?? null,
+          set_color: color !== undefined,
+          color: color ?? null,
+        },
         db,
       );
       return row ? toAccount(row) : null;

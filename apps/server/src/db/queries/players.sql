@@ -1,12 +1,12 @@
 /* @name ListPlayers */
-SELECT player_id, display_name, joined_at, ready
+SELECT player_id, display_name, color, joined_at, ready
 FROM room_players
 WHERE room_id = :room_id!
 ORDER BY joined_at, player_id;
 
 /* @name InsertPlayer */
-INSERT INTO room_players (room_id, player_id, display_name)
-VALUES (:room_id!, :player_id!, :display_name!);
+INSERT INTO room_players (room_id, player_id, display_name, color)
+VALUES (:room_id!, :player_id!, :display_name!, :color!);
 
 /* @name DeletePlayer */
 DELETE FROM room_players
@@ -24,3 +24,9 @@ RETURNING player_id;
 UPDATE room_players
 SET ready = false
 WHERE room_id = :room_id!;
+
+/* @name SetPlayerColor */
+UPDATE room_players
+SET color = :color!
+WHERE room_id = :room_id! AND player_id = :player_id!
+RETURNING player_id;

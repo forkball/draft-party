@@ -1,11 +1,11 @@
 /* @name ListLineups */
 -- Each player's lineup cost, in draft order. Spending breaks ties in the vote.
-SELECT rp.player_id, rp.display_name,
+SELECT rp.player_id, rp.display_name, rp.color,
   coalesce(sum(lp.price), 0) AS "spent!"
 FROM room_players rp
 LEFT JOIN lineup_picks lp ON lp.room_id = rp.room_id AND lp.player_id = rp.player_id
 WHERE rp.room_id = :room_id!
-GROUP BY rp.player_id, rp.display_name, rp.draft_position, rp.joined_at
+GROUP BY rp.player_id, rp.display_name, rp.color, rp.draft_position, rp.joined_at
 ORDER BY rp.draft_position NULLS LAST, rp.joined_at, rp.player_id;
 
 /* @name FindBallot */

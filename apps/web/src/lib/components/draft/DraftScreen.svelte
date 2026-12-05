@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Decade, DraftArtists, DraftView, Genre } from "@draft/api";
+  import type { Decade, DraftArtists, DraftView, Genre, PlayerColor } from "@draft/api";
   import { LINEUP_SIZE, openerAfterSkip } from "@draft/game";
   import { untrack } from "svelte";
   import { serverTime } from "#lib/draft/clock.ts";
@@ -34,6 +34,7 @@
     votingHref,
     genres,
     decades,
+    colors,
   }: {
     view: DraftView;
     artists: DraftArtists;
@@ -50,6 +51,8 @@
     genres?: readonly Genre[];
     /** The room's decades, for the same. */
     decades?: readonly Decade[];
+    /** Each player's color, by player ID. */
+    colors?: Readonly<Record<string, PlayerColor | null>>;
   } = $props();
 
   // The site links are a tap away from leaving mid-auction, and no use here.
@@ -134,7 +137,7 @@
     </Card.Header>
     <Card.Content class="flex flex-col gap-3">
       <Button href={votingHref} size="lg" class="h-12 w-full text-base">Go to voting</Button>
-      <PlayerStrip {view} {you} {online} />
+      <PlayerStrip {view} {you} {online} {colors} />
     </Card.Content>
   </Card.Root>
 {:else if !lot}
@@ -149,7 +152,7 @@
           label="Next artist in"
         />
       {/if}
-      <PlayerStrip {view} {you} {online} />
+      <PlayerStrip {view} {you} {online} {colors} />
     </Card.Content>
   </Card.Root>
 {:else}
@@ -160,7 +163,7 @@
     {you}
     claim={claimOnly(view, you)}
   >
-    <PlayerStrip {view} {you} {online} />
+    <PlayerStrip {view} {you} {online} {colors} />
   </LotCard>
   <Countdown
     deadline={lot.deadline}

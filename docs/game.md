@@ -22,6 +22,8 @@ Before the draft starts, the room owner configures:
 
 Players pick a name of up to **12 characters** (so it fits on a player card), unique in the room ignoring case.
 
+Each player also has a **color** that stands for them, shown by their name in the lobby, the draft, the lineups and the ballot. There are 8, one for each seat in a full room, and no two players in a room share one. A player gets the color they last picked, on this device or on their account, when it's free, or else the first free one. They can change it in the lobby, picking from the colors nobody else has, and changing it doesn't clear anyone's ready. Colors are fixed once the draft starts.
+
 The draft order is **randomized** when the draft starts. Nobody chooses it.
 
 Every other player clicks **I'm ready** when they're happy with the settings, and can take it back with **Not ready**. The lobby shows who's ready, and the room owner can only **start the draft once everyone is ready**. Changing a setting clears everyone's ready, so they agree to the new settings. The room owner doesn't need to: starting the draft is how they say it.
@@ -123,7 +125,7 @@ Outside voters don't need to sign in. Each **device gets one ballot**, and rate 
 
 ### Hidden names
 
-While voting is open, **outside voters don't see who drafted which lineup**. Each lineup goes by a label instead, like **Lineup A**, so they judge the festivals rather than vote for their friend. The labels are shuffled once per room, so they don't follow the draft order, and stay the same for the whole vote. Players always see the names. Once voting closes, everyone does.
+While voting is open, **outside voters don't see who drafted which lineup**. Each lineup goes by a label instead, like **Lineup A**, and without its player's color, so they judge the festivals rather than vote for their friend. The labels are shuffled once per room, so they don't follow the draft order, and stay the same for the whole vote. Players always see the names. Once voting closes, everyone does.
 
 A player can still tell a friend which lineup is theirs. Like the one-ballot-per-device rule, it's good enough for voting among friends.
 

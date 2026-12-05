@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { DISPLAY_NAME_KEY } from "#lib/session/display-name.ts";
+import { PLAYER_COLOR_KEY } from "#lib/session/player-color.ts";
 import CreateRoomForm from "./CreateRoomForm.svelte";
 import { apiError, roomView } from "./fixtures.ts";
 
@@ -36,6 +37,16 @@ test("starts with the remembered name, and sends only the settings that changed"
     displayName: "Ana",
     settings: { visibility: "public", budget: 50 },
   });
+});
+
+test("asks for the color this device remembers", async () => {
+  localStorage.setItem(PLAYER_COLOR_KEY, "purple");
+  const create = vi.fn(async () => roomView());
+  render(CreateRoomForm, { create, oncreated: vi.fn() });
+
+  await userEvent.type(screen.getByLabelText("Your name"), "Ana");
+  await userEvent.click(screen.getByRole("button", { name: "Create room" }));
+  expect(create).toHaveBeenCalledWith({ displayName: "Ana", color: "purple" });
 });
 
 test("shows a readable error and lets the player try again", async () => {

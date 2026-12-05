@@ -78,7 +78,14 @@
     ballot?.lineups.find((lineup) => lineup.playerId === playerId)?.displayName ?? "Unknown";
   const ballotCount = $derived(votes?.ballots ?? 0);
   const candidates = $derived(
-    (you?.candidates ?? []).map((playerId) => ({ playerId, displayName: nameOf(playerId) })),
+    (you?.candidates ?? []).map(
+      (playerId) =>
+        ballot?.lineups.find((lineup) => lineup.playerId === playerId) ?? {
+          playerId,
+          displayName: nameOf(playerId),
+          color: null,
+        },
+    ),
   );
 
   async function refreshVotes() {

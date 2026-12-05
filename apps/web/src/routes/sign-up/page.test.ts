@@ -27,7 +27,13 @@ const signedIn: AuthResponse = {
   token: "account-token",
   me: {
     playerId: "p1",
-    account: { username: "ana", email: "ana@example.com", displayName: null, isAdmin: false },
+    account: {
+      username: "ana",
+      email: "ana@example.com",
+      displayName: null,
+      color: null,
+      isAdmin: false,
+    },
   },
 };
 

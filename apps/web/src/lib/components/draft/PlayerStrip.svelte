@@ -1,19 +1,23 @@
 <script lang="ts">
-  import type { DraftView } from "@draft/api";
+  import type { DraftView, PlayerColor } from "@draft/api";
   import { LINEUP_SIZE } from "@draft/game";
   import CrownIcon from "@lucide/svelte/icons/crown";
   import { scale } from "svelte/transition";
   import { cn } from "#lib/utils.ts";
+  import PlayerSwatch from "../PlayerSwatch.svelte";
 
   let {
     view,
     you,
     online,
+    colors = {},
   }: {
     view: DraftView;
     you: string;
     /** Who's connected, when it's known. */
     online?: ReadonlySet<string>;
+    /** Each player's color, by player ID. */
+    colors?: Readonly<Record<string, PlayerColor | null>>;
   } = $props();
 
   const lot = $derived(view.lot);
@@ -61,6 +65,7 @@
             ></span>
           {/if}
         {/if}
+        <PlayerSwatch color={colors[playerId] ?? null} class="size-2.5" />
         <span class="truncate text-sm font-medium">
           {player.name}{#if playerId === you}<span class="sr-only"> (you)</span>{/if}
         </span>

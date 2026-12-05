@@ -13,7 +13,9 @@
   import { openLiveRoom } from "#lib/draft/connect.ts";
   import type { LiveRoom } from "#lib/draft/live-room.svelte.ts";
   import { codeMessage, errorMessage } from "#lib/errors.ts";
+  import { colorsById } from "#lib/players/colors.ts";
   import { roomFilters } from "#lib/rooms/filters.svelte.ts";
+  import { loadPlayerColor } from "#lib/session/player-color.ts";
 
   // Until the live connection is up (or if it can't be), the page asks for the room this often.
   const REFRESH_MS = 3000;
@@ -141,6 +143,7 @@
     actions={live.actions}
     feedback={live.feedback}
     votingHref={resolve("/vote/[code]", { code: room.code })}
+    colors={colorsById(room.players)}
     genres={room.settings.genres}
     decades={room.settings.decades}
   />
@@ -155,7 +158,8 @@
     online={live?.online}
     updateSettings={(patch) => api.updateSettings(code, patch)}
     leave={() => api.leave(code)}
-    setReady={(ready) => api.setReady(code, { ready })}
+    setReady={(ready) => api.updatePlayer(code, { ready })}
+    setColor={(color) => api.updatePlayer(code, { color })}
     {deleteRoom}
     start={live?.status === "live" ? () => live!.start() : undefined}
     onchange={(updated) => (fetched = updated)}
@@ -183,7 +187,10 @@
   <h1 class={heading}>Room {room.code}</h1>
   <JoinRoomForm
     {room}
-    join={(displayName) => api.join(code, { displayName })}
+    join={(displayName) => {
+      const color = loadPlayerColor();
+      return api.join(code, { displayName, ...(color && { color }) });
+    }}
     onjoined={(updated) => (fetched = updated)}
   />
   <DraftRundown settings={room.settings} />

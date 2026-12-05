@@ -20,6 +20,7 @@ const results = (votingAudience: ResultsResponse["votingAudience"]): ResultsResp
     {
       playerId: "a",
       displayName: "Ana",
+      color: null,
       spent: 20,
       remaining: 10,
       lineup: [{ artistId: "radiohead", name: "Radiohead", tier: 1, price: 12 }],
@@ -27,6 +28,7 @@ const results = (votingAudience: ResultsResponse["votingAudience"]): ResultsResp
     {
       playerId: "b",
       displayName: "Ben",
+      color: null,
       spent: 9,
       remaining: 21,
       lineup: [{ artistId: "blur", name: "Blur", tier: 1, price: 9 }],

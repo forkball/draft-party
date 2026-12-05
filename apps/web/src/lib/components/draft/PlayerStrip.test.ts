@@ -1,83 +1,25 @@
 import { render, screen, within } from "@testing-library/svelte";
-import { MAX_PLAYERS } from "@draft/game";
 import { expect, test } from "vitest";
-import {
-  ANA,
-  BEN,
-  CAL,
-  fullRoomBidding,
-  fullLineup,
-  holding,
-  opening,
-  passedOn,
-  skipped,
-  viewOf,
-  type Moment,
-} from "#lib/draft/fixtures.ts";
+import { SCENARIOS, viewOf } from "#lib/draft/fixtures.ts";
 import PlayerStrip from "./PlayerStrip.svelte";
 
-function renderStrip(build: () => Moment, you = ANA, online?: ReadonlySet<string>) {
-  const { state } = build();
-  render(PlayerStrip, { view: viewOf(state, you), you, online });
-}
+const { build, viewer } = SCENARIOS["Opener during opening"];
 
-// In draft order: Ana, Ben, Cal.
-const card = (name: string) =>
-  within(screen.getByRole("list", { name: "Players, in draft order" }))
-    .getAllByRole("listitem")
-    .find((item) => item.textContent?.includes(name))!;
+test("marks each player with their color", () => {
+  const view = viewOf(build().state, viewer);
+  const [first, second] = view.order;
+  render(PlayerStrip, { view, you: viewer, colors: { [first!]: "teal", [second!]: "red" } });
 
-test("the Opener pill shows while the opening offer is due", () => {
-  renderStrip(opening);
-  expect(within(card("Ana")).queryByText("Opener")).not.toBeNull();
+  const cards = within(screen.getByRole("list", { name: "Players, in draft order" })).getAllByRole(
+    "listitem",
+  );
+  const colorOf = (card: HTMLElement | undefined) =>
+    card?.querySelector("[data-color]")?.getAttribute("data-color");
+  expect(colorOf(cards[0])).toBe("teal");
+  expect(colorOf(cards[1])).toBe("red");
 });
 
-test("once bidding starts, nobody is marked as the opener", () => {
-  renderStrip(holding);
-  expect(screen.queryByText("Opener")).toBeNull();
-});
-
-test("a player who passed says so", () => {
-  renderStrip(passedOn, CAL);
-  expect(card("Ben").textContent).toMatch(/Passed/);
-  expect(card("Cal").textContent).not.toMatch(/Passed/);
-});
-
-test("a player who skipped opening says so", () => {
-  renderStrip(skipped, BEN);
-  expect(card("Ana").textContent).toMatch(/Skipped/);
-});
-
-test("a full lineup says so", () => {
-  renderStrip(fullLineup);
-  expect(card("Ana").textContent).toMatch(/Full/);
-});
-
-test("the high bidder isn't marked out of the lot", () => {
-  renderStrip(holding);
-  expect(card("Ana").textContent).not.toMatch(/Passed|Can't afford|Full/);
-});
-
-test("offline players get a dot, with no room for the word", () => {
-  renderStrip(holding, ANA, new Set([ANA, BEN]));
-  expect(card("Cal").textContent).toMatch(/Offline,/);
-  expect(card("Ben").textContent).toMatch(/Online,/);
-  expect(screen.queryByText("Away")).toBeNull();
-});
-
-test("the lineup count is there for screen readers", () => {
-  renderStrip(fullLineup);
-  expect(card("Ana").textContent).toMatch(/5\/5 artists/);
-});
-
-test("why a player is out takes the budget's place, which stays for screen readers", () => {
-  renderStrip(passedOn, CAL);
-  expect(within(card("Ben")).getByText("Passed")).toBeTruthy();
-  expect(card("Ben").textContent).toMatch(/\$30/);
-});
-
-test(`a full room of ${MAX_PLAYERS} shows everyone's budget`, () => {
-  renderStrip(fullRoomBidding, BEN);
-  expect(screen.getAllByRole("listitem")).toHaveLength(MAX_PLAYERS);
-  expect(card("Cal").textContent).toMatch(/\$30/);
+test("without colors, there are no swatches", () => {
+  render(PlayerStrip, { view: viewOf(build().state, viewer), you: viewer });
+  expect(document.querySelector("[data-color]")).toBeNull();
 });

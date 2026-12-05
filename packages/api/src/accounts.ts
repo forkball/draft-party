@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DisplayNameSchema } from "./rooms.ts";
+import { DisplayNameSchema, PlayerColorSchema, type PlayerColor } from "./rooms.ts";
 
 /** An email address as typed: surrounding spaces and capitals don't matter. */
 export const EmailSchema = z
@@ -31,6 +31,8 @@ export interface AccountView {
   email: string;
   /** Pre-fills the name when creating or joining a room. */
   displayName: string | null;
+  /** The color to ask for when creating or joining a room. */
+  color: PlayerColor | null;
   /** Can review players' submissions. */
   isAdmin: boolean;
 }
@@ -67,8 +69,13 @@ export interface AuthResponse {
   guestRoomsMoved?: false;
 }
 
-/** `null` clears the display name. */
-export const UpdateMeRequestSchema = z.strictObject({
-  displayName: DisplayNameSchema.nullable(),
-});
+/** Changes the fields given. `null` clears one. */
+export const UpdateMeRequestSchema = z
+  .strictObject({
+    displayName: DisplayNameSchema.nullable().optional(),
+    color: PlayerColorSchema.nullable().optional(),
+  })
+  .refine((body) => body.displayName !== undefined || body.color !== undefined, {
+    message: "must set displayName or color",
+  });
 export type UpdateMeRequest = z.input<typeof UpdateMeRequestSchema>;
