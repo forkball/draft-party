@@ -75,7 +75,5 @@ export const UpdateMeRequestSchema = z
     displayName: DisplayNameSchema.nullable().optional(),
     color: PlayerColorSchema.nullable().optional(),
   })
-  .refine((body) => body.displayName !== undefined || body.color !== undefined, {
-    message: "must set displayName or color",
-  });
+  .refine((body) => Object.keys(body).length > 0, "Change at least one thing");
 export type UpdateMeRequest = z.input<typeof UpdateMeRequestSchema>;

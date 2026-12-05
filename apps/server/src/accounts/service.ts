@@ -1,4 +1,11 @@
-import type { AccountView, ErrorCode, PlayerColor, SignInRequest, SignUpRequest } from "@draft/api";
+import type {
+  AccountView,
+  ErrorCode,
+  PlayerColor,
+  SignInRequest,
+  SignUpRequest,
+  UpdateMeRequest,
+} from "@draft/api";
 import { v7 as uuidv7 } from "uuid";
 import type { Pool } from "../db/pool.ts";
 import {
@@ -55,10 +62,7 @@ export interface AccountService {
   ): Promise<Result<SignedIn, AccountError>>;
   getAccount(playerId: string): Promise<Account | null>;
   /** Changes the fields given: `null` clears one, and one left out stays as it is. */
-  updateProfile(
-    playerId: string,
-    profile: { displayName?: string | null; color?: PlayerColor | null },
-  ): Promise<Account | null>;
+  updateProfile(playerId: string, profile: UpdateMeRequest): Promise<Account | null>;
 }
 
 const toAccount = (row: {

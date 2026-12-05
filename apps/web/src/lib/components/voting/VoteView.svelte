@@ -58,6 +58,7 @@
   let isOwner = $state(false);
   let loadedResults = $state<ResultsResponse | null>(null);
   let failure = $state<unknown>(null);
+  let yourPlayerId = $state<string | null>(null);
   // svelte-ignore state_referenced_locally
   let now = $state(clock());
 
@@ -74,28 +75,18 @@
   );
   /** Filling in the ballot: the draft settings go next to it, where the lineups get ranked. */
   const ranking = $derived(!settled && !!you?.voterKind);
-  const nameOf = (playerId: string) =>
-    ballot?.lineups.find((lineup) => lineup.playerId === playerId)?.displayName ?? "Unknown";
-  const colorOf = (playerId: string) =>
-    ballot?.lineups.find((lineup) => lineup.playerId === playerId)?.color ?? null;
-  /**
-   * A player's color, for the circles marking their vote. A player's candidates are every
-   * lineup but their own, so theirs is the one left out. The crowd has none.
-   */
+  const lineupOf = (playerId: string) =>
+    ballot?.lineups.find((lineup) => lineup.playerId === playerId);
+  const nameOf = (playerId: string) => lineupOf(playerId)?.displayName ?? "Unknown";
+  const colorOf = (playerId: string) => lineupOf(playerId)?.color ?? null;
+  /** Your color as a player, for the circles marking your vote. The crowd has none. */
   const yourColor = $derived(
-    you?.voterKind === "player"
-      ? (ballot?.lineups.find((lineup) => !you.candidates.includes(lineup.playerId))?.color ?? null)
-      : null,
+    you?.voterKind === "player" && yourPlayerId ? colorOf(yourPlayerId) : null,
   );
   const ballotCount = $derived(votes?.ballots ?? 0);
   const candidates = $derived(
     (you?.candidates ?? []).map(
-      (playerId) =>
-        ballot?.lineups.find((lineup) => lineup.playerId === playerId) ?? {
-          playerId,
-          displayName: nameOf(playerId),
-          color: null,
-        },
+      (playerId) => lineupOf(playerId) ?? { playerId, displayName: "Unknown", color: null },
     ),
   );
 
@@ -113,7 +104,7 @@
     Promise.all([
       api.ballot(),
       api.votes(),
-      // Only to show the owner's controls: without it, the page still works.
+      // Only to show the owner's controls and your color: without it, the page still works.
       api.room().catch(() => null),
       serverResults && !serverResults.anonymous
         ? Promise.resolve(null)
@@ -124,6 +115,7 @@
         ballot = b;
         votes = v;
         isOwner = room?.you?.isOwner ?? false;
+        yourPlayerId = room?.you?.playerId ?? null;
         loadedResults = r;
       },
       (error: unknown) => current && (failure = error),

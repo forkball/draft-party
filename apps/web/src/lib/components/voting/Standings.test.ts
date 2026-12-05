@@ -32,7 +32,6 @@ test("without a color, as while names are hidden, the trophy keeps the accent", 
   const trophy = screen.getByLabelText("Winner");
   expect(trophy.hasAttribute("data-color")).toBe(false);
   expect(trophy.getAttribute("class")).toMatch(/text-primary/);
-  expect(trophy.querySelector("[data-trophy-base]")).toBeNull();
 });
 
 test("the circles marking your vote are in your color", () => {

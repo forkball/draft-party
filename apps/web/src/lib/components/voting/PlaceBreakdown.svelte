@@ -33,6 +33,12 @@
   /** On a tie at the top, what the tied lineups spent decides it, so they show it. */
   const topScore = $derived(pick.standings[0]?.score);
   const showsSpend = (score: number) => pick.tiebreak !== "none" && score === topScore;
+  /** The circles marking your vote, and their key: in your color, or the accent. */
+  const yourMark = $derived(
+    yourColor
+      ? { class: "", style: colorMarkStyle(yourColor) }
+      : { class: "bg-primary text-primary-foreground", style: undefined },
+  );
 </script>
 
 {#snippet count(value: number, mine: boolean)}
@@ -40,9 +46,9 @@
     <span
       class={cn(
         "inline-flex size-6 items-center justify-center rounded-full font-semibold",
-        !yourColor && "bg-primary text-primary-foreground",
+        yourMark.class,
       )}
-      style={yourColor ? colorMarkStyle(yourColor) : undefined}
+      style={yourMark.style}
       data-color={yourColor ?? undefined}
     >
       {value}<span class="sr-only">, including your vote</span>
@@ -116,10 +122,7 @@
     {#if yours.length > 0}
       <!-- Screen readers hear "including your vote" in the cells, so the key is for sighted readers. -->
       <p class="flex items-center gap-1.5 rounded-lg border px-2.5 py-1" aria-hidden="true">
-        <span
-          class={cn("size-3 rounded-full", !yourColor && "bg-primary")}
-          style={yourColor ? colorMarkStyle(yourColor) : undefined}
-        ></span>
+        <span class={cn("size-3 rounded-full", yourMark.class)} style={yourMark.style}></span>
         Your vote
       </p>
     {/if}

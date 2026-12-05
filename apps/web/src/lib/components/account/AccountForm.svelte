@@ -70,7 +70,6 @@
     <p class="text-sm text-muted-foreground">Filled in for you when you create or join a room.</p>
   </div>
   <div class="flex flex-col gap-1.5">
-    <p class="text-sm font-medium" aria-hidden="true">Your color</p>
     <ColorPicker
       label="Your color"
       value={color}

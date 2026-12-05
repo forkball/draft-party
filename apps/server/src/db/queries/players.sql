@@ -13,9 +13,10 @@ DELETE FROM room_players
 WHERE room_id = :room_id! AND player_id = :player_id!
 RETURNING player_id;
 
-/* @name SetPlayerReady */
+/* @name UpdateRoomPlayer */
+-- Each of ready and color changes only when given. No row back means they're not in the room.
 UPDATE room_players
-SET ready = :ready!
+SET ready = coalesce(:ready, ready), color = coalesce(:color, color)
 WHERE room_id = :room_id! AND player_id = :player_id!
 RETURNING player_id;
 
@@ -24,9 +25,3 @@ RETURNING player_id;
 UPDATE room_players
 SET ready = false
 WHERE room_id = :room_id!;
-
-/* @name SetPlayerColor */
-UPDATE room_players
-SET color = :color!
-WHERE room_id = :room_id! AND player_id = :player_id!
-RETURNING player_id;

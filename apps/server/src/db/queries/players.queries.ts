@@ -94,36 +94,38 @@ const deletePlayerIR: any = {"usedParamSet":{"room_id":true,"player_id":true},"p
 export const deletePlayer = new PreparedQuery<IDeletePlayerParams,IDeletePlayerResult>(deletePlayerIR);
 
 
-/** 'SetPlayerReady' parameters type */
-export interface ISetPlayerReadyParams {
+/** 'UpdateRoomPlayer' parameters type */
+export interface IUpdateRoomPlayerParams {
+  color?: string | null | void;
   player_id: string;
-  ready: boolean;
+  ready?: boolean | null | void;
   room_id: string;
 }
 
-/** 'SetPlayerReady' return type */
-export interface ISetPlayerReadyResult {
+/** 'UpdateRoomPlayer' return type */
+export interface IUpdateRoomPlayerResult {
   player_id: string;
 }
 
-/** 'SetPlayerReady' query type */
-export interface ISetPlayerReadyQuery {
-  params: ISetPlayerReadyParams;
-  result: ISetPlayerReadyResult;
+/** 'UpdateRoomPlayer' query type */
+export interface IUpdateRoomPlayerQuery {
+  params: IUpdateRoomPlayerParams;
+  result: IUpdateRoomPlayerResult;
 }
 
-const setPlayerReadyIR: any = {"usedParamSet":{"ready":true,"room_id":true,"player_id":true},"params":[{"name":"ready","required":true,"transform":{"type":"scalar"},"locs":[{"a":32,"b":38}]},{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":56,"b":64}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":82,"b":92}]}],"statement":"UPDATE room_players\nSET ready = :ready!\nWHERE room_id = :room_id! AND player_id = :player_id!\nRETURNING player_id"};
+const updateRoomPlayerIR: any = {"usedParamSet":{"ready":true,"color":true,"room_id":true,"player_id":true},"params":[{"name":"ready","required":false,"transform":{"type":"scalar"},"locs":[{"a":136,"b":141}]},{"name":"color","required":false,"transform":{"type":"scalar"},"locs":[{"a":169,"b":174}]},{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":200,"b":208}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":226,"b":236}]}],"statement":"-- Each of ready and color changes only when given. No row back means they're not in the room.\nUPDATE room_players\nSET ready = coalesce(:ready, ready), color = coalesce(:color, color)\nWHERE room_id = :room_id! AND player_id = :player_id!\nRETURNING player_id"};
 
 /**
  * Query generated from SQL:
  * ```
+ * -- Each of ready and color changes only when given. No row back means they're not in the room.
  * UPDATE room_players
- * SET ready = :ready!
+ * SET ready = coalesce(:ready, ready), color = coalesce(:color, color)
  * WHERE room_id = :room_id! AND player_id = :player_id!
  * RETURNING player_id
  * ```
  */
-export const setPlayerReady = new PreparedQuery<ISetPlayerReadyParams,ISetPlayerReadyResult>(setPlayerReadyIR);
+export const updateRoomPlayer = new PreparedQuery<IUpdateRoomPlayerParams,IUpdateRoomPlayerResult>(updateRoomPlayerIR);
 
 
 /** 'ClearReady' parameters type */
@@ -152,37 +154,5 @@ const clearReadyIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"ro
  * ```
  */
 export const clearReady = new PreparedQuery<IClearReadyParams,IClearReadyResult>(clearReadyIR);
-
-
-/** 'SetPlayerColor' parameters type */
-export interface ISetPlayerColorParams {
-  color: string;
-  player_id: string;
-  room_id: string;
-}
-
-/** 'SetPlayerColor' return type */
-export interface ISetPlayerColorResult {
-  player_id: string;
-}
-
-/** 'SetPlayerColor' query type */
-export interface ISetPlayerColorQuery {
-  params: ISetPlayerColorParams;
-  result: ISetPlayerColorResult;
-}
-
-const setPlayerColorIR: any = {"usedParamSet":{"color":true,"room_id":true,"player_id":true},"params":[{"name":"color","required":true,"transform":{"type":"scalar"},"locs":[{"a":32,"b":38}]},{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":56,"b":64}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":82,"b":92}]}],"statement":"UPDATE room_players\nSET color = :color!\nWHERE room_id = :room_id! AND player_id = :player_id!\nRETURNING player_id"};
-
-/**
- * Query generated from SQL:
- * ```
- * UPDATE room_players
- * SET color = :color!
- * WHERE room_id = :room_id! AND player_id = :player_id!
- * RETURNING player_id
- * ```
- */
-export const setPlayerColor = new PreparedQuery<ISetPlayerColorParams,ISetPlayerColorResult>(setPlayerColorIR);
 
 

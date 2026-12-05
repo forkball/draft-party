@@ -187,10 +187,7 @@
   <h1 class={heading}>Room {room.code}</h1>
   <JoinRoomForm
     {room}
-    join={(displayName) => {
-      const color = loadPlayerColor();
-      return api.join(code, { displayName, ...(color && { color }) });
-    }}
+    join={(displayName) => api.join(code, { displayName, color: loadPlayerColor() })}
     onjoined={(updated) => (fetched = updated)}
   />
   <DraftRundown settings={room.settings} />

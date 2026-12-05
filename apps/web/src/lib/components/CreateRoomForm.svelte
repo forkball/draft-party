@@ -40,10 +40,9 @@
     try {
       saveDisplayName(displayName);
       const patch = changedSettings(DEFAULT_ROOM_SETTINGS, settings);
-      const color = loadPlayerColor();
       const room = await create({
         displayName,
-        ...(color && { color }),
+        color: loadPlayerColor(),
         ...(Object.keys(patch).length > 0 && { settings: patch }),
       });
       oncreated(room);

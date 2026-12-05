@@ -1,4 +1,4 @@
-import { PLAYER_COLORS, type PlayerColor } from "@draft/api";
+import { PlayerColorSchema, type PlayerColor } from "@draft/api";
 
 /** How each color is named, for the color picker and screen readers. */
 export const COLOR_NAMES: Readonly<Record<PlayerColor, string>> = {
@@ -12,8 +12,12 @@ export const COLOR_NAMES: Readonly<Record<PlayerColor, string>> = {
   red: "Red",
 };
 
-/** The CSS color, from the theme in `app.css`, so it follows light and dark. */
-export const colorValue = (color: PlayerColor) => `var(--player-${color})`;
+/**
+ * The CSS color, from the theme in `app.css`, so it follows light and dark. Without one,
+ * as while names are hidden, the accent.
+ */
+export const colorValue = (color: PlayerColor | null) =>
+  color ? `var(--player-${color})` : "var(--primary)";
 
 /**
  * A marker in a player's color with text on it: a tint of the color with a ring of it.
@@ -25,7 +29,7 @@ export const colorMarkStyle = (color: PlayerColor) =>
   `box-shadow: inset 0 0 0 2px ${colorValue(color)}`;
 
 export function isPlayerColor(value: unknown): value is PlayerColor {
-  return (PLAYER_COLORS as readonly unknown[]).includes(value);
+  return PlayerColorSchema.safeParse(value).success;
 }
 
 /** Each player's color by player ID, for screens that only have IDs, like the draft. */

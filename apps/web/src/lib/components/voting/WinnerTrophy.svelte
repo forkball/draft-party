@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { PlayerColor } from "@draft/api";
   import { Icon, type LucideIconNode } from "@lucide/svelte";
-  import TrophyIcon from "@lucide/svelte/icons/trophy";
   import { colorValue } from "#lib/players/colors.ts";
   import { cn } from "#lib/utils.ts";
 
@@ -29,15 +28,11 @@
 </script>
 
 <!-- Filled with the winner's color, outlined in the text color so a light one like yellow
-     still shows on a white card. Without a color (names hidden), the accent, as before. -->
-{#if color}
-  <Icon
-    iconNode={filledTrophy}
-    class={cn("size-4 shrink-0 text-foreground/70", className)}
-    style="fill: {colorValue(color)}"
-    data-color={color}
-    aria-label="Winner"
-  />
-{:else}
-  <TrophyIcon class={cn("size-4 shrink-0 text-primary", className)} aria-label="Winner" />
-{/if}
+     still shows on a white card. Without a color (names hidden), unfilled in the accent. -->
+<Icon
+  iconNode={filledTrophy}
+  class={cn("size-4 shrink-0", color ? "text-foreground/70" : "text-primary", className)}
+  style={color ? `fill: ${colorValue(color)}` : undefined}
+  data-color={color ?? undefined}
+  aria-label="Winner"
+/>

@@ -7,6 +7,7 @@ import {
   type RoomPlayer,
   type RoomSettings,
   type RoomSettingsPatch,
+  type UpdatePlayerRequest,
   type RoomStatus,
   type RoomSummary,
   type RoomView,
@@ -36,8 +37,7 @@ import {
   deletePlayer,
   insertPlayer,
   listPlayers,
-  setPlayerColor,
-  setPlayerReady,
+  updateRoomPlayer,
 } from "../db/queries/players.queries.ts";
 import {
   findRoomByCode,
@@ -328,20 +328,22 @@ export function createRoomService({
     async updatePlayer(
       code: string,
       playerId: string,
-      { ready, color }: { ready?: boolean; color?: PlayerColor },
+      { ready, color }: UpdatePlayerRequest,
     ): Promise<Result<RoomView, RoomError>> {
       const result = await withLockedRoom(db, code, async (client, room) => {
         if (room.status !== "lobby") return fail("room_locked");
-        const players = await listPlayers.run({ room_id: room.id }, client);
-        const me = players.find((player) => player.player_id === playerId);
-        if (!me) return fail("not_a_player");
-        if (color !== undefined && color !== me.color) {
-          // The room's row is locked, so nobody can take the color between this check and the update.
-          if (players.some((player) => player.color === color)) return fail("color_taken");
-          await setPlayerColor.run({ room_id: room.id, player_id: playerId, color }, client);
-        }
-        if (ready !== undefined) {
-          await setPlayerReady.run({ room_id: room.id, player_id: playerId, ready }, client);
+        // A failed update aborts the transaction; the savepoint lets it end cleanly.
+        await client.query("savepoint before_update");
+        try {
+          const updated = await updateRoomPlayer.run(
+            { room_id: room.id, player_id: playerId, ready, color },
+            client,
+          );
+          if (updated.length === 0) return fail("not_a_player");
+        } catch (error) {
+          if (!isUniqueViolation(error, "room_players_color_key")) throw error;
+          await client.query("rollback to savepoint before_update");
+          return fail("color_taken");
         }
         return ok(await view(client, room, playerId));
       });

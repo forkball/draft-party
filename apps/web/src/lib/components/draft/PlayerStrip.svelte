@@ -49,17 +49,18 @@
     {@const out = outOfLot(playerId)}
     {@const away = online && !online.has(playerId)}
     {@const color = colors[playerId] ?? null}
+    {@const ringColor = playerId === highBidder ? color : null}
     <li
       class={cn(
         "flex min-w-0 flex-col gap-1 rounded-md border bg-card px-2 pt-1 pb-1.5 text-xs text-card-foreground transition-opacity",
         // The label or the crown says which: the ring only says who to watch.
         (playerId === opener || playerId === highBidder) && "ring-1 ring-primary",
         // The high bidder's ring is in their color, a touch thicker so the color reads.
-        playerId === highBidder && color && "ring-2",
+        ringColor && "ring-2",
         out && "opacity-55",
       )}
-      style:--tw-ring-color={playerId === highBidder && color ? colorValue(color) : undefined}
-      data-ring-color={playerId === highBidder && color ? color : undefined}
+      style:--tw-ring-color={ringColor ? colorValue(ringColor) : undefined}
+      data-ring-color={ringColor ?? undefined}
     >
       <div class="flex h-5 min-w-0 items-center gap-1.5">
         {#if online}
@@ -108,13 +109,9 @@
       <!-- Filled in the player's color: the bar is how to tell the cards apart at a glance. -->
       <span class="flex gap-0.5" aria-hidden="true" data-color={color}>
         {#each { length: LINEUP_SIZE }, i (i)}
-          {@const filled = i < player.lineup.length}
           <span
-            class={cn(
-              "h-1 flex-1 rounded-full",
-              filled ? !color && "bg-primary" : "bg-muted-foreground/25",
-            )}
-            style:background-color={filled && color ? colorValue(color) : undefined}
+            class="h-1 flex-1 rounded-full bg-muted-foreground/25"
+            style:background-color={i < player.lineup.length ? colorValue(color) : undefined}
           ></span>
         {/each}
       </span>

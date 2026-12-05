@@ -132,9 +132,7 @@ export type UpdateRoomSettingsRequest = z.input<typeof UpdateRoomSettingsRequest
  */
 export const UpdatePlayerRequestSchema = z
   .strictObject({ ready: z.boolean().optional(), color: PlayerColorSchema.optional() })
-  .refine((body) => body.ready !== undefined || body.color !== undefined, {
-    message: "must set ready or color",
-  });
+  .refine((body) => Object.keys(body).length > 0, "Change at least one thing");
 export type UpdatePlayerRequest = z.input<typeof UpdatePlayerRequestSchema>;
 
 // --- Responses ---

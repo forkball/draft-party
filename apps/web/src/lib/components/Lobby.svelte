@@ -131,7 +131,6 @@
   </Card.Content>
   {#if me}
     <Card.Footer class="flex-col items-start gap-2 border-t">
-      <p class="text-sm font-medium" aria-hidden="true">Your color</p>
       <ColorPicker
         label="Your color"
         value={me.color}
