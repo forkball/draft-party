@@ -81,9 +81,9 @@ Code reads the catalog through the `CatalogSource` interface in `@draft/catalog`
 The catalog is the `artists` table. Each row has two kinds of columns:
 
 - **What the import says:** `lastfm_name`, `listeners`, `lastfm_genres`, `import_deezer_id`, `import_deezer_check`, and `imported`, whether the latest import has the artist.
-- **What admins decided:** `name` and `genres` when they differ from the import's, `deezer_id` when they set or confirmed one, a pinned `tier`, `added` (in the catalog even when no import has them) and `removed` (out of it even when the import has them).
+- **What admins decided:** `name`, `genres` and `deezer_id` once an admin has set them, a pinned `tier`, `added` (in the catalog even when no import has them) and `removed` (out of it even when the import has them).
 
-An artist is in the catalog when they're imported or added, and not removed. Their name, genres and Deezer ID are the admins' if set, or else the import's. Tiers come from popularity (listeners), so an artist pinned to a tier gets the popularity of the artist in the middle of it, and keeps landing there as imports change the numbers. Game code still reads tiers from popularity alone. Rows are never deleted, because lineups and votes refer to artists by `id`.
+An artist is in the catalog when they're imported or added, and not removed. Their name, genres and Deezer ID are the admins' if set, or else the import's. An admin's value is kept even when it's the same as the import's at the time, so an edit always sticks: later imports only change what no admin has set. Tiers come from popularity (listeners), so an artist pinned to a tier gets the popularity of the artist in the middle of it, and keeps landing there as imports change the numbers. Game code still reads tiers from popularity alone. Rows are never deleted, because lineups and votes refer to artists by `id`.
 
 **Applying the import.** The first time the server reads the catalog after starting, it applies `artists.yml` to the table if the file differs from the last one applied (`catalog_imports` keeps a hash of each). It writes only the import's columns, so it never undoes an admin's change, and an artist the file no longer has stays in the table with `imported` off. So a new import reaches production by merging it: the deploy restarts the server, which applies it. The first import also brought over the edits admins made while the catalog was only the file (the `catalog_edits` table).
 
@@ -174,7 +174,7 @@ Suggestions don't change anything until an admin accepts them. Each is a row in 
 
 Admins review them at `/admin/submissions`, reached from a **Review submissions** entry at the top of the Feedback page that only admins see, so the site menu is the same for everyone. It has a tab per status, newest first. Each submission says what it asks for, the note, and who sent it (a username, or "a guest"), with **Accept** and **Decline**, or **Reopen** once it's handled.
 
-Accepting a tier change, an addition, a removal or a genre change changes the catalog at once (see [Catalog edits](#catalog-edits)). A genre change sets the artist's genres over the import's, or goes back to the import's when they're the same. Tier changes and additions have a tier picker, set to the suggested tier: the admin can pick another, and must pick one for an addition suggested without a tier. Reopening or declining an accepted suggestion undoes its change, unless the artist has been changed again since: undo the later change first. Accepting "something else" only marks it handled. Accepting is refused when:
+Accepting a tier change, an addition, a removal or a genre change changes the catalog at once (see [Catalog edits](#catalog-edits)). A genre change sets the artist's genres, and they stay, even when they're the import's. Tier changes and additions have a tier picker, set to the suggested tier: the admin can pick another, and must pick one for an addition suggested without a tier. Reopening or declining an accepted suggestion undoes its change, unless the artist has been changed again since: undo the later change first. Accepting "something else" only marks it handled. Accepting is refused when:
 
 - the artist isn't in the catalog anymore,
 - an addition's artist already is (by `id`, so `Big  Thief` matches `Big Thief`), or
@@ -194,15 +194,15 @@ update accounts set is_admin = true where lower(username) = lower('…');
 
 Admins can also change any artist directly at `/admin/artists`, linked as **Edit artists** under Review submissions on the Feedback page and from the review page. It lists every artist, in the catalog or out of it (behind a checkbox), with what admins have changed about each (pinned, renamed, own genres, own Deezer ID, Deezer checked, added, removed) and which have no Deezer page, and has a form to add an artist in a tier, with the same rules as accepting a suggestion to add them.
 
-Each artist's page (`/admin/artists/<id>`) shows what the import says about them, a form, and their history: every change, newest first, with who made it and whether it came from a suggestion. The form changes:
+Each artist's page (`/admin/artists/<id>`) shows the artist as drafts use them now, a form, and their history: every change, newest first, with who made it and whether it came from a suggestion. It doesn't show what the import said: only what's in effect. Under their name and tier, it lists their genres, decades (see [Years](#years)), Deezer page, with a link to check it, and listeners. The form starts from those values and changes:
 
-- **Name:** the admins' own, or empty for the import's. It can't be another catalog artist's name (ignoring case).
-- **Genres:** the import's, or up to three picked from the list.
-- **Tier:** a pinned one, or "Set by listeners".
-- **Deezer:** the link to the artist's page on Deezer, or its ID, when the import's is wrong or missing, or empty for the import's. An admin's ID is kept even when it's the import's, as a confirmation: later imports don't change it. A share link (`link.deezer.com`) won't do, since only Deezer can tell which artist it leads to: copy the link from the artist's page in a browser. The page says which Deezer page samples come from, with a link to check it.
+- **Name:** it can't be empty, or another catalog artist's name (ignoring case).
+- **Genres:** up to three, most fitting first: the first picked comes first.
+- **Tier:** a pinned one, or "By listeners".
+- **Deezer:** the link to the artist's page on Deezer, or its ID. A share link (`link.deezer.com`) won't do, since only Deezer can tell which artist it leads to: copy the link from the artist's page in a browser. An artist with a page can't be left without one.
 - **In the catalog:** taking an artist out sets `removed`. Putting back one the latest import doesn't have also sets `added`.
 
-Saving sends only the fields the form changed, as one edit (see [Catalog edits](#catalog-edits)). It's refused when it would leave a tier with fewer artists than a full room needs, and when it would leave an artist in the catalog with neither a listener count nor a tier, such as an added artist without a pinned tier.
+Saving sends only the fields the form changed, as one edit (see [Catalog edits](#catalog-edits)), and what it sets stays: later imports don't change it. In the history, "automatic" is a value nobody had set, which followed the import. It's refused when it would leave a tier with fewer artists than a full room needs, and when it would leave an artist in the catalog with neither a listener count nor a tier, such as an added artist without a pinned tier.
 
 #### Checking Deezer pages
 

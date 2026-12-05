@@ -52,7 +52,7 @@ describe("planSuggestionEdit", () => {
     }
   });
 
-  test("a genre change sets the artist's genres, or goes back to the import's", () => {
+  test("a genre change sets the artist's genres, even to the import's, so they stay", () => {
     const rows = [row("a", { lastfm_genres: ["rock", "indie"] })];
     expect(
       planSuggestionEdit(
@@ -67,7 +67,7 @@ describe("planSuggestionEdit", () => {
         rows,
         undefined,
       ),
-    ).toEqual({ ok: true, value: { artistId: "a", update: { genres: null } } });
+    ).toEqual({ ok: true, value: { artistId: "a", update: { genres: ["rock", "indie"] } } });
     expect(
       planSuggestionEdit(
         suggestion("genres", { artist_id: "b", suggested_genres: ["jazz"] }),

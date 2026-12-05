@@ -6,7 +6,7 @@ import type {
   ArtistField,
   EditArtistRequest,
 } from "@draft/api";
-import { GENRES } from "@draft/catalog";
+import { DECADES, GENRES, isInDecade } from "@draft/catalog";
 import type { PoolClient } from "pg";
 import type { Pool } from "../db/pool.ts";
 import { listArtistEdits, listArtistRows } from "../db/queries/artists.queries.ts";
@@ -29,7 +29,6 @@ import {
   decisionsOf,
   editArtist,
   makePlannedEdit,
-  nameOver,
   parseChanges,
   planSuggestionEdit,
   type ArtistDecisions,
@@ -69,6 +68,8 @@ function view(row: ArtistRow, tiers: Map<string, number>): AdminArtist {
     tier: tiers.get(row.id) ?? null,
     deezerId: deezerIdOf(row),
     deezerCheck: deezerCheckOf(row),
+    listeners: row.listeners,
+    decades: DECADES.filter((decade) => isInDecade(row.import_years, decade)),
     imported: row.imported,
     lastfm:
       row.lastfm_name === null
@@ -201,7 +202,9 @@ export function createArtistAdminService({
             if (request.name === null && row.lastfm_name === null) {
               return { ok: false, error: "name_required" };
             }
-            update.name = request.name === null ? null : nameOver(row, request.name.trim());
+            // Kept as an admin's even when it's the import's now, so a later import can't
+            // change it.
+            update.name = request.name === null ? null : request.name.trim();
           }
           if (request.genres !== undefined) {
             const genres = request.genres;

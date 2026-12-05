@@ -24,7 +24,8 @@ function setup(
   artist: AdminArtist = adminArtist("big-thief", {
     tier: 2,
     genres: ["indie"],
-    lastfm: { name: "Big Thief", listeners: 1500000, genres: ["indie"], deezerId: null },
+    listeners: 1500000,
+    decades: [2010, 2020],
   }),
   save = vi.fn(async (body: object) => ({ ...artist, ...body }) as AdminArtist),
 ) {
@@ -34,16 +35,49 @@ function setup(
   return { save, loadHistory };
 }
 
-test("shows what the import says, and the artist's history", async () => {
-  setup();
+const now = async () => within(await screen.findByTestId("artist-now"));
+
+test("shows the artist as drafts use them now, and their history", async () => {
+  setup(
+    adminArtist("big-thief", {
+      name: "Big Thief",
+      tier: 2,
+      genres: ["indie", "rock"],
+      listeners: 1500000,
+      decades: [2010, 2020],
+      deezerId: 77,
+      // What the import said differs, and isn't shown.
+      lastfm: { name: "Big Thief Band", listeners: 1500000, genres: ["folk"], deezerId: 12 },
+    }),
+  );
   expect(await screen.findByRole("heading", { name: "Big Thief" })).toBeTruthy();
   expect(screen.getByText("Sub-headliner in the catalog.")).toBeTruthy();
-  expect(screen.getByText((1500000).toLocaleString())).toBeTruthy();
+  const shown = await now();
+  expect(shown.getByText("Indie, Rock")).toBeTruthy();
+  expect(shown.getByText("2010s, 2020s")).toBeTruthy();
+  expect(shown.getByRole<HTMLAnchorElement>("link", { name: /^77/ }).href).toBe(
+    "https://www.deezer.com/artist/77",
+  );
+  expect(shown.getByText((1500000).toLocaleString())).toBeTruthy();
+  expect(screen.queryByText(/Big Thief Band|Folk|import/i)).toBeNull();
+
+  // The form starts from the same values.
+  expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Big Thief");
+  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Indie" }).checked).toBe(true);
+  expect(screen.getByLabelText<HTMLInputElement>("Deezer").value).toBe("77");
 
   const changes = await screen.findByRole("list", { name: "Changes" });
   expect(changes.textContent).toMatch(/Tier: set by listeners → 1\. Headliner/);
   expect(changes.textContent).toMatch(/Removed by an admin: no → yes/);
   expect(changes.textContent).toMatch(/by ana · edited directly/);
+});
+
+test("says what an artist without decades or a Deezer page has", async () => {
+  setup(adminArtist("big-thief", { genres: [], decades: [], deezerId: null }));
+  const shown = await now();
+  expect(shown.getByText("None")).toBeTruthy();
+  expect(shown.getByText("Not known yet")).toBeTruthy();
+  expect(shown.getByText(/no sample/)).toBeTruthy();
 });
 
 test("saves only what changed, then reloads the history", async () => {
@@ -59,15 +93,11 @@ test("saves only what changed, then reloads the history", async () => {
   expect(loadHistory).toHaveBeenCalledTimes(2);
 });
 
-test("sets the admin's own genres, at most three", async () => {
+test("changes the genres from the ones they have, at most three, most fitting first", async () => {
   const { save } = setup();
-  const rock = await screen.findByRole<HTMLInputElement>("checkbox", { name: "rock" });
-  expect(rock.disabled).toBe(true);
-
-  await userEvent.click(screen.getByRole("checkbox", { name: "The import's" }));
-  await userEvent.click(rock);
-  await userEvent.click(screen.getByRole("checkbox", { name: "jazz" }));
-  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "pop" }).disabled).toBe(true);
+  await userEvent.click(await screen.findByRole("checkbox", { name: "Rock" }));
+  await userEvent.click(screen.getByRole("checkbox", { name: "Jazz" }));
+  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Pop" }).disabled).toBe(true);
 
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(save).toHaveBeenCalledWith({ genres: ["indie", "rock", "jazz"] });
@@ -75,11 +105,21 @@ test("sets the admin's own genres, at most three", async () => {
 
 test("renames the artist and takes them out of the catalog", async () => {
   const { save } = setup();
-  await userEvent.type(await screen.findByLabelText("Name"), "Big Thief (band)");
+  const field = await screen.findByLabelText("Name");
+  await userEvent.clear(field);
+  await userEvent.type(field, "Big Thief (band)");
   await userEvent.click(screen.getByRole("checkbox", { name: "In the catalog" }));
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
   expect(save).toHaveBeenCalledWith({ name: "Big Thief (band)", listed: false });
+});
+
+test("won't save an empty name", async () => {
+  const { save } = setup();
+  await userEvent.clear(await screen.findByLabelText("Name"));
+  expect(screen.getByText("An artist needs a name.")).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true);
+  expect(save).not.toHaveBeenCalled();
 });
 
 test("explains a save that was turned away", async () => {
@@ -99,49 +139,21 @@ test("says so when there's no such artist", async () => {
   expect(await screen.findByText("There's no artist with that id.")).toBeTruthy();
 });
 
-test("an artist only admins added says no import has had them", async () => {
-  setup(
-    adminArtist("big-thief", {
-      name: "Big Thief",
-      lastfm: null,
-      imported: false,
-      decisions: {
-        name: "Big Thief",
-        genres: null,
-        tier: 2,
-        deezerId: null,
-        added: true,
-        removed: false,
-      },
-    }),
-  );
-  const card = (await screen.findByRole("heading", { name: "From the import" })).closest(
-    "[data-slot=card]",
-  );
-  expect(within(card as HTMLElement).getByText(/an admin added them/)).toBeTruthy();
-});
-
-test("sets a Deezer page from its link, and puts back the import's", async () => {
-  const { save } = setup(
-    adminArtist("big-thief", {
-      deezerId: 77,
-      lastfm: { name: "Big Thief", listeners: 1500000, genres: [], deezerId: 77 },
-    }),
-  );
-  const link = await screen.findByRole<HTMLAnchorElement>("link", {
-    name: /their page on Deezer/,
-  });
-  expect(link.href).toBe("https://www.deezer.com/artist/77");
-
-  const field = screen.getByLabelText("Deezer");
+test("sets another Deezer page from its link", async () => {
+  const { save } = setup(adminArtist("big-thief", { deezerId: 77 }));
+  const field = await screen.findByLabelText("Deezer");
+  await userEvent.clear(field);
   await userEvent.type(field, "https://www.deezer.com/en/artist/1182");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(save).toHaveBeenCalledWith({ deezerId: 1182 });
 });
 
-test("won't save what isn't a Deezer artist", async () => {
-  const { save } = setup();
+test("won't save what isn't a Deezer artist, or no page for one that has one", async () => {
+  const { save } = setup(adminArtist("big-thief", { deezerId: 77 }));
   const field = await screen.findByLabelText("Deezer");
+  await userEvent.clear(field);
+  expect(screen.getByText(/Paste the link to their page on Deezer/)).toBeTruthy();
+
   await userEvent.type(field, "https://www.deezer.com/track/3135556");
   expect(field.getAttribute("aria-invalid")).toBe("true");
   expect(screen.getByText(/isn't an artist's page on Deezer/)).toBeTruthy();
@@ -150,7 +162,10 @@ test("won't save what isn't a Deezer artist", async () => {
   expect(save).not.toHaveBeenCalled();
 });
 
-test("says when there's no sample", async () => {
-  setup();
-  expect(await screen.findByText(/No Deezer page, so players get no sample/)).toBeTruthy();
+test("still shows an artist from an API without decades or listeners", async () => {
+  const { listeners: _, decades: __, ...older } = adminArtist("big-thief", { genres: ["indie"] });
+  setup(older as AdminArtist);
+  const shown = await now();
+  expect(shown.getByText("Not known yet")).toBeTruthy();
+  expect(shown.getByText("unknown")).toBeTruthy();
 });
