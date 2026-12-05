@@ -127,7 +127,7 @@ This fills in the `deezer` ID of each artist in `artists.yml` that has none, and
 
 It marks the artists it isn't sure of with `deezer_check`: `shared-name` for a guess among artists who share a name, and `no-sample` for a page with nothing to play. Once deployed, admins check them, with those it found no page for, on `/admin/artists` (see [Checking Deezer pages](#checking-deezer-pages)). It also lists them at the end.
 
-MusicBrainz allows one request a second for each IP address, so the script asks it only when the search is unsure, and slows down when it answers 503. The whole catalog takes about 10 minutes. Node's `fetch` doesn't use a proxy by default: behind one, as in a cloud session, run it with `NODE_USE_ENV_PROXY=1`.
+MusicBrainz allows one request a second for each IP address, so the script asks it only when the search is unsure, at most one request every 2 seconds, since other clients behind the same address count too, and slows down when it answers 503. The whole catalog takes about 10 minutes. Node's `fetch` doesn't use a proxy by default: behind one, as in a cloud session, run it with `NODE_USE_ENV_PROXY=1`.
 
 ### Years
 
@@ -140,7 +140,7 @@ This fills in the `years` of each artist in `artists.yml` with a Deezer ID and n
 1. **Their top tracks on Deezer:** the first 5 whose main artist is them, the same tracks a sample plays (see [Samples](#samples)).
 2. **Each track's year,** the earlier of two dates. Deezer dates a track by the release it's on, which for older artists is usually a remaster or a compilation, so The Smiths' hits come back as 2008. MusicBrainz knows when a recording first came out, found by the track's ISRC, so it puts them back in 1984–86. A track MusicBrainz doesn't have keeps Deezer's date, and one with no date from either is left out.
 
-A recording MusicBrainz only has as a reissue still gets the reissue's year. Each track asks MusicBrainz once, so the whole catalog takes about 30 minutes. The Deezer backfill clears an artist's years when it changes their Deezer ID, since they'd be another page's.
+A recording MusicBrainz only has as a reissue still gets the reissue's year. Each track asks MusicBrainz once, at most one request every 2 seconds, so the whole catalog takes an hour or more. The Deezer backfill clears an artist's years when it changes their Deezer ID, since they'd be another page's.
 
 ### Assigning tiers
 

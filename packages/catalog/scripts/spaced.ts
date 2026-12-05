@@ -1,7 +1,10 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-/** MusicBrainz allows one request a second from each client. */
-export const MUSICBRAINZ_GAP_MS = 1100;
+/**
+ * MusicBrainz allows one request a second from each IP address. Behind a shared address, as
+ * in a cloud session, a pace near that limit gets refused on a good share of requests.
+ */
+export const MUSICBRAINZ_GAP_MS = 2000;
 /** Deezer allows 50 requests every 5 seconds. */
 export const DEEZER_GAP_MS = 120;
 /** Both services now and then hang; giving up lets the caller retry. */
