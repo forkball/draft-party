@@ -9,8 +9,8 @@ import { deezer, getJson, LookupError, matchKey, MUSICBRAINZ_URL, type Fetch } f
  * or a compilation: The Smiths' hits come back as 2008. So each track's ISRC is looked up on
  * MusicBrainz too, whose recordings know when they first came out, and the earlier year wins.
  *
- * A reissue's date never counts: a remaster, a live recording, a deluxe, expanded or
- * anniversary edition. When the title says it's one, the ISRC is often the reissue's own, so
+ * A reissue's date never counts: a remaster, a live recording, a remix, a re-recording, or a
+ * deluxe, expanded or anniversary edition. When the title says it's one, the ISRC is often the reissue's own, so
  * Deezer's date is skipped, MusicBrainz is also searched for the original song by title and
  * artist, and years from the reissue's on (2015 in "Remastered 2015") are dropped.
  */
@@ -68,7 +68,8 @@ const VERSION_PART = /\s*(?:\([^)]*\)|\[[^\]]*\]|\s-\s.*$)/g;
  * Words in a version part that make it a reissue. Only looked for there, since they're common
  * in song names too: "Live Forever", "Live and Let Die".
  */
-const REISSUE = /\b(?:remaster\w*|live|deluxe|expanded|anniversary|reissue\w*)\b/i;
+const REISSUE =
+  /\b(?:remaster\w*|live|remix\w*|mix|re-?record\w*|deluxe|expanded|anniversary|reissue\w*)\b/i;
 
 export interface Reissue {
   /** The song's title without the reissue's part. */

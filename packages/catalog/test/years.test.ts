@@ -65,6 +65,23 @@ describe("reissueOf", () => {
     });
   });
 
+  test("knows remixes and re-recordings", () => {
+    expect(reissueOf("Smalltown Boy (Arnaud Rebotini Remix)")).toEqual({
+      title: "Smalltown Boy",
+      year: null,
+    });
+    expect(reissueOf("Return of the Mack (C&J Extended Mix)")).toEqual({
+      title: "Return of the Mack",
+      year: null,
+    });
+    expect(reissueOf("You've Lost That Lovin' Feelin' (Re-Recorded In Stereo)")).toEqual({
+      title: "You've Lost That Lovin' Feelin'",
+      year: null,
+    });
+    expect(reissueOf("It's My Party (Rerecorded)")).toEqual({ title: "It's My Party", year: null });
+    expect(reissueOf("Take On Me - 2017 Remix")).toEqual({ title: "Take On Me", year: 2017 });
+  });
+
   test("is null for a title that isn't a reissue", () => {
     expect(reissueOf("Yellow")).toBeNull();
     expect(reissueOf("1979")).toBeNull();
@@ -73,7 +90,8 @@ describe("reissueOf", () => {
     expect(reissueOf("Live and Let Die")).toBeNull();
     expect(reissueOf('Danger Zone (From "Top Gun" Original Soundtrack)')).toBeNull();
     expect(reissueOf("Smooth Criminal (Radio Edit)")).toBeNull();
-    expect(reissueOf("Song (Alive Mix)")).toBeNull();
+    expect(reissueOf("Song (Alive Edit)")).toBeNull();
+    expect(reissueOf("Remix Me")).toBeNull();
   });
 });
 
