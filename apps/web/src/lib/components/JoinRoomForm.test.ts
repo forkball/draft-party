@@ -53,3 +53,16 @@ test("says the room is full instead of showing the form", () => {
   expect(screen.getByRole("alert").textContent).toMatch(/full/);
   expect(screen.queryByRole("button", { name: "Join" })).toBeNull();
 });
+
+test("sums up the room: how full it is, and its genres and decades", () => {
+  const room = roomView({
+    you: { playerId: "p9", joined: false, isOwner: false },
+    settings: { ...roomView().settings, genres: ["rock"], decades: [1990] },
+  });
+  render(JoinRoomForm, { room, join: vi.fn(), onjoined: vi.fn() });
+
+  const parts = [...screen.getByTestId("join-summary").children].map((part) =>
+    part.textContent?.replace("·", "").trim(),
+  );
+  expect(parts).toEqual(["2 of 4 players", "Rock", "1990s"]);
+});
