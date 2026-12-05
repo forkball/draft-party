@@ -1,6 +1,13 @@
 import { describe, expect, test, vi } from "vitest";
 import { LookupError } from "../src/deezer.ts";
-import { decadesOf, earliestYear, reissueOf, topTrackYears } from "../src/years.ts";
+import {
+  careerStart,
+  decadesOf,
+  earliestYear,
+  reissueOf,
+  songName,
+  topTrackYears,
+} from "../src/years.ts";
 
 /** A fake service: answers each URL path from `routes`, or with `missing`. */
 function service(
@@ -95,65 +102,147 @@ describe("reissueOf", () => {
   });
 });
 
+/** Answers MusicBrainz's artist search, recording search and ISRC lookups from the lists given. */
+function musicBrainz({
+  artist = "The Smiths",
+  artists = [],
+  songs = {},
+  isrcs = {},
+}: {
+  artist?: string;
+  artists?: { name: string; type?: string; begin?: string; score?: number }[];
+  songs?: Record<string, { date: string; title?: string; artist?: string; score?: number }[]>;
+  isrcs?: Record<string, string[]>;
+}) {
+  return vi.fn(async (input: string | URL | Request) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/ws/2/artist") {
+      return Response.json({
+        artists: artists.map((a) => ({
+          score: a.score ?? 100,
+          name: a.name,
+          type: a.type ?? "Group",
+          "life-span": { begin: a.begin },
+        })),
+      });
+    }
+    if (url.pathname === "/ws/2/recording") {
+      const song = /^recording:"(.*?)" AND/.exec(url.searchParams.get("query") ?? "")?.[1] ?? "";
+      return Response.json({
+        recordings: (songs[song] ?? []).map((r) => ({
+          score: r.score ?? 100,
+          title: r.title ?? song,
+          "first-release-date": r.date,
+          "artist-credit": [{ name: r.artist ?? artist }],
+        })),
+      });
+    }
+    const dates = isrcs[url.pathname.replace("/ws/2/isrc/", "")];
+    if (dates)
+      return Response.json({ recordings: dates.map((d) => ({ "first-release-date": d })) });
+    return musicBrainzNotFound();
+  });
+}
+
+const smiths = { id: SMITHS, name: "The Smiths" };
+
+describe("songName", () => {
+  test("leaves out version notes and featured artists", () => {
+    expect(songName("Smalltown Boy (feat. Perfume Genius)")).toBe("Smalltown Boy");
+    expect(songName("No Diggity feat. Dr. Dre")).toBe("No Diggity");
+    expect(songName("Dracula (with JENNIE)")).toBe("Dracula");
+    expect(songName("Hey Jude - Remastered 2015")).toBe("Hey Jude");
+    expect(songName("Dancing with Myself")).toBe("Dancing with Myself");
+  });
+});
+
+describe("careerStart", () => {
+  test("is when a group formed, or a person turned 10", async () => {
+    const group = musicBrainz({ artists: [{ name: "Jamiroquai", begin: "1992" }] });
+    expect(await careerStart(group, "Jamiroquai")).toBe(1992);
+    const person = musicBrainz({
+      artists: [{ name: "Brenda Lee", type: "Person", begin: "1944-12-11" }],
+    });
+    expect(await careerStart(person, "Brenda Lee")).toBe(1954);
+  });
+
+  test("takes the earliest of artists with the name, ignoring other names and weak matches", async () => {
+    const found = musicBrainz({
+      artists: [
+        { name: "Black", begin: "1981" },
+        { name: "Black", begin: "1995" },
+        { name: "Black Sabbath", begin: "1968" },
+        { name: "Black", begin: "1950", score: 50 },
+        { name: "Black" },
+      ],
+    });
+    expect(await careerStart(found, "Black")).toBe(1981);
+  });
+
+  test("is null when MusicBrainz doesn't say", async () => {
+    expect(await careerStart(musicBrainz({ artists: [{ name: "Q" }] }), "Q")).toBeNull();
+  });
+});
+
 describe("topTrackYears", () => {
-  test("dates the artist's own top tracks by when they first came out", async () => {
+  test("dates each of the artist's own top tracks by the song's first recording", async () => {
     const fetchFn = service({
       [`/artist/${SMITHS}/top`]: {
         data: [
-          { id: 1, title: "There Is a Light That Never Goes Out", artist: { id: SMITHS } },
+          { id: 1, title: "There Is a Light That Never Goes Out", artist: smiths },
           // Only featured on it.
-          { id: 2, title: "Someone Else's Song", artist: { id: 99 } },
-          { id: 3, title: "How Soon Is Now?", artist: { id: SMITHS } },
-          { id: 4, title: "Unknown", artist: { id: SMITHS } },
+          { id: 2, title: "Someone Else's Song", artist: { id: 99, name: "Someone" } },
+          { id: 3, title: "How Soon Is Now?", artist: smiths },
+          { id: 4, title: "Panic (feat. Someone New)", artist: smiths },
+          { id: 5, title: "Unknown", artist: smiths },
         ],
       },
-      // A remaster: MusicBrainz knows the original.
+      // On a compilation: the search finds the original.
       "/track/1": { release_date: "2008-10-27", isrc: "GBAHT1100001" },
-      // MusicBrainz doesn't have the ISRC: Deezer's date stands.
+      // The search finds nothing: the ISRC decides, or else Deezer's date.
       "/track/3": { release_date: "1984-11-05", isrc: "GBAHT1100003" },
-      // No date and no ISRC.
-      "/track/4": { release_date: "0000-00-00" },
+      // A later version with a featured artist: the search finds the song's first.
+      "/track/4": { release_date: "2024-01-01" },
+      "/track/5": { release_date: "0000-00-00" },
     });
-    const musicbrainz = service(
-      {
-        "/ws/2/isrc/GBAHT1100001": {
-          recordings: [{ "first-release-date": "1986-06-16" }, {}],
-        },
+    const musicbrainz = musicBrainz({
+      songs: {
+        "There Is a Light That Never Goes Out": [
+          { date: "2011-10-03" },
+          { date: "1986-06-16" },
+          // Not the song, or not the artist.
+          { date: "1980", title: "There Is a Light (Demo Mix)" },
+          { date: "1979", artist: "A Cover Band" },
+          { date: "1978", score: 60 },
+        ],
+        Panic: [{ date: "1986-07-21" }],
       },
-      musicBrainzNotFound,
-    );
+    });
     expect(await topTrackYears(SMITHS, { fetchFn, musicbrainz })).toEqual([
       { title: "There Is a Light That Never Goes Out", year: 1986 },
       { title: "How Soon Is Now?", year: 1984 },
+      { title: "Panic (feat. Someone New)", year: 1986 },
       { title: "Unknown", year: null },
     ]);
     expect(fetchFn).not.toHaveBeenCalledWith(
       expect.stringContaining("/track/2"),
       expect.anything(),
     );
-    expect(musicbrainz).toHaveBeenCalledTimes(2);
+    // Only the track the search found nothing for, and that has one, has its ISRC looked up.
+    const isrcLookups = musicbrainz.mock.calls.filter(([url]) => String(url).includes("/isrc/"));
+    expect(isrcLookups.map(([url]) => String(url))).toEqual([
+      expect.stringContaining("GBAHT1100003"),
+    ]);
   });
 
   test("never counts a reissue's date", async () => {
-    const BEATLES = 1;
+    const beatles = { id: SMITHS, name: "The Beatles" };
     const fetchFn = service({
-      [`/artist/${BEATLES}/top`]: {
+      [`/artist/${SMITHS}/top`]: {
         data: [
-          {
-            id: 1,
-            title: "Hey Jude (Remastered 2015)",
-            artist: { id: BEATLES, name: "The Beatles" },
-          },
-          {
-            id: 2,
-            title: "Let It Be (Remastered 2009)",
-            artist: { id: BEATLES, name: "The Beatles" },
-          },
-          {
-            id: 3,
-            title: "Come Together (Remaster)",
-            artist: { id: BEATLES, name: "The Beatles" },
-          },
+          { id: 1, title: "Hey Jude (Remastered 2015)", artist: beatles },
+          { id: 2, title: "Let It Be (Remastered 2009)", artist: beatles },
+          { id: 3, title: "Come Together (Remaster)", artist: beatles },
         ],
       },
       // Deezer dates all three by their remaster.
@@ -161,45 +250,43 @@ describe("topTrackYears", () => {
       "/track/2": { release_date: "2009-09-09", isrc: "GBAYE0601713" },
       "/track/3": { release_date: "2009-09-09" },
     });
-    const musicbrainz = vi.fn(async (input: string | URL | Request) => {
-      const url = new URL(String(input));
-      // The ISRCs are the remasters' own.
-      if (url.pathname === "/ws/2/isrc/GBUM71505078") {
-        return Response.json({ recordings: [{ "first-release-date": "2015-11-06" }] });
-      }
-      if (url.pathname === "/ws/2/isrc/GBAYE0601713") {
-        return Response.json({ recordings: [{ "first-release-date": "2009-09-09" }] });
-      }
-      const query = url.searchParams.get("query") ?? "";
-      const recording = (title: string, date: string, artist = "The Beatles", score = 100) => ({
-        score,
-        title,
-        "first-release-date": date,
-        "artist-credit": [{ name: artist }],
-      });
-      if (query.startsWith('recording:"Hey Jude"')) {
-        return Response.json({
-          recordings: [
-            recording("Hey Jude", "2019-04"),
-            recording("Hey Jude", "1968-08-26"),
-            // Not the song, or not the artist.
-            recording("Hey Jude (live)", "1965"),
-            recording("Hey Jude", "1964", "Some Cover Band"),
-            recording("Hey Jude", "1963", "The Beatles", 60),
-          ],
-        });
-      }
-      // The search doesn't find the original: only the remaster's year is left.
-      if (query.startsWith('recording:"Let It Be"')) return Response.json({ recordings: [] });
-      if (query.startsWith('recording:"Come Together"')) {
-        return Response.json({ recordings: [recording("Come Together", "1969-09-26")] });
-      }
-      return musicBrainzNotFound();
+    const musicbrainz = musicBrainz({
+      artist: "The Beatles",
+      songs: {
+        "Hey Jude": [{ date: "2019-04" }, { date: "1968-08-26" }],
+        "Come Together": [{ date: "1969-09-26" }],
+      },
+      // The search doesn't find "Let It Be", and its ISRC is the remaster's own: no year.
+      isrcs: { GBAYE0601713: ["2009-09-09"] },
     });
-    expect(await topTrackYears(BEATLES, { fetchFn, musicbrainz })).toEqual([
+    expect(await topTrackYears(SMITHS, { fetchFn, musicbrainz })).toEqual([
       { title: "Hey Jude (Remastered 2015)", year: 1968 },
       { title: "Let It Be (Remastered 2009)", year: null },
       { title: "Come Together (Remaster)", year: 1969 },
+    ]);
+  });
+
+  test("drops years before the artist's career began", async () => {
+    const jamiroquai = { id: SMITHS, name: "Jamiroquai" };
+    const fetchFn = service({
+      [`/artist/${SMITHS}/top`]: {
+        data: [
+          { id: 1, title: "Canned Heat", artist: jamiroquai },
+          { id: 2, title: "Old Song", artist: jamiroquai },
+        ],
+      },
+      "/track/1": { release_date: "2006-01-01" },
+      "/track/2": { release_date: "1980-01-01" },
+    });
+    const musicbrainz = musicBrainz({
+      artist: "Jamiroquai",
+      artists: [{ name: "Jamiroquai", begin: "1992" }],
+      // A wrong date on MusicBrainz, before the band existed.
+      songs: { "Canned Heat": [{ date: "1984" }, { date: "1999-06-07" }] },
+    });
+    expect(await topTrackYears(SMITHS, { fetchFn, musicbrainz })).toEqual([
+      { title: "Canned Heat", year: 1999 },
+      { title: "Old Song", year: null },
     ]);
   });
 
@@ -207,13 +294,13 @@ describe("topTrackYears", () => {
     const data = Array.from({ length: 8 }, (_, i) => ({
       id: i + 1,
       title: `Track ${i + 1}`,
-      artist: { id: SMITHS },
+      artist: smiths,
     }));
     const tracks = Object.fromEntries(
       data.map((t) => [`/track/${t.id}`, { release_date: `${2000 + t.id}-01-01` }]),
     );
     const fetchFn = service({ [`/artist/${SMITHS}/top`]: { data }, ...tracks });
-    const result = await topTrackYears(SMITHS, { fetchFn, musicbrainz: service({}) });
+    const result = await topTrackYears(SMITHS, { fetchFn, musicbrainz: musicBrainz({}) });
     expect(result?.map((t) => t.year)).toEqual([2001, 2002, 2003, 2004, 2005]);
   });
 
@@ -223,7 +310,7 @@ describe("topTrackYears", () => {
 
   test("fails on a MusicBrainz error other than not found, so the caller can retry", async () => {
     const fetchFn = service({
-      [`/artist/${SMITHS}/top`]: { data: [{ id: 1, title: "Song", artist: { id: SMITHS } }] },
+      [`/artist/${SMITHS}/top`]: { data: [{ id: 1, title: "Song", artist: smiths }] },
       "/track/1": { release_date: "2008-10-27", isrc: "GBAHT1100001" },
     });
     const musicbrainz = service({}, () => new Response("busy", { status: 503 }));

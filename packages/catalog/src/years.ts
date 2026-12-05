@@ -6,13 +6,17 @@ import { deezer, getJson, LookupError, matchKey, MUSICBRAINZ_URL, type Fetch } f
  * drafting by decade. Only the catalog scripts use this.
  *
  * Deezer dates a track by the release it's on, which for older artists is usually a remaster
- * or a compilation: The Smiths' hits come back as 2008. So each track's ISRC is looked up on
- * MusicBrainz too, whose recordings know when they first came out, and the earlier year wins.
+ * or a compilation: The Smiths' hits come back as 2008. And a top track can be a later version
+ * of the song, such as a new recording with a featured artist. So MusicBrainz is searched for
+ * the song itself, by its name without version notes or featured artists, and the earliest
+ * recording of it wins. When the search finds nothing, the track's ISRC is looked up instead.
  *
  * A reissue's date never counts: a remaster, a live recording, a remix, a re-recording, or a
- * deluxe, expanded or anniversary edition. When the title says it's one, the ISRC is often the reissue's own, so
- * Deezer's date is skipped, MusicBrainz is also searched for the original song by title and
- * artist, and years from the reissue's on (2015 in "Remastered 2015") are dropped.
+ * deluxe, expanded or anniversary edition. When the title says it's one, Deezer's date is
+ * skipped, and years from the reissue's on (2015 in "Remastered 2015") are dropped.
+ *
+ * MusicBrainz now and then has a recording dated before the artist existed, which would win.
+ * So years before the artist's career began are dropped.
  */
 
 /** How many top tracks count: as many as a sample plays. */
@@ -43,6 +47,16 @@ const TrackSchema = z.object({
 const IsrcSchema = z.object({
   recordings: z.array(z.object({ "first-release-date": z.string().optional() })).default([]),
 });
+const ArtistSearchSchema = z.object({
+  artists: z.array(
+    z.object({
+      score: z.number(),
+      name: z.string(),
+      type: z.string().nullish(),
+      "life-span": z.object({ begin: z.string().nullish() }).optional(),
+    }),
+  ),
+});
 const RecordingSearchSchema = z.object({
   recordings: z.array(
     z.object({
@@ -58,12 +72,29 @@ const RecordingSearchSchema = z.object({
 const MIN_SCORE = 90;
 /** A song can have a hundred recordings (live, covers, compilations): enough to find the first. */
 const SEARCH_LIMIT = 100;
+/**
+ * MusicBrainz gives a person's birth date as the start of their life-span, so their career is
+ * taken to start this many years later.
+ */
+const CAREER_AGE = 10;
 
 /**
  * The parts of a title after the song's name, where Deezer says what version it is: "Hey Jude
  * (Remastered 2015)", "Dreams - 2004 Remaster", "Song [Live]".
  */
 const VERSION_PART = /\s*(?:\([^)]*\)|\[[^\]]*\]|\s-\s.*$)/g;
+/** A featured artist after the song's name: "No Diggity feat. Dr. Dre". */
+const FEATURING = /\s+(?:feat\.?|ft\.|featuring)\s.*$/i;
+
+/**
+ * A song's own name: its title without version notes or featured artists, so every version of
+ * a song has the same one. "Smalltown Boy (feat. Perfume Genius)" is "Smalltown Boy".
+ */
+export function songName(title: string): string {
+  const name = title.replace(VERSION_PART, "").replace(FEATURING, "").trim();
+  return name || title;
+}
+
 /**
  * Words in a version part that make it a reissue. Only looked for there, since they're common
  * in song names too: "Live Forever", "Live and Let Die".
@@ -109,6 +140,9 @@ export function earliestYear(dates: readonly (string | undefined)[]): number | n
   return years.length > 0 ? Math.min(...years) : null;
 }
 
+/** The year of a date like `1986-06-16`, or 0 when it has none. */
+const yearOf = (date: string | undefined) => Number(/^(\d{4})/.exec(date ?? "")?.[1] ?? 0);
+
 /** When MusicBrainz says recordings with this ISRC first came out. */
 async function firstReleaseDates(musicbrainz: Fetch, isrc: string): Promise<string[]> {
   try {
@@ -123,15 +157,37 @@ async function firstReleaseDates(musicbrainz: Fetch, isrc: string): Promise<stri
   }
 }
 
+/** A search term MusicBrainz reads as an exact phrase. */
+const quote = (text: string) => `"${text.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+
+/**
+ * The first year the artist could have released anything: when MusicBrainz says a group
+ * formed, or a person turned `CAREER_AGE`. When several artists have the name, the earliest,
+ * so a namesake can't drop real years. Null when MusicBrainz doesn't say.
+ */
+export async function careerStart(musicbrainz: Fetch, artist: string): Promise<number | null> {
+  const query = new URLSearchParams({ query: `artist:${quote(artist)}`, limit: "10", fmt: "json" });
+  const found = ArtistSearchSchema.parse(
+    await getJson(musicbrainz, `${MUSICBRAINZ_URL}/artist?${query}`),
+  );
+  const starts = found.artists.flatMap((a) => {
+    if (a.score < MIN_SCORE || matchKey(a.name) !== matchKey(artist)) return [];
+    const begin = earliestYear([a["life-span"]?.begin ?? undefined]);
+    if (begin === null) return [];
+    return [a.type === "Person" ? begin + CAREER_AGE : begin];
+  });
+  return starts.length > 0 ? Math.min(...starts) : null;
+}
+
 /** When MusicBrainz says recordings of the song by the artist first came out. */
 async function songReleaseDates(
   musicbrainz: Fetch,
   title: string,
   artist: string,
 ): Promise<string[]> {
-  const quote = (text: string) => `"${text.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+  const song = songName(title);
   const query = new URLSearchParams({
-    query: `recording:${quote(title)} AND artist:${quote(artist)}`,
+    query: `recording:${quote(song)} AND artist:${quote(artist)}`,
     limit: String(SEARCH_LIMIT),
     fmt: "json",
   });
@@ -140,7 +196,7 @@ async function songReleaseDates(
   );
   return found.recordings.flatMap((r) =>
     r.score >= MIN_SCORE &&
-    matchKey(r.title) === matchKey(title) &&
+    matchKey(songName(r.title)) === matchKey(song) &&
     r["artist-credit"].some((c) => matchKey(c.name) === matchKey(artist))
       ? (r["first-release-date"] ?? [])
       : [],
@@ -160,16 +216,21 @@ export async function topTrackYears(
   const top = await deezer(fetchFn, `/artist/${deezerId}/top?limit=${CANDIDATES}`, TopSchema);
   if (!top) return null;
   const own = top.data.filter((t) => t.artist?.id === deezerId).slice(0, TOP_TRACKS);
+  const name = own.find((t) => t.artist?.name)?.artist?.name;
+  const start = name ? await careerStart(musicbrainz, name) : null;
   const tracks: TopTrack[] = [];
-  for (const { id, title, artist } of own) {
+  for (const { id, title } of own) {
     const track = await deezer(fetchFn, `/track/${id}`, TrackSchema);
     const reissue = reissueOf(title);
     const dates = reissue ? [] : [track?.release_date];
-    if (track?.isrc) dates.push(...(await firstReleaseDates(musicbrainz, track.isrc)));
-    if (reissue && artist?.name) {
-      dates.push(...(await songReleaseDates(musicbrainz, reissue.title, artist.name)));
+    const songDates = name ? await songReleaseDates(musicbrainz, title, name) : [];
+    dates.push(...songDates);
+    // The ISRC finds this recording when the search can't find the song, as for a title
+    // spelled differently on MusicBrainz.
+    if (songDates.length === 0 && track?.isrc) {
+      dates.push(...(await firstReleaseDates(musicbrainz, track.isrc)));
     }
-    const year = earliestYear(dates);
+    const year = earliestYear(dates.filter((date) => start === null || yearOf(date) >= start));
     const fromReissue = reissue?.year != null && year !== null && year >= reissue.year;
     tracks.push({ title, year: fromReissue ? null : year });
   }
