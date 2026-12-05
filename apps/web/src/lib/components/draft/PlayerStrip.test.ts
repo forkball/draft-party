@@ -102,7 +102,7 @@ test("without colors, the bars use the accent", () => {
   expect(document.querySelector("[data-color]")).toBeNull();
 });
 
-test("the high bidder's ring is in their color", () => {
+test("the high bidder's ring and crown are in their color", () => {
   const { state } = holding();
   const view = viewOf(state, ANA);
   const bidder = view.lot!.highBid!.playerId;
@@ -110,6 +110,9 @@ test("the high bidder's ring is in their color", () => {
   const rings = [...document.querySelectorAll("[data-ring-color]")];
   expect(rings).toHaveLength(1);
   expect(rings[0]?.getAttribute("data-ring-color")).toBe(
+    { [ANA]: "teal", [BEN]: "red", [CAL]: "pink" }[bidder],
+  );
+  expect(rings[0]?.querySelector("[data-crown-color]")?.getAttribute("data-crown-color")).toBe(
     { [ANA]: "teal", [BEN]: "red", [CAL]: "pink" }[bidder],
   );
 });

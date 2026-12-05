@@ -81,7 +81,13 @@
           >
         {/if}
         {#if playerId === highBidder}
-          <CrownIcon class="ml-auto size-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <!-- Filled in their color like the ring, and outlined like the trophy, so yellow shows. -->
+          <CrownIcon
+            class={cn("ml-auto size-3.5 shrink-0", color ? "text-foreground/70" : "text-primary")}
+            style={color ? `fill: ${colorValue(color)}` : undefined}
+            data-crown-color={color ?? undefined}
+            aria-hidden="true"
+          />
           <span class="sr-only">, high bid</span>
         {/if}
         <!-- Why they're out matters more this lot than their budget, which is back after it. -->
