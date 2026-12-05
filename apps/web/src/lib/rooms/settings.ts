@@ -81,6 +81,28 @@ export function decadesLabel(decades: readonly Decade[]): string {
   return decades.length === 0 ? "Any decade" : decades.map(decadeLabel).join(", ");
 }
 
+/** Who votes, as the end of a sentence: "Players vote". */
+const AUDIENCE_VOTES: Record<RoomSettings["votingAudience"], string> = {
+  players: "Players vote",
+  link: "Anyone with the link votes",
+  public: "Anyone votes",
+};
+
+/**
+ * A room's settings in a few words each, for people deciding whether to join:
+ * "Rock", "Any decade", "$50 budget", "3 skips", "Players vote".
+ */
+export function settingsBrief(settings: RoomSettings): string[] {
+  return [
+    genresLabel(settings.genres),
+    // An API older than the web app (a preview against production) sends no decades.
+    decadesLabel(settings.decades ?? []),
+    `$${settings.budget} budget`,
+    `${settings.skipsPerPlayer} ${settings.skipsPerPlayer === 1 ? "skip" : "skips"}`,
+    AUDIENCE_VOTES[settings.votingAudience],
+  ];
+}
+
 /** The first `max` labels, for a line too narrow for all of them, and how many are left. */
 export function firstLabels(
   labels: readonly string[],

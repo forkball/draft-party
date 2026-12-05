@@ -1,6 +1,13 @@
 import { DEFAULT_ROOM_SETTINGS, type FilterArtist } from "@draft/api";
 import { expect, test } from "vitest";
-import { changedSettings, decadesLabel, firstLabels, genresLabel, playersFor } from "./settings.ts";
+import {
+  changedSettings,
+  decadesLabel,
+  firstLabels,
+  genresLabel,
+  playersFor,
+  settingsBrief,
+} from "./settings.ts";
 
 test("returns only the settings that changed", () => {
   const after = { ...DEFAULT_ROOM_SETTINGS, budget: 50, visibility: "public" as const };
@@ -53,4 +60,23 @@ test("counts the players a choice of genres and decades has enough artists for",
   expect(playersFor(artists, ["rock"], [2010])).toBe(0);
   expect(playersFor(artists, ["rock", "pop"], [1980])).toBe(8);
   expect(playersFor([], [], [])).toBe(0);
+});
+
+test("sums up a room's settings in one line", () => {
+  const settings = { ...DEFAULT_ROOM_SETTINGS, budget: 50, genres: ["rock" as const] };
+  expect(settingsBrief(settings)).toEqual([
+    "Rock",
+    "Any decade",
+    "$50 budget",
+    "3 skips",
+    "Players vote",
+  ]);
+  expect(
+    settingsBrief({
+      ...DEFAULT_ROOM_SETTINGS,
+      decades: [1980, 1990],
+      skipsPerPlayer: 1,
+      votingAudience: "link",
+    }),
+  ).toEqual(["Any genre", "1980s, 1990s", "$30 budget", "1 skip", "Anyone with the link votes"]);
 });

@@ -3,6 +3,7 @@
   import type { RoomView } from "@draft/api";
   import { loadDisplayName, saveDisplayName } from "#lib/session/display-name.ts";
   import { errorMessage } from "#lib/errors.ts";
+  import { settingsBrief } from "#lib/rooms/settings.ts";
   import ErrorAlert from "./ErrorAlert.svelte";
   import { Button } from "./ui/button/index.ts";
   import * as Card from "./ui/card/index.ts";
@@ -48,6 +49,20 @@
         {room.players.length} of {room.maxPlayers} players:
         {room.players.map((p) => p.displayName).join(", ")}
       </Card.Description>
+      <!-- The rest is in "How the draft works" below, and in the lobby once they've joined.
+           Each item stays on one line, so a phone wraps the list between them. -->
+      <ul
+        class="flex flex-wrap gap-x-1.5 text-sm"
+        aria-label="Settings"
+        data-testid="settings-brief"
+      >
+        {#each settingsBrief(room.settings) as item, i (item)}
+          <li class="whitespace-nowrap">
+            {#if i > 0}<span class="mr-1.5 text-muted-foreground" aria-hidden="true">·</span
+              >{/if}{item}
+          </li>
+        {/each}
+      </ul>
     </Card.Header>
     <Card.Content class="gap-4">
       {#if full}
