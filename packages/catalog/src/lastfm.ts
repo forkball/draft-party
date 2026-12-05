@@ -518,9 +518,14 @@ export interface CatalogBuild {
 
 /**
  * Names the import never takes, though the group listens to them: things that aren't a
- * performer a lineup could book, such as a cartoon's soundtrack. Matched by slug.
+ * performer a lineup could book, such as a cartoon's soundtrack, and artists players can't
+ * hear, whose Deezer page has no tracks. Matched by slug.
  */
-export const EXCLUDED_NAMES: readonly string[] = ["Over The Garden Wall"];
+export const EXCLUDED_NAMES: readonly string[] = [
+  "Over The Garden Wall",
+  // Colin Vearncombe ("Wonderful Life"): his Deezer page has no tracks, so no sample or years.
+  "Black",
+];
 const EXCLUDED_SLUGS: ReadonlySet<string> = new Set(EXCLUDED_NAMES.map(slugify));
 
 /** Whether the import leaves this name out (see `EXCLUDED_NAMES`). */
