@@ -6,10 +6,12 @@
     type AdminArtistsResponse,
     type ArtistEditView,
     type EditArtistRequest,
+    type Genre,
   } from "@draft/api";
   import { TIER_COUNT } from "@draft/game";
   import { tierLabel } from "#lib/draft/tiers.ts";
   import { errorMessage } from "#lib/errors.ts";
+  import { GENRE_LABELS, decadesLabel } from "#lib/rooms/settings.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
   import ExternalLink from "../ExternalLink.svelte";
   import { Button } from "../ui/button/index.ts";
@@ -32,7 +34,7 @@
 
   const uid = $props.id();
   const tiers = Array.from({ length: TIER_COUNT }, (_, i) => i + 1);
-  /** An artist keeps at most this many genres, as in the import. */
+  /** An artist keeps at most this many genres. */
   const MAX_GENRES = 3;
 
   let artist = $state<AdminArtist | null>();
@@ -42,9 +44,8 @@
   let saved = $state(false);
   let busy = $state(false);
 
-  // The form, seeded from the artist and again after each save.
+  // The form, seeded from the artist as drafts see them, and again after each save.
   let name = $state("");
-  let importGenres = $state(true);
   let genres = $state<string[]>([]);
   let tier = $state("");
   let deezer = $state("");
@@ -52,11 +53,10 @@
 
   function reset(from: AdminArtist) {
     artist = from;
-    name = from.decisions.name ?? "";
-    importGenres = from.decisions.genres === null;
-    genres = from.decisions.genres ?? from.lastfm?.genres ?? [];
+    name = from.name;
+    genres = [...from.genres];
     tier = from.decisions.tier === null ? "" : String(from.decisions.tier);
-    deezer = from.decisions.deezerId === null ? "" : String(from.decisions.deezerId);
+    deezer = from.deezerId === null ? "" : String(from.deezerId);
     listed = from.tier !== null;
   }
 
@@ -84,30 +84,30 @@
   }
   loadArtist();
 
-  /** The Deezer ID in the form: null for the import's, undefined for what isn't one. */
+  const nameMissing = $derived(name.trim() === "");
+  /** The Deezer ID in the form: null for none, undefined for what isn't one. */
   const deezerValue = $derived(deezer.trim() === "" ? null : parseDeezerId(deezer));
-  const invalid = $derived(deezerValue === undefined);
+  // An artist with a page keeps one: the API can only set another.
+  const deezerInvalid = $derived(
+    deezerValue === undefined || (deezerValue === null && artist?.deezerId != null),
+  );
+  const invalid = $derived(nameMissing || deezerInvalid);
 
   /** Only what the form changed, so a save doesn't undo someone else's edit to another field. */
   function changes(current: AdminArtist): EditArtistRequest {
     const body: EditArtistRequest = {};
-    const nameValue = name.trim() === "" ? null : name.trim();
-    if (nameValue !== current.decisions.name) body.name = nameValue;
-    const genresValue = importGenres ? null : genres;
-    if (JSON.stringify(genresValue) !== JSON.stringify(current.decisions.genres)) {
-      body.genres = genresValue;
-    }
+    if (name.trim() !== current.name) body.name = name.trim();
+    if (JSON.stringify(genres) !== JSON.stringify(current.genres)) body.genres = [...genres];
     const tierValue = tier === "" ? null : Number(tier);
     if (tierValue !== current.decisions.tier) body.tier = tierValue;
-    if (deezerValue !== undefined && deezerValue !== current.decisions.deezerId) {
-      body.deezerId = deezerValue;
-    }
+    if (deezerValue != null && deezerValue !== current.deezerId) body.deezerId = deezerValue;
     if (listed !== (current.tier !== null)) body.listed = listed;
     return body;
   }
 
   const pending = $derived(artist ? Object.keys(changes(artist)).length > 0 : false);
 
+  // Added at the end: the first is the most fitting.
   function toggleGenre(genre: string, on: boolean) {
     genres = on ? [...genres, genre] : genres.filter((g) => g !== genre);
   }
@@ -129,7 +129,10 @@
     }
   }
 
-  const listeners = (n: number | null) => (n === null ? "unknown" : n.toLocaleString());
+  const genreLabel = (genre: string) => GENRE_LABELS[genre as Genre] ?? genre;
+  // An API older than the web app (a preview against production) sends neither of these.
+  const listeners = (n: number | null | undefined) => (n == null ? "unknown" : n.toLocaleString());
+  const decades = $derived(artist?.decades ?? []);
 </script>
 
 {#if error}<ErrorAlert message={error} />{/if}
@@ -142,61 +145,38 @@
   <header class="flex flex-col gap-1">
     <h1 class="text-2xl font-bold tracking-tight [overflow-wrap:anywhere]">{artist.name}</h1>
     <p class="text-muted-foreground">
-      {artist.tier === null
-        ? artist.decisions.removed
-          ? "Out of the catalog: removed by an admin."
-          : "Out of the catalog: the latest import doesn't have them."
-        : `${tierLabel(artist.tier)} in the catalog.`}
-    </p>
-    <p class="text-sm text-muted-foreground">
-      {#if artist.deezerId === null}
-        No Deezer page, so players get no sample of them.
-      {:else}
-        Samples come from <ExternalLink href={deezerArtistUrl(artist.deezerId)}
-          >their page on Deezer</ExternalLink
-        >.
-      {/if}
+      {artist.tier === null ? "Out of the catalog." : `${tierLabel(artist.tier)} in the catalog.`}
     </p>
   </header>
 
-  <Card.Root>
-    <Card.Header>
-      <Card.Title><h2>From the import</h2></Card.Title>
-    </Card.Header>
-    <Card.Content class="text-sm">
-      {#if artist.lastfm}
-        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-          <dt class="text-muted-foreground">Name</dt>
-          <dd class="[overflow-wrap:anywhere]">{artist.lastfm.name}</dd>
-          <dt class="text-muted-foreground">Listeners</dt>
-          <dd>{listeners(artist.lastfm.listeners)}</dd>
-          <dt class="text-muted-foreground">Genres</dt>
-          <dd>{artist.lastfm.genres.join(", ") || "none"}</dd>
-          <dt class="text-muted-foreground">Deezer</dt>
-          <dd>
-            {#if artist.lastfm.deezerId === null}
-              none found
-            {:else}
-              <ExternalLink href={deezerArtistUrl(artist.lastfm.deezerId)}
-                >{artist.lastfm.deezerId}</ExternalLink
-              >
-            {/if}
-          </dd>
-          <dt class="text-muted-foreground">In the latest import</dt>
-          <dd>{artist.imported ? "Yes" : "No"}</dd>
-        </dl>
+  <!-- What drafts use now. -->
+  <dl
+    class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm"
+    aria-label="Now"
+    data-testid="artist-now"
+  >
+    <dt class="text-muted-foreground">Genres</dt>
+    <dd>{artist.genres.map(genreLabel).join(", ") || "None"}</dd>
+    <dt class="text-muted-foreground">Decades</dt>
+    <dd>{decades.length > 0 ? decadesLabel(decades) : "Not known yet"}</dd>
+    <dt class="text-muted-foreground">Deezer</dt>
+    <dd>
+      {#if artist.deezerId === null}
+        None, so players get no sample of them
       {:else}
-        <p class="text-muted-foreground">No import has had them: an admin added them.</p>
+        <ExternalLink href={deezerArtistUrl(artist.deezerId)}>{artist.deezerId}</ExternalLink>
       {/if}
-    </Card.Content>
-  </Card.Root>
+    </dd>
+    <dt class="text-muted-foreground">Listeners</dt>
+    <dd>
+      {listeners(artist.listeners)}{artist.decisions.tier === null ? "" : ", but pinned to a tier"}
+    </dd>
+  </dl>
 
   <Card.Root>
     <Card.Header>
       <Card.Title><h2>Edit</h2></Card.Title>
-      <Card.Description>
-        Changes apply to the next draft that starts. No import undoes them.
-      </Card.Description>
+      <Card.Description>Changes apply to the next draft that starts, and stay.</Card.Description>
     </Card.Header>
     <Card.Content>
       <form class="flex flex-col gap-5" {onsubmit}>
@@ -206,22 +186,18 @@
             id="{uid}-name"
             class="h-10"
             bind:value={name}
-            placeholder={artist.lastfm?.name ?? ""}
             disabled={busy}
             autocomplete="off"
+            aria-invalid={nameMissing}
           />
-          {#if artist.lastfm}
-            <span class="text-xs text-muted-foreground">Leave it empty for the import's.</span>
+          {#if nameMissing}
+            <span class="text-xs text-destructive">An artist needs a name.</span>
           {/if}
         </div>
 
         <fieldset class="flex min-w-0 flex-col gap-2" disabled={busy}>
           <legend class="mb-1.5 text-sm font-medium">Genres</legend>
-          <label class="flex items-center gap-2 text-sm">
-            <input type="checkbox" class="size-4 accent-primary" bind:checked={importGenres} />
-            The import's
-          </label>
-          <div class="flex flex-wrap gap-x-4 gap-y-2 pl-6">
+          <div class="flex flex-wrap gap-x-4 gap-y-2">
             {#each genreList as genre (genre)}
               {@const on = genres.includes(genre)}
               <label class="flex items-center gap-2 text-sm">
@@ -229,13 +205,14 @@
                   type="checkbox"
                   class="size-4 accent-primary"
                   checked={on}
-                  disabled={importGenres || (!on && genres.length >= MAX_GENRES)}
+                  disabled={!on && genres.length >= MAX_GENRES}
                   onchange={(e) => toggleGenre(genre, e.currentTarget.checked)}
                 />
-                {genre}
+                {genreLabel(genre)}
               </label>
             {/each}
           </div>
+          <span class="text-xs text-muted-foreground">Up to {MAX_GENRES}, most fitting first.</span>
         </fieldset>
 
         <div class="flex min-w-0 flex-col gap-1.5">
@@ -246,7 +223,7 @@
             bind:value={tier}
             disabled={busy}
           >
-            <option value="">Set by listeners</option>
+            <option value="">By listeners</option>
             {#each tiers as t (t)}
               <option value={String(t)}>{t}. {tierLabel(t)}</option>
             {/each}
@@ -259,23 +236,24 @@
             id="{uid}-deezer"
             class="h-10"
             bind:value={deezer}
-            placeholder={artist.lastfm?.deezerId
-              ? String(artist.lastfm.deezerId)
-              : "https://www.deezer.com/artist/…"}
+            placeholder="https://www.deezer.com/artist/…"
             disabled={busy}
             autocomplete="off"
-            aria-invalid={invalid}
+            aria-invalid={deezerInvalid}
             aria-describedby="{uid}-deezer-help"
           />
           <span id="{uid}-deezer-help" class="text-xs text-muted-foreground">
-            {#if invalid}
+            {#if deezerValue === null && deezerInvalid}
+              <span class="text-destructive"
+                >Paste the link to their page on Deezer, or its ID.</span
+              >
+            {:else if deezerInvalid}
               <span class="text-destructive">
                 That isn't an artist's page on Deezer. Copy the link from the artist's page in a
                 browser, not a share link.
               </span>
             {:else}
-              Where their samples come from: the link to their page on Deezer, or its ID.
-              {#if artist.lastfm}Leave it empty for the import's.{/if}
+              Their page on Deezer, where samples come from: the link, or its ID.
             {/if}
           </span>
         </div>

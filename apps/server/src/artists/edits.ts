@@ -142,10 +142,6 @@ export async function undoEdit(
 export const nameOver = (row: ArtistRow | undefined, name: string): string | null =>
   row?.lastfm_name === name ? null : name;
 
-/** The genres to keep for an artist, as an admin's: null when they're the import's anyway. */
-export const genresOver = (row: ArtistRow, genres: Genre[]): Genre[] | null =>
-  JSON.stringify(row.lastfm_genres) === JSON.stringify(genres) ? null : genres;
-
 export type SuggestionEditError =
   "artist_not_found" | "artist_exists" | "tier_required" | "unusable_name";
 
@@ -209,12 +205,10 @@ export function planSuggestionEdit(
       return { ok: true, value: { artistId: suggestion.artist_id!, update: { removed: true } } };
     case "genres": {
       if (!listed(suggestion.artist_id)) return { ok: false, error: "artist_not_found" };
-      const row = byId.get(suggestion.artist_id!)!;
+      // Kept as an admin's even when they're the import's now, so a later import can't change
+      // them.
       const genres = suggestion.suggested_genres as Genre[];
-      return {
-        ok: true,
-        value: { artistId: row.id, update: { genres: genresOver(row, genres) } },
-      };
+      return { ok: true, value: { artistId: suggestion.artist_id!, update: { genres } } };
     }
     default:
       return { ok: true, value: undefined };

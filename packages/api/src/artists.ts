@@ -211,6 +211,10 @@ export interface AdminArtist {
   deezerId: number | null;
   /** Why an admin should check their Deezer page, or null when there's nothing to check. */
   deezerCheck: AdminDeezerCheck | null;
+  /** Their Last.fm listeners, which rank them into a tier unless one is pinned. Null when unknown. */
+  listeners: number | null;
+  /** The decades their top tracks are from, for rooms that draft by decade. */
+  decades: Decade[];
   /** Whether the latest import has them. */
   imported: boolean;
   /** What the import said, or null for an artist only admins have added. */
