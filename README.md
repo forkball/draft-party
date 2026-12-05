@@ -30,7 +30,7 @@ A TypeScript monorepo, managed with pnpm.
 | Web app        | `apps/web`         | SvelteKit, Tailwind, shadcn-svelte   | Vercel: functions in `iad1`, next to the API   |
 | API contract   | `packages/api`     | Zod schemas shared by both apps      | Bundled into the apps                          |
 | Game rules     | `packages/game`    | Plain TypeScript, no I/O             | Bundled into the apps                          |
-| Artist catalog | `packages/catalog` | `artists.yml`, imported from Last.fm | The API (it reads the file from disk)          |
+| Artist catalog | `packages/catalog` | `artists.yml`, imported from Last.fm | The database: the API applies the file on boot |
 
 Rooms and draft timers live in memory on the API, which is why it runs on exactly one machine.
 

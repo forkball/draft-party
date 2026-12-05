@@ -38,16 +38,16 @@ Apps may import packages, and packages may import each other. Packages never imp
 
 **Inside `apps/server/src`**, the API is split by whether code knows about HTTP:
 
-| Path                                                                       | What it holds                                                                                                                                                                                                                                                |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `services.ts`                                                              | `createServices(config)`: the pool, guest tokens, origin check, catalog, account, artist, room and voting services, room events, live rooms, the draft store and the clock and scheduler, created once                                                       |
-| `auth/`, `accounts/`, `rooms/`, `voting/`, `artists/`, `db/`, `origins.ts` | The rules and the data, as plain functions. They never import Fastify, so the room server can use them too. `db/rooms.ts` holds what several of them read of a room: its row, its stored settings (`readSettings`) and `withLockedRoom`                      |
-| `shared/`                                                                  | Helpers every domain uses and none owns, like `Result` with `ok` and `fail`, so domains don't import them from each other                                                                                                                                    |
-| `live/`                                                                    | Running drafts: `LiveRoom` (`room.ts`), the registry, the draft store (`store.ts`), and `toDraftView`, which decides what players see of a draft                                                                                                             |
-| `socket/`                                                                  | The room server (Socket.IO): auth, `room:join`, `room:start`, the draft actions, lobby updates, presence and draft updates                                                                                                                                   |
-| `http/`                                                                    | The Fastify app (`buildApp(services)`), auth preHandlers, rate limits, error replies and the routes (`http/routes/`)                                                                                                                                         |
-| `index.ts`                                                                 | Creates the services, checks the catalog, builds the app, listens, and on shutdown closes the app before the services                                                                                                                                        |
-| `test/`                                                                    | Test helpers: `database.ts` (a database per test file), `services.ts`, `http.ts` (`buildTestApp`), `socket.ts`, `catalog.ts`, `time.ts` (a fake clock and scheduler) and `voting.ts` (`finishDraft`, which moves a room to voting without playing the draft) |
+| Path                                                                                               | What it holds                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `services.ts`                                                                                      | `createServices(config)`: the pool, guest tokens, origin check, catalog, account, artist, room and voting services, room events, live rooms, the draft store and the clock and scheduler, created once                                  |
+| `auth/`, `accounts/`, `rooms/`, `voting/`, `results/`, `history/`, `artists/`, `db/`, `origins.ts` | The rules and the data, as plain functions. They never import Fastify, so the room server can use them too. `db/rooms.ts` holds what several of them read of a room: its row, its stored settings (`readSettings`) and `withLockedRoom` |
+| `shared/`                                                                                          | Helpers every domain uses and none owns, like `Result` with `ok` and `fail`, so domains don't import them from each other                                                                                                               |
+| `live/`                                                                                            | Running drafts: `LiveRoom` (`room.ts`), the registry, the draft store (`store.ts`), and `toDraftView`, which decides what players see of a draft                                                                                        |
+| `socket/`                                                                                          | The room server (Socket.IO): auth, `room:join`, `room:start`, the draft actions, lobby updates, presence and draft updates                                                                                                              |
+| `http/`                                                                                            | The Fastify app (`buildApp(services)`), auth preHandlers, rate limits, error replies and the routes (`http/routes/`)                                                                                                                    |
+| `index.ts`                                                                                         | Creates the services, checks the catalog, builds the app, listens, and on shutdown closes the app before the services                                                                                                                   |
+| `test/`                                                                                            | Test helpers, such as `database.ts` (a database per test file), `http.ts` (`buildTestApp`), `time.ts` (a fake clock and scheduler) and `voting.ts` (`finishDraft`, which moves a room to voting without playing the draft)              |
 
 ESLint is type-aware (typescript-eslint's `projectService`) for `no-floating-promises`, `no-misused-promises` and `await-thenable`, so a promise nobody awaits or handles fails the lint. That makes `pnpm lint` take about 25 seconds instead of 6.
 
@@ -62,6 +62,8 @@ A lint rule keeps `fastify` imports inside `http/` (and test helpers). Route plu
 | `rooms/`                | Room labels and settings: status and settings labels, changed-settings diffs and counting what a choice of genres and decades has   |
 | `draft/`                | The live draft: the room server connection, `LiveRoom`, the clock, feedback text and fixtures                                       |
 | `voting/`, `results/`   | Ballot helpers, and loading the results and building their meta tags                                                                |
+| `artists/`, `samples/`  | Searching the catalog in the suggestion form, and the player for artist samples                                                     |
+| `server/`               | The web server's JSON logs. Server only                                                                                             |
 | `components/`           | Svelte components, with shadcn-svelte's under `components/ui/` (see [UI components](#ui-components))                                |
 | `diagnostics/`          | What the error page's "For nerds" section shows, redacted                                                                           |
 | `errors.ts`, `utils.ts` | Player-facing error messages for any API or room-server error, and shadcn-svelte's `cn()` helpers                                   |
@@ -153,6 +155,7 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `GET /api/me/rooms`                       | Required | The rooms you're in that aren't closed, most recent first, at most 20                                                                                                                                                                                                          |
 | `GET /api/lobbies`                        | None     | Public rooms in the lobby with a free seat, newest first, at most 20                                                                                                                                                                                                           |
 | `POST /api/rooms/:code/players`           | Required | Joins the lobby (`{ displayName }`). Joining a room you're already in changes nothing                                                                                                                                                                                          |
+| `PATCH /api/rooms/:code/players/me`       | Required | Sets whether you're ready (`{ ready }`). Lobby only. A settings change clears everyone's ready                                                                                                                                                                                 |
 | `DELETE /api/rooms/:code/players/me`      | Required | Leaves the lobby. The owner can't leave                                                                                                                                                                                                                                        |
 | `PATCH /api/rooms/:code/settings`         | Required | Changes some settings. Owner only, lobby only                                                                                                                                                                                                                                  |
 | `DELETE /api/rooms/:code`                 | Required | Deletes the room and its players, cancelling the draft if it has started. Owner only, until the draft finishes                                                                                                                                                                 |
@@ -173,35 +176,35 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `POST /api/auth/sign-in`                  | Optional | `{ login, password }`, where `login` is the username or email. Brings a guest token's lobby and finished rooms. 10 tries per account and 20 per IP per 15 minutes                                                                                                              |
 | `POST /api/client-errors`                 | None     | Logs an error from a player's browser (`ClientErrorReport` in `@draft/api`) as a warning, `browser error reported`, and answers 204. 10 per IP per minute, 8 KB at most                                                                                                        |
 
-| Error                  | Status | When                                                                                                    |
-| ---------------------- | ------ | ------------------------------------------------------------------------------------------------------- |
-| `validation_failed`    | 400    | A bad request body. The message names each bad field                                                    |
-| `invalid_credentials`  | 400    | A wrong username, email or password. The same for each, so it doesn't reveal which accounts exist       |
-| `unauthorized`         | 401    | A missing or invalid guest token                                                                        |
-| `not_owner`            | 403    | Someone other than the owner changed settings or deleted the room                                       |
-| `not_signed_in`        | 403    | A guest tried to change an account, or to review submissions                                            |
-| `not_admin`            | 403    | An account that isn't an admin tried to review submissions                                              |
-| `room_not_found`       | 404    | No room has that code                                                                                   |
-| `artist_not_found`     | 404    | A suggestion names an artist id that isn't in the catalog                                               |
-| `suggestion_not_found` | 404    | An admin updated a suggestion that doesn't exist                                                        |
-| `room_locked`          | 409    | The draft has started, so the lobby is closed                                                           |
-| `room_full`            | 409    | The room already has as many players as its limit allows                                                |
-| `already_own_room`     | 409    | Creating a room while you own one in the lobby or drafting                                              |
-| `too_many_players`     | 409    | The owner set the player limit below how many have joined                                               |
-| `too_few_artists`      | 409    | The room's genres and decades have too few artists for its player limit                                 |
-| `name_taken`           | 409    | Someone in the room has that name, ignoring case                                                        |
-| `owner_cannot_leave`   | 409    | The owner tried to leave                                                                                |
-| `draft_finished`       | 409    | The owner tried to delete a room whose draft has finished                                               |
-| `artist_exists`        | 409    | Adding an artist who's already in the catalog, or renaming one to another catalog artist's name         |
-| `artist_changed`       | 409    | An admin's undo would lose a later change to the same artist                                            |
-| `already_in_tier`      | 409    | A suggestion to move an artist to the tier they're already in                                           |
-| `same_genres`          | 409    | A suggestion to give an artist the genres they already have                                             |
-| `catalog_too_small`    | 409    | An admin's review would leave a catalog tier with too few artists for a full room                       |
-| `username_taken`       | 409    | Signing up with a username someone has, ignoring case                                                   |
-| `email_taken`          | 409    | Signing up with an email that already has an account                                                    |
-| `rate_limited`         | 429    | Too many requests: creating rooms, guest tokens, lobby lists, suggestions, sign-ups or sign-in attempts |
+| Error                  | Status | When                                                                                              |
+| ---------------------- | ------ | ------------------------------------------------------------------------------------------------- |
+| `validation_failed`    | 400    | A bad request body. The message names each bad field                                              |
+| `invalid_credentials`  | 400    | A wrong username, email or password. The same for each, so it doesn't reveal which accounts exist |
+| `unauthorized`         | 401    | A missing or invalid guest token                                                                  |
+| `not_owner`            | 403    | Someone other than the owner changed settings or deleted the room                                 |
+| `not_signed_in`        | 403    | A guest tried to change an account, or to review submissions                                      |
+| `not_admin`            | 403    | An account that isn't an admin tried to review submissions                                        |
+| `room_not_found`       | 404    | No room has that code                                                                             |
+| `artist_not_found`     | 404    | A suggestion names an artist id that isn't in the catalog                                         |
+| `suggestion_not_found` | 404    | An admin updated a suggestion that doesn't exist                                                  |
+| `room_locked`          | 409    | The draft has started, so the lobby is closed                                                     |
+| `room_full`            | 409    | The room already has as many players as its limit allows                                          |
+| `already_in_room`      | 409    | Creating a room while you're in one, as owner or player, that's in the lobby or drafting          |
+| `too_many_players`     | 409    | The owner set the player limit below how many have joined                                         |
+| `too_few_artists`      | 409    | The room's genres and decades have too few artists for its player limit                           |
+| `name_taken`           | 409    | Someone in the room has that name, ignoring case                                                  |
+| `owner_cannot_leave`   | 409    | The owner tried to leave                                                                          |
+| `draft_finished`       | 409    | The owner tried to delete a room whose draft has finished                                         |
+| `artist_exists`        | 409    | Adding an artist who's already in the catalog, or renaming one to another catalog artist's name   |
+| `artist_changed`       | 409    | An admin's undo would lose a later change to the same artist                                      |
+| `already_in_tier`      | 409    | A suggestion to move an artist to the tier they're already in                                     |
+| `same_genres`          | 409    | A suggestion to give an artist the genres they already have                                       |
+| `catalog_too_small`    | 409    | An admin's review would leave a catalog tier with too few artists for a full room                 |
+| `username_taken`       | 409    | Signing up with a username someone has, ignoring case                                             |
+| `email_taken`          | 409    | Signing up with an email that already has an account                                              |
+| `rate_limited`         | 429    | Too many requests from one IP or player                                                           |
 
-Codes are case-insensitive in URLs. Joins and leaves lock the room's row, so two people can't both take the last seat. In `apps/server`, routes (`src/http/routes/`) validate requests and call the room service (`src/rooms/service.ts`), which applies the lobby rules and runs the queries. Its errors are in `src/rooms/errors.ts`. After each join, leave or settings change, the service emits `roomChanged` on `services.roomEvents`, and the room server pushes the new room to its sockets.
+Codes are case-insensitive in URLs. Joins and leaves lock the room's row, so two people can't both take the last seat. In `apps/server`, routes (`src/http/routes/`) validate requests and call the room service (`src/rooms/service.ts`), which applies the lobby rules and runs the queries. Its errors are in `src/rooms/errors.ts`. After each join, leave, ready or settings change, the service emits `roomChanged` on `services.roomEvents`, and the room server pushes the new room to its sockets.
 
 ## Results API
 
@@ -287,7 +290,7 @@ Everything live goes over [Socket.IO](https://socket.io), on the API's own port:
 
 | Event                                               | When                                                                         |
 | --------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `room:updated { room }`                             | A join, leave or settings change (the service's `roomChanged`)               |
+| `room:updated { room }`                             | A join, leave, ready or settings change (the service's `roomChanged`)        |
 | `room:deleted { code }`                             | The owner deleted the room, or cancelled its draft. Nothing more comes       |
 | `presence { code, connectedPlayerIds }`             | A player's first socket joins the room, or their last one disconnects        |
 | `draft:started { room, draft }`                     | The draft started. `draft` is each player's own `DraftSnapshot`              |
@@ -304,6 +307,7 @@ A player who leaves the lobby gets the `room:updated` that shows them gone, then
 | `not_owner`          | `room:start` from anyone but the owner                        |
 | `room_locked`        | `room:start` once the draft has started                       |
 | `not_enough_players` | `room:start` with fewer than 2 players                        |
+| `players_not_ready`  | `room:start` before every other player is ready               |
 | `pool_too_small`     | A tier of the room's pool has too few artists for the players |
 | `draft_not_running`  | A draft action for a room that's in the lobby, or voting      |
 | `voting_not_open`    | `voting:watch` for a room that's in the lobby, or drafting    |
@@ -311,7 +315,7 @@ A player who leaves the lobby gets the `room:updated` that shows them gone, then
 
 A draft action can also fail with any of the rules' reasons (`too_low`, `lot_closed`, … from `@draft/game`), or with `server_error` when saving it failed: nothing changed, and nobody was told it happened. The player is always the socket's guest: clients never send a player ID.
 
-**Starting the draft** (`startDraft` in the room service) runs in one transaction, with the room's row locked, so two starts at once start it once: check the owner, the status and the player count, load the catalog, call `startDraft` from `@draft/game` with a random 32-bit seed, then save the pool with its tiers (`room_artists`), each player's `draft_position` (1 is first in the draft order), `status = drafting` and `started_at`, the state as `room_state` version 1, and a `draftStarted` event holding the seed and options, so the draft can be replayed. After the commit, the room server adds a `LiveRoom` to `services.liveRooms` and sends `draft:started`.
+**Starting the draft** (`startDraft` in the room service) runs in one transaction, with the room's row locked, so two starts at once start it once: check the owner, the status, the player count and that everyone else is ready, load the catalog, call `startDraft` from `@draft/game` with a random 32-bit seed, then save the pool with its tiers (`room_artists`), each player's `draft_position` (1 is first in the draft order), `status = drafting` and `started_at`, the state as `room_state` version 1, and a `draftStarted` event holding the seed and options, so the draft can be replayed. After the commit, the room server adds a `LiveRoom` to `services.liveRooms` and sends `draft:started`.
 
 **What players see:** never the `DraftState` itself. `toDraftView(code, state, viewerId)` (`src/live/view.ts`) builds a `DraftView`: the same field names, minus `rngState` and `pool`, which would let a client work out which artists come next, and minus `artists`, which never changes during a draft and is most of its size. It adds `artistsLeftByTier`, the number of artists left in each tier. The opener's in-progress offer (`lot.offerField`) is only in the opener's own view. A `DraftSnapshot` wraps a view with the state's `version`, the server's clock (`serverNow`, to correct countdowns) and `artists`, every artist's name and tier, which is only sent on join and at the start.
 
@@ -390,6 +394,8 @@ The single-lot auction is in `src/auction.ts`, and `src/draft.ts` builds the dra
 | `/account`          | In the browser only                            | A card with your username, your display name and a cog for settings, then **Your drafts**: totals, then a card per finished draft with who won and whether it was public, linked to its voting page. A guest gets links to sign up or in |
 | `/account/settings` | In the browser only                            | Your display name, and signing out. A guest gets links to sign up or in                                                                                                                                                                  |
 | `/dev/draft`        | In the browser only                            | The draft screen's fixtures. Only in development and Vercel preview builds: a 404 in production                                                                                                                                          |
+
+The other pages are signing in and up (`/sign-in`, `/sign-up`), the feedback pages (`/submissions` and the festival's `/festival/artists/…`) and the admin pages (`/admin/…`), all in the browser only (see [Suggestions](festival.md#suggestions)).
 
 - **Calling the API:** `#lib/api/endpoints.ts` has a typed function for each endpoint, like `rooms().get(code)`, which returns a `RoomView`. It's built on `#lib/api/client.ts`, which sends requests, adds the guest token, and throws an `ApiError` whose `code` is an `ErrorCode` from `@draft/api`. Per-user data, such as your rooms, loads in the browser, because the server side has no guest token.
 - **Error messages:** `#lib/errors.ts` turns any API error into a sentence for players. It maps every `ErrorCode`, from HTTP or the room server, so a new code fails the typecheck until it has a message. `errorMessage` takes an `ApiError` or a `RoomSocketError`, and `codeMessage` takes a bare code. A draft action can also fail with one of the rules' reasons: `#lib/draft/messages.ts` has those (`BID_REASONS`, also shown on the disabled bid controls), and `actionFailureMessage` falls back to `codeMessage` for the rest. Tests check that every code has its own sentence.

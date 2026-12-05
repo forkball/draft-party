@@ -70,10 +70,7 @@ Skipping:
 
 The draft order is **randomized** at the start of each game. It moves **one player down for each new artist** and wraps around at the end. Players whose lineups are already full are skipped.
 
-The draft order matters for only two things:
-
-- **Opening:** the auction opener makes the opening offer, and that offer starts the countdown.
-- **Tie-breaking:** bids are processed in the order the server receives them, so the first bid at a given amount takes the lead, and an equal bid that arrives after it is rejected as too low. The draft order is only a fallback, for the rare case where two equal bids arrive at exactly the same time. Then the player closest to the auction opener in draft order wins.
+The draft order only decides who opens: the auction opener makes the opening offer, and that offer starts the countdown. It doesn't break ties between bids: bids are processed in the order the server receives them, so the first bid at a given amount takes the lead, and an equal bid that arrives after it is rejected as too low.
 
 ## Disconnects
 
@@ -116,11 +113,11 @@ Voting always opens to the **players in the group**. Opening it to **anyone else
 
 Once voting is open to anyone with the link or the public, **anyone on the voting page can share the link**, players included. In a players-only vote, only the room owner has a share button.
 
-| Audience                   | Who votes                     | Setting   |
-| -------------------------- | ----------------------------- | --------- |
-| **Players only** (default) | Only the people who drafted   | Always on |
-| **Anyone with the link**   | Anyone with the share link    | Optional  |
-| **Public**                 | Anyone browsing a public feed | Optional  |
+| Audience                   | Who votes                                                          | Setting   |
+| -------------------------- | ------------------------------------------------------------------ | --------- |
+| **Players only** (default) | Only the people who drafted                                        | Always on |
+| **Anyone with the link**   | Anyone with the share link                                         | Optional  |
+| **Public**                 | Anyone with the link, and search engines may list the results page | Optional  |
 
 Outside voters don't need to sign in. Each **device gets one ballot**, and rate limiting blocks bulk voting. A player who signs out can't then vote with the crowd in their own rooms from the same browser. It's not airtight, but it's good enough for voting among friends.
 
@@ -137,7 +134,7 @@ The format depends on how many players are in the room:
 | Players | Format           | How it works                                                                                                                                                                         |
 | ------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **2**   | **Head-to-head** | Pick the better of the two lineups. The lineup with more votes wins.                                                                                                                 |
-| **3–4** | **Ranked**       | Drag the lineups into order from best to worst. Points go by position: 1st gets as many points as there are lineups, 2nd one fewer, and so on. The lineup with the most points wins. |
+| **3–8** | **Ranked**       | Drag the lineups into order from best to worst. Points go by position: 1st gets as many points as there are lineups, 2nd one fewer, and so on. The lineup with the most points wins. |
 
 On a ranked ballot, players rank **every lineup except their own**. Each place is worth the same on every ballot, so with 3 lineups a player's 1st choice gets 3 points and their 2nd gets 2, the same as an outside voter's.
 
@@ -170,18 +167,18 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 
 ## Core concepts
 
-| Term               | Meaning                                                                                                               |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| **Room**           | One draft session, including its settings, players and results                                                        |
-| **Room owner**     | The player who created the room and controls its settings                                                             |
-| **Player**         | A participant with a budget and a lineup                                                                              |
-| **Draft order**    | The rotation that decides who is the auction opener for each artist                                                   |
-| **Auction opener** | The player who makes the opening offer (which starts the countdown) and has the tie-break edge for the current artist |
-| **Pool**           | The set of artists that can be auctioned in this room                                                                 |
-| **Lot**            | One artist up for auction in one round                                                                                |
-| **Bid**            | A player's offer on the current lot                                                                                   |
-| **Lineup**         | The 5 artists a player wins                                                                                           |
-| **Ballot**         | One voter's head-to-head picks or ranking                                                                             |
+| Term               | Meaning                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------ |
+| **Room**           | One draft session, including its settings, players and results                             |
+| **Room owner**     | The player who created the room and controls its settings                                  |
+| **Player**         | A participant with a budget and a lineup                                                   |
+| **Draft order**    | The rotation that decides who is the auction opener for each artist                        |
+| **Auction opener** | The player who makes the opening offer (which starts the countdown) for the current artist |
+| **Pool**           | The set of artists that can be auctioned in this room                                      |
+| **Lot**            | One artist up for auction in one round                                                     |
+| **Bid**            | A player's offer on the current lot                                                        |
+| **Lineup**         | The 5 artists a player wins                                                                |
+| **Ballot**         | One voter's head-to-head picks or ranking                                                  |
 
 ## Scope
 
@@ -195,7 +192,7 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 - Budget enforcement, and continuing the draft until every lineup has 5 artists
 - End-of-draft lineup results
 - Shareable lineup page and voting
-- Browsing the artist catalog, suggesting tier changes, new artists and removals, and applying accepted ones
+- Browsing the artist catalog, suggesting tier changes, new artists, removals and genre changes, and applying accepted ones
 - Opening voting beyond the group, if the room owner chooses (set before the draft, can change after)
 - Playing as a guest, or creating an account (username, email and password) to be the same player on any device
 - A draft history for accounts: every room drafted in, with lineups and wins
