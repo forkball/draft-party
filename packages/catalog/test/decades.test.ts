@@ -1,5 +1,7 @@
+import { POOL_DEPTH_PER_PLAYER, TIER_COUNT } from "@draft/game";
 import { describe, expect, it, vi } from "vitest";
 import {
+  DECADE_PLAYERS,
   DECADES,
   decadeCounts,
   fillDecades,
@@ -9,6 +11,7 @@ import {
   type DecadeCandidateInfo,
 } from "../src/decades.ts";
 import type { Genre } from "../src/genres.ts";
+import { DEFAULT_CATALOG_PATH, YamlCatalogSource } from "../src/index.ts";
 
 describe("genresOfDecade", () => {
   it("leaves out genres that came later", () => {
@@ -40,7 +43,14 @@ describe("decadeCounts", () => {
   });
 
   it("needs 4 players' worth of artists in a decade", () => {
-    expect(MIN_PER_DECADE).toBe(40);
+    expect(MIN_PER_DECADE).toBe(TIER_COUNT * POOL_DEPTH_PER_PLAYER * DECADE_PLAYERS);
+  });
+
+  it(`gives the committed catalog at least ${MIN_PER_DECADE} artists in every decade`, async () => {
+    const counts = decadeCounts(await new YamlCatalogSource(DEFAULT_CATALOG_PATH).getArtists());
+    for (const [decade, { total }] of counts) {
+      expect(total, `the ${decade}s have too few artists`).toBeGreaterThanOrEqual(MIN_PER_DECADE);
+    }
   });
 });
 
