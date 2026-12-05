@@ -77,8 +77,7 @@ export function act<S extends GameState>(
       break;
     case "bid": {
       // Bids apply one at a time, in the order they arrive, so an equal bid
-      // after the first is `too_low`. The draft-order tie-break in docs/game.md, for
-      // equal bids at exactly the same time, can't arise.
+      // after the first is `too_low`: two bids never arrive at exactly the same time.
       const { amount } = action;
       const deadline = now + state.settings.bidTimeoutMs;
       events.push({ type: "bidAccepted", playerId, amount, deadline });
