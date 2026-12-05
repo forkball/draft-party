@@ -271,6 +271,23 @@ describeWithDatabase("admin routes: editing artists", () => {
       decisions: { tier: null, added: true },
     });
 
+    // A link to their Last.fm page adds them by the name in it.
+    lastfm.set("Lücy", {
+      listeners: 40,
+      genres: ["indie", "pop"],
+      deezer: 330213311,
+      deezerCheck: null,
+    });
+    const linked = await call(app, admin, "POST", "/api/admin/artists", {
+      name: "https://www.last.fm/music/L%C3%BCcy",
+    });
+    expect(linked.statusCode).toBe(201);
+    expect(linked.json<AdminArtist>()).toMatchObject({
+      id: "lucy",
+      name: "Lücy",
+      deezerId: 330213311,
+    });
+
     // Last.fm doesn't know this one, so a tier is still needed.
     const unknown = await call(app, admin, "POST", "/api/admin/artists", { name: "Nobody Knows" });
     expect(unknown.statusCode).toBe(409);

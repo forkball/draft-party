@@ -1,6 +1,11 @@
 <script lang="ts">
   import { nameMatches } from "#lib/artists/search.ts";
-  import type { AddArtistRequest, AdminArtist, AdminArtistsResponse } from "@draft/api";
+  import {
+    lastfmArtistName,
+    type AddArtistRequest,
+    type AdminArtist,
+    type AdminArtistsResponse,
+  } from "@draft/api";
   import { resolve } from "$app/paths";
   import { TIER_COUNT } from "@draft/game";
   import { tierLabel } from "#lib/draft/tiers.ts";
@@ -67,13 +72,17 @@
     ].filter((flag) => flag !== false);
   }
 
+  // A pasted Last.fm link adds the artist it's for, spelled exactly as Last.fm spells them.
+  const fromLink = $derived(lastfmArtistName(name));
+  const nameToAdd = $derived(fromLink ?? name.trim());
+
   async function onsubmit(event: SubmitEvent) {
     event.preventDefault();
-    if (!name.trim()) return;
+    if (!nameToAdd) return;
     adding = true;
     addError = "";
     try {
-      added = await add({ name: name.trim(), ...(tier && { tier: Number(tier) }) });
+      added = await add({ name: nameToAdd, ...(tier && { tier: Number(tier) }) });
       name = "";
       tier = "";
       reload();
@@ -96,13 +105,14 @@
   <Card.Content>
     <form class="flex flex-col gap-3 sm:flex-row sm:items-end" {onsubmit}>
       <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-        <Label for="{uid}-name">Name</Label>
+        <Label for="{uid}-name">Name or Last.fm link</Label>
         <Input
           id="{uid}-name"
           class="h-10"
           bind:value={name}
           disabled={adding}
           autocomplete="off"
+          aria-describedby="{uid}-add-help"
         />
       </div>
       <div class="flex min-w-0 flex-col gap-1.5">
@@ -119,11 +129,16 @@
           {/each}
         </select>
       </div>
-      <Button type="submit" class="h-10" disabled={adding || !name.trim()}>Add</Button>
+      <Button type="submit" class="h-10" disabled={adding || !nameToAdd}>Add</Button>
     </form>
-    <p class="mt-2 text-xs text-muted-foreground">
-      By listeners looks them up on Last.fm, with their genres and Deezer page. Pick a tier for
-      someone Last.fm doesn't know.
+    <p id="{uid}-add-help" class="mt-2 text-xs text-muted-foreground">
+      {#if fromLink}
+        Adds <span class="font-medium text-foreground">{fromLink}</span>, as Last.fm spells them.
+      {:else}
+        A link to their Last.fm page gets their name exactly right.
+      {/if}
+      By listeners looks them up on Last.fm, with their genres and Deezer page. Pick a tier for someone
+      Last.fm doesn't know.
     </p>
     {#if addError}<ErrorAlert class="mt-3" message={addError} />{/if}
     {#if added}
