@@ -23,6 +23,8 @@ test.each([
   const trophies = screen.getAllByLabelText("Winner");
   expect(trophies).toHaveLength(1);
   expect(trophies[0]?.getAttribute("data-color")).toBe("teal");
+  // The fill reaches the base too, not only the cup.
+  expect(trophies[0]?.querySelector("[data-trophy-base]")).not.toBeNull();
 });
 
 test("without a color, as while names are hidden, the trophy keeps the accent", () => {
@@ -30,6 +32,7 @@ test("without a color, as while names are hidden, the trophy keeps the accent", 
   const trophy = screen.getByLabelText("Winner");
   expect(trophy.hasAttribute("data-color")).toBe(false);
   expect(trophy.getAttribute("class")).toMatch(/text-primary/);
+  expect(trophy.querySelector("[data-trophy-base]")).toBeNull();
 });
 
 test("the circles marking your vote are in your color", () => {
