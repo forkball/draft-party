@@ -2,6 +2,13 @@ import { createAccountService, type AccountService } from "./accounts/service.ts
 import { createArtistAdminService, type ArtistAdminService } from "./artists/admin.ts";
 import { createCatalog, type Catalog } from "./artists/catalog.ts";
 import { createArtistLookup, type LookUpArtist } from "./artists/lookup.ts";
+import { spaced } from "./artists/musicbrainz.ts";
+import {
+  createArtistYears,
+  createYearsLookup,
+  type ArtistYears,
+  type LookUpYears,
+} from "./artists/years.ts";
 import { createSampleService, type SampleService } from "./artists/samples.ts";
 import { createArtistService, type ArtistService } from "./artists/service.ts";
 import { YamlCatalogSource, type CatalogSource } from "@draft/catalog";
@@ -41,6 +48,8 @@ export interface Services {
   artists: ArtistService;
   /** Admins editing artists directly. */
   artistAdmin: ArtistAdminService;
+  /** Looks up the years of artists admins add, in the background. */
+  artistYears: ArtistYears;
   /** Samples of artists, from Deezer. */
   samples: SampleService;
   rooms: RoomService;
@@ -69,7 +78,12 @@ export interface ServiceOptions {
   deezerFetch?: typeof fetch;
   /** Looks up artists admins add, on Last.fm and Deezer. Tests pass a fake one. */
   lookUpArtist?: LookUpArtist;
+  /** Looks up their years, on Deezer and MusicBrainz. Tests pass a fake one. */
+  lookUpYears?: LookUpYears;
 }
+
+/** MusicBrainz requests from every lookup, spaced under its limit together. */
+const musicbrainz = spaced(fetch);
 
 export function createServices(
   config: Config,
@@ -78,13 +92,15 @@ export function createServices(
     scheduler = realScheduler,
     catalog: source = new YamlCatalogSource(config.catalogPath),
     deezerFetch = fetch,
-    lookUpArtist = createArtistLookup({ apiKey: config.lastfmApiKey }),
+    lookUpArtist = createArtistLookup({ apiKey: config.lastfmApiKey, musicbrainz }),
+    lookUpYears = createYearsLookup({ musicbrainz }),
   }: ServiceOptions = {},
 ): Services {
   // The pool connects lazily, so the API starts even while the database is down.
   const db = createPool(config.databaseUrl);
   const catalog = createCatalog({ source, db });
   const roomEvents = new RoomEvents();
+  const artistYears = createArtistYears({ db, catalog, lookUp: lookUpYears });
   return {
     config,
     clock,
@@ -96,6 +112,7 @@ export function createServices(
     catalog,
     artists: createArtistService({ db, catalog, lookUp: lookUpArtist }),
     artistAdmin: createArtistAdminService({ db, catalog, lookUp: lookUpArtist }),
+    artistYears,
     samples: createSampleService({ db, catalog, clock, fetchFn: deezerFetch }),
     rooms: createRoomService({
       db,
@@ -111,6 +128,7 @@ export function createServices(
     liveRooms: new Map(),
     draftStore: createDraftStore(db),
     async close() {
+      await artistYears.stop();
       await db.end();
     },
   };

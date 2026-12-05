@@ -57,7 +57,7 @@ const sendReviewError = errorSender(REVIEW_ERROR_CODES, {
  * in the database.
  */
 export async function adminRoutes(app: FastifyInstance, { services, auth }: RouteDeps) {
-  const { accounts, artists, artistAdmin } = services;
+  const { accounts, artists, artistAdmin, artistYears } = services;
 
   // Checked on every request, not read from the token, so revoking the flag takes effect at once.
   async function requireAdmin(request: FastifyRequest, reply: FastifyReply) {
@@ -91,6 +91,8 @@ export async function adminRoutes(app: FastifyInstance, { services, auth }: Rout
         onLookupError: (error) => request.log.warn({ err: error }, "Last.fm lookup failed"),
       });
       if (!result.ok) return sendReviewError(reply, result.error);
+      // An addition it accepted gets its years.
+      if (body.status === "accepted") artistYears.catchUp(request.log);
       return reply.code(204).send();
     },
   );
@@ -118,6 +120,8 @@ export async function adminRoutes(app: FastifyInstance, { services, auth }: Rout
       const body = parse(EditArtistRequestSchema, request.body);
       const result = await artistAdmin.edit(request.params.id, body, requirePlayer(request));
       if (!result.ok) return sendEditError(reply, result.error);
+      // Their years come from their Deezer page.
+      if (body.deezerId !== undefined) artistYears.refresh(result.value.id, request.log);
       return result.value;
     },
   );
@@ -128,6 +132,7 @@ export async function adminRoutes(app: FastifyInstance, { services, auth }: Rout
       request.log.warn({ err: error, name: body.name }, "Last.fm lookup failed"),
     );
     if (!result.ok) return sendEditError(reply, result.error);
+    artistYears.catchUp(request.log);
     return reply.code(201).send(result.value);
   });
 }

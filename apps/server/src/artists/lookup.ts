@@ -2,7 +2,7 @@ import type { Genre } from "@draft/catalog";
 import { checkOf, matchDeezer } from "@draft/catalog/deezer";
 import type { DeezerCheck } from "@draft/catalog/deezer-links";
 import { fetchListeners, fetchTopTags, genresFromTags } from "@draft/catalog/lastfm";
-import { setTimeout as sleep } from "node:timers/promises";
+import { spaced } from "./musicbrainz.ts";
 
 /**
  * What Last.fm and Deezer say about an artist an admin adds, the same as the import would: their
@@ -29,27 +29,16 @@ export type LookUpArtist = (
 /** Nobody is looked up: without a Last.fm key, and in tests that don't need it. */
 export const noLookup: LookUpArtist = async () => null;
 
-/** MusicBrainz, which Deezer matching asks when it's unsure, allows one request a second. */
-const MUSICBRAINZ_GAP_MS = 1_100;
-
-/** Spaces one lookup's MusicBrainz requests a second apart. */
-function spaced(fetchFn: typeof fetch): typeof fetch {
-  let next = 0;
-  return async (input, init) => {
-    const wait = next - Date.now();
-    next = Math.max(Date.now(), next) + MUSICBRAINZ_GAP_MS;
-    if (wait > 0) await sleep(wait);
-    return fetchFn(input, init);
-  };
-}
-
 export function createArtistLookup({
   apiKey,
   fetchFn = fetch,
+  musicbrainz = spaced(fetchFn),
 }: {
   /** Without one, nobody is looked up. */
   apiKey: string | undefined;
   fetchFn?: typeof fetch;
+  /** For MusicBrainz, which Deezer matching asks when it's unsure: spaced under its limit. */
+  musicbrainz?: typeof fetch;
 }): LookUpArtist {
   if (!apiKey) return noLookup;
   return async (name, onError = () => {}) => {
@@ -65,7 +54,7 @@ export function createArtistLookup({
     }
     // Without a Deezer page they're still worth adding: an admin can set one.
     try {
-      const match = await matchDeezer(name, { fetchFn, musicbrainz: spaced(fetchFn) });
+      const match = await matchDeezer(name, { fetchFn, musicbrainz });
       return { listeners, genres, deezer: match.id, deezerCheck: checkOf(match) };
     } catch (error) {
       onError(error);

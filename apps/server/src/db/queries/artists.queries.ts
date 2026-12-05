@@ -653,3 +653,57 @@ const getArtistSuggestionIR: any = {"usedParamSet":{"id":true},"params":[{"name"
 export const getArtistSuggestion = new PreparedQuery<IGetArtistSuggestionParams,IGetArtistSuggestionResult>(getArtistSuggestionIR);
 
 
+/** 'SetArtistYears' parameters type */
+export interface ISetArtistYearsParams {
+  id: string;
+  years: numberArray;
+}
+
+/** 'SetArtistYears' return type */
+export type ISetArtistYearsResult = void;
+
+/** 'SetArtistYears' query type */
+export interface ISetArtistYearsQuery {
+  params: ISetArtistYearsParams;
+  result: ISetArtistYearsResult;
+}
+
+const setArtistYearsIR: any = {"usedParamSet":{"years":true,"id":true},"params":[{"name":"years","required":true,"transform":{"type":"scalar"},"locs":[{"a":34,"b":40}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":53,"b":56}]}],"statement":"UPDATE artists SET import_years = :years! WHERE id = :id!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * UPDATE artists SET import_years = :years! WHERE id = :id!
+ * ```
+ */
+export const setArtistYears = new PreparedQuery<ISetArtistYearsParams,ISetArtistYearsResult>(setArtistYearsIR);
+
+
+/** 'ListAddedArtistsWithoutYears' parameters type */
+export type IListAddedArtistsWithoutYearsParams = void;
+
+/** 'ListAddedArtistsWithoutYears' return type */
+export interface IListAddedArtistsWithoutYearsResult {
+  id: string;
+}
+
+/** 'ListAddedArtistsWithoutYears' query type */
+export interface IListAddedArtistsWithoutYearsQuery {
+  params: IListAddedArtistsWithoutYearsParams;
+  result: IListAddedArtistsWithoutYearsResult;
+}
+
+const listAddedArtistsWithoutYearsIR: any = {"usedParamSet":{},"params":[],"statement":"SELECT id FROM artists\nWHERE added AND NOT removed AND NOT imported AND import_years = '{}'\n  AND coalesce(deezer_id, import_deezer_id) IS NOT NULL\nORDER BY id"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * SELECT id FROM artists
+ * WHERE added AND NOT removed AND NOT imported AND import_years = '{}'
+ *   AND coalesce(deezer_id, import_deezer_id) IS NOT NULL
+ * ORDER BY id
+ * ```
+ */
+export const listAddedArtistsWithoutYears = new PreparedQuery<IListAddedArtistsWithoutYearsParams,IListAddedArtistsWithoutYearsResult>(listAddedArtistsWithoutYearsIR);
+
+

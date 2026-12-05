@@ -54,6 +54,8 @@ try {
   await services.catalog.source.getArtists();
   // Fastify logs the address it's listening on.
   await app.listen({ host: config.host, port: config.port });
+  // Artists added before their years were looked up, or whose lookup a restart cut short.
+  services.artistYears.catchUp(app.log);
 } catch (error) {
   app.log.fatal(error, "failed to start");
   process.exit(1);
