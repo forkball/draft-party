@@ -25,7 +25,7 @@ describeWithDatabase("createDraftStore", () => {
     if (!created.ok) throw new Error(created.error);
     const { code } = created.value;
     await rooms.joinRoom(code, ben, "Ben");
-    await rooms.setReady(code, ben, true);
+    await rooms.updatePlayer(code, ben, { ready: true });
     const result = await rooms.startDraft(code, ana);
     if (!result.ok) throw new Error(result.error);
     return result.value;

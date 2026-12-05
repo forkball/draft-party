@@ -13,10 +13,11 @@ import { sendError } from "../errors.ts";
 import type { RouteDeps } from "../route-deps.ts";
 import { parse } from "../validate.ts";
 
-const accountView = ({ username, email, displayName, isAdmin }: Account) => ({
+const accountView = ({ username, email, displayName, color, isAdmin }: Account) => ({
   username,
   email,
   displayName,
+  color,
   isAdmin,
 });
 
@@ -42,9 +43,7 @@ export async function accountRoutes(
   app.patch<{ Reply: MeResponse }>("/api/me", { preHandler: auth }, async (request, reply) => {
     const body = parse(UpdateMeRequestSchema, request.body);
     const playerId = requirePlayer(request);
-    const account = request.signedIn
-      ? await accounts.setDisplayName(playerId, body.displayName)
-      : null;
+    const account = request.signedIn ? await accounts.updateProfile(playerId, body) : null;
     if (!account) return sendError(reply, "not_signed_in");
     return { playerId, account: accountView(account) };
   });

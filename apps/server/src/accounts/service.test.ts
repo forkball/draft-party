@@ -142,7 +142,7 @@ describeWithDatabase("account service", () => {
       const [guest, ana] = [randomUUID(), randomUUID()];
       const owned = await lobby([guest, randomUUID()]);
       const joined = await lobby([ana, guest]);
-      value(await rooms.setReady(joined, guest, true));
+      value(await rooms.updatePlayer(joined, guest, { ready: true }));
       changed = [];
 
       value(await signIn(login, guest));

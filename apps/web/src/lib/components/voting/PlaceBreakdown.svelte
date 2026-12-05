@@ -1,7 +1,9 @@
 <script lang="ts">
-  import type { BallotFormat, Pick } from "@draft/api";
-  import TrophyIcon from "@lucide/svelte/icons/trophy";
+  import type { BallotFormat, Pick, PlayerColor } from "@draft/api";
+  import { colorMarkStyle } from "#lib/players/colors.ts";
+  import { cn } from "#lib/utils.ts";
   import { ordinal, tiebreakNote } from "#lib/voting/ballot.ts";
+  import WinnerTrophy from "./WinnerTrophy.svelte";
 
   // The final result: the standings, with how many ballots put each lineup in
   // each place on a ranked vote, or its votes on a head-to-head one.
@@ -9,13 +11,19 @@
     pick,
     format,
     nameOf,
+    colorOf = () => null,
     yours = [],
+    yourColor = null,
   }: {
     pick: Pick;
     format: BallotFormat;
     nameOf: (playerId: string) => string;
+    /** The player's color, for the winner's trophy. `null` while names are hidden. */
+    colorOf?: (playerId: string) => PlayerColor | null;
     /** Your ballot, best first, to highlight where you placed each lineup. */
     yours?: readonly string[];
+    /** Your color, for the circles that mark your vote. The accent without one, as for the crowd. */
+    yourColor?: PlayerColor | null;
   } = $props();
 
   // A head-to-head ballot is one pick, not a ranking: its score is the votes, with no places.
@@ -25,12 +33,23 @@
   /** On a tie at the top, what the tied lineups spent decides it, so they show it. */
   const topScore = $derived(pick.standings[0]?.score);
   const showsSpend = (score: number) => pick.tiebreak !== "none" && score === topScore;
+  /** The circles marking your vote, and their key: in your color, or the accent. */
+  const yourMark = $derived(
+    yourColor
+      ? { class: "", style: colorMarkStyle(yourColor) }
+      : { class: "bg-primary text-primary-foreground", style: undefined },
+  );
 </script>
 
 {#snippet count(value: number, mine: boolean)}
   {#if mine}
     <span
-      class="inline-flex size-6 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground"
+      class={cn(
+        "inline-flex size-6 items-center justify-center rounded-full font-semibold",
+        yourMark.class,
+      )}
+      style={yourMark.style}
+      data-color={yourColor ?? undefined}
     >
       {value}<span class="sr-only">, including your vote</span>
     </span>
@@ -72,7 +91,7 @@
             <th scope="row" class="sticky left-0 z-10 bg-card py-2 pr-2 text-left font-normal">
               <span class="flex items-center gap-1.5">
                 {#if winner}
-                  <TrophyIcon class="size-4 shrink-0 text-primary" aria-label="Winner" />
+                  <WinnerTrophy color={colorOf(standing.playerId)} />
                 {/if}
                 <span class="flex flex-col">
                   <span class="[overflow-wrap:anywhere]" class:font-semibold={winner}>
@@ -103,7 +122,7 @@
     {#if yours.length > 0}
       <!-- Screen readers hear "including your vote" in the cells, so the key is for sighted readers. -->
       <p class="flex items-center gap-1.5 rounded-lg border px-2.5 py-1" aria-hidden="true">
-        <span class="size-3 rounded-full bg-primary"></span>
+        <span class={cn("size-3 rounded-full", yourMark.class)} style={yourMark.style}></span>
         Your vote
       </p>
     {/if}

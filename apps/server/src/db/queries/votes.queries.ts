@@ -12,6 +12,7 @@ export interface IListLineupsParams {
 
 /** 'ListLineups' return type */
 export interface IListLineupsResult {
+  color: string;
   display_name: string;
   player_id: string;
   spent: number;
@@ -23,18 +24,18 @@ export interface IListLineupsQuery {
   result: IListLineupsResult;
 }
 
-const listLineupsIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":284,"b":292}]}],"statement":"-- Each player's lineup cost, in draft order. Spending breaks ties in the vote.\nSELECT rp.player_id, rp.display_name,\n  coalesce(sum(lp.price), 0) AS \"spent!\"\nFROM room_players rp\nLEFT JOIN lineup_picks lp ON lp.room_id = rp.room_id AND lp.player_id = rp.player_id\nWHERE rp.room_id = :room_id!\nGROUP BY rp.player_id, rp.display_name, rp.draft_position, rp.joined_at\nORDER BY rp.draft_position NULLS LAST, rp.joined_at, rp.player_id"};
+const listLineupsIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":294,"b":302}]}],"statement":"-- Each player's lineup cost, in draft order. Spending breaks ties in the vote.\nSELECT rp.player_id, rp.display_name, rp.color,\n  coalesce(sum(lp.price), 0) AS \"spent!\"\nFROM room_players rp\nLEFT JOIN lineup_picks lp ON lp.room_id = rp.room_id AND lp.player_id = rp.player_id\nWHERE rp.room_id = :room_id!\nGROUP BY rp.player_id, rp.display_name, rp.color, rp.draft_position, rp.joined_at\nORDER BY rp.draft_position NULLS LAST, rp.joined_at, rp.player_id"};
 
 /**
  * Query generated from SQL:
  * ```
  * -- Each player's lineup cost, in draft order. Spending breaks ties in the vote.
- * SELECT rp.player_id, rp.display_name,
+ * SELECT rp.player_id, rp.display_name, rp.color,
  *   coalesce(sum(lp.price), 0) AS "spent!"
  * FROM room_players rp
  * LEFT JOIN lineup_picks lp ON lp.room_id = rp.room_id AND lp.player_id = rp.player_id
  * WHERE rp.room_id = :room_id!
- * GROUP BY rp.player_id, rp.display_name, rp.draft_position, rp.joined_at
+ * GROUP BY rp.player_id, rp.display_name, rp.color, rp.draft_position, rp.joined_at
  * ORDER BY rp.draft_position NULLS LAST, rp.joined_at, rp.player_id
  * ```
  */

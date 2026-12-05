@@ -47,7 +47,15 @@ describeWithDatabase("room routes", () => {
           genres: [],
           decades: [],
         },
-        players: [{ playerId: owner.playerId, displayName: "Ana", isOwner: true, ready: true }],
+        players: [
+          {
+            playerId: owner.playerId,
+            displayName: "Ana",
+            color: "blue",
+            isOwner: true,
+            ready: true,
+          },
+        ],
         maxPlayers: 4,
         createdAt: expect.any(String),
         you: { playerId: owner.playerId, joined: true, isOwner: true },
@@ -208,8 +216,20 @@ describeWithDatabase("room routes", () => {
 
       const joined = await join(app, ben, room.code, "Ben");
       expect(joined.players).toEqual([
-        { playerId: owner.playerId, displayName: "Ana", isOwner: true, ready: true },
-        { playerId: ben.playerId, displayName: "Ben", isOwner: false, ready: false },
+        {
+          playerId: owner.playerId,
+          displayName: "Ana",
+          color: "blue",
+          isOwner: true,
+          ready: true,
+        },
+        {
+          playerId: ben.playerId,
+          displayName: "Ben",
+          color: "orange",
+          isOwner: false,
+          ready: false,
+        },
       ]);
       expect(joined.you).toEqual({ playerId: ben.playerId, joined: true, isOwner: false });
     });
@@ -231,6 +251,41 @@ describeWithDatabase("room routes", () => {
 
       const unreadied = await call(app, ben, "PATCH", url, { ready: false });
       expect(unreadied.json<RoomView>().players[1]?.ready).toBe(false);
+    });
+  });
+
+  describe("colors", () => {
+    test("creating and joining take the color asked for", async () => {
+      const room = await createRoom(app, await newGuest(app), {
+        displayName: "Ana",
+        color: "teal",
+      });
+      const response = await call(
+        app,
+        await newGuest(app),
+        "POST",
+        `/api/rooms/${room.code}/players`,
+        {
+          displayName: "Ben",
+          color: "pink",
+        },
+      );
+      expect(response.json<RoomView>().players.map((p) => p.color)).toEqual(["teal", "pink"]);
+    });
+
+    test("a player changes their color", async () => {
+      const room = await createRoom(app, await newGuest(app), { displayName: "Ana" });
+      const ben = await newGuest(app);
+      await join(app, ben, room.code, "Ben");
+
+      const response = await call(app, ben, "PATCH", `/api/rooms/${room.code}/players/me`, {
+        color: "yellow",
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json<RoomView>().players[1]).toMatchObject({
+        displayName: "Ben",
+        color: "yellow",
+      });
     });
   });
 
@@ -423,9 +478,30 @@ describeWithDatabase("room routes", () => {
         request: (s) => [s.stranger, "PATCH", `/api/rooms/${s.code}/players/me`, { ready: true }],
       },
       {
-        name: "saying you're ready without saying whether",
+        name: "changing yourself without saying what",
         error: "validation_failed",
         request: (s) => [s.player, "PATCH", `/api/rooms/${s.code}/players/me`, {}],
+      },
+      {
+        name: "picking a color someone has",
+        error: "color_taken",
+        // The owner joined first, so has the first color.
+        request: (s) => [s.player, "PATCH", `/api/rooms/${s.code}/players/me`, { color: "blue" }],
+      },
+      {
+        name: "picking a color that isn't in the palette",
+        error: "validation_failed",
+        request: (s) => [s.player, "PATCH", `/api/rooms/${s.code}/players/me`, { color: "beige" }],
+      },
+      {
+        name: "joining with a color that isn't in the palette",
+        error: "validation_failed",
+        request: (s) => [
+          s.stranger,
+          "POST",
+          `/api/rooms/${s.code}/players`,
+          { displayName: "Cal", color: "#ff0000" },
+        ],
       },
       {
         name: "joining with an empty name",

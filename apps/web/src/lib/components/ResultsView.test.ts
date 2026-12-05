@@ -16,6 +16,7 @@ const results: ResultsResponse = {
     {
       playerId: "a",
       displayName: "Ana",
+      color: null,
       spent: 20,
       remaining: 10,
       lineup: [
@@ -26,6 +27,7 @@ const results: ResultsResponse = {
     {
       playerId: "b",
       displayName: "Ben",
+      color: null,
       spent: 9,
       remaining: 21,
       lineup: [{ artistId: "blur", name: "Blur", tier: 1, price: 9 }],
@@ -43,8 +45,8 @@ test("shows each lineup as billed, with tiers, prices, and what was spent and le
   expect(
     ana.getAllByRole("listitem").map((item) => item.textContent?.replace(/\s+/g, " ").trim()),
   ).toEqual([
-    "Headliner Radiohead on Spotify (opens in a new tab) $12",
-    "Sub-headliner Björk on Spotify (opens in a new tab) $8",
+    "Radiohead on Spotify (opens in a new tab) Headliner $12",
+    "Björk on Spotify (opens in a new tab) Sub-headliner $8",
   ]);
   expect(screen.getByText("Spent $20 · $10 left")).toBeTruthy();
   expect(screen.getByText("Spent $9 · $21 left")).toBeTruthy();

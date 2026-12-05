@@ -1,6 +1,7 @@
-import type { AccountView, MeResponse } from "@draft/api";
+import type { AccountView, MeResponse, UpdateMeRequest } from "@draft/api";
 import { account as accountApi, renewGuestToken, setAccountToken } from "../api/endpoints.ts";
 import { saveDisplayName } from "./display-name.ts";
+import { savePlayerColor } from "./player-color.ts";
 
 /**
  * Who this browser is: a guest, or a signed-in account. Loaded once in the
@@ -34,8 +35,9 @@ class AccountState {
 
   #set(me: MeResponse) {
     this.me = me;
-    // The room forms pre-fill from the remembered name, so an account's name goes there too.
+    // The room forms pre-fill from the remembered name and color, so an account's go there too.
     if (me.account?.displayName) saveDisplayName(me.account.displayName);
+    if (me.account?.color) savePlayerColor(me.account.color);
   }
 
   /** After signing up or in: this browser is now the account. */
@@ -45,8 +47,9 @@ class AccountState {
     this.loaded = true;
   }
 
-  async setDisplayName(displayName: string | null) {
-    this.#set(await accountApi().update({ displayName }));
+  /** Changes the account's name or color: `null` clears one. */
+  async updateProfile(profile: UpdateMeRequest) {
+    this.#set(await accountApi().update(profile));
   }
 
   /** Forgets the account token, and carries on as a new guest. */

@@ -32,6 +32,16 @@
   --ring: oklch(0.5 0.22 285);
   --online: oklch(0.6 0.15 150);
   --radius: 0.625rem;
+  /* Players' colors (PLAYER_COLORS in @draft/api), far apart in hue so 8 in a room stay
+     distinct. Swatches always sit next to a name, so the color is never the only cue. */
+  --player-blue: oklch(0.58 0.17 255);
+  --player-orange: oklch(0.7 0.17 55);
+  --player-green: oklch(0.62 0.16 150);
+  --player-pink: oklch(0.66 0.2 355);
+  --player-purple: oklch(0.54 0.2 300);
+  --player-yellow: oklch(0.82 0.16 92);
+  --player-teal: oklch(0.63 0.11 195);
+  --player-red: oklch(0.56 0.21 25);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -54,6 +64,14 @@
     --border: oklch(1 0 0 / 12%);
     --input: oklch(1 0 0 / 16%);
     --ring: oklch(0.7 0.16 290);
+    --player-blue: oklch(0.7 0.15 255);
+    --player-orange: oklch(0.75 0.16 55);
+    --player-green: oklch(0.72 0.16 150);
+    --player-pink: oklch(0.74 0.17 355);
+    --player-purple: oklch(0.68 0.18 300);
+    --player-yellow: oklch(0.86 0.15 92);
+    --player-teal: oklch(0.75 0.11 195);
+    --player-red: oklch(0.66 0.19 25);
   }
 }
 

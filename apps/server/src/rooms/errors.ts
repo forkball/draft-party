@@ -10,6 +10,7 @@ export type RoomError = Extract<
   | "too_many_players"
   | "too_few_artists"
   | "name_taken"
+  | "color_taken"
   | "not_owner"
   | "owner_cannot_leave"
   | "draft_finished"

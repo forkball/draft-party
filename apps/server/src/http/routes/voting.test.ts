@@ -81,8 +81,8 @@ describeWithDatabase("voting routes", () => {
         },
         anonymous: false,
         lineups: expect.arrayContaining([
-          { playerId: ana.playerId, displayName: "Ana" },
-          { playerId: ben.playerId, displayName: "Ben" },
+          { playerId: ana.playerId, displayName: "Ana", color: "blue" },
+          { playerId: ben.playerId, displayName: "Ben", color: "orange" },
         ]),
         you: {
           voterKind: "player",

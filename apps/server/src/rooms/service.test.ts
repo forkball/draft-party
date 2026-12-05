@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { DEFAULT_ROOM_SETTINGS, type RoomStatus, type RoomView } from "@draft/api";
+import { DEFAULT_ROOM_SETTINGS, PLAYER_COLORS, type RoomStatus, type RoomView } from "@draft/api";
 import {
   DEFAULT_MAX_PLAYERS,
   LOT_BREAK_MS,
@@ -64,7 +64,7 @@ describeWithDatabase("room service", () => {
     const others = [player, ...Array.from({ length: extra }, () => randomUUID())];
     for (const [i, id] of others.entries()) {
       value(await rooms.joinRoom(code, id, i === 0 ? "Ben" : `Extra ${i - 1}`));
-      if (ready) value(await rooms.setReady(code, id, true));
+      if (ready) value(await rooms.updatePlayer(code, id, { ready: true }));
     }
     changed = [];
     return { owner, player, others, stranger: randomUUID(), code };
@@ -81,7 +81,9 @@ describeWithDatabase("room service", () => {
         code: expect.stringMatching(/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/),
         status: "lobby",
         settings: DEFAULT_ROOM_SETTINGS,
-        players: [{ playerId: owner, displayName: "Ana", isOwner: true, ready: true }],
+        players: [
+          { playerId: owner, displayName: "Ana", color: "blue", isOwner: true, ready: true },
+        ],
         maxPlayers: 4,
         createdAt: expect.any(String),
         you: { playerId: owner, joined: true, isOwner: true },
@@ -121,7 +123,7 @@ describeWithDatabase("room service", () => {
       expect(await rooms.getRoom("ZZZZZZ")).toEqual(failure("room_not_found"));
     });
 
-    test("while voting is open, hides who's who from anyone but the players", async () => {
+    test("while voting is open, hides who's who, and their colors, from anyone but the players", async () => {
       const { owner, stranger, code } = await lobby();
       // The window is long past NOW only for closed rooms: this one is still open.
       await db.pool.query(
@@ -131,18 +133,18 @@ describeWithDatabase("room service", () => {
       );
       const players = async (viewer?: string, options?: { forPlayers: boolean }) =>
         value(await rooms.getRoom(code, viewer, options)).players.map(
-          ({ displayName, isOwner }) => [displayName, isOwner],
+          ({ displayName, isOwner, color }) => [displayName, isOwner, color],
         );
       expect(await players(owner)).toEqual([
-        ["Ana", true],
-        ["Ben", false],
+        ["Ana", true, "blue"],
+        ["Ben", false, "orange"],
       ]);
       // The room server's updates only go to the players.
       expect(await players(undefined, { forPlayers: true })).toEqual(await players(owner));
       for (const viewer of [stranger, undefined]) {
         expect(await players(viewer)).toEqual([
-          ["Lineup A", false],
-          ["Lineup B", false],
+          ["Lineup A", false, null],
+          ["Lineup B", false, null],
         ]);
       }
       await setStatus(code, "closed");
@@ -353,8 +355,8 @@ describeWithDatabase("room service", () => {
 
       const room = value(await rooms.joinRoom(code, ben, "Ben"));
       expect(room.players).toEqual([
-        { playerId: owner, displayName: "Ana", isOwner: true, ready: true },
-        { playerId: ben, displayName: "Ben", isOwner: false, ready: false },
+        { playerId: owner, displayName: "Ana", color: "blue", isOwner: true, ready: true },
+        { playerId: ben, displayName: "Ben", color: "orange", isOwner: false, ready: false },
       ]);
       expect(room.you).toEqual({ playerId: ben, joined: true, isOwner: false });
     });
@@ -559,20 +561,20 @@ describeWithDatabase("room service", () => {
     });
   });
 
-  describe("setReady", () => {
+  describe("updatePlayer: ready", () => {
     test("a player says they're ready, and takes it back", async () => {
       const { player, code } = await lobby(0, { ready: false });
       const readyOf = (room: RoomView) => room.players.find((p) => p.playerId === player)?.ready;
 
-      expect(readyOf(value(await rooms.setReady(code, player, true)))).toBe(true);
+      expect(readyOf(value(await rooms.updatePlayer(code, player, { ready: true })))).toBe(true);
       expect(changed).toEqual([code]);
       expect(readyOf(value(await rooms.getRoom(code)))).toBe(true);
-      expect(readyOf(value(await rooms.setReady(code, player, false)))).toBe(false);
+      expect(readyOf(value(await rooms.updatePlayer(code, player, { ready: false })))).toBe(false);
     });
 
     test("the owner stays ready", async () => {
       const { owner, code } = await lobby();
-      const room = value(await rooms.setReady(code, owner, false));
+      const room = value(await rooms.updatePlayer(code, owner, { ready: false }));
       expect(room.players[0]).toMatchObject({ playerId: owner, ready: true });
     });
 
@@ -582,12 +584,110 @@ describeWithDatabase("room service", () => {
     ])("fails with $error for $name", async ({ error, who, status }) => {
       const room = await lobby(0, { ready: false });
       if (status) await setStatus(room.code, status);
-      expect(await rooms.setReady(room.code, room[who], true)).toEqual(failure(error));
+      expect(await rooms.updatePlayer(room.code, room[who], { ready: true })).toEqual(
+        failure(error),
+      );
       expect(changed).toEqual([]);
     });
 
     test("fails with room_not_found for an unknown room", async () => {
-      expect(await rooms.setReady("ZZZZZZ", randomUUID(), true)).toEqual(failure("room_not_found"));
+      expect(await rooms.updatePlayer("ZZZZZZ", randomUUID(), { ready: true })).toEqual(
+        failure("room_not_found"),
+      );
+    });
+  });
+
+  describe("colors", () => {
+    const colors = async (code: string) =>
+      value(await rooms.getRoom(code)).players.map((player) => player.color);
+
+    test("the creator gets the color they ask for, or the first", async () => {
+      expect(value(await rooms.createRoom(randomUUID(), "Ana", {}, "teal")).players[0]?.color).toBe(
+        "teal",
+      );
+      expect(value(await rooms.createRoom(randomUUID(), "Ana")).players[0]?.color).toBe(
+        PLAYER_COLORS[0],
+      );
+    });
+
+    test("a player who joins gets the color they ask for when it's free", async () => {
+      const { code } = value(await rooms.createRoom(randomUUID(), "Ana"));
+      value(await rooms.joinRoom(code, randomUUID(), "Ben", "red"));
+      expect(await colors(code)).toEqual(["blue", "red"]);
+    });
+
+    test("a player who asks for a taken color, or none, gets the first free one", async () => {
+      const { code } = value(await rooms.createRoom(randomUUID(), "Ana", {}, "orange"));
+      value(await rooms.joinRoom(code, randomUUID(), "Ben", "orange"));
+      value(await rooms.joinRoom(code, randomUUID(), "Cal"));
+      expect(await colors(code)).toEqual(["orange", "blue", "green"]);
+    });
+
+    test("a full room has a different color for every player", async () => {
+      const { code } = value(
+        await rooms.createRoom(randomUUID(), "Ana", { maxPlayers: MAX_PLAYERS }),
+      );
+      for (let i = 1; i < MAX_PLAYERS; i++) {
+        value(await rooms.joinRoom(code, randomUUID(), `Player ${i}`, "blue"));
+      }
+      expect([...(await colors(code))].sort()).toEqual([...PLAYER_COLORS].sort());
+    });
+
+    test("joining again keeps the color", async () => {
+      const { player, code } = await lobby();
+      value(await rooms.joinRoom(code, player, "Ben", "red"));
+      expect(await colors(code)).toEqual(["blue", "orange"]);
+    });
+
+    test("a player changes their color, and everyone keeps their ready", async () => {
+      const { player, code } = await lobby(1);
+      const room = value(await rooms.updatePlayer(code, player, { color: "purple" }));
+      expect(room.players.map((p) => p.color)).toEqual(["blue", "purple", "green"]);
+      expect(room.players.every((p) => p.ready)).toBe(true);
+      expect(changed).toEqual([code]);
+      expect(await colors(code)).toEqual(["blue", "purple", "green"]);
+    });
+
+    test("a color and ready change together", async () => {
+      const { player, code } = await lobby(0, { ready: false });
+      const room = value(await rooms.updatePlayer(code, player, { color: "pink", ready: true }));
+      expect(room.players[1]).toMatchObject({ color: "pink", ready: true });
+    });
+
+    test("asking for the color you have changes nothing", async () => {
+      const { player, code } = await lobby();
+      const room = value(await rooms.updatePlayer(code, player, { color: "orange" }));
+      expect(room.players[1]?.color).toBe("orange");
+    });
+
+    test("a freed color can be taken", async () => {
+      const { owner, player, code } = await lobby();
+      value(await rooms.updatePlayer(code, player, { color: "yellow" }));
+      value(await rooms.updatePlayer(code, owner, { color: "orange" }));
+      expect(await colors(code)).toEqual(["orange", "yellow"]);
+    });
+
+    test.each<{ name: string; error: RoomError; who: "player" | "stranger"; status?: RoomStatus }>([
+      { name: "a color someone has", error: "color_taken", who: "player" },
+      { name: "someone not in the room", error: "not_a_player", who: "stranger" },
+      { name: "a draft that started", error: "room_locked", who: "player", status: "drafting" },
+    ])("fails with $error for $name", async ({ error, who, status }) => {
+      const room = await lobby();
+      if (status) await setStatus(room.code, status);
+      // Blue is the owner's.
+      expect(await rooms.updatePlayer(room.code, room[who], { color: "blue" })).toEqual(
+        failure(error),
+      );
+      expect(changed).toEqual([]);
+      expect(await colors(room.code)).toEqual(["blue", "orange"]);
+    });
+
+    test("a taken color doesn't change ready either", async () => {
+      const { player, code } = await lobby(0, { ready: false });
+      expect(await rooms.updatePlayer(code, player, { color: "blue", ready: true })).toEqual(
+        failure("color_taken"),
+      );
+      expect(value(await rooms.getRoom(code)).players[1]?.ready).toBe(false);
     });
   });
 
@@ -618,7 +718,7 @@ describeWithDatabase("room service", () => {
         }),
       );
       // The change cleared their ready.
-      for (const id of others) value(await rooms.setReady(code, id, true));
+      for (const id of others) value(await rooms.updatePlayer(code, id, { ready: true }));
       changed = [];
 
       const { room, state } = value(await rooms.startDraft(code, owner));
@@ -724,7 +824,8 @@ describeWithDatabase("room service", () => {
           ids.player = randomUUID();
           value(await service.joinRoom(code, ids.player, `Player ${i}`));
           // When some aren't ready, the first one is.
-          if (ready || i === 1) value(await service.setReady(code, ids.player, true));
+          if (ready || i === 1)
+            value(await service.updatePlayer(code, ids.player, { ready: true }));
         }
         if (status) await setStatus(code, status);
         const target = error === "room_not_found" ? "ZZZZZZ" : code;
@@ -749,7 +850,7 @@ describeWithDatabase("room service", () => {
       for (let i = 1; i < MAX_PLAYERS; i++) {
         const id = randomUUID();
         value(await service.joinRoom(code, id, `Player ${i}`));
-        value(await service.setReady(code, id, true));
+        value(await service.updatePlayer(code, id, { ready: true }));
       }
       const { state } = value(await service.startDraft(code, owner));
       expect(state.order).toHaveLength(MAX_PLAYERS);
@@ -877,7 +978,7 @@ describeWithDatabase("room service", () => {
       for (let i = 1; i < DEFAULT_MAX_PLAYERS; i++) {
         const id = randomUUID();
         value(await service.joinRoom(code, id, `Player ${i}`));
-        value(await service.setReady(code, id, true));
+        value(await service.updatePlayer(code, id, { ready: true }));
       }
       value(await service.startDraft(code, owner));
 
@@ -951,7 +1052,7 @@ describeWithDatabase("room service", () => {
       for (let i = 1; i < DEFAULT_MAX_PLAYERS; i++) {
         const id = randomUUID();
         value(await service.joinRoom(code, id, `Player ${i}`));
-        value(await service.setReady(code, id, true));
+        value(await service.updatePlayer(code, id, { ready: true }));
       }
       value(await service.startDraft(code, owner));
 

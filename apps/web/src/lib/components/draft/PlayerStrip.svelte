@@ -1,19 +1,23 @@
 <script lang="ts">
-  import type { DraftView } from "@draft/api";
+  import type { DraftView, PlayerColor } from "@draft/api";
   import { LINEUP_SIZE } from "@draft/game";
   import CrownIcon from "@lucide/svelte/icons/crown";
   import { scale } from "svelte/transition";
   import { cn } from "#lib/utils.ts";
+  import { colorValue } from "#lib/players/colors.ts";
 
   let {
     view,
     you,
     online,
+    colors = {},
   }: {
     view: DraftView;
     you: string;
     /** Who's connected, when it's known. */
     online?: ReadonlySet<string>;
+    /** Each player's color, by player ID, for their lineup bar. The accent without one. */
+    colors?: Readonly<Record<string, PlayerColor | null>>;
   } = $props();
 
   const lot = $derived(view.lot);
@@ -44,13 +48,19 @@
     {@const player = view.players[playerId]!}
     {@const out = outOfLot(playerId)}
     {@const away = online && !online.has(playerId)}
+    {@const color = colors[playerId] ?? null}
+    {@const ringColor = playerId === highBidder ? color : null}
     <li
       class={cn(
         "flex min-w-0 flex-col gap-1 rounded-md border bg-card px-2 pt-1 pb-1.5 text-xs text-card-foreground transition-opacity",
         // The label or the crown says which: the ring only says who to watch.
         (playerId === opener || playerId === highBidder) && "ring-1 ring-primary",
+        // The high bidder's ring is in their color, a touch thicker so the color reads.
+        ringColor && "ring-2",
         out && "opacity-55",
       )}
+      style:--tw-ring-color={ringColor ? colorValue(ringColor) : undefined}
+      data-ring-color={ringColor ?? undefined}
     >
       <div class="flex h-5 min-w-0 items-center gap-1.5">
         {#if online}
@@ -72,7 +82,13 @@
           >
         {/if}
         {#if playerId === highBidder}
-          <CrownIcon class="ml-auto size-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <!-- Filled in their color like the ring, and outlined like the trophy, so yellow shows. -->
+          <CrownIcon
+            class={cn("ml-auto size-3.5 shrink-0", color ? "text-foreground/70" : "text-primary")}
+            style={color ? `fill: ${colorValue(color)}` : undefined}
+            data-crown-color={color ?? undefined}
+            aria-hidden="true"
+          />
           <span class="sr-only">, high bid</span>
         {/if}
         <!-- Why they're out matters more this lot than their budget, which is back after it. -->
@@ -90,13 +106,12 @@
           {/if}
         </span>
       </div>
-      <span class="flex gap-0.5" aria-hidden="true">
+      <!-- Filled in the player's color: the bar is how to tell the cards apart at a glance. -->
+      <span class="flex gap-0.5" aria-hidden="true" data-color={color}>
         {#each { length: LINEUP_SIZE }, i (i)}
           <span
-            class={cn(
-              "h-0.5 flex-1 rounded-full",
-              i < player.lineup.length ? "bg-primary" : "bg-muted-foreground/25",
-            )}
+            class="h-1 flex-1 rounded-full bg-muted-foreground/25"
+            style:background-color={i < player.lineup.length ? colorValue(color) : undefined}
           ></span>
         {/each}
       </span>

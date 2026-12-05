@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { RoomPlayer } from "@draft/api";
   import { cn } from "#lib/utils.ts";
+  import PlayerSwatch from "./PlayerSwatch.svelte";
   import { Badge } from "./ui/badge/index.ts";
 
   let {
@@ -27,6 +28,7 @@
           title={online.has(player.playerId) ? "Online" : "Offline"}
         ></span>
       {/if}
+      <PlayerSwatch color={player.color} class="size-4" />
       <span class="flex-1 [overflow-wrap:anywhere]">{player.displayName}</span>
       {#if player.isOwner}
         <Badge>Owner</Badge>

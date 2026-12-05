@@ -1,28 +1,30 @@
 /* @name FindAccountByPlayerId */
-SELECT player_id, username, email, password_hash, display_name, is_admin
+SELECT player_id, username, email, password_hash, display_name, color, is_admin
 FROM accounts
 WHERE player_id = :player_id!;
 
 /* @name FindAccountByLogin */
-SELECT player_id, username, email, password_hash, display_name, is_admin
+SELECT player_id, username, email, password_hash, display_name, color, is_admin
 FROM accounts
 WHERE email = lower(:login!) OR lower(username) = lower(:login!);
 
 /* @name InsertAccount */
 INSERT INTO accounts (player_id, username, email, password_hash)
 VALUES (:player_id!, :username!, :email!, :password_hash!)
-RETURNING player_id, username, email, password_hash, display_name, is_admin;
+RETURNING player_id, username, email, password_hash, display_name, color, is_admin;
 
 /* @name UpdatePasswordHash */
 UPDATE accounts
 SET password_hash = :password_hash!
 WHERE player_id = :player_id!;
 
-/* @name UpdateDisplayName */
+/* @name UpdateAccountProfile */
+-- Each field is only changed when its set_ flag is true, so null can clear it.
 UPDATE accounts
-SET display_name = :display_name
+SET display_name = CASE WHEN :set_display_name! THEN :display_name ELSE display_name END,
+  color = CASE WHEN :set_color! THEN :color ELSE color END
 WHERE player_id = :player_id!
-RETURNING player_id, username, email, password_hash, display_name, is_admin;
+RETURNING player_id, username, email, password_hash, display_name, color, is_admin;
 
 /* @name LockGuestRooms */
 -- Signing in: the rooms in the lobby or finished that the guest played or voted

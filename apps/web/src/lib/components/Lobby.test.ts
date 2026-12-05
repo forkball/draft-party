@@ -1,7 +1,8 @@
 import { MAX_PLAYERS, type Decade, type FilterArtist, type Genre, type RoomView } from "@draft/api";
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
+import { PLAYER_COLOR_KEY } from "#lib/session/player-color.ts";
 import { apiError, roomView } from "./fixtures.ts";
 import Lobby from "./Lobby.svelte";
 
@@ -24,6 +25,7 @@ function renderLobby(room: RoomView, overrides: Record<string, unknown> = {}) {
     updateSettings: vi.fn(async (patch) => ({ ...room, settings: { ...room.settings, ...patch } })),
     leave: vi.fn(async () => {}),
     setReady: vi.fn(async (ready: boolean) => withReady(room, "p2", ready)),
+    setColor: vi.fn(async () => room),
     deleteRoom: vi.fn(async () => {}),
     onchange: vi.fn(),
     onleft: vi.fn(),
@@ -61,7 +63,10 @@ test("the owner can change the player limit, but not below who's in", async () =
   const room = roomView();
   const props = renderLobby({
     ...room,
-    players: [...room.players, { playerId: "p3", displayName: "Cal", isOwner: false, ready: true }],
+    players: [
+      ...room.players,
+      { playerId: "p3", displayName: "Cal", color: "green", isOwner: false, ready: true },
+    ],
   });
 
   const field = screen.getByLabelText<HTMLInputElement>("Max players");
@@ -110,7 +115,7 @@ test("Start stays off until every player is ready, and says who it's waiting for
       ...withReady(room, "p2", false),
       players: [
         ...withReady(room, "p2", false).players,
-        { playerId: "p3", displayName: "Cal", isOwner: false, ready: false },
+        { playerId: "p3", displayName: "Cal", color: "green", isOwner: false, ready: false },
       ],
     },
     { start: vi.fn() },
@@ -303,6 +308,51 @@ test("a player says they're ready, and can take it back", async () => {
   await userEvent.click(screen.getByRole("button", { name: "I'm ready" }));
   expect(props.setReady).toHaveBeenCalledWith(true);
   expect(props.onchange).toHaveBeenCalledWith(withReady(room, "p2", true));
+});
+
+beforeEach(() => localStorage.clear());
+
+test("shows each player's color next to their name", () => {
+  renderLobby(roomView());
+  const items = screen.getAllByRole("listitem");
+  expect(items[0]?.querySelector("[data-color]")?.getAttribute("data-color")).toBe("blue");
+  expect(items[1]?.querySelector("[data-color]")?.getAttribute("data-color")).toBe("orange");
+});
+
+test("a player sees their color picked, and other players' colors taken", () => {
+  renderLobby(roomView({ you: { playerId: "p2", joined: true, isOwner: false } }));
+  const picker = screen.getByRole("radiogroup", { name: "Your color" });
+  const radio = (name: string | RegExp) => within(picker).getByRole("radio", { name });
+  expect(radio("Orange").getAttribute("aria-checked")).toBe("true");
+  expect(radio("Blue, Ana's").hasAttribute("disabled")).toBe(true);
+  expect(radio("Green").hasAttribute("disabled")).toBe(false);
+});
+
+test("a player picks another color, which the device remembers for the next room", async () => {
+  const room = roomView({ you: { playerId: "p2", joined: true, isOwner: false } });
+  const updated = {
+    ...room,
+    players: room.players.map((p) => (p.playerId === "p2" ? { ...p, color: "teal" as const } : p)),
+  };
+  const props = renderLobby(room, { setColor: vi.fn(async () => updated) });
+
+  await userEvent.click(screen.getByRole("radio", { name: "Teal" }));
+  expect(props.setColor).toHaveBeenCalledWith("teal");
+  expect(props.onchange).toHaveBeenCalledWith(updated);
+  expect(localStorage.getItem(PLAYER_COLOR_KEY)).toBe("teal");
+});
+
+test("a player sees why their color didn't change", async () => {
+  const props = renderLobby(roomView({ you: { playerId: "p2", joined: true, isOwner: false } }), {
+    setColor: vi.fn(async () => {
+      throw apiError(409, "color_taken");
+    }),
+  });
+
+  await userEvent.click(screen.getByRole("radio", { name: "Teal" }));
+  expect(screen.getByText(/just took that color/)).toBeTruthy();
+  expect(props.onchange).not.toHaveBeenCalled();
+  expect(localStorage.getItem(PLAYER_COLOR_KEY)).toBeNull();
 });
 
 test("a ready player sees Not ready, to take it back", async () => {

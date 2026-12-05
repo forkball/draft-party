@@ -99,7 +99,7 @@ describeWithDatabase("the voting window across queries", () => {
     );
     const id = rows[0]!.id;
     await db.pool.query(
-      "insert into room_players (room_id, player_id, display_name) values ($1, $2, 'Ana')",
+      "insert into room_players (room_id, player_id, display_name, color) values ($1, $2, 'Ana', 'blue')",
       [id, player],
     );
     return { id, code, player };

@@ -16,9 +16,9 @@ import VoteView from "./VoteView.svelte";
 
 const NOW = Date.parse("2026-11-18T20:00:00Z");
 const lineups = [
-  { playerId: "ana", displayName: "Ana" },
-  { playerId: "ben", displayName: "Ben" },
-  { playerId: "cal", displayName: "Cal" },
+  { playerId: "ana", displayName: "Ana", color: null },
+  { playerId: "ben", displayName: "Ben", color: null },
+  { playerId: "cal", displayName: "Cal", color: null },
 ];
 
 function votingView(overrides: Partial<VotingView> = {}): VotingView {
@@ -719,6 +719,7 @@ describe("names while voting is open", () => {
     players: (anonymous ? ["Lineup A", "Lineup B"] : ["Ana", "Ben"]).map((displayName, i) => ({
       playerId: ["ben", "ana"][i]!,
       displayName,
+      color: anonymous ? null : (["orange", "blue"] as const)[i]!,
       spent: 20,
       remaining: 10,
       lineup: [],
@@ -741,8 +742,8 @@ describe("names while voting is open", () => {
         ...ballotResponse({ voterKind: "crowd", candidates: ["ben", "ana"] }),
         anonymous: true,
         lineups: [
-          { playerId: "ben", displayName: "Lineup A" },
-          { playerId: "ana", displayName: "Lineup B" },
+          { playerId: "ben", displayName: "Lineup A", color: null },
+          { playerId: "ana", displayName: "Lineup B", color: null },
         ],
       }),
       results: async () => serverResults(true),
@@ -771,8 +772,8 @@ describe("puts the lineups", () => {
     budget: 30,
     anonymous: false,
     players: [
-      { playerId: "ana", displayName: "Ana", spent: 20, remaining: 10, lineup: [] },
-      { playerId: "ben", displayName: "Ben", spent: 20, remaining: 10, lineup: [] },
+      { playerId: "ana", displayName: "Ana", color: null, spent: 20, remaining: 10, lineup: [] },
+      { playerId: "ben", displayName: "Ben", color: null, spent: 20, remaining: 10, lineup: [] },
     ],
   });
   const lineupsFirst = () =>

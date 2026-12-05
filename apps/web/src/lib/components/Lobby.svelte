@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     MIN_PLAYERS,
+    type PlayerColor,
     type RoomSettingsPatch,
     type FilterArtist,
     type RoomView,
@@ -8,6 +9,8 @@
   import { untrack } from "svelte";
   import { errorMessage } from "#lib/errors.ts";
   import { changedSettings } from "#lib/rooms/settings.ts";
+  import { savePlayerColor } from "#lib/session/player-color.ts";
+  import ColorPicker from "./ColorPicker.svelte";
   import DraftRundown from "./DraftRundown.svelte";
   import DeleteRoomButton from "./DeleteRoomButton.svelte";
   import ErrorAlert from "./ErrorAlert.svelte";
@@ -25,6 +28,7 @@
     online,
     leave,
     setReady,
+    setColor,
     deleteRoom,
     start,
     onchange,
@@ -40,6 +44,8 @@
     leave: () => Promise<void>;
     /** Says this player is ready for the draft to start, or takes it back. */
     setReady: (ready: boolean) => Promise<RoomView>;
+    /** Changes this player's color. */
+    setColor: (color: PlayerColor) => Promise<RoomView>;
     /** Deletes the room. Owner only. */
     deleteRoom: () => Promise<void>;
     /** Starts the draft. Missing until the live connection is up, so the button stays off. */
@@ -53,7 +59,13 @@
 
   const isOwner = $derived(room.you?.isOwner ?? false);
   const enoughPlayers = $derived(room.players.length >= MIN_PLAYERS);
-  const ready = $derived(room.players.find((p) => p.playerId === room.you?.playerId)?.ready);
+  const me = $derived(room.players.find((p) => p.playerId === room.you?.playerId));
+  const ready = $derived(me?.ready);
+  const takenBy = $derived(
+    Object.fromEntries(
+      room.players.filter((p) => p !== me && p.color).map((p) => [p.color, p.displayName] as const),
+    ),
+  );
   const notReady = $derived(room.players.filter((p) => !p.ready).map((p) => p.displayName));
   const names = new Intl.ListFormat("en", { type: "conjunction" });
 
@@ -72,9 +84,10 @@
 
   let busy = $state(false);
   // Shown next to the controls that failed, as they're far apart on a phone.
-  let error = $state<{ at: "start" | "settings" | "leave"; message: string }>();
+  let error = $state<{ at: Action; message: string }>();
+  type Action = "start" | "settings" | "leave" | "color";
 
-  async function run(at: "start" | "settings" | "leave", action: () => Promise<void>) {
+  async function run(at: Action, action: () => Promise<void>) {
     busy = true;
     error = undefined;
     try {
@@ -116,6 +129,23 @@
   <Card.Content>
     <PlayerList players={room.players} maxPlayers={room.maxPlayers} {online} showReady />
   </Card.Content>
+  {#if me}
+    <Card.Footer class="flex-col items-start gap-2 border-t">
+      <ColorPicker
+        label="Your color"
+        value={me.color}
+        {takenBy}
+        disabled={busy}
+        onpick={(color) =>
+          run("color", async () => {
+            onchange(await setColor(color));
+            // The next room asks for it too.
+            savePlayerColor(color);
+          })}
+      />
+      {#if error?.at === "color"}<ErrorAlert message={error.message} />{/if}
+    </Card.Footer>
+  {/if}
 </Card.Root>
 
 <div class="flex flex-col gap-2">

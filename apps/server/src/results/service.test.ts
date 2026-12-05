@@ -79,6 +79,7 @@ describeWithDatabase("results service", () => {
     expect(byId[ana]).toEqual({
       playerId: ana,
       displayName: "Ana",
+      color: "blue",
       spent: 17,
       remaining: 13,
       lineup: [
@@ -105,12 +106,13 @@ describeWithDatabase("results service", () => {
     expect(response.players.map((p) => p.playerId)).toEqual(rows.map((r) => r.player_id));
   });
 
-  test("while voting is open, hides the players' names from anyone else, until it closes", async () => {
+  test("while voting is open, hides the players' names and colors from anyone else, until it closes", async () => {
     const { code, ana } = await finished({ votingAudience: "link" });
     for (const viewer of [randomUUID(), null]) {
       const response = value(await results.getResults(code, viewer));
       expect(response.anonymous).toBe(true);
       expect(response.players.map((p) => p.displayName)).toEqual(["Lineup A", "Lineup B"]);
+      expect(response.players.map((p) => p.color)).toEqual([null, null]);
       expect(response.players.map((p) => p.lineup.length).sort()).toEqual([1, 3]);
     }
 
@@ -119,6 +121,7 @@ describeWithDatabase("results service", () => {
     const closed = value(await results.getResults(code, null));
     expect(closed.anonymous).toBe(false);
     expect(closed.players.map((p) => p.displayName).sort()).toEqual(["Ana", "Ben"]);
+    expect(closed.players.map((p) => p.color).sort()).toEqual(["blue", "orange"]);
   });
 
   describe("in a players-only room", () => {

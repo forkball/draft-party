@@ -28,6 +28,7 @@ const players: PlayerResults[] = [
   {
     playerId: "a",
     displayName: "Ana",
+    color: null,
     spent: 12,
     remaining: 18,
     lineup: [
@@ -36,6 +37,18 @@ const players: PlayerResults[] = [
     ],
   },
 ];
+
+test("shows the player's color by their name, and none while names are hidden", () => {
+  render(Lineups, {
+    players: [
+      { ...players[0]!, color: "green" },
+      { ...players[0]!, playerId: "b", displayName: "Lineup B", color: null },
+    ],
+  });
+  const [named, hidden] = screen.getAllByRole("heading", { level: 2 });
+  expect(named?.querySelector("[data-color]")?.getAttribute("data-color")).toBe("green");
+  expect(hidden?.querySelector("[data-color]")).toBeNull();
+});
 
 test("plays a sample of an artist, crediting the track on Deezer", async () => {
   render(Lineups, { players });

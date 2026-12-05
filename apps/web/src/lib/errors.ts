@@ -28,6 +28,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   too_few_artists:
     "There aren't enough artists in those genres and decades for that many players. Add a genre or a decade, or lower the player limit.",
   name_taken: "Someone in this room already has that name. Pick another one.",
+  color_taken: "Someone in this room just took that color. Pick another one.",
   owner_cannot_leave: "As the room owner, you can't leave the room.",
   artist_not_found: "That artist isn't in the catalog anymore. Reload the page and try again.",
   no_sample: "There's no sample of this artist.",

@@ -1,4 +1,5 @@
 import type {
+  PlayerColor,
   Ballot,
   BallotResponse,
   FinishedRoomSummary,
@@ -54,6 +55,7 @@ interface VotingRoom {
 interface Lineup {
   playerId: string;
   displayName: string;
+  color: PlayerColor | null;
   spent: number;
 }
 
@@ -105,6 +107,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     return rows.map((row) => ({
       playerId: row.player_id,
       displayName: row.display_name,
+      color: row.color as PlayerColor,
       spent: row.spent,
     }));
   }
@@ -228,7 +231,11 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       return ok({
         voting,
         anonymous,
-        lineups: shown.map(({ playerId, displayName }) => ({ playerId, displayName })),
+        lineups: shown.map(({ playerId, displayName, color }) => ({
+          playerId,
+          displayName,
+          color,
+        })),
         you: {
           voterKind,
           candidates: voterKind

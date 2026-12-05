@@ -70,7 +70,13 @@ describeWithDatabase("account routes", () => {
       });
       expect(me).toEqual({
         playerId: guest.playerId,
-        account: { username: "Ana.B", email: "ana@example.com", displayName: null, isAdmin: false },
+        account: {
+          username: "Ana.B",
+          email: "ana@example.com",
+          displayName: null,
+          color: null,
+          isAdmin: false,
+        },
       });
 
       const rooms = await call(app, asAccount(guest, token), "GET", "/api/me/rooms");
@@ -286,7 +292,7 @@ describeWithDatabase("account routes", () => {
       const signedIn = await call(app, asAccount(guest, token), "GET", "/api/me");
       expect(signedIn.json<MeResponse>()).toEqual({
         playerId: guest.playerId,
-        account: { ...names, displayName: null, isAdmin: false },
+        account: { ...names, displayName: null, color: null, isAdmin: false },
       });
       const asGuest = await call(app, guest, "GET", "/api/me");
       expect(asGuest.json<MeResponse>().account).toBeNull();
@@ -306,7 +312,31 @@ describeWithDatabase("account routes", () => {
       expect(cleared.json<MeResponse>().account?.displayName).toBeNull();
     });
 
-    test.each([{}, { displayName: "" }, { displayName: "x".repeat(13) }])(
+    test("sets and clears the color, leaving the display name as it is", async () => {
+      const guest = await newGuest(app);
+      const me = asAccount(guest, (await signUp(guest)).token);
+      await call(app, me, "PATCH", "/api/me", { displayName: "Ana" });
+
+      const set = await call(app, me, "PATCH", "/api/me", { color: "green" });
+      expect(set.json<MeResponse>().account).toMatchObject({ displayName: "Ana", color: "green" });
+      // Setting the name leaves the color.
+      const renamed = await call(app, me, "PATCH", "/api/me", { displayName: "Ana B" });
+      expect(renamed.json<MeResponse>().account).toMatchObject({
+        displayName: "Ana B",
+        color: "green",
+      });
+      expect((await call(app, me, "GET", "/api/me")).json<MeResponse>().account?.color).toBe(
+        "green",
+      );
+
+      const cleared = await call(app, me, "PATCH", "/api/me", { color: null });
+      expect(cleared.json<MeResponse>().account).toMatchObject({
+        displayName: "Ana B",
+        color: null,
+      });
+    });
+
+    test.each([{}, { displayName: "" }, { displayName: "x".repeat(13) }, { color: "beige" }])(
       "rejects %j",
       async (body) => {
         const guest = await newGuest(app);

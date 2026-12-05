@@ -2,7 +2,7 @@ import {
   CreateRoomRequestSchema,
   JoinRoomRequestSchema,
   RoomCodeSchema,
-  SetReadyRequestSchema,
+  UpdatePlayerRequestSchema,
   UpdateRoomSettingsRequestSchema,
   type RoomSummary,
   type RoomView,
@@ -20,7 +20,7 @@ interface CodeParams {
 
 /**
  * Everything before the draft starts: creating rooms, looking them up, joining
- * and leaving the lobby, saying you're ready, and the owner changing settings. Deleting a room also
+ * and leaving the lobby, saying you're ready, picking a color, and the owner changing settings. Deleting a room also
  * works during the draft, and cancels it.
  */
 export async function roomRoutes(
@@ -45,8 +45,8 @@ export async function roomRoutes(
     },
     async (request, reply) => {
       const body = parse(CreateRoomRequestSchema, request.body);
-      const { displayName, settings } = body;
-      const result = await rooms.createRoom(requirePlayer(request), displayName, settings);
+      const { displayName, settings, color } = body;
+      const result = await rooms.createRoom(requirePlayer(request), displayName, settings, color);
       return result.ok ? reply.code(201).send(result.value) : sendError(reply, result.error);
     },
   );
@@ -79,7 +79,8 @@ export async function roomRoutes(
       const code = codeFrom(request.params);
       if (!code) return sendError(reply, "room_not_found");
       const body = parse(JoinRoomRequestSchema, request.body);
-      const result = await rooms.joinRoom(code, requirePlayer(request), body.displayName);
+      const { displayName, color } = body;
+      const result = await rooms.joinRoom(code, requirePlayer(request), displayName, color);
       return result.ok ? result.value : sendError(reply, result.error);
     },
   );
@@ -101,8 +102,8 @@ export async function roomRoutes(
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendError(reply, "room_not_found");
-      const body = parse(SetReadyRequestSchema, request.body);
-      const result = await rooms.setReady(code, requirePlayer(request), body.ready);
+      const body = parse(UpdatePlayerRequestSchema, request.body);
+      const result = await rooms.updatePlayer(code, requirePlayer(request), body);
       return result.ok ? result.value : sendError(reply, result.error);
     },
   );

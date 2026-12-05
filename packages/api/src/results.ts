@@ -1,4 +1,4 @@
-import type { RoomSettings, RoomStatus } from "./rooms.ts";
+import type { PlayerColor, RoomSettings, RoomStatus } from "./rooms.ts";
 
 /** An artist on a finished lineup. */
 export interface ResultsEntry {
@@ -14,6 +14,8 @@ export interface ResultsEntry {
 export interface PlayerResults {
   playerId: string;
   displayName: string;
+  /** `null` while names are hidden (`anonymous`), so the color can't give the player away. */
+  color: PlayerColor | null;
   /** What the lineup cost. */
   spent: number;
   /** What's left of the budget. */
@@ -37,8 +39,8 @@ export interface ResultsResponse {
   budget: number;
   /**
    * Players' names are hidden from you until voting closes, because you're not a
-   * player: each `displayName` is a label like "Lineup A", and the lineups come
-   * in that order.
+   * player: each `displayName` is a label like "Lineup A", each `color` is `null`,
+   * and the lineups come in that order.
    */
   anonymous: boolean;
   /** In draft order, or in label order when `anonymous`. */

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { RoomStatusSchema } from "@draft/api";
+import { PLAYER_COLORS, RoomStatusSchema } from "@draft/api";
 import { beforeAll, expect, test } from "vitest";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
 
@@ -19,8 +19,8 @@ describeWithDatabase("schema", () => {
       ana,
     ]);
     await sql(
-      `insert into room_players (room_id, player_id, display_name)
-       values ($1, $2, 'Ana'), ($1, $3, 'Ben')`,
+      `insert into room_players (room_id, player_id, display_name, color)
+       values ($1, $2, 'Ana', 'blue'), ($1, $3, 'Ben', 'orange')`,
       [roomId, ana, ben],
     );
     await sql(
@@ -66,15 +66,33 @@ describeWithDatabase("schema", () => {
     },
     {
       name: "a display name that differs only in case",
-      text: "insert into room_players (room_id, player_id, display_name) values ($1, $2, 'aNA')",
+      text: "insert into room_players (room_id, player_id, display_name, color) values ($1, $2, 'aNA', 'red')",
       values: () => [roomId, randomUUID()],
       error: /room_players_display_name_key/,
     },
     {
       name: "the same player joining twice",
-      text: "insert into room_players (room_id, player_id, display_name) values ($1, $2, 'Ana 2')",
+      text: "insert into room_players (room_id, player_id, display_name, color) values ($1, $2, 'Ana 2', 'red')",
       values: () => [roomId, ana],
       error: /room_players_pkey/,
+    },
+    {
+      name: "a color someone in the room has",
+      text: "insert into room_players (room_id, player_id, display_name, color) values ($1, $2, 'Cal', 'orange')",
+      values: () => [roomId, randomUUID()],
+      error: /room_players_color_key/,
+    },
+    {
+      name: "a color that isn't in the palette",
+      text: "insert into room_players (room_id, player_id, display_name, color) values ($1, $2, 'Cal', 'beige')",
+      values: () => [roomId, randomUUID()],
+      error: /room_players_color_check/,
+    },
+    {
+      name: "a seat without a color",
+      text: "insert into room_players (room_id, player_id, display_name) values ($1, $2, 'Cal')",
+      values: () => [roomId, randomUUID()],
+      error: /null value in column "color"/,
     },
     {
       name: "a duplicate (room_id, version) event",
@@ -105,7 +123,7 @@ describeWithDatabase("schema", () => {
     },
     {
       name: "a player in a room that doesn't exist",
-      text: "insert into room_players (room_id, player_id, display_name) values ($1, $2, 'Cal')",
+      text: "insert into room_players (room_id, player_id, display_name, color) values ($1, $2, 'Cal', 'red')",
       values: () => [randomUUID(), randomUUID()],
       error: /room_players_room_id_fkey/,
     },
@@ -173,4 +191,18 @@ describeWithDatabase("schema", () => {
     const allowed = [...definition.matchAll(/'(\w+)'/g)].map((match) => match[1]);
     expect(allowed.sort()).toEqual([...RoomStatusSchema.options].sort());
   });
+
+  // The services cast both columns to `PlayerColor`, so they must allow exactly the palette.
+  test.each(["room_players_color_check", "accounts_color_check"])(
+    "%s allows exactly PLAYER_COLORS",
+    async (constraint) => {
+      const { rows } = await sql(
+        "select pg_get_constraintdef(oid) as definition from pg_constraint where conname = $1",
+        [constraint],
+      );
+      const definition = String(rows[0]?.definition);
+      const allowed = [...definition.matchAll(/'(\w+)'/g)].map((match) => match[1]);
+      expect(allowed.sort()).toEqual([...PLAYER_COLORS].sort());
+    },
+  );
 });

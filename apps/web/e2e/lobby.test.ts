@@ -58,6 +58,20 @@ test("create a room, a friend joins, both see each other, and the owner controls
   await expect(benRow).toContainText("Ready");
   await expect(benRow).not.toContainText("Not ready");
 
+  // Each gets a color, and Ben picks another: the owner sees it, it's taken for her, and
+  // Ben stays ready.
+  const swatch = (row: typeof benRow) => row.locator("[data-color]");
+  await expect(swatch(owner.getByRole("listitem").filter({ hasText: "Ana" }))).toHaveAttribute(
+    "data-color",
+    "blue",
+  );
+  await expect(swatch(benRow)).toHaveAttribute("data-color", "orange");
+  await friend.getByRole("radio", { name: "Teal" }).click();
+  await expect(friend.getByRole("radio", { name: "Teal" })).toBeChecked();
+  await expect(swatch(benRow)).toHaveAttribute("data-color", "teal");
+  await expect(owner.getByRole("radio", { name: "Teal, Ben's" })).toBeDisabled();
+  await expect(benRow).not.toContainText("Not ready");
+
   // The owner's settings changes reach the other players, and clear their ready.
   await expect(friend.getByText("$30", { exact: true })).toBeVisible();
   await expect(friend.getByText(/lineup with \$30\./)).toBeVisible();

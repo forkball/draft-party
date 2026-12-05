@@ -1,4 +1,4 @@
-import type { ErrorCode } from "@draft/api";
+import { PLAYER_COLORS, type ErrorCode } from "@draft/api";
 import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -41,6 +41,7 @@ test("says the room is full instead of showing the form", () => {
   const players = ["A", "B", "C", "D"].map((name, i) => ({
     playerId: `p${i}`,
     displayName: name,
+    color: PLAYER_COLORS[i]!,
     isOwner: i === 0,
     ready: true,
   }));

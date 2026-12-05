@@ -1,10 +1,13 @@
 import {
   DEFAULT_ROOM_SETTINGS,
   MIN_PLAYERS,
+  PLAYER_COLORS,
   RoomSettingsSchema,
+  type PlayerColor,
   type RoomPlayer,
   type RoomSettings,
   type RoomSettingsPatch,
+  type UpdatePlayerRequest,
   type RoomStatus,
   type RoomSummary,
   type RoomView,
@@ -34,7 +37,7 @@ import {
   deletePlayer,
   insertPlayer,
   listPlayers,
-  setPlayerReady,
+  updateRoomPlayer,
 } from "../db/queries/players.queries.ts";
 import {
   findRoomByCode,
@@ -113,6 +116,7 @@ export function createRoomService({
     const players: RoomPlayer[] = rows.map((row) => ({
       playerId: row.player_id,
       displayName: row.display_name,
+      color: row.color as PlayerColor,
       isOwner: row.player_id === room.owner_player_id,
       ready: row.ready || row.player_id === room.owner_player_id,
     }));
@@ -149,6 +153,7 @@ export function createRoomService({
       playerId: string,
       displayName: string,
       settings: RoomSettingsPatch = {},
+      color: PlayerColor = PLAYER_COLORS[0],
     ): Promise<Result<RoomView, "already_in_room" | "too_few_artists">> {
       const fullSettings = RoomSettingsSchema.parse({ ...DEFAULT_ROOM_SETTINGS, ...settings });
       if (!(await fillsRoom(fullSettings))) return fail("too_few_artists");
@@ -164,7 +169,7 @@ export function createRoomService({
               client,
             );
             await insertPlayer.run(
-              { room_id: room!.id, player_id: playerId, display_name: displayName },
+              { room_id: room!.id, player_id: playerId, display_name: displayName, color },
               client,
             );
             // A new room has no vote yet.
@@ -238,12 +243,14 @@ export function createRoomService({
 
     /**
      * Adds a player to a room's lobby. Idempotent: a player who's already in gets
-     * the room back unchanged, even if the draft has started.
+     * the room back unchanged, even if the draft has started. They get the color they
+     * ask for, or the first free one when someone has it.
      */
     async joinRoom(
       code: string,
       playerId: string,
       displayName: string,
+      color?: PlayerColor,
     ): Promise<Result<RoomView, RoomError>> {
       const result = await withLockedRoom(db, code, async (client, room) => {
         const players = await listPlayers.run({ room_id: room.id }, client);
@@ -258,7 +265,12 @@ export function createRoomService({
         await client.query("savepoint before_insert");
         try {
           await insertPlayer.run(
-            { room_id: room.id, player_id: playerId, display_name: displayName },
+            {
+              room_id: room.id,
+              player_id: playerId,
+              display_name: displayName,
+              color: freeColor(players, color),
+            },
             client,
           );
         } catch (error) {
@@ -308,21 +320,31 @@ export function createRoomService({
     },
 
     /**
-     * Says a player is ready for the draft to start, or takes it back. Only in
-     * the lobby. The owner is always ready, so for them it changes nothing.
+     * Says a player is ready for the draft to start, or takes it back, and changes
+     * their color. Only in the lobby: colors are fixed once the draft starts. The owner
+     * is always ready, so for them `ready` changes nothing. A color change keeps
+     * everyone's ready, as it doesn't change the game.
      */
-    async setReady(
+    async updatePlayer(
       code: string,
       playerId: string,
-      ready: boolean,
+      { ready, color }: UpdatePlayerRequest,
     ): Promise<Result<RoomView, RoomError>> {
       const result = await withLockedRoom(db, code, async (client, room) => {
         if (room.status !== "lobby") return fail("room_locked");
-        const updated = await setPlayerReady.run(
-          { room_id: room.id, player_id: playerId, ready },
-          client,
-        );
-        if (updated.length === 0) return fail("not_a_player");
+        // A failed update aborts the transaction; the savepoint lets it end cleanly.
+        await client.query("savepoint before_update");
+        try {
+          const updated = await updateRoomPlayer.run(
+            { room_id: room.id, player_id: playerId, ready, color },
+            client,
+          );
+          if (updated.length === 0) return fail("not_a_player");
+        } catch (error) {
+          if (!isUniqueViolation(error, "room_players_color_key")) throw error;
+          await client.query("rollback to savepoint before_update");
+          return fail("color_taken");
+        }
         return ok(await view(client, room, playerId));
       });
       if (result.ok) events.emit("roomChanged", code);
@@ -458,6 +480,14 @@ export function createRoomService({
       );
     },
   };
+}
+
+/** `wanted` if nobody in the room has it, or else the first color nobody has. */
+function freeColor(players: readonly { color: string }[], wanted?: PlayerColor): PlayerColor {
+  const taken = new Set(players.map((player) => player.color));
+  if (wanted !== undefined && !taken.has(wanted)) return wanted;
+  // A room never has more players than colors, so one is always free.
+  return PLAYER_COLORS.find((color) => !taken.has(color))!;
 }
 
 /** Game values are plain JSON, but interfaces don't say so to PgTyped's `Json` type. */

@@ -81,3 +81,38 @@ test(`a full room of ${MAX_PLAYERS} shows everyone's budget`, () => {
   expect(screen.getAllByRole("listitem")).toHaveLength(MAX_PLAYERS);
   expect(card("Cal").textContent).toMatch(/\$30/);
 });
+
+test("fills each player's lineup bar in their color", () => {
+  const { state } = opening();
+  render(PlayerStrip, {
+    view: viewOf(state, ANA),
+    you: ANA,
+    colors: { [ANA]: "teal", [BEN]: "red" },
+  });
+  const colorOf = (name: string) =>
+    card(name).querySelector("[data-color]")?.getAttribute("data-color");
+  expect(colorOf("Ana")).toBe("teal");
+  expect(colorOf("Ben")).toBe("red");
+  // A player without a color keeps the accent.
+  expect(colorOf("Cal")).toBeUndefined();
+});
+
+test("without colors, the bars use the accent", () => {
+  renderStrip(opening);
+  expect(document.querySelector("[data-color]")).toBeNull();
+});
+
+test("the high bidder's ring and crown are in their color", () => {
+  const { state } = holding();
+  const view = viewOf(state, ANA);
+  const bidder = view.lot!.highBid!.playerId;
+  render(PlayerStrip, { view, you: ANA, colors: { [ANA]: "teal", [BEN]: "red", [CAL]: "pink" } });
+  const rings = [...document.querySelectorAll("[data-ring-color]")];
+  expect(rings).toHaveLength(1);
+  expect(rings[0]?.getAttribute("data-ring-color")).toBe(
+    { [ANA]: "teal", [BEN]: "red", [CAL]: "pink" }[bidder],
+  );
+  expect(rings[0]?.querySelector("[data-crown-color]")?.getAttribute("data-crown-color")).toBe(
+    { [ANA]: "teal", [BEN]: "red", [CAL]: "pink" }[bidder],
+  );
+});

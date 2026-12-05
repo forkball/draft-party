@@ -21,7 +21,7 @@
 {:else if accountState.account}
   <AccountForm
     account={accountState.account}
-    save={(name) => accountState.setDisplayName(name)}
+    save={(profile) => accountState.updateProfile(profile)}
     signOut={async () => {
       await accountState.signOut();
       await goto(resolve("/"));
