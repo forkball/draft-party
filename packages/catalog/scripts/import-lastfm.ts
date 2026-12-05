@@ -28,6 +28,7 @@ import {
   fetchTopArtists,
   fetchTopTags,
   genresFromTags,
+  isExcluded,
   pickFromLibraries,
 } from "../src/lastfm.ts";
 import { slugify } from "../src/slug.ts";
@@ -138,7 +139,8 @@ async function fromLibraries(): Promise<{ artists: Artist[]; skipped: string[] }
     console.log(`${user}: ${library.length} artists`);
     libraries.push(library);
   }
-  const candidates = aggregateLibraries(libraries);
+  // Left out before picking, so they don't count toward a genre's artists.
+  const candidates = aggregateLibraries(libraries).filter((c) => !isExcluded(c.name));
 
   let lookups = 0;
   const { picks, perGenre } = await pickFromLibraries(candidates, {
@@ -213,8 +215,10 @@ for (const artist of artists) {
 // tags. Their years come from the years backfill, which decides the decades they end up in.
 let decadeLookups = 0;
 const decadePicks = await fillDecades(artists, {
-  candidates: (decade) =>
-    call(() => fetchTagArtists(apiKey!, DECADE_TAGS[decade], DECADE_CANDIDATES)),
+  candidates: async (decade) =>
+    (await call(() => fetchTagArtists(apiKey!, DECADE_TAGS[decade], DECADE_CANDIDATES))).filter(
+      (name) => !isExcluded(name),
+    ),
   async lookup(name) {
     process.stderr.write(`\rDecades: looked up ${++decadeLookups} artists`);
     return lookUp(name);

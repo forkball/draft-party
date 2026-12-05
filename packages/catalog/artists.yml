@@ -189,7 +189,7 @@
   popularity: 4856303
   genres: [hip-hop]
   deezer: 158706
-  years: [2008, 2010, 2009, 2008, 2009]
+  years: [2010, 2008, 2009, 2006, 2008]
 - id: amy-winehouse
   name: Amy Winehouse
   popularity: 4790209
@@ -255,7 +255,7 @@
   popularity: 4235833
   genres: [rock, pop]
   deezer: 2179
-  years: [1964, 1966, 1964, 1998, 1965]
+  years: [1963, 1966, 1964, 1998, 1965]
 - id: john-lennon
   name: John Lennon
   popularity: 4235745
@@ -621,7 +621,7 @@
   popularity: 2734038
   genres: [pop]
   deezer: 785
-  years: [1996, 1996, 1997, 1998, 1997]
+  years: [1996, 1996, 1997, 1997, 1997]
 - id: the-lumineers
   name: The Lumineers
   popularity: 2660127
@@ -735,13 +735,13 @@
   popularity: 2381990
   genres: [hip-hop]
   deezer: 281561
-  years: [2011, 2025, 2013, 2013, 2011]
+  years: [2013, 2025, 2019, 2011]
 - id: brenda-lee
   name: Brenda Lee
   popularity: 2379663
   genres: [folk, rock]
   deezer: 6301
-  years: [1958, 1964, 1964, 1961, 1964]
+  years: [1958, 1964, 1961, 2012, 2019]
 - id: etta-james
   name: Etta James
   popularity: 2364770
@@ -1107,7 +1107,7 @@
   popularity: 1433913
   genres: [pop, electronic]
   deezer: 3311
-  years: [1985, 1986, 1998, 2003, 1985]
+  years: [1985, 1986, 1998, 1984, 1985]
 - id: fred-again
   name: Fred again..
   popularity: 1421863
@@ -1167,7 +1167,7 @@
   popularity: 1346850
   genres: [rnb, hip-hop]
   deezer: 1861
-  years: [1996, 1996, 2010, 1996, 1996]
+  years: [1996, 1996, 1996, 1996, 1996]
 - id: novo-amor
   name: Novo Amor
   popularity: 1339988
@@ -1239,7 +1239,7 @@
   popularity: 1266221
   genres: [pop]
   deezer: 90630
-  years: [1963, 1963, 1963, 2008, 1995]
+  years: [1963, 1963, 1963, 1963, 1972]
 - id: the-internet
   name: The Internet
   popularity: 1262793
@@ -1251,7 +1251,7 @@
   popularity: 1239114
   genres: [rock, pop, electronic]
   deezer: 15772
-  years: [1984, 1984, 2018, 2024, 2017]
+  years: [1984, 1984, 2018, 2024, 1984]
 - id: still-woozy
   name: Still Woozy
   popularity: 1236090
@@ -1377,7 +1377,7 @@
   popularity: 1074363
   genres: [rnb, pop, rock]
   deezer: 5852
-  years: [1965, 1964, 1967, 1965, 1997]
+  years: [1965, 1964, 1964, 1965, 1997]
 - id: benee
   name: BENEE
   popularity: 1072237
@@ -1486,7 +1486,7 @@
   popularity: 914500
   genres: [rnb, hip-hop]
   deezer: 6466
-  years: [1996, 1997, 1996, 2017, 2018]
+  years: [1996, 1995, 1996, 1995, 2018]
 - id: future-islands
   name: Future Islands
   popularity: 888912
@@ -1594,7 +1594,7 @@
   popularity: 825621
   genres: [hip-hop]
   deezer: 4567404
-  years: [2022, 2019, 2021, 2019, 2023]
+  years: [2019, 2024, 2022, 2018, 2024]
 - id: idk
   name: IDK
   popularity: 819783
@@ -1806,13 +1806,13 @@
   popularity: 601666
   genres: [rnb, pop]
   deezer: 10812
-  years: [1982, 1982, 1985, 1985, 2020]
+  years: [1982, 1982, 1985, 1985, 1982]
 - id: the-box-tops
   name: The Box Tops
   popularity: 597928
   genres: [rock, rnb]
   deezer: 267057392
-  years: [1967, 1967, 2008, 1967, 2021]
+  years: [1967, 1967, 1967, 1967, 2021]
 - id: keaton-henson
   name: Keaton Henson
   popularity: 593966
@@ -1836,7 +1836,7 @@
   popularity: 581702
   genres: [rock]
   deezer: 180567
-  years: [2017, 2026, 2018, 2022]
+  years: [1982, 2018]
 - id: belanova
   name: Belanova
   popularity: 571303
@@ -1914,7 +1914,7 @@
   popularity: 524955
   genres: [pop, rock, electronic]
   deezer: 8433
-  years: [1988, 1991, 1990, 2017, 2017]
+  years: [1988, 1991, 1988, 2017, 2017]
 - id: makoto-matsushita
   name: Makoto Matsushita
   popularity: 523321
@@ -2035,7 +2035,7 @@
   popularity: 401346
   genres: [rnb, jazz]
   deezer: 6581343
-  years: [2026, 2026, 2023, 2026, 2026]
+  years: [2026, 2023, 2016, 2026, 2026]
 - id: sosocamo
   name: SOSOCAMO
   popularity: 398425
@@ -2065,7 +2065,7 @@
   popularity: 376051
   genres: [pop, electronic]
   deezer: 309
-  years: [1979, 1979, 2021, 2023, 2018]
+  years: [1979, 1979, 2021, 1979, 2018]
 - id: khamari
   name: Khamari
   popularity: 371788
@@ -2083,7 +2083,7 @@
   popularity: 364441
   genres: [pop, electronic]
   deezer: 6185
-  years: [2026, 1977, 1977, 1983, 2024]
+  years: [2026, 1977, 1977, 1983, 1978]
 - id: jay-and-the-americans
   name: Jay & The Americans
   popularity: 360672
@@ -2125,7 +2125,7 @@
   popularity: 326365
   genres: [pop, electronic]
   deezer: 159967712
-  years: [1977, 1978, 2026, 2026, 1977]
+  years: [1977, 1978, 1977, 1977, 1977]
 - id: kokoroko
   name: Kokoroko
   popularity: 317969
@@ -2150,13 +2150,6 @@
   genres: [rnb]
   deezer: 4562106
   years: [2017, 2018, 2018, 2017, 2016]
-- id: over-the-garden-wall
-  name: Over The Garden Wall
-  popularity: 307406
-  genres: [folk]
-  deezer: 1255726
-  deezer_check: no-sample
-  years: []
 - id: angelo-de-augustine
   name: Angelo De Augustine
   popularity: 305947
@@ -2204,7 +2197,7 @@
   popularity: 250670
   genres: [rock, indie, pop]
   deezer: 2979
-  years: [1988, 1994, 2012, 2010, 1988]
+  years: [1988, 1988, 2012, 2010, 1988]
 - id: sango
   name: Sango
   popularity: 249633
@@ -2325,7 +2318,7 @@
   popularity: 148218
   genres: [pop, electronic]
   deezer: 4701
-  years: [1979, 2008, 2002, 2007, 2015]
+  years: [1979, 2008, 2002, 2007, 1978]
 - id: the-blasting-company
   name: The Blasting Company
   popularity: 123538
