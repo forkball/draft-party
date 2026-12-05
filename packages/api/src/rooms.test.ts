@@ -52,6 +52,7 @@ describe("room settings", () => {
       votingWindowHours: 24,
       visibility: "private",
       genres: [],
+      decades: [],
     });
   });
 
@@ -66,6 +67,20 @@ describe("room settings", () => {
   test("a genre that isn't on the list is rejected", () => {
     expect(
       RoomSettingsSchema.safeParse({ ...DEFAULT_ROOM_SETTINGS, genres: ["polka"] }).success,
+    ).toBe(false);
+  });
+
+  test("decades are kept in order, without repeats", () => {
+    const settings = RoomSettingsSchema.parse({
+      ...DEFAULT_ROOM_SETTINGS,
+      decades: [1990, 1960, 1990],
+    });
+    expect(settings.decades).toEqual([1960, 1990]);
+  });
+
+  test.each([1950, 1985, 2030, "1980"])("decade %j is rejected", (decade) => {
+    expect(
+      RoomSettingsSchema.safeParse({ ...DEFAULT_ROOM_SETTINGS, decades: [decade] }).success,
     ).toBe(false);
   });
 

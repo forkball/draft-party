@@ -7,1655 +7,2406 @@
 # - genres: from the artist's Last.fm tags, most fitting first. Can be empty.
 # - deezer: their Deezer artist ID, for samples. Missing when nothing matched them. Fill in
 #   the missing ones with `pnpm --filter @draft/catalog backfill:deezer`.
+# - deezer_check: why the backfill wasn't sure of it (shared-name, no-sample), for an admin.
+# - years: when their top tracks on Deezer first came out, most played first. Fill them in
+#   with `pnpm --filter @draft/catalog backfill:years`.
 #
 # A full 8-player room needs at least 80 artists (5 tiers x 2 x 8 players); a test enforces it.
 #
-# Imported 2026-11-21 from the all-time libraries of these Last.fm users:
+# Imported 2026-12-05 from the all-time libraries of these Last.fm users:
 # tmwyw8ing4, le-michael, mayakschultz, Amontanooo.
 
 - id: coldplay
   name: Coldplay
-  popularity: 9359998
+  popularity: 9373405
   genres: [rock, indie]
   deezer: 892
+  years: [2000, 2008, 2017, 2002, 2002]
 - id: rihanna
   name: Rihanna
-  popularity: 8590030
+  popularity: 8607424
   genres: [pop, rnb, electronic]
   deezer: 564
+  years: [2007, 2007, 2012, 2010, 2010]
 - id: radiohead
   name: Radiohead
-  popularity: 8523943
+  popularity: 8541831
   genres: [rock, indie]
   deezer: 399
+  years: [1992, 1997, 1997, 2007, 2007]
 - id: kanye-west
   name: Kanye West
-  popularity: 8199246
+  popularity: 8216189
   genres: [hip-hop, rnb]
   deezer: 230
+  years: [2026, 2007, 2007, 2005, 2008]
 - id: red-hot-chili-peppers
   name: Red Hot Chili Peppers
-  popularity: 7452798
+  popularity: 7463097
   genres: [rock, rnb]
   deezer: 182
+  years: [2002, 1999, 1999, 1991, 2006]
 - id: queen
   name: Queen
-  popularity: 7436591
+  popularity: 7449501
   genres: [rock]
   deezer: 412
+  years: [1975, 1980, 1981, 1978, 1976]
 - id: arctic-monkeys
   name: Arctic Monkeys
-  popularity: 7382792
+  popularity: 7401104
   genres: [indie, rock]
   deezer: 1182
+  years: [2013, 2007, 2013, 2013, 2012]
 - id: michael-jackson
   name: Michael Jackson
-  popularity: 7278825
+  popularity: 7293197
   genres: [pop, electronic, rnb]
   deezer: 259
+  years: [1982, 2014, 1982, 1991, 1987]
 - id: gorillaz
   name: Gorillaz
-  popularity: 7091941
+  popularity: 7105746
   genres: [electronic, rock, hip-hop]
   deezer: 14
+  years: [2005, 2000, 2005, 2010, 2010]
 - id: drake
   name: Drake
-  popularity: 6983792
+  popularity: 6999510
   genres: [hip-hop, rnb]
   deezer: 246791
+  years: [2026, 2026, 2016, 2026, 2019]
 - id: the-beatles
   name: The Beatles
-  popularity: 6717297
+  popularity: 6727772
   genres: [rock]
   deezer: 1
+  years: [1969, 1969, 1968, 1965, 1969]
 - id: beyonce
   name: Beyoncé
-  popularity: 6605442
+  popularity: 6616804
   genres: [rnb, pop]
   deezer: 145
+  years: [2003, 2026, 2008, 2006, 2008]
 - id: daft-punk
   name: Daft Punk
-  popularity: 6504808
+  popularity: 6515450
   genres: [electronic]
   deezer: 27
+  years: [2013, 2000, 2001, 2001, 2013]
 - id: taylor-swift
   name: Taylor Swift
-  popularity: 6172728
+  popularity: 6186491
   genres: [folk, pop]
   deezer: 12246
+  years: [2025, 2026, 2025, 2019, 2026]
 - id: madonna
   name: Madonna
-  popularity: 5928745
+  popularity: 5941218
   genres: [pop, electronic]
   deezer: 290
+  years: [1989, 1986, 1990, 2005, 2008]
 - id: the-strokes
   name: The Strokes
-  popularity: 5904661
+  popularity: 5914465
   genres: [indie, rock]
   deezer: 569
+  years: [2020, 2003, 2026, 2001, 2001]
 - id: the-weeknd
   name: The Weeknd
-  popularity: 5608257
+  popularity: 5627486
   genres: [rnb, electronic]
   deezer: 4050205
+  years: [2019, 2024, 2015, 2016, 2020]
 - id: jay-z
   name: JAY-Z
-  popularity: 5543644
+  popularity: 5544090
   genres: [hip-hop]
   deezer: 1309
+  years: [2009, 2011, 2009, 1998, 1999]
 - id: lana-del-rey
   name: Lana Del Rey
-  popularity: 5511143
+  popularity: 5530140
   genres: [indie, pop, rock]
   deezer: 1424821
+  years: [2012, 2019, 2013, 2021, 2014]
 - id: bruno-mars
   name: Bruno Mars
-  popularity: 5509889
+  popularity: 5525731
   genres: [pop, rnb]
   deezer: 429675
+  years: [2026, 2026, 2016, 2012, 2012]
 - id: mgmt
   name: MGMT
-  popularity: 5446147
+  popularity: 5455356
   genres: [electronic, indie, rock]
   deezer: 69627
+  years: [2007, 2007, 2017, 2007, 2017]
 - id: kendrick-lamar
   name: Kendrick Lamar
-  popularity: 5345371
+  popularity: 5361798
   genres: [hip-hop]
   deezer: 525046
+  years: [2024, 2024, 2024, 2018, 2024]
 - id: the-smiths
   name: The Smiths
-  popularity: 5314308
+  popularity: 5325959
   genres: [rock, indie]
   deezer: 1297
+  years: [1985, 1984, 1986, 1985, 1984]
 - id: outkast
   name: OutKast
-  popularity: 5173501
+  popularity: 5183138
   genres: [hip-hop, rnb]
   deezer: 9
+  years: [2003, 2000, 2000, 2003, 2003]
 - id: justin-bieber
   name: Justin Bieber
-  popularity: 5115233
+  popularity: 5131183
   genres: [pop, rnb]
   deezer: 288166
+  years: [2012, 2025, 2015, 2013, 2025]
 - id: fleetwood-mac
   name: Fleetwood Mac
-  popularity: 5111442
+  popularity: 5122732
   genres: [rock, rnb]
   deezer: 169
+  years: [1977, 1977, 1987, 1976, 1987]
 - id: frank-sinatra
   name: Frank Sinatra
-  popularity: 5087205
+  popularity: 5101236
   genres: [jazz]
   deezer: 617
+  years: [2013, 1954, 1950, 1969, 1964]
 - id: led-zeppelin
   name: Led Zeppelin
-  popularity: 5067151
+  popularity: 5073683
   genres: [rock]
   deezer: 848
+  years: [1971, 1970, 1969, 1975, 1971]
 - id: kid-cudi
   name: Kid Cudi
-  popularity: 4847930
+  popularity: 4856303
   genres: [hip-hop]
   deezer: 158706
+  years: [2010, 2008, 2009, 2006, 2008]
 - id: amy-winehouse
   name: Amy Winehouse
-  popularity: 4782411
+  popularity: 4790209
   genres: [rnb, jazz]
   deezer: 9052
+  years: [2006, 2006, 2006, 2006, 2006]
 - id: ariana-grande
   name: Ariana Grande
-  popularity: 4764068
+  popularity: 4782696
   genres: [pop, rnb]
   deezer: 1562681
+  years: [2026, 2016, 2024, 2026, 2019]
 - id: tame-impala
   name: Tame Impala
-  popularity: 4719671
+  popularity: 4737421
   genres: [rock, indie]
   deezer: 134790
+  years: [2025, 2026, 2025, 2015, 2015]
 - id: elvis-presley
   name: Elvis Presley
-  popularity: 4632931
+  popularity: 4643265
   genres: [rock]
   deezer: 1125
+  years: [1993, 1972, 1969, 1957, 1957]
+- id: abba
+  name: ABBA
+  popularity: 4617306
+  genres: [pop]
+  deezer: 180
+  years: [1979, 1980, 1980, 1979, 1980]
 - id: tyler-the-creator
   name: Tyler, The Creator
-  popularity: 4568486
+  popularity: 4583530
   genres: [hip-hop]
   deezer: 1194083
+  years: [2017, 2024, 2025, 2024, 2019]
 - id: snoop-dogg
   name: Snoop Dogg
-  popularity: 4553143
+  popularity: 4562573
   genres: [hip-hop]
   deezer: 3
+  years: [1993, 1993, 2001, 2002, 1993]
 - id: frank-ocean
   name: Frank Ocean
-  popularity: 4474045
+  popularity: 4487777
   genres: [rnb, hip-hop]
   deezer: 1350335
+  years: [2016, 2011, 2016, 2012, 2016]
 - id: billie-eilish
   name: Billie Eilish
-  popularity: 4463244
+  popularity: 4478008
   genres: [pop, indie, electronic]
   deezer: 9635624
+  years: [2024, 2024, 2024, 2017, 2024]
 - id: bob-dylan
   name: Bob Dylan
-  popularity: 4401300
+  popularity: 4405521
   genres: [folk, rock]
   deezer: 808
-- id: billy-joel
-  name: Billy Joel
-  popularity: 4225967
-  genres: [rock, folk, pop]
-  deezer: 423
+  years: [1973, 1965, 1976, 1964, 1963]
+- id: the-beach-boys
+  name: The Beach Boys
+  popularity: 4235833
+  genres: [rock, pop]
+  deezer: 2179
+  years: [1963, 1966, 1964, 1998, 1965]
 - id: john-lennon
   name: John Lennon
-  popularity: 4224608
+  popularity: 4235745
   genres: [rock, folk]
   deezer: 226
+  years: [1971, 1971, 1980, 1980, 1971]
+- id: billy-joel
+  name: Billy Joel
+  popularity: 4233805
+  genres: [rock, folk, pop]
+  deezer: 423
+  years: [1983, 1977, 1973, 1989, 1977]
+- id: tears-for-fears
+  name: Tears for Fears
+  popularity: 4157215
+  genres: [rock, pop, electronic]
+  deezer: 1192
+  years: [1985, 1985, 1982, 1985, 1989]
 - id: stevie-wonder
   name: Stevie Wonder
-  popularity: 4124499
+  popularity: 4132926
   genres: [rnb, pop]
   deezer: 166
+  years: [1967, 1972, 1967, 1970, 1976]
 - id: sufjan-stevens
   name: Sufjan Stevens
-  popularity: 4108473
+  popularity: 4120202
   genres: [folk, indie, rock]
   deezer: 1999
+  years: [2017, 2005, 2015, 2015, 2026]
 - id: childish-gambino
   name: Childish Gambino
-  popularity: 4049649
+  popularity: 4063230
   genres: [hip-hop, indie]
   deezer: 577666
+  years: [2016, 2011, 2018, 2016, 2013]
 - id: florence-the-machine
   name: Florence + the Machine
-  popularity: 4022885
+  popularity: 4028337
   genres: [indie, rock, pop]
   deezer: 183716
+  years: [2008, 2011, 2009, 2025, 2025]
 - id: j-cole
   name: J. Cole
-  popularity: 4017727
+  popularity: 4027264
   genres: [hip-hop]
   deezer: 339209
+  years: [2014, 2011, 2013, 2014, 2019]
 - id: eagles
   name: Eagles
-  popularity: 3997370
+  popularity: 4008423
   genres: [rock]
   deezer: 210
+  years: [1976, 1978, 1972, 1975, 1976]
 - id: marvin-gaye
   name: Marvin Gaye
-  popularity: 3972906
+  popularity: 3982700
   genres: [rnb]
   deezer: 1154
+  years: [1982, 1971, 1993, 1973, 1973]
 - id: doja-cat
   name: Doja Cat
-  popularity: 3867861
+  popularity: 3884546
   genres: [pop, rnb, hip-hop]
   deezer: 5578942
+  years: [2023, 2021, 2023, 2019, 2019]
 - id: john-mayer
   name: John Mayer
-  popularity: 3827321
+  popularity: 3831036
   genres: [folk, rock, pop]
   deezer: 598
+  years: [2026, 2006, 2006, 2006, 2001]
 - id: mac-miller
   name: Mac Miller
-  popularity: 3759504
+  popularity: 3770070
   genres: [hip-hop]
   deezer: 632926
+  years: [2016, 2010, 2018, 2018, 2025]
 - id: beach-house
   name: Beach House
-  popularity: 3718256
+  popularity: 3729121
   genres: [indie, pop]
   deezer: 75055
+  years: [2015, 2010, 2006, 2018, 2015]
 - id: sza
   name: SZA
-  popularity: 3692173
+  popularity: 3705315
   genres: [rnb, electronic]
   deezer: 5531258
+  years: [2022, 2022, 2024, 2020, 2017]
 - id: sade
   name: Sade
-  popularity: 3651079
+  popularity: 3662596
   genres: [rnb, jazz, electronic]
   deezer: 202
+  years: [1984, 1985, 1992, 1992, 1985]
 - id: bon-iver
   name: Bon Iver
-  popularity: 3650429
+  popularity: 3654990
   genres: [folk, indie]
   deezer: 78668
+  years: [2011, 2007, 2011, 2007, 2019]
 - id: michael-buble
   name: Michael Bublé
-  popularity: 3636992
+  popularity: 3650582
   genres: [jazz, pop]
   deezer: 1478
+  years: [2011, 2011, 2011, 2011, 2011]
 - id: kate-bush
   name: Kate Bush
-  popularity: 3608201
+  popularity: 3615779
   genres: [folk, pop, rock]
   deezer: 1049
+  years: [1985, 1980, 1978, 1980, 1985]
 - id: prince
   name: Prince
-  popularity: 3601874
+  popularity: 3611919
   genres: [rnb, pop, rock]
   deezer: 1878
+  years: [1984, 1984, 1986, 1979, 1985]
 - id: harry-styles
   name: Harry Styles
-  popularity: 3551643
+  popularity: 3565103
   genres: [pop, rock]
   deezer: 5313805
+  years: [2017, 2026, 2022, 2026, 2019]
+- id: a-ha
+  name: a-ha
+  popularity: 3543093
+  genres: [rock, pop, electronic]
+  deezer: 3106
+  years: [1984, 1985, 2017, 2017, 1990]
 - id: hozier
   name: Hozier
-  popularity: 3499902
+  popularity: 3509571
   genres: [rnb, indie, folk]
   deezer: 5062414
+  years: [2024, 2013, 2014, 2019, 2019]
 - id: mitski
   name: Mitski
-  popularity: 3488845
+  popularity: 3502842
   genres: [indie, rock, pop]
   deezer: 6630050
+  years: [2023, 2018, 2016, 2014, 2026]
 - id: mac-demarco
   name: Mac DeMarco
-  popularity: 3481472
+  popularity: 3494296
   genres: [indie, rock]
   deezer: 1619572
+  years: [2014, 2012, 2017, 2017, 2012]
+- id: george-michael
+  name: George Michael
+  popularity: 3466112
+  genres: [pop, rnb]
+  deezer: 3098
+  years: [1990, 1984, 1987, 1990, 1987]
 - id: sabrina-carpenter
   name: Sabrina Carpenter
-  popularity: 3453005
+  popularity: 3465703
   genres: [pop, rnb]
   deezer: 1176900
-- id: paul-mccartney
-  name: Paul McCartney
-  popularity: 3401563
-  genres: [rock, folk]
-  deezer: 1446
+  years: [2022, 2024, 2023, 2025, 2024]
 - id: steve-lacy
   name: Steve Lacy
-  popularity: 3397298
+  popularity: 3413226
   genres: [jazz, rnb]
   deezer: 65574
+  years: [2026, 2026, 2026, 2017, 2022]
+- id: paul-mccartney
+  name: Paul McCartney
+  popularity: 3412666
+  genres: [rock, folk]
+  deezer: 1446
+  years: [1979, 1973, 1983, 1973, 1976]
+- id: the-kinks
+  name: The Kinks
+  popularity: 3371355
+  genres: [rock]
+  deezer: 1415
+  years: [1970, 1966, 1986, 1984, 1964]
 - id: air
   name: Air
-  popularity: 3360800
+  popularity: 3366899
   genres: [electronic]
   deezer: 369
+  years: [1998, 2000, 1998, 1998, 1998]
+- id: duran-duran
+  name: Duran Duran
+  popularity: 3356216
+  genres: [rock, pop, electronic]
+  deezer: 596
+  years: [1993, 1982, 1993, 1982, 1982]
 - id: selena-gomez
   name: Selena Gomez
-  popularity: 3337708
+  popularity: 3345614
   genres: [pop, rock]
   deezer: 292185
+  years: [2015, 2015, 2019, 2013, 2015]
+- id: new-order
+  name: New Order
+  popularity: 3285332
+  genres: [rock, electronic]
+  deezer: 2016
+  years: [1988, 1983, 1994, 1984, 1994]
 - id: kali-uchis
   name: Kali Uchis
-  popularity: 3259509
+  popularity: 3272912
   genres: [rnb]
   deezer: 6043160
+  years: [2020, 2023, 2024, 2021, 2015]
 - id: empire-of-the-sun
   name: Empire of the Sun
-  popularity: 3256939
+  popularity: 3264112
   genres: [electronic, pop]
   deezer: 185473
+  years: [2008, 2008, 2016, 2008, 2026]
 - id: joji
   name: Joji
-  popularity: 3215209
-  genres: [rnb, indie, hip-hop]
+  popularity: 3226558
+  genres: [indie, rnb, hip-hop]
   deezer: 5078097
+  years: [2018, 2022, 2025, 2018, 2026]
 - id: arcade-fire
   name: Arcade Fire
-  popularity: 3189098
+  popularity: 3193014
   genres: [indie, rock]
   deezer: 1201
+  years: [2010, 2010, 2004, 2010, 2004]
 - id: clairo
   name: Clairo
-  popularity: 3144107
+  popularity: 3156458
   genres: [indie, pop]
   deezer: 11573699
+  years: [2024, 2018, 2018, 2019, 2024]
 - id: nat-king-cole
   name: Nat King Cole
-  popularity: 3114113
+  popularity: 3123771
   genres: [jazz, rnb]
   deezer: 221
+  years: [1949, 1960, 1964, 1959, 1990]
 - id: cigarettes-after-sex
   name: Cigarettes After Sex
-  popularity: 3104866
+  popularity: 3117548
   genres: [indie, rock]
   deezer: 9568982
+  years: [2017, 2019, 2017, 2016, 2012]
 - id: tv-girl
   name: TV Girl
-  popularity: 3093322
+  popularity: 3107634
   genres: [indie, pop, electronic]
   deezer: 1683410
+  years: [2014, 2016, 2018, 2016, 2016]
 - id: louis-armstrong
   name: Louis Armstrong
-  popularity: 3057915
+  popularity: 3062016
   genres: [jazz, rnb]
   deezer: 2337
-- id: jamiroquai
-  name: Jamiroquai
-  popularity: 3042176
-  genres: [rnb, jazz, electronic]
-  deezer: 7
+  years: [2001, 1987, 2008, 1963, 1953]
 - id: dean-martin
   name: Dean Martin
-  popularity: 3038060
+  popularity: 3050256
   genres: [jazz]
   deezer: 1126
+  years: [1959, 1966, 1966, 1959, 1959]
+- id: jamiroquai
+  name: Jamiroquai
+  popularity: 3047844
+  genres: [rnb, jazz, electronic]
+  deezer: 7
+  years: [1996, 1996, 1984, 1996, 2005]
 - id: elliott-smith
   name: Elliott Smith
-  popularity: 3032291
+  popularity: 3037468
   genres: [folk, indie]
   deezer: 1023
+  years: [1995, 1997, 1997, 1997, 1998]
 - id: ella-fitzgerald
   name: Ella Fitzgerald
-  popularity: 3010965
+  popularity: 3016882
   genres: [jazz, rnb]
   deezer: 3280
-- id: aretha-franklin
-  name: Aretha Franklin
-  popularity: 2975951
-  genres: [rnb, jazz]
-  deezer: 2059
+  years: [1967, 1959, 2012, 1960, 1967]
 - id: feist
   name: Feist
-  popularity: 2962650
+  popularity: 2981578
   genres: [indie, folk, pop]
   deezer: 644
+  years: [2007, 2007, 2007, 2023, 2004]
+- id: aretha-franklin
+  name: Aretha Franklin
+  popularity: 2979285
+  genres: [rnb, jazz]
+  deezer: 2059
+  years: [1967, 1968, 1968, 1968, 1964]
 - id: mazzy-star
   name: Mazzy Star
-  popularity: 2925889
+  popularity: 2935135
   genres: [indie, rock]
   deezer: 1306
-- id: miguel
-  name: Miguel
-  popularity: 2871105
-  genres: [rnb, hip-hop]
-  deezer: 365664
+  years: [1993, 1996, 1993, 1996, 1990]
 - id: beabadoobee
   name: beabadoobee
-  popularity: 2869931
+  popularity: 2883588
   genres: [indie, pop, rock]
   deezer: 13499081
+  years: [2022, 2026, 2026, 2023, 2024]
+- id: miguel
+  name: Miguel
+  popularity: 2881674
+  genres: [rnb, hip-hop]
+  deezer: 365664
+  years: [2010, 2017, 2012, 2015, 2010]
 - id: dominic-fike
   name: Dominic Fike
-  popularity: 2850178
+  popularity: 2861661
   genres: [indie, pop]
   deezer: 13864157
+  years: [2018, 2025, 2023, 2018, 2023]
+- id: the-mamas-and-the-papas
+  name: The Mamas & the Papas
+  popularity: 2853944
+  genres: [rock]
+  deezer: 539
+  years: [1965, 1968, 1968, 1966, 2014]
 - id: neil-young
   name: Neil Young
-  popularity: 2846452
+  popularity: 2851820
   genres: [rock, folk]
   deezer: 1379
+  years: [1992, 1971, 1971, 1989, 1970]
 - id: grimes
   name: Grimes
-  popularity: 2810558
+  popularity: 2818880
   genres: [electronic, indie, rock]
   deezer: 807493
+  years: [2012, 2012, 2026, 2026, 2020]
 - id: regina-spektor
   name: Regina Spektor
-  popularity: 2762637
+  popularity: 2765337
   genres: [indie, folk]
   deezer: 1568
-- id: chappell-roan
-  name: Chappell Roan
-  popularity: 2749319
-  genres: [pop, indie, electronic]
-  deezer: 12945219
+  years: [2009, 2008, 2013, 2006, 2003]
 - id: don-toliver
   name: Don Toliver
-  popularity: 2747187
+  popularity: 2764394
   genres: [hip-hop, rnb]
   deezer: 13631667
+  years: [2026, 2026, 2026, 2023, 2026]
+- id: chappell-roan
+  name: Chappell Roan
+  popularity: 2758913
+  genres: [pop, indie, electronic]
+  deezer: 12945219
+  years: [2020, 2024, 2022, 2025, 2023]
 - id: the-marias
   name: The Marías
-  popularity: 2737146
+  popularity: 2750282
   genres: [indie, pop]
   deezer: 12607183
+  years: [2024, 2024, 2025, 2018, 2025]
+- id: spice-girls
+  name: Spice Girls
+  popularity: 2734038
+  genres: [pop]
+  deezer: 785
+  years: [1996, 1996, 1997, 1997, 1997]
 - id: the-lumineers
   name: The Lumineers
-  popularity: 2656571
+  popularity: 2660127
   genres: [folk, indie, rock]
   deezer: 793825
+  years: [2016, 2012, 2016, 2009, 2012]
 - id: bts
   name: BTS
-  popularity: 2605514
+  popularity: 2612381
   genres: [pop]
   deezer: 6982223
+  years: [2026, 2026, 2026, 2026, 2026]
 - id: fleet-foxes
   name: Fleet Foxes
-  popularity: 2587408
+  popularity: 2590117
   genres: [folk, indie, rock]
   deezer: 74444
+  years: [2008, 2008, 2008, 2008, 2017]
 - id: laufey
   name: Laufey
-  popularity: 2574728
+  popularity: 2589668
   genres: [jazz, pop]
   deezer: 12369444
+  years: [2023, 2025, 2023, 2022, 2025]
 - id: george-harrison
   name: George Harrison
-  popularity: 2570156
+  popularity: 2574743
   genres: [rock, folk]
   deezer: 1129
+  years: [1970, 1987, 1970, 1970]
 - id: daniel-caesar
   name: Daniel Caesar
-  popularity: 2556635
+  popularity: 2568172
   genres: [rnb]
   deezer: 5245183
+  years: [2016, 2025, 2017, 2023, 2023]
 - id: lcd-soundsystem
   name: LCD Soundsystem
-  popularity: 2538957
+  popularity: 2546167
   genres: [electronic, indie, rock]
   deezer: 642
+  years: [2010, 2010, 2007, 2017, 2004]
 - id: djo
   name: Djo
-  popularity: 2525883
+  popularity: 2536191
   genres: [indie, pop, rock]
   deezer: 70227002
+  years: [2022, 2025, 2025, 2022, 2025]
+- id: the-ronettes
+  name: The Ronettes
+  popularity: 2535169
+  genres: [pop, rnb]
+  deezer: 2334
+  years: [1963, 1964, 1963, 2015, 1989]
 - id: cocteau-twins
   name: Cocteau Twins
-  popularity: 2480177
+  popularity: 2491113
   genres: [indie, rock]
   deezer: 1041
+  years: [1990, 1990, 1990, 1986, 1988]
+- id: otis-redding
+  name: Otis Redding
+  popularity: 2479295
+  genres: [rnb]
+  deezer: 2945
+  years: [1968, 1968, 1965, 2008, 1968]
+- id: pet-shop-boys
+  name: Pet Shop Boys
+  popularity: 2472334
+  genres: [pop, electronic, rock]
+  deezer: 986
+  years: [1985, 1987, 1984, 1993, 1987]
 - id: khalid
   name: Khalid
-  popularity: 2453589
+  popularity: 2459791
   genres: [rnb, pop]
   deezer: 362326
+  years: [2017, 2018, 2016, 2018, 2019]
 - id: alt-j
   name: alt-J
-  popularity: 2448818
+  popularity: 2453456
   genres: [indie, electronic, rock]
   deezer: 1606315
+  years: [2012, 2011, 2014, 2012, 2012]
 - id: miles-davis
   name: Miles Davis
-  popularity: 2447797
+  popularity: 2450463
   genres: [jazz]
   deezer: 1910
+  years: [1959, 1959, 1959, 1959, 2016]
 - id: billie-holiday
   name: Billie Holiday
-  popularity: 2422696
+  popularity: 2425462
   genres: [jazz, rnb]
   deezer: 1036
+  years: [1954, 1958, 1972, 1952, 1958]
 - id: mf-doom
   name: MF DOOM
-  popularity: 2406013
+  popularity: 2412596
   genres: [hip-hop]
   deezer: 2857
+  years: [1999, 2004, 2004, 2004, 2004]
 - id: janet-jackson
   name: Janet Jackson
-  popularity: 2393516
+  popularity: 2398025
   genres: [pop, rnb, electronic]
   deezer: 262
+  years: [1993, 1993, 2001, 2001, 1997]
 - id: wale
   name: Wale
-  popularity: 2376978
+  popularity: 2381990
   genres: [hip-hop]
   deezer: 281561
+  years: [2013, 2025, 2019, 2011]
 - id: brenda-lee
   name: Brenda Lee
-  popularity: 2365037
+  popularity: 2379663
   genres: [folk, rock]
   deezer: 6301
+  years: [1958, 1964, 1961, 2012, 2019]
 - id: etta-james
   name: Etta James
-  popularity: 2360647
+  popularity: 2364770
   genres: [rnb, jazz]
   deezer: 620
+  years: [2008, 1960, 1960, 1962, 1960]
 - id: phoebe-bridgers
   name: Phoebe Bridgers
-  popularity: 2318394
+  popularity: 2328846
   genres: [folk, indie, rock]
   deezer: 1058631
+  years: [2026, 2026, 2017, 2026, 2026]
 - id: nick-drake
   name: Nick Drake
-  popularity: 2299647
+  popularity: 2302634
   genres: [folk]
   deezer: 2062
+  years: [1972, 1972, 1971, 1972, 1972]
 - id: men-i-trust
   name: Men I Trust
-  popularity: 2293563
+  popularity: 2300006
   genres: [indie, pop, electronic]
   deezer: 6390014
+  years: [2017, 2021, 2025, 2016, 2017]
 - id: chris-isaak
   name: Chris Isaak
-  popularity: 2223131
+  popularity: 2230701
   genres: [rock, rnb, folk]
   deezer: 1040
+  years: [1989, 1986, 1986, 1993, 1995]
+- id: coolio
+  name: Coolio
+  popularity: 2223248
+  genres: [hip-hop]
+  deezer: 99
+  years: [1995, 1994, 2022, 2024, 1997]
 - id: leonard-cohen
   name: Leonard Cohen
-  popularity: 2192840
+  popularity: 2197075
   genres: [folk, rnb]
   deezer: 1834
+  years: [1988, 2016, 2012, 1984, 1967]
 - id: brent-faiyaz
   name: Brent Faiyaz
-  popularity: 2186216
+  popularity: 2193702
   genres: [rnb]
   deezer: 7397124
+  years: [2022, 2018, 2020, 2016, 2023]
 - id: doechii
   name: Doechii
-  popularity: 2179123
+  popularity: 2186707
   genres: [hip-hop, rnb]
   deezer: 51965252
+  years: [2025, 2024, 2024, 2024, 2025]
 - id: rex-orange-county
   name: Rex Orange County
-  popularity: 2166409
+  popularity: 2173127
   genres: [indie, pop, rnb]
   deezer: 11361878
+  years: [2017, 2017, 2017, 2017, 2019]
 - id: thundercat
   name: Thundercat
-  popularity: 2164392
+  popularity: 2170199
   genres: [rnb, electronic, jazz]
   deezer: 546520
+  years: [2017, 2020, 2023, 2026, 2020]
 - id: erykah-badu
   name: Erykah Badu
-  popularity: 2152901
+  popularity: 2157193
   genres: [rnb]
   deezer: 2056
+  years: [1997, 2000, 1997, 1997, 2010]
 - id: blood-orange
   name: Blood Orange
-  popularity: 2143513
+  popularity: 2151627
   genres: [indie, electronic, rnb]
   deezer: 524820
+  years: [2011, 2016, 2018, 2026, 2013]
+- id: dusty-springfield
+  name: Dusty Springfield
+  popularity: 2110332
+  genres: [rnb, pop]
+  deezer: 2588
+  years: [1968, 1970, 1963, 1967, 1967]
+- id: boney-m
+  name: Boney M.
+  popularity: 2092459
+  genres: [pop, electronic]
+  deezer: 308
+  years: [1976, 1978, 1981, 1979, 1980]
+- id: matchbox-twenty
+  name: Matchbox Twenty
+  popularity: 2019920
+  genres: [rock]
+  deezer: 2133
+  years: [1996, 2000, 1994, 2002, 1996]
+- id: ace-of-base
+  name: Ace of Base
+  popularity: 2019177
+  genres: [pop, electronic]
+  deezer: 474
+  years: [1993, 1992, 1995, 1992, 1993]
 - id: james-blake
   name: James Blake
-  popularity: 2015562
+  popularity: 2017948
   genres: [electronic, rnb]
   deezer: 812409
+  years: [2026, 2026, 2013, 2026, 2019]
 - id: the-walters
   name: The Walters
-  popularity: 1996305
+  popularity: 2002204
   genres: [indie, rock, pop]
   deezer: 4522497
+  years: [2014, 2015, 2021, 2017, 2025]
 - id: ravyn-lenae
   name: Ravyn Lenae
-  popularity: 1970218
+  popularity: 1979981
   genres: [rnb]
   deezer: 8973774
+  years: [2024, 2024, 2022, 2017, 2026]
 - id: madvillain
   name: Madvillain
-  popularity: 1967864
+  popularity: 1972418
   genres: [hip-hop]
   deezer: 3228
+  years: [2004, 2004, 2004, 2004, 2004]
+- id: nancy-sinatra
+  name: Nancy Sinatra
+  popularity: 1962810
+  genres: [pop]
+  deezer: 1032
+  years: [2008, 1966, 1986, 2008, 1967]
 - id: she-and-him
   name: She & Him
-  popularity: 1952324
+  popularity: 1960334
   genres: [folk, indie, pop]
   deezer: 261566
+  years: [2008, 2016, 2016, 2016, 2016]
+- id: andy-williams
+  name: Andy Williams
+  popularity: 1946523
+  genres: [pop]
+  deezer: 516
+  years: [2007, 1963, 1963, 1963, 1965]
 - id: faye-webster
   name: Faye Webster
-  popularity: 1927005
+  popularity: 1935163
   genres: [indie, folk]
   deezer: 5613564
+  years: [2017, 2018, 2020, 2019, 2017]
 - id: chet-baker
   name: Chet Baker
-  popularity: 1924890
+  popularity: 1928030
   genres: [jazz]
   deezer: 5853
+  years: [1954, 1995, 2015, 2005, 1956]
 - id: alphaville
   name: Alphaville
-  popularity: 1909595
+  popularity: 1913254
   genres: [pop, electronic, rock]
   deezer: 2580
+  years: [1984, 1984, 1984, 1984, 1984]
+- id: morrissey
+  name: Morrissey
+  popularity: 1905147
+  genres: [indie, rock]
+  deezer: 1305
+  years: [1988, 1988, 2004, 2004, 2004]
 - id: steely-dan
   name: Steely Dan
-  popularity: 1875473
+  popularity: 1879601
   genres: [rock]
   deezer: 1156
+  years: [1972, 1972, 1980, 1977, 1972]
+- id: seal
+  name: Seal
+  popularity: 1852709
+  genres: [rnb, pop, folk]
+  deezer: 1444
+  years: [1994, 1990, 2017, 2008, 2017]
 - id: the-cinematic-orchestra
   name: The Cinematic Orchestra
-  popularity: 1827906
+  popularity: 1829735
   genres: [jazz, electronic]
   deezer: 3187
+  years: [2007, 2003, 2008, 2003, 2007]
+- id: frankie-valli
+  name: Frankie Valli
+  popularity: 1798263
+  genres: [rock, jazz]
+  deezer: 5690
+  years: [1967, 1978, 1975, 2016, 2016]
+- id: buffalo-springfield
+  name: Buffalo Springfield
+  popularity: 1796439
+  genres: [rock, folk]
+  deezer: 905
+  years: [1966, 2009, 1967, 1966, 1967]
 - id: big-thief
   name: Big Thief
-  popularity: 1785202
+  popularity: 1792062
   genres: [indie, rock, folk]
   deezer: 9829340
+  years: [2023, 2016, 2022, 2019, 2016]
 - id: joni-mitchell
   name: Joni Mitchell
-  popularity: 1776095
+  popularity: 1778575
   genres: [folk]
   deezer: 3283
+  years: [1971, 2000, 1971, 1969, 1971]
 - id: fka-twigs
   name: FKA twigs
-  popularity: 1758954
+  popularity: 1763447
   genres: [electronic, indie]
   deezer: 5039338
+  years: [2025, 2026, 2014, 2025, 2025]
 - id: noah-kahan
   name: Noah Kahan
-  popularity: 1748073
+  popularity: 1758522
   genres: [folk, indie]
   deezer: 11819131
+  years: [2026, 2026, 2026, 2022, 2026]
 - id: brockhampton
   name: BROCKHAMPTON
-  popularity: 1746117
+  popularity: 1749735
   genres: [hip-hop]
   deezer: 7406332
+  years: [2019, 2017, 2017, 2017, 2019]
+- id: kenny-loggins
+  name: Kenny Loggins
+  popularity: 1741002
+  genres: [rock, pop, folk]
+  deezer: 3855
+  years: [1984, 1986, 1980, 1984, 1978]
 - id: jungle
   name: Jungle
-  popularity: 1731801
+  popularity: 1735670
   genres: [electronic, rock]
   deezer: 436163
+  years: [2023, 2014, 2018, 2023, 2018]
 - id: denzel-curry
   name: Denzel Curry
-  popularity: 1711971
+  popularity: 1718353
   genres: [hip-hop]
   deezer: 5131091
+  years: [2021, 2024, 2026, 2026, 2026]
 - id: her-s
   name: Her's
-  popularity: 1692285
+  popularity: 1702133
   genres: [indie, rock, pop]
   deezer: 10140464
-- id: olivia-dean
-  name: Olivia Dean
-  popularity: 1662201
-  genres: [rnb, pop]
-  deezer: 75659582
-- id: stan-getz
-  name: Stan Getz
-  popularity: 1661859
-  genres: [jazz]
-  deezer: 3458
+  years: [2016, 2018, 2017, 2016, 2018]
+- id: donna-summer
+  name: Donna Summer
+  popularity: 1691304
+  genres: [pop, electronic]
+  deezer: 3521
+  years: [1979, 1977, 1979, 1981, 1978]
 - id: omar-apollo
   name: Omar Apollo
-  popularity: 1658198
+  popularity: 1674237
   genres: [rnb, indie]
   deezer: 12073184
+  years: [2022, 2020, 2026, 2023, 2022]
+- id: olivia-dean
+  name: Olivia Dean
+  popularity: 1672261
+  genres: [rnb, pop]
+  deezer: 75659582
+  years: [2025, 2025, 2025, 2025, 2025]
+- id: stan-getz
+  name: Stan Getz
+  popularity: 1664375
+  genres: [jazz]
+  deezer: 3458
+  years: [1964, 1967, 2018, 1964, 1986]
 - id: kaytranada
   name: KAYTRANADA
-  popularity: 1656247
+  popularity: 1659574
   genres: [electronic, hip-hop]
   deezer: 4452092
+  years: [2021, 2024, 2019, 2024, 2024]
 - id: jim-croce
   name: Jim Croce
-  popularity: 1650063
+  popularity: 1654879
   genres: [folk, rock]
   deezer: 686
+  years: [1973, 1972, 2014, 1972, 1972]
 - id: earl-sweatshirt
   name: Earl Sweatshirt
-  popularity: 1628381
+  popularity: 1631109
   genres: [hip-hop]
   deezer: 4073450
+  years: [2013, 2023, 2019, 2013, 2013]
+- id: the-monkees
+  name: The Monkees
+  popularity: 1608546
+  genres: [rock, pop]
+  deezer: 3949
+  years: [1966, 1967, 2016, 2018, 1966]
 - id: lizzy-mcalpine
   name: Lizzy McAlpine
-  popularity: 1561034
+  popularity: 1569324
   genres: [indie, pop, folk]
   deezer: 14157839
+  years: [2022, 2022, 2024, 2026, 2026]
+- id: the-byrds
+  name: The Byrds
+  popularity: 1564580
+  genres: [rock, folk]
+  deezer: 2939
+  years: [1972, 1968, 1965, 1990, 1965]
 - id: amine
   name: Aminé
-  popularity: 1527651
+  popularity: 1529645
   genres: [hip-hop]
   deezer: 10792606
+  years: [2016, 2018, 2017, 2020, 2017]
 - id: father-john-misty
   name: Father John Misty
-  popularity: 1515546
+  popularity: 1517797
   genres: [folk, indie]
   deezer: 1700836
-- id: vince-staples
-  name: Vince Staples
-  popularity: 1476921
-  genres: [hip-hop]
-  deezer: 4037971
+  years: [2016, 2026, 2012, 2024, 2014]
 - id: adrianne-lenker
   name: Adrianne Lenker
-  popularity: 1474515
+  popularity: 1482699
   genres: [folk, indie]
   deezer: 1278345
+  years: [2020, 2020, 2020, 2020, 2020]
+- id: vince-staples
+  name: Vince Staples
+  popularity: 1479717
+  genres: [hip-hop]
+  deezer: 4037971
+  years: [2026, 2026, 2026, 2014, 2017]
+- id: dead-or-alive
+  name: Dead or Alive
+  popularity: 1476777
+  genres: [rock, pop, electronic]
+  deezer: 4190
+  years: [1984, 1984, 1987, 2010, 2010]
 - id: jid
   name: JID
-  popularity: 1452946
+  popularity: 1456300
   genres: [hip-hop]
   deezer: 8409650
+  years: [2022, 2022, 2022, 2022, 2018]
 - id: chance-the-rapper
   name: Chance the Rapper
-  popularity: 1443344
+  popularity: 1445305
   genres: [hip-hop]
   deezer: 4400138
+  years: [2013, 2016, 2016, 2019, 2016]
 - id: the-avalanches
   name: The Avalanches
-  popularity: 1436397
+  popularity: 1441414
   genres: [electronic]
   deezer: 2748
-- id: crosby-stills-nash-and-young
-  name: Crosby, Stills, Nash & Young
-  popularity: 1418885
-  genres: [rock, folk]
-  deezer: 5367
+  years: [2026, 2026, 2026, 2000, 2026]
+- id: modern-talking
+  name: Modern Talking
+  popularity: 1433913
+  genres: [pop, electronic]
+  deezer: 3311
+  years: [1985, 1986, 1998, 1984, 1985]
 - id: fred-again
   name: Fred again..
-  popularity: 1416772
+  popularity: 1421863
   genres: [electronic]
   deezer: 76053262
+  years: [2022, 2022, 2026, 2021, 2021]
+- id: crosby-stills-nash-and-young
+  name: Crosby, Stills, Nash & Young
+  popularity: 1421610
+  genres: [rock, folk]
+  deezer: 5367
+  years: [1970, 1970, 1970, 1970, 1970]
 - id: frank-zappa
   name: Frank Zappa
-  popularity: 1400413
+  popularity: 1403022
   genres: [rock, jazz]
   deezer: 2167
-- id: jorja-smith
-  name: Jorja Smith
-  popularity: 1399964
-  genres: [rnb, pop]
-  deezer: 9945222
+  years: [1973, 1973, 2012, 1975, 1974]
 - id: the-alchemist
   name: The Alchemist
-  popularity: 1399937
+  popularity: 1402456
   genres: [hip-hop]
   deezer: 7981
+  years: [2018]
+- id: jorja-smith
+  name: Jorja Smith
+  popularity: 1402098
+  genres: [rnb, pop]
+  deezer: 9945222
+  years: [2023, 2016, 2020, 2018, 2026]
 - id: isaiah-rashad
   name: Isaiah Rashad
-  popularity: 1394878
+  popularity: 1398560
   genres: [hip-hop]
   deezer: 5515551
+  years: [2016, 2026, 2021, 2026, 2026]
 - id: paul-anka
   name: Paul Anka
-  popularity: 1391230
+  popularity: 1395749
   genres: [jazz]
   deezer: 2153
+  years: [1999, 2000, 2023, 1960, 1991]
 - id: freddie-gibbs
   name: Freddie Gibbs
-  popularity: 1358896
+  popularity: 1362485
   genres: [hip-hop]
   deezer: 392180
+  years: [2025, 2012, 2020, 2014, 2025]
 - id: illit
   name: ILLIT
-  popularity: 1341028
+  popularity: 1351914
   genres: [pop]
   deezer: 259645622
+  years: [2026, 2026, 2026, 2024, 2025]
+- id: blackstreet
+  name: Blackstreet
+  popularity: 1346850
+  genres: [rnb, hip-hop]
+  deezer: 1861
+  years: [1996, 1996, 1996, 1996, 1996]
 - id: novo-amor
   name: Novo Amor
-  popularity: 1336753
+  popularity: 1339988
   genres: [folk, indie]
   deezer: 5549375
+  years: [2017, 2017, 2018, 2018, 2017]
 - id: thee-sacred-souls
   name: Thee Sacred Souls
-  popularity: 1329749
+  popularity: 1335194
   genres: [rnb]
   deezer: 85420562
+  years: [2022, 2021, 2022, 2022, 2024]
 - id: d-angelo
   name: D'Angelo
-  popularity: 1326590
+  popularity: 1330089
   genres: [rnb]
   deezer: 5004
+  years: [2026, 1995, 1999, 1995, 1995]
+- id: boyz-ii-men
+  name: Boyz II Men
+  popularity: 1312887
+  genres: [rnb, pop]
+  deezer: 799
+  years: [1992, 1994, 1994, 2002, 1993]
 - id: japanese-breakfast
   name: Japanese Breakfast
-  popularity: 1310019
+  popularity: 1312700
   genres: [indie, pop, rock]
   deezer: 9541274
+  years: [2021, 2017, 2021, 2017, 2025]
 - id: goldlink
   name: GoldLink
-  popularity: 1307240
+  popularity: 1310968
   genres: [electronic, hip-hop]
   deezer: 6043158
-- id: jpegmafia
-  name: JPEGMAFIA
-  popularity: 1286064
-  genres: [hip-hop]
-  deezer: 10785056
+  years: [2017, 2017, 2017, 2017, 2019]
 - id: zach-bryan
   name: Zach Bryan
-  popularity: 1285950
+  popularity: 1291362
   genres: [folk]
   deezer: 71855892
+  years: [2026, 2023, 2026, 2022, 2024]
+- id: jpegmafia
+  name: JPEGMAFIA
+  popularity: 1288624
+  genres: [hip-hop]
+  deezer: 10785056
+  years: [2024, 2026, 2023, 2024, 2020]
 - id: nujabes
   name: Nujabes
-  popularity: 1277432
+  popularity: 1281098
   genres: [hip-hop, electronic]
   deezer: 1978
+  years: [2003, 2004, 2007, 2003, 2005]
 - id: toro-y-moi
   name: Toro y Moi
-  popularity: 1272327
+  popularity: 1273484
   genres: [indie, electronic, rock]
   deezer: 390200
+  years: [2018, 2013, 2026, 2017, 2022]
 - id: j-dilla
   name: J Dilla
-  popularity: 1265943
+  popularity: 1267289
   genres: [hip-hop, electronic]
   deezer: 4064
+  years: [2006, 2006, 2006, 2006, 2006]
+- id: lesley-gore
+  name: Lesley Gore
+  popularity: 1266221
+  genres: [pop]
+  deezer: 90630
+  years: [1963, 1963, 1963, 1963, 1972]
 - id: the-internet
   name: The Internet
-  popularity: 1260144
+  popularity: 1262793
   genres: [rnb, hip-hop]
   deezer: 668525
+  years: [2018, 2015, 2015, 2015, 2015]
+- id: bronski-beat
+  name: Bronski Beat
+  popularity: 1239114
+  genres: [rock, pop, electronic]
+  deezer: 15772
+  years: [1984, 1984, 2018, 2024, 1984]
 - id: still-woozy
   name: Still Woozy
-  popularity: 1234599
+  popularity: 1236090
   genres: [indie, pop, electronic]
   deezer: 12385914
+  years: [2017, 2018, 2017, 2019, 2020]
 - id: gregory-alan-isakov
   name: Gregory Alan Isakov
-  popularity: 1233372
+  popularity: 1236017
   genres: [folk]
   deezer: 398727
+  years: [2009, 2023, 2013, 2018, 2013]
 - id: mareux
   name: Mareux
-  popularity: 1231683
+  popularity: 1235808
   genres: [pop, electronic]
   deezer: 103605302
+  years: [2021, 2026, 2023, 2023, 2025]
 - id: badbadnotgood
   name: BADBADNOTGOOD
-  popularity: 1231455
+  popularity: 1233985
   genres: [jazz, hip-hop, electronic]
   deezer: 1635715
-- id: the-paper-kites
-  name: The Paper Kites
-  popularity: 1221977
-  genres: [folk, indie]
-  deezer: 1092125
+  years: [2016, 2016, 2016, 2024, 2016]
 - id: donny-hathaway
   name: Donny Hathaway
-  popularity: 1218489
+  popularity: 1224039
   genres: [rnb, jazz]
   deezer: 4613
+  years: [1991, 1971, 2008, 1971, 2007]
+- id: the-paper-kites
+  name: The Paper Kites
+  popularity: 1223696
+  genres: [folk, indie]
+  deezer: 1092125
+  years: [2010, 2011, 2012, 2011, 2011]
+- id: marcy-playground
+  name: Marcy Playground
+  popularity: 1218323
+  genres: [rock]
+  deezer: 788
+  years: [1995, 1999, 1997, 1999, 1997]
 - id: weyes-blood
   name: Weyes Blood
-  popularity: 1208087
+  popularity: 1211540
   genres: [folk, pop, rock]
   deezer: 1354368
+  years: [2019, 2019, 2019, 2019, 2022]
 - id: dinah-washington
   name: Dinah Washington
-  popularity: 1195683
+  popularity: 1196730
   genres: [jazz, rnb]
   deezer: 6009
+  years: [2012, 2018, 1963, 1952, 1959]
 - id: anderson-paak
   name: Anderson .Paak
-  popularity: 1191647
+  popularity: 1194467
   genres: [rnb, hip-hop]
   deezer: 6474027
+  years: [2026, 2016, 2026, 2016, 2026]
 - id: orion-sun
   name: orion sun
-  popularity: 1185601
+  popularity: 1186559
   genres: [indie, rnb]
   deezer: 14190747
+  years: [2022, 2024, 2024, 2024, 2020]
 - id: king-krule
   name: King Krule
-  popularity: 1178776
+  popularity: 1181463
   genres: [indie, electronic]
   deezer: 1461568
+  years: [2013, 2023, 2013, 2013, 2013]
 - id: minnie-riperton
   name: Minnie Riperton
-  popularity: 1172923
+  popularity: 1175668
   genres: [rnb, jazz]
   deezer: 5455
+  years: [1975, 1970, 1975, 1975, 1975]
 - id: masego
   name: Masego
-  popularity: 1148481
+  popularity: 1151612
   genres: [jazz, rnb]
   deezer: 7814240
+  years: [2017, 2020, 2026, 2017, 2023]
+- id: bell-biv-devoe
+  name: Bell Biv DeVoe
+  popularity: 1117439
+  genres: [rnb, hip-hop]
+  deezer: 7548
+  years: [1990, 2010, 2024, 1990, 2000]
 - id: khruangbin
   name: Khruangbin
-  popularity: 1103763
+  popularity: 1105573
   genres: [rnb, rock]
   deezer: 5328540
+  years: [2019, 2022, 2024, 2022, 2018]
 - id: crosby-stills-and-nash
   name: Crosby, Stills & Nash
-  popularity: 1102692
+  popularity: 1103952
   genres: [folk, rock]
   deezer: 6205
+  years: [1982, 1969, 1969, 1969, 1977]
+- id: joan-baez
+  name: Joan Baez
+  popularity: 1097179
+  genres: [folk]
+  deezer: 972
+  years: [1968, 1964, 1971, 1964, 2006]
 - id: alabama-shakes
   name: Alabama Shakes
-  popularity: 1090586
+  popularity: 1091462
   genres: [rnb, rock]
   deezer: 1624980
+  years: [2011, 2015, 2015, 2011, 2015]
+- id: salt-n-pepa
+  name: Salt-N-Pepa
+  popularity: 1085579
+  genres: [hip-hop]
+  deezer: 280
+  years: [1993, 1986, 1990, 1993, 1993]
+- id: the-righteous-brothers
+  name: The Righteous Brothers
+  popularity: 1074363
+  genres: [rnb, pop, rock]
+  deezer: 5852
+  years: [1965, 1964, 1964, 1965, 1997]
 - id: benee
   name: BENEE
-  popularity: 1070280
+  popularity: 1072237
   genres: [pop, indie]
   deezer: 67244002
+  years: [2019, 2019, 2020, 2022, 2023]
 - id: 6lack
   name: 6LACK
-  popularity: 1068233
+  popularity: 1070902
   genres: [rnb, hip-hop]
   deezer: 10375188
+  years: [2026, 2026, 2026, 2016, 2026]
 - id: 88rising
   name: 88rising
-  popularity: 1068061
+  popularity: 1070393
   genres: [hip-hop, rnb]
   deezer: 14980207
+  years: [2018, 2018, 2021, 2019, 2025]
 - id: sharon-van-etten
   name: Sharon Van Etten
-  popularity: 1060692
+  popularity: 1062204
   genres: [folk, indie]
   deezer: 393596
+  years: [2019, 2014, 2009, 2010, 2017]
 - id: ricky-nelson
   name: Ricky Nelson
-  popularity: 1049961
+  popularity: 1051161
   genres: [rock]
   deezer: 12506
+  years: [1958, 1960, 1998, 2018, 1959]
 - id: alice-phoebe-lou
   name: Alice Phoebe Lou
-  popularity: 1043629
+  popularity: 1046154
   genres: [folk, indie, pop]
   deezer: 4966396
+  years: [2020, 2023, 2021, 2023, 2023]
 - id: ekkstacy
   name: EKKSTACY
-  popularity: 1033933
+  popularity: 1037813
   genres: [rock, indie]
   deezer: 73361492
-- id: gary-moore
-  name: Gary Moore
-  popularity: 1026011
-  genres: [rock, rnb]
-  deezer: 666
+  years: [2021, 2025, 2022, 2025, 2024]
 - id: leon-thomas
   name: Leon Thomas
-  popularity: 1025143
+  popularity: 1030285
   genres: [jazz, rnb]
   deezer: 71264
   deezer_check: shared-name
+  years: [1969, 1973, 2013, 1969, 1972]
+- id: gary-moore
+  name: Gary Moore
+  popularity: 1027892
+  genres: [rock, rnb]
+  deezer: 666
+  years: [1990, 2015, 1978, 2001, 1990]
 - id: free-nationals
   name: Free Nationals
-  popularity: 1024088
+  popularity: 1026233
   genres: [rnb]
   deezer: 52240862
+  years: [2018, 2019, 2024, 2019, 2019]
 - id: michael-kiwanuka
   name: Michael Kiwanuka
-  popularity: 1020064
+  popularity: 1022468
   genres: [rnb, folk, jazz]
   deezer: 459578
+  years: [2019, 2016, 2016, 2019, 2019]
 - id: wet-leg
   name: Wet Leg
-  popularity: 977955
+  popularity: 979898
   genres: [indie, rock, pop]
   deezer: 134334152
+  years: [2025, 2021, 2025, 2025, 2025]
 - id: quincy-jones
   name: Quincy Jones
-  popularity: 960657
+  popularity: 962267
   genres: [jazz, rnb]
   deezer: 978
+  years: [1962, 1981, 1981, 1981, 1969]
 - id: snoh-aalegra
   name: Snoh Aalegra
-  popularity: 947378
+  popularity: 954594
   genres: [rnb, pop]
   deezer: 6068162
+  years: [2019, 2026, 2021, 2026, 2026]
 - id: mavi
   name: Mavi
-  popularity: 941543
+  popularity: 942473
   genres: [hip-hop]
   deezer: 432085
+  years: [2025, 2026, 2026, 2026, 2023]
 - id: umi
   name: UMI
-  popularity: 932946
+  popularity: 934339
   genres: [rnb, hip-hop]
   deezer: 372856
+  years: [2023, 2018, 2024, 2022, 2025]
 - id: peggy-gou
   name: Peggy Gou
-  popularity: 930843
+  popularity: 932824
   genres: [electronic]
   deezer: 9549148
+  years: [2023, 2026, 2023, 2019, 2019]
+- id: mark-morrison
+  name: Mark Morrison
+  popularity: 914500
+  genres: [rnb, hip-hop]
+  deezer: 6466
+  years: [1996, 1995, 1996, 1995, 2018]
 - id: future-islands
   name: Future Islands
-  popularity: 887983
+  popularity: 888912
   genres: [rock, electronic, pop]
   deezer: 391228
+  years: [2014, 2022, 2022, 2026, 2017]
 - id: smino
   name: Smino
-  popularity: 880918
+  popularity: 882367
   genres: [hip-hop, rnb]
   deezer: 9492178
+  years: [2017, 2017, 2022, 2022, 2022]
 - id: bobby-caldwell
   name: Bobby Caldwell
-  popularity: 870097
+  popularity: 872127
   genres: [rnb, jazz, pop]
   deezer: 9261
+  years: [1978, 1991, 1991, 2000, 1997]
 - id: dijon
   name: Dijon
-  popularity: 867768
+  popularity: 869891
   genres: [rnb, indie, pop]
   deezer: 145894
+  years: [2021, 2021, 2021, 2018, 2021]
 - id: chris-de-burgh
   name: Chris de Burgh
-  popularity: 866273
+  popularity: 867726
   genres: [pop, rock, folk]
   deezer: 5333
+  years: [1986, 1975, 1975, 2018, 1984]
 - id: fkj
   name: FKJ
-  popularity: 861281
+  popularity: 862645
   genres: [electronic, rnb, jazz]
   deezer: 4738512
+  years: [2019, 2017, 2019, 2026, 2017]
 - id: piero-piccioni
   name: Piero Piccioni
-  popularity: 855182
+  popularity: 857356
   genres: [jazz]
   deezer: 2738
+  years: [1998, 1999, 1974, 1969, 1999]
 - id: action-bronson
   name: Action Bronson
-  popularity: 854972
+  popularity: 856535
   genres: [hip-hop]
   deezer: 1436569
+  years: [2015, 2020, 2026, 2026, 2013]
 - id: tom-misch
   name: Tom Misch
-  popularity: 849431
+  popularity: 850434
   genres: [rnb, hip-hop]
   deezer: 6006756
+  years: [2018, 2026, 2018, 2020, 2026]
 - id: giveon
   name: Givēon
-  popularity: 844350
+  popularity: 850360
   genres: [rnb]
   deezer: 48995601
+  years: [2020, 2026, 2019, 2026, 2025]
+- id: christopher-cross
+  name: Christopher Cross
+  popularity: 847198
+  genres: [rock, pop, folk]
+  deezer: 5661
+  years: [1979, 1979, 1979, 1979, 1983]
+- id: hootie-and-the-blowfish
+  name: Hootie & The Blowfish
+  popularity: 844158
+  genres: [rock]
+  deezer: 524
+  years: [1994, 1994, 1994, 1994, 1994]
 - id: sir
   name: SiR
-  popularity: 842173
+  popularity: 843748
   genres: [rnb]
   deezer: 153148
+  years: [2019, 2019, 2018, 2019, 2019]
 - id: wes-montgomery
   name: Wes Montgomery
-  popularity: 839108
+  popularity: 840269
   genres: [jazz]
   deezer: 75104
+  years: [1966, 1966, 2010, 1966, 2008]
 - id: kurt-vile
   name: Kurt Vile
-  popularity: 838371
+  popularity: 839259
   genres: [indie, rock, folk]
   deezer: 294912
+  years: [2015, 2013, 2020, 2026, 2026]
 - id: hall-and-oates
   name: Hall & Oates
-  popularity: 837903
+  popularity: 838362
   genres: [pop, rock]
   deezer: 3529
+  years: [2023, 2014, 2008, 2023, 2023]
 - id: saba
   name: Saba
-  popularity: 834959
+  popularity: 835687
   genres: [hip-hop]
   deezer: 253278
+  years: [2016, 2018, 2018, 2018, 2024]
 - id: cordae
   name: Cordae
-  popularity: 824248
+  popularity: 825621
   genres: [hip-hop]
   deezer: 4567404
+  years: [2019, 2024, 2022, 2018, 2024]
 - id: idk
   name: IDK
-  popularity: 815131
+  popularity: 819783
   genres: [hip-hop]
   deezer: 987312
+  years: [2026, 2024, 2025, 2024, 2021]
 - id: cortex
   name: Cortex
-  popularity: 810119
+  popularity: 812732
   genres: [rock, jazz, rnb]
   deezer: 56147
+  years: [1975, 2016, 2016, 1975, 1975]
 - id: haley-heynderickx
   name: Haley Heynderickx
-  popularity: 798238
+  popularity: 799874
   genres: [folk, indie]
   deezer: 9502216
+  years: [2018, 2018, 2018, 2017, 2018]
 - id: 070-shake
   name: 070 Shake
-  popularity: 789839
+  popularity: 791219
   genres: [rnb, hip-hop]
   deezer: 10087002
+  years: [2020, 2026, 2019, 2020, 2018]
+- id: white-town
+  name: White Town
+  popularity: 783694
+  genres: [electronic, rock, indie]
+  deezer: 7318
+  years: [1996, 2006, 2001, 2000, 1993]
 - id: ab-soul
   name: Ab-Soul
-  popularity: 775203
+  popularity: 776000
   genres: [hip-hop]
   deezer: 1155002
+  years: [2012, 2024, 2022, 2018, 2014]
 - id: lil-kim
   name: Lil' Kim
-  popularity: 770007
+  popularity: 770988
   genres: [hip-hop]
   deezer: 794
+  years: [2003, 1996, 2003, 2000, 1996]
 - id: mike
   name: Mike
-  popularity: 757399
+  popularity: 758658
   genres: [hip-hop]
   deezer: 142759
   deezer_check: shared-name
-- id: sampha
-  name: Sampha
-  popularity: 755389
-  genres: [electronic, rnb, folk]
-  deezer: 525619
+  years: [2023, 2021, 2023, 2022, 2024]
 - id: mk-gee
   name: Mk.gee
-  popularity: 754689
+  popularity: 756567
   genres: [indie, rnb, electronic]
   deezer: 10522875
+  years: [2024, 2024, 2024, 2023, 2024]
+- id: sampha
+  name: Sampha
+  popularity: 756254
+  genres: [electronic, rnb, folk]
+  deezer: 525619
+  years: [2017, 2013, 2017, 2023, 2023]
 - id: hiatus-kaiyote
   name: Hiatus Kaiyote
-  popularity: 739423
+  popularity: 740520
   genres: [rnb, jazz]
   deezer: 4050763
+  years: [2012, 2021, 2021, 2021, 2014]
 - id: luna-li
   name: Luna Li
-  popularity: 735328
+  popularity: 736157
   genres: [indie, pop]
   deezer: 12559932
+  years: [2025, 2026, 2024, 2020, 2022]
 - id: l-imperatrice
   name: L'Impératrice
-  popularity: 725162
+  popularity: 727214
   genres: [pop, electronic, rnb]
   deezer: 4043887
+  years: [2015, 2017, 2014, 2015, 2023]
 - id: billie-marten
   name: Billie Marten
-  popularity: 720740
+  popularity: 721663
   genres: [indie, pop, folk]
   deezer: 5869800
+  years: [2023, 2016, 2016, 2019, 2016]
+- id: skeeter-davis
+  name: Skeeter Davis
+  popularity: 718816
+  genres: [folk, pop]
+  deezer: 71251
+  years: [2006, 1963, 1994, 2008, 2008]
 - id: palace
   name: Palace
-  popularity: 716617
+  popularity: 718047
   genres: [indie, folk, rock]
   deezer: 181127
-- id: florist
-  name: Florist
-  popularity: 706688
-  genres: [indie, pop, folk]
-  deezer: 1452700
+  years: [2014, 2016, 2014, 2020, 2016]
 - id: sienna-spiro
   name: Sienna Spiro
-  popularity: 702044
-  genres: [jazz, rnb, indie]
+  popularity: 709895
+  genres: [rnb, jazz, indie]
   deezer: 265272032
+  years: [2026, 2025, 2026, 2026, 2025]
+- id: florist
+  name: Florist
+  popularity: 707451
+  genres: [indie, pop, folk]
+  deezer: 1452700
+  years: [2015, 2017, 2019, 2025, 2022]
 - id: cleo-sol
   name: Cleo Sol
-  popularity: 700246
+  popularity: 702326
   genres: [rnb]
   deezer: 1428258
-- id: piero-umiliani
-  name: Piero Umiliani
-  popularity: 672034
-  genres: [jazz]
-  deezer: 4916
+  years: [2020, 2021, 2026, 2023, 2026]
+- id: the-crystals
+  name: The Crystals
+  popularity: 690185
+  genres: [pop, rnb]
+  deezer: 2342
+  years: [1963, 1963, 1963, 1963, 2006]
 - id: the-handsome-family
   name: The Handsome Family
-  popularity: 671135
+  popularity: 673940
   genres: [folk]
   deezer: 13098
+  years: [2003, 2003, 2003, 2015, 1995]
+- id: piero-umiliani
+  name: Piero Umiliani
+  popularity: 673325
+  genres: [jazz]
+  deezer: 4916
+  years: [1975, 2010, 1975, 2022]
 - id: tierra-whack
   name: Tierra Whack
-  popularity: 656029
+  popularity: 656561
   genres: [hip-hop, rnb]
   deezer: 12041350
+  years: [2019, 2026, 2019, 2023, 2019]
 - id: sault
   name: Sault
-  popularity: 652291
+  popularity: 653480
   genres: [rnb, indie]
   deezer: 5438687
-- id: moses-sumney
-  name: Moses Sumney
-  popularity: 639086
-  genres: [rnb, pop, folk]
-  deezer: 5621293
+  years: [2019, 2020, 2026, 2020, 2019]
 - id: larry-june
   name: Larry June
-  popularity: 638846
+  popularity: 641012
   genres: [hip-hop]
   deezer: 5202636
+  years: [2026, 2026, 2026, 2025, 2019]
+- id: moses-sumney
+  name: Moses Sumney
+  popularity: 639513
+  genres: [rnb, pop, folk]
+  deezer: 5621293
+  years: [2017, 2020, 2025, 2017, 2017]
+- id: robin-s
+  name: Robin S
+  popularity: 636676
+  genres: [electronic, pop]
+  deezer: 9121
+  years: [1993, 1993, 1993, 1993, 1993]
 - id: julia-jacklin
   name: Julia Jacklin
-  popularity: 634419
+  popularity: 635612
   genres: [folk, indie]
   deezer: 9252958
+  years: [2026, 2019, 2018, 2019, 2026]
 - id: menahan-street-band
   name: Menahan Street Band
-  popularity: 627457
+  popularity: 628876
   genres: [rnb, jazz]
   deezer: 112235
+  years: [2008, 2026, 2019, 2026, 2026]
 - id: raveena
   name: Raveena
-  popularity: 624800
+  popularity: 625283
   genres: [rnb]
   deezer: 1085753
+  years: [2019, 2017, 2018, 2018, 2017]
 - id: gus-dapperton
   name: Gus Dapperton
-  popularity: 621511
+  popularity: 622727
   genres: [indie, pop]
   deezer: 12477240
+  years: [2017, 2020, 2022, 2026, 2020]
 - id: yaeji
   name: Yaeji
-  popularity: 613208
+  popularity: 614314
   genres: [electronic]
   deezer: 9911548
+  years: [2017, 2025, 2017, 2026, 2020]
 - id: whitney
   name: Whitney
-  popularity: 611198
+  popularity: 611650
   genres: [indie, rock, pop]
   deezer: 990112
   deezer_check: shared-name
+  years: [2016, 2026, 2019, 2016, 2025]
 - id: blank-and-jones
   name: Blank & Jones
-  popularity: 605787
+  popularity: 606036
   genres: [electronic]
   deezer: 3717
+  years: [2021, 2021, 2025, 2018, 1999]
+- id: debarge
+  name: DeBarge
+  popularity: 601666
+  genres: [rnb, pop]
+  deezer: 10812
+  years: [1982, 1982, 1985, 1985, 1982]
+- id: the-box-tops
+  name: The Box Tops
+  popularity: 597928
+  genres: [rock, rnb]
+  deezer: 267057392
+  years: [1967, 1967, 1967, 1967, 2021]
 - id: keaton-henson
   name: Keaton Henson
-  popularity: 593584
+  popularity: 593966
   genres: [folk]
   deezer: 258817
+  years: [2010, 2013, 2016, 2013, 2019]
 - id: terrace-martin
   name: Terrace Martin
-  popularity: 592735
+  popularity: 593332
   genres: [hip-hop, jazz]
   deezer: 473496
+  years: [2020, 2020, 2020, 2023, 2019]
 - id: knxwledge
   name: Knxwledge
-  popularity: 587150
+  popularity: 587470
   genres: [hip-hop, electronic]
   deezer: 5057451
+  years: [2020, 2020]
 - id: q
   name: Q
-  popularity: 581539
+  popularity: 581702
   genres: [rock]
   deezer: 180567
+  years: [1982, 2018]
 - id: belanova
   name: Belanova
-  popularity: 569684
+  popularity: 571303
   genres: [pop, electronic]
   deezer: 5839
+  years: [2005, 2007, 2005, 2007, 2005]
 - id: starflyer-59
   name: Starflyer 59
-  popularity: 561885
+  popularity: 563495
   genres: [indie, rock]
   deezer: 9068
+  years: [1994, 1998, 2026, 1998, 1998]
 - id: pale-jay
   name: Pale Jay
-  popularity: 558687
+  popularity: 559786
   genres: [rnb, jazz]
   deezer: 141074952
+  years: [2021, 2026, 2021, 2026, 2026]
 - id: yusef-lateef
   name: Yusef Lateef
-  popularity: 558593
+  popularity: 559746
   genres: [jazz]
   deezer: 64449
+  years: [1961, 1961, 1961, 2013, 1968]
+- id: delegation
+  name: Delegation
+  popularity: 558922
+  genres: [rnb, pop]
+  deezer: 9986
+  years: [2012, 1979, 2012, 1989, 1977]
 - id: nxworries
   name: NxWorries
-  popularity: 550740
+  popularity: 551298
   genres: [rnb, hip-hop]
   deezer: 7608030
+  years: [2023, 2015, 2022, 2016, 2015]
 - id: mick-jenkins
   name: Mick Jenkins
-  popularity: 548184
+  popularity: 548640
   genres: [hip-hop]
   deezer: 5944284
+  years: [2016, 2020, 2018, 2020, 2023]
 - id: leisure
   name: Leisure
-  popularity: 544629
+  popularity: 545350
   genres: [indie, pop, electronic]
   deezer: 1178840
+  years: [2020, 2015, 2023, 2020, 2021]
 - id: banes-world
   name: Banes World
-  popularity: 537177
+  popularity: 538262
   genres: [indie, rock]
   deezer: 8743392
+  years: [2016, 2016, 2016, 2016, 2020]
 - id: gotts-street-park
   name: Gotts Street Park
-  popularity: 535650
-  genres: [jazz, rnb]
+  popularity: 536940
+  genres: [rnb, jazz]
   deezer: 12268180
+  years: [2023, 2023, 2023, 2026, 2026]
 - id: okay-kaya
   name: Okay Kaya
-  popularity: 532475
+  popularity: 532804
   genres: [indie, electronic, pop]
   deezer: 9766852
+  years: [2020, 2020, 2020, 2019, 2020]
+- id: sonny-and-cher
+  name: Sonny & Cher
+  popularity: 530760
+  genres: [pop, rock]
+  deezer: 14998
+  years: [1965, 1967, 1965, 1972, 1967]
+- id: emf
+  name: EMF
+  popularity: 524955
+  genres: [pop, rock, electronic]
+  deezer: 8433
+  years: [1988, 1991, 1988, 2017, 2017]
 - id: makoto-matsushita
   name: Makoto Matsushita
-  popularity: 519430
+  popularity: 523321
   genres: [pop, rnb, jazz]
   deezer: 65244
+  years: [1982, 1981, 1981, 1981, 1981]
 - id: shakey-graves
   name: Shakey Graves
-  popularity: 503829
+  popularity: 504337
   genres: [folk, indie]
   deezer: 6293972
+  years: [2011, 2016, 2014, 2018, 2018]
 - id: roy-ayers
   name: Roy Ayers
-  popularity: 500101
+  popularity: 500499
   genres: [rnb, jazz]
   deezer: 4933
+  years: [1976, 1976, 2008, 2008, 1977]
 - id: yellow-days
   name: Yellow Days
-  popularity: 492087
+  popularity: 492434
   genres: [indie, rock]
   deezer: 11176080
+  years: [2016, 2018, 2016, 2016, 2020]
 - id: love-spells
   name: Love Spells
-  popularity: 488112
+  popularity: 491294
   genres: [electronic, indie]
   deezer: 152129082
+  years: [2026, 2026, 2022, 2026, 2025]
 - id: earthgang
   name: EARTHGANG
-  popularity: 485903
+  popularity: 486415
   genres: [hip-hop]
   deezer: 5898689
+  years: [2017, 2022, 2015, 2022, 2022]
 - id: charlotte-day-wilson
   name: Charlotte Day Wilson
-  popularity: 476143
+  popularity: 476542
   genres: [rnb, pop]
   deezer: 10191206
+  years: [2016, 2020, 2024, 2021, 2016]
 - id: summer-salt
   name: Summer Salt
-  popularity: 465318
+  popularity: 465726
   genres: [indie, pop, rock]
   deezer: 1619257
+  years: [2017, 2014, 2016, 2017, 2017]
 - id: yumi-zouma
   name: Yumi Zouma
-  popularity: 463980
+  popularity: 464622
   genres: [indie, pop, electronic]
   deezer: 5489139
+  years: [2018, 2026, 2022, 2018, 2017]
 - id: yeek
   name: YEEK
-  popularity: 458205
+  popularity: 458650
   genres: [hip-hop]
   deezer: 8542084
+  years: [2017, 2017, 2019, 2023, 2024]
+- id: the-shangri-las
+  name: The Shangri-Las
+  popularity: 451040
+  genres: [pop]
+  deezer: 96788
+  years: [1994, 1964, 1964, 1964, 1981]
 - id: pearly-drops
   name: Pearly Drops
-  popularity: 447888
+  popularity: 448999
   genres: [indie, pop, electronic]
   deezer: 71974552
+  years: [2026, 2020, 2020, 2025, 2025]
 - id: ezra-collective
   name: Ezra Collective
-  popularity: 447610
+  popularity: 448737
   genres: [jazz]
   deezer: 13882529
+  years: [2025, 2026, 2023, 2023, 2026]
+- id: black
+  name: Black
+  popularity: 441495
+  genres: [pop, rock, folk]
+  deezer: 7344
+  deezer_check: no-sample
+  years: []
 - id: skinshape
   name: Skinshape
-  popularity: 438851
+  popularity: 439705
   genres: [electronic]
   deezer: 3668401
+  years: [2017, 2020, 2022, 2023, 2023]
+- id: glenn-frey
+  name: Glenn Frey
+  popularity: 421285
+  genres: [rock, folk]
+  deezer: 3319
+  years: [1984, 1985, 1984, 1982, 1985]
 - id: odeal
   name: Odeal
-  popularity: 414661
+  popularity: 416258
   genres: [rnb, hip-hop]
   deezer: 12224728
+  years: [2025, 2024, 2026, 2025, 2026]
 - id: not-for-radio
   name: Not For Radio
-  popularity: 403511
+  popularity: 407664
   genres: [indie, pop]
   deezer: 342785661
+  years: [2026, 2025, 2025, 2025, 2025]
 - id: the-budos-band
   name: The Budos Band
-  popularity: 403056
+  popularity: 403340
   genres: [rnb, jazz]
   deezer: 62379
+  years: [2023, 2019, 2005, 2007, 2005]
 - id: jordan-rakei
   name: Jordan Rakei
-  popularity: 400574
+  popularity: 401346
   genres: [rnb, jazz]
   deezer: 6581343
-- id: dabeull
-  name: Dabeull
-  popularity: 396739
-  genres: [rnb, electronic]
-  deezer: 1030815
+  years: [2026, 2023, 2016, 2026, 2026]
 - id: sosocamo
   name: SOSOCAMO
-  popularity: 396231
+  popularity: 398425
   genres: [hip-hop]
   deezer: 158470612
+  years: [2025, 2026, 2026, 2025, 2025]
+- id: dabeull
+  name: Dabeull
+  popularity: 397790
+  genres: [rnb, electronic]
+  deezer: 1030815
+  years: [2026, 2019, 2019, 2018, 2019]
+- id: the-housemartins
+  name: The Housemartins
+  popularity: 387949
+  genres: [pop, indie, rock]
+  deezer: 5473
+  years: [1986, 1986, 1987, 1987, 1987]
+- id: kc-and-the-sunshine-band
+  name: KC and The Sunshine Band
+  popularity: 383143
+  genres: [pop, rnb, electronic]
+  deezer: 86548
+  years: [1975, 1975, 1975, 1975, 1979]
+- id: patrick-hernandez
+  name: Patrick Hernandez
+  popularity: 376051
+  genres: [pop, electronic]
+  deezer: 309
+  years: [1979, 1979, 2021, 1979, 2018]
 - id: khamari
   name: Khamari
-  popularity: 369801
+  popularity: 371788
   genres: [rnb]
   deezer: 8920544
+  years: [2023, 2025, 2025, 2025, 2021]
 - id: brittany-howard
   name: Brittany Howard
-  popularity: 365472
+  popularity: 366274
   genres: [rnb, rock, folk]
   deezer: 4452217
+  years: [2026, 2025, 2023, 2024, 2024]
+- id: cerrone
+  name: Cerrone
+  popularity: 364441
+  genres: [pop, electronic]
+  deezer: 6185
+  years: [2026, 1977, 1977, 1983, 1978]
+- id: jay-and-the-americans
+  name: Jay & The Americans
+  popularity: 360672
+  genres: [rock]
+  deezer: 220305
+  years: [1964, 1969, 1965, 1990, 1990]
 - id: sunset-rollercoaster
   name: 落日飛車 Sunset rollercoaster
-  popularity: 352188
+  popularity: 353105
   genres: [pop, electronic]
   deezer: 53424952
+  years: [2022, 2021, 2021, 2026, 2022]
 - id: celestial-aeon-project
   name: Celestial Aeon Project
-  popularity: 348407
+  popularity: 348845
   genres: [electronic]
   deezer: 314269
+  years: [2017, 2018, 2019, 2024, 2020]
 - id: sam-wills
   name: Sam Wills
-  popularity: 348261
+  popularity: 348699
   genres: [rnb, electronic]
   deezer: 1672236
+  years: [2025, 2025, 2025, 2023, 2021]
 - id: etta-jones
   name: Etta Jones
-  popularity: 342026
+  popularity: 342786
   genres: [jazz]
   deezer: 79363
+  years: [1960, 1960, 1960, 1960, 1960]
+- id: the-blue-nile
+  name: The Blue Nile
+  popularity: 327918
+  genres: [indie, rock, pop]
+  deezer: 66853
+  years: [2012, 1983, 2012, 1983, 1983]
+- id: space
+  name: Space
+  popularity: 326365
+  genres: [pop, electronic]
+  deezer: 159967712
+  years: [1977, 1978, 1977, 1977, 1977]
 - id: kokoroko
   name: Kokoroko
-  popularity: 317185
+  popularity: 317969
   genres: [jazz]
   deezer: 12002350
+  years: [2018, 2025, 2025, 2026, 2025]
 - id: hyukoh
   name: HYUKOH
-  popularity: 314182
+  popularity: 315635
   genres: [rock, indie]
   deezer: 6839351
+  years: [2026, 2026, 2026, 2026, 2026]
 - id: lexie-liu
   name: Lexie Liu
-  popularity: 312610
+  popularity: 313754
   genres: [pop, electronic]
   deezer: 13975931
+  years: [2022, 2025, 2025, 2025, 2026]
 - id: jacob-banks
   name: Jacob Banks
-  popularity: 309076
+  popularity: 309543
   genres: [rnb]
   deezer: 4562106
-- id: over-the-garden-wall
-  name: Over The Garden Wall
-  popularity: 306846
-  genres: [folk]
-  deezer: 1255726
-  deezer_check: no-sample
+  years: [2017, 2018, 2018, 2017, 2016]
 - id: angelo-de-augustine
   name: Angelo De Augustine
-  popularity: 305674
+  popularity: 305947
   genres: [folk]
   deezer: 7046069
+  years: [2026, 2018, 2026, 2019, 2018]
 - id: carrtoons
   name: Carrtoons
-  popularity: 296769
-  genres: [jazz, rnb, hip-hop]
+  popularity: 296958
+  genres: [rnb, jazz, hip-hop]
   deezer: 12966891
+  years: [2023, 2022, 2023, 2023, 2025]
 - id: isaiah-falls
   name: Isaiah falls
-  popularity: 265922
+  popularity: 266969
   genres: []
   deezer: 110578812
+  years: [2024, 2026, 2025, 2026, 2025]
 - id: westside-boogie
   name: WESTSIDE BOOGIE
-  popularity: 263396
+  popularity: 263798
   genres: [hip-hop]
   deezer: 112916302
+  years: [2022, 2022, 2019, 2022, 2019]
 - id: domi-and-jd-beck
   name: DOMi & JD Beck
-  popularity: 261816
+  popularity: 262610
   genres: [jazz]
   deezer: 165408677
+  years: [2026, 2022, 2022, 2026, 2026]
 - id: yussef-dayes
   name: Yussef Dayes
-  popularity: 259231
+  popularity: 260089
   genres: [jazz]
   deezer: 10918548
+  years: [2023, 2025, 2023, 2023, 2023]
 - id: venna
   name: Venna
-  popularity: 258510
+  popularity: 259831
   genres: [jazz, hip-hop]
   deezer: 433795
+  years: [2026, 2025, 2022, 2023, 2025]
+- id: the-primitives
+  name: The Primitives
+  popularity: 250670
+  genres: [rock, indie, pop]
+  deezer: 2979
+  years: [1988, 1988, 2012, 2010, 1988]
 - id: sango
   name: Sango
-  popularity: 249390
+  popularity: 249633
   genres: [hip-hop, electronic]
   deezer: 366179
+  years: [2026, 2026, 2023, 2015, 2015]
 - id: offonoff
   name: offonoff
-  popularity: 235127
+  popularity: 235609
   genres: [jazz, rnb]
   deezer: 3126681
+  years: [2017, 2017, 2017, 2017, 2017]
 - id: karri
   name: Karri
-  popularity: 228360
+  popularity: 229746
   genres: [rnb, folk]
   deezer: 13501801
+  years: [2026, 2024, 2025, 2025, 2024]
 - id: s-kiyotaka-and-omega-tribe
   name: S. Kiyotaka & Omega Tribe
-  popularity: 226433
+  popularity: 226896
   genres: [pop, rock]
   deezer: 254705652
-- id: stella-donnelly
-  name: Stella Donnelly
-  popularity: 220471
-  genres: [folk, indie, pop]
-  deezer: 12181008
+  years: [1985, 1983, 1985, 1985, 1984]
 - id: elmiene
   name: Elmiene
-  popularity: 220181
+  popularity: 220998
   genres: [rnb, pop]
   deezer: 153953212
+  years: [2024, 2026, 2025, 2024, 2023]
+- id: stella-donnelly
+  name: Stella Donnelly
+  popularity: 220582
+  genres: [indie, pop, folk]
+  deezer: 12181008
+  years: [2017, 2019, 2019, 2019, 2022]
 - id: minova
   name: Minova
-  popularity: 214972
+  popularity: 216349
   genres: [indie, pop]
   deezer: 225400545
+  years: [2023, 2023, 2024, 2023, 2024]
+- id: c-c-music-factory
+  name: C+C Music Factory
+  popularity: 212614
+  genres: [electronic, pop]
+  deezer: 3863
+  years: [1990, 1990, 1990, 2000, 1991]
 - id: hi-fi-set
   name: Hi-Fi Set
-  popularity: 205888
+  popularity: 206310
   genres: [pop]
   deezer: 13763523
+  years: [1975, 1976, 1979, 1976, 1975]
 - id: naomi-sharon
   name: Naomi Sharon
-  popularity: 204900
+  popularity: 205783
   genres: [rnb]
   deezer: 49778722
+  years: [2024, 2019, 2023, 2025, 2023]
 - id: blaze-foley
   name: Blaze Foley
-  popularity: 202177
+  popularity: 202604
   genres: [folk]
   deezer: 565387
+  years: [2010, 2010, 2010, 1999, 2010]
+- id: peter-paul-and-mary
+  name: Peter, Paul & Mary
+  popularity: 202231
+  genres: [folk]
+  deezer: 64410
+  years: [1962, 1967, 1966, 1962, 1962]
+- id: lloyd-cole-and-the-commotions
+  name: Lloyd Cole and The Commotions
+  popularity: 200011
+  genres: [rock, pop, indie]
+  deezer: 10723
+  years: [1999, 1984, 1994, 1984, 1989]
+- id: tina-charles
+  name: Tina Charles
+  popularity: 194232
+  genres: [pop, electronic]
+  deezer: 11189
+  years: [1976, 2010, 1987, 2021, 2012]
 - id: larry-lovestein-and-the-velvet-revival
   name: Larry Lovestein & The Velvet Revival
-  popularity: 188428
+  popularity: 188958
   genres: [jazz]
   deezer: 4158163
+  years: [2012]
 - id: pedro-mizutani
   name: Pedro Mizutani
-  popularity: 169687
-  genres: [jazz, folk, pop]
+  popularity: 170270
+  genres: [folk, jazz, pop]
   deezer: 197137597
+  years: [2026, 2026, 2026, 2023, 2024]
 - id: brandon
   name: Brandon
-  popularity: 161558
+  popularity: 162143
   genres: [electronic, rnb]
   deezer: 189797377
   deezer_check: shared-name
+  years: [2022, 2026, 2026, 2025, 2021]
+- id: ready-for-the-world
+  name: Ready For The World
+  popularity: 158758
+  genres: [rnb, electronic]
+  deezer: 8847
+  years: [2000, 1985, 1985, 2004, 1985]
 - id: hard-life
   name: Hard Life
-  popularity: 155958
-  genres: [rnb, indie, pop]
+  popularity: 156679
+  genres: [indie, pop, rnb]
   deezer: 826388
+  years: [2019, 2019, 2018, 2022, 2022]
+- id: alicia-bridges
+  name: Alicia Bridges
+  popularity: 148218
+  genres: [pop, electronic]
+  deezer: 4701
+  years: [1979, 2008, 2002, 2007, 1978]
 - id: the-blasting-company
   name: The Blasting Company
-  popularity: 123282
+  popularity: 123538
   genres: [jazz]
   deezer: 13167883
+  years: [2025, 2024, 2026, 2026, 2026]
 - id: chek
   name: Chek
-  popularity: 122715
+  popularity: 122939
   genres: [rock]
   deezer: 766276
+  years: [2019, 2020, 2020, 2022, 2023]
 - id: nectar-woode
   name: Nectar Woode
-  popularity: 115101
+  popularity: 115481
   genres: [rnb, jazz]
   deezer: 121463392
+  years: [2024, 2023, 2025, 2026, 2026]
 - id: abstract-orchestra
   name: Abstract Orchestra
-  popularity: 94527
+  popularity: 94591
   genres: [jazz, rnb, hip-hop]
   deezer: 12722109
+  years: [2019, 2019, 2018, 2019, 2017]
+- id: johnny-bristol
+  name: Johnny Bristol
+  popularity: 73631
+  genres: [rnb, pop]
+  deezer: 11207
+  years: [1974, 2025, 1974]
 - id: arima-ederra
   name: Arima Ederra
-  popularity: 72365
+  popularity: 72533
   genres: [rnb]
   deezer: 5804541
+  years: [2018, 2022, 2026, 2026, 2024]
 - id: humble-the-great
   name: Humble the Great
-  popularity: 70968
+  popularity: 72052
   genres: [rnb, pop]
   deezer: 98854152
+  years: [2024, 2024, 2026, 2024, 2024]
 - id: schoolgirl-byebye
   name: Schoolgirl byebye
-  popularity: 69968
+  popularity: 70190
   genres: [indie, rock]
   deezer: 10188102
+  years: [2021, 2023, 2024]
 - id: pami
   name: Pami
-  popularity: 64118
+  popularity: 64519
   genres: [indie]
   deezer: 342203711
+  years: [2025, 2025, 2025, 2024, 2025]
+- id: randy-vanwarmer
+  name: Randy VanWarmer
+  popularity: 61290
+  genres: [pop, folk]
+  deezer: 254911
+  years: [1979, 1996, 2013, 2013, 2013]
 - id: magnolian
   name: Magnolian
-  popularity: 59091
+  popularity: 59391
   genres: [folk]
   deezer: 10624081
+  years: [2019, 2025, 2020, 2016, 2020]
+- id: blue-mink
+  name: Blue Mink
+  popularity: 52700
+  genres: [rnb]
+  deezer: 1117125
+  years: [1999, 2026, 2026, 2026, 2026]
 - id: kimiko-kasai
   name: Kimiko Kasai
-  popularity: 42459
+  popularity: 42582
   genres: [jazz, rnb]
   deezer: 5336119
+  years: [1977, 1977, 1973, 1972, 1977]
 - id: the-runarounds
   name: The Runarounds
-  popularity: 40475
+  popularity: 40610
   genres: [rock, pop, rnb]
   deezer: 339165121
+  years: [2026, 2025, 2025, 2025, 2025]
 - id: lucy
   name: Lücy
-  popularity: 23765
+  popularity: 23890
   genres: [indie, pop]
   deezer: 10545897
   deezer_check: shared-name
+  years: [2005, 2020, 2005, 2005, 2026]

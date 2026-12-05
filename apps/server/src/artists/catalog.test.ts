@@ -1,4 +1,4 @@
-import type { Artist } from "@draft/catalog";
+import type { Artist, Decade, Genre } from "@draft/catalog";
 import { MAX_PLAYERS, splitTiers, TIER_COUNT } from "@draft/game";
 import { describe, expect, test } from "vitest";
 import { testCatalog } from "../test/catalog.ts";
@@ -13,8 +13,8 @@ import {
   isDeepEnough,
   maxPlayersFor,
   MIN_TIER_SIZE,
+  filterArtist,
   poolFor,
-  roomGenres,
   type ArtistRow,
 } from "./catalog.ts";
 
@@ -31,6 +31,7 @@ function row(i: number, overrides: Partial<ArtistRow> = {}): ArtistRow {
     import_deezer_id: null,
     import_deezer_check: null,
     imported: true,
+    import_years: [],
     name: null,
     genres: null,
     tier: null,
@@ -111,34 +112,56 @@ describe("maxPlayersFor", () => {
   });
 });
 
-describe("room genres", () => {
-  // Enough rock for a full room, 28 jazz, and 2 artists who are both.
+describe("pools", () => {
+  // Enough 2010s rock for a full room; 30 1980s artists, 25 of them rock, who also have a 2010s
+  // track; and 30 1960s jazz artists.
   const full = MIN_TIER_SIZE * TIER_COUNT;
-  const artists: Artist[] = testCatalog(full + 30).artists.map((artist, i) => ({
+  const artists: Artist[] = testCatalog(full + 60).artists.map((artist, i) => ({
     ...artist,
-    genres: i < full ? ["rock"] : i < full + 28 ? ["jazz"] : ["jazz", "rock"],
+    ...(i < full
+      ? { genres: ["rock"], years: [2015, 2019] }
+      : i < full + 30
+        ? { genres: i < full + 25 ? ["rock"] : ["pop"], years: [1984, 2012] }
+        : { genres: ["jazz"], years: [1961] }),
   }));
+  const pool = (genres: Genre[], decades: Decade[]) => poolFor(artists, { genres, decades });
 
-  test("a pool is the artists with any of the genres, or everyone with none", () => {
-    expect(poolFor(artists, [])).toHaveLength(full + 30);
-    expect(poolFor(artists, ["rock"])).toHaveLength(full + 2);
-    expect(poolFor(artists, ["jazz", "rock"])).toHaveLength(full + 30);
-    expect(poolFor(artists, ["folk"])).toEqual([]);
+  test("an artist is filtered by their genres and the decades of their top tracks", () => {
+    expect(filterArtist({ ...artists[full]!, genres: ["rock", "pop"] })).toEqual({
+      genres: ["rock", "pop"],
+      decades: [1980, 2010],
+    });
+    // Before the first decade a room can pick, or without years: in no decade.
+    expect(filterArtist({ ...artists[0]!, years: [1957] }).decades).toEqual([]);
+    expect(filterArtist({ ...artists[0]!, years: undefined }).decades).toEqual([]);
   });
 
-  test("each genre comes with the most players it has enough artists for", () => {
-    // Jazz has 30 artists: 6 a tier, enough for 3 players.
-    expect(roomGenres(artists)).toEqual(
-      new Map([
-        ["rock", MAX_PLAYERS],
-        ["jazz", 3],
-      ]),
-    );
+  test("a pool is the artists in any of the genres, with a top track from any of the decades", () => {
+    expect(pool([], [])).toHaveLength(full + 60);
+    expect(pool(["rock"], [])).toHaveLength(full + 25);
+    expect(pool(["jazz", "rock"], [])).toHaveLength(full + 55);
+    expect(pool(["folk"], [])).toEqual([]);
+    expect(pool([], [1980])).toHaveLength(30);
+    expect(pool([], [1980, 1960])).toHaveLength(60);
+    expect(pool([], [2010])).toHaveLength(full + 30);
+    expect(pool(["rock"], [1980])).toHaveLength(25);
+    expect(pool(["jazz"], [1980])).toEqual([]);
+    expect(pool(["rock", "jazz"], [1980, 1960])).toHaveLength(55);
   });
 
-  test("a genre without enough artists for 2 players isn't offered", () => {
-    // 19 jazz artists: one tier has only 3.
-    expect(roomGenres(artists.slice(0, full + 19))).toEqual(new Map([["rock", MAX_PLAYERS]]));
+  test("how many players a pool is enough for depends only on its size", () => {
+    // 25 artists: 5 a tier, enough for 2 players. 30: 6 a tier, 3 players.
+    expect(maxPlayersFor(pool(["rock"], [1980]))).toBe(2);
+    expect(maxPlayersFor(pool([], [1980]))).toBe(3);
+    expect(maxPlayersFor(pool([], [2010]))).toBe(MAX_PLAYERS);
+    for (const size of [0, 9, 10, 19, 20, 29, 79, 80, 81, 200]) {
+      const smallest = Math.min(
+        ...splitTiers(testCatalog(size).artists).map((tier) => tier.length),
+      );
+      expect(maxPlayersFor(testCatalog(size).artists)).toBe(
+        Math.min(MAX_PLAYERS, Math.floor(smallest / 2)),
+      );
+    }
   });
 });
 
@@ -150,6 +173,8 @@ describe("importHash", () => {
     expect(importHash(renamed)).not.toBe(importHash(artists));
     const matched = artists.map((a, i) => (i === 0 ? { ...a, deezer: 399 } : a));
     expect(importHash(matched)).not.toBe(importHash(artists));
+    const dated = artists.map((a, i) => (i === 0 ? { ...a, years: [1984] } : a));
+    expect(importHash(dated)).not.toBe(importHash(artists));
   });
 });
 
@@ -212,6 +237,17 @@ describeWithDatabase("applyImport", () => {
     ]);
     expect(rows.map(deezerCheckOf)).toEqual(["no-sample", null, "not-found"]);
     expect(catalogFromRows(rows).map((a) => a.deezer)).toEqual([100, 7, undefined]);
+  });
+
+  test("writes years", async () => {
+    const artists = testCatalog(3).artists.map((a, i) =>
+      i === 0 ? { ...a, years: [1984, 1986] } : a,
+    );
+    expect(await apply(artists)).toBe(true);
+    // The tests before left an artist-4.
+    const rows = (await table()).slice(0, 3).map((r) => ({ ...r, removed: false }));
+    expect(rows.map((r) => r.import_years)).toEqual([[1984, 1986], [], []]);
+    expect(catalogFromRows(rows).map((a) => a.years)).toEqual([[1984, 1986], undefined, undefined]);
   });
 });
 

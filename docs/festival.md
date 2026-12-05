@@ -32,17 +32,21 @@ Every player with an open lineup slot can bid in every tier, even if they alread
 
 ### Pool depth
 
-Each tier must hold enough artists to cover every player. In practice, a tier needs at least **2× the number of players**, so a 4-player room needs 8 or more artists in each tier, and a full room of 8 needs 16. The catalog holds enough artists for a full room, and a test fails the build if an edit cuts it below that (5 tiers × 2 × 8 players = 80 artists).
+Each tier must hold enough artists to cover every player. In practice, a tier needs at least **2× the number of players**, so a 4-player room needs 8 or more artists in each tier, and a full room of 8 needs 16. The catalog holds enough artists for a full room, and a test fails the build if an edit cuts it below that (5 tiers × 2 × 8 players = 80 artists). Each decade from the 1960s to the 2020s holds enough for a 4-player room (40 artists with a top track from it, see [Years](#years)), and a test checks that too.
 
 ### Room settings
 
-**Genres** are the one pool parameter. The room owner picks any of the catalog's genres (see [The catalog](#the-catalog)), and the pool is every artist with at least one of them. With none picked, the default, the pool is the whole catalog. The settings only offer genres with enough artists on their own for the room's player limit (`GET /api/genres` says how many players each genre has enough for), so any choice of them can start. The rest are greyed out, with a line saying why, and lowering the limit makes room for them. A genre too small for even 2 players isn't shown. A genre the room already has stays on offer until it's cleared, and with no genre to offer, the setting is hidden. A small "Draft settings" box shows the room's genres ("Any genre" for the whole catalog) and budget next to the ballot on the vote page and above the lineups on the results page. The draft screen has the same box at the top, with just the genres, since the player cards show everyone's money.
+**Genres** and **decades** are the pool parameters. The room owner picks any of the catalog's genres (see [The catalog](#the-catalog)) and any decades from the 1960s to the 2020s, and the pool is every artist with at least one of the genres and a top track from at least one of the decades (see [Years](#years)), so 1980s and rock is 80s rock. With none picked, the default, any genre or any decade will do, and with neither, the pool is the whole catalog.
+
+The settings only offer what has enough artists for the room's player limit on its own, together with what's picked of the other: a genre with enough in the room's decades, and a decade with enough in the room's genres. Picking more of either only makes the pool bigger, so any choice of them can start. The rest are greyed out, with a line under them saying why, and lowering the limit, or changing the other's choice, makes room for them. A genre or a decade too small for even 2 players on its own isn't shown. One the room already has stays on offer until it's cleared, and with none to offer, the setting is hidden. To count, `GET /api/filters` lists every artist's genres and decades, without names: how many players a pool has enough for depends only on how many artists it has (`maxPlayersForPoolSize` in `@draft/game`), and the browser counts pools with the same `inPool` from `@draft/api` that the API builds them with. Without that list, as when the API doesn't answer, every genre is offered and no decade is.
+
+A small "Draft settings" box shows the room's genres ("Any genre" for the whole catalog), its decades when it picked any, and the budget next to the ballot on the vote page and above the lineups on the results page. The draft screen has the same box at the top, without the budget, since the player cards show everyone's money.
 
 On the vote and results pages, each artist's name links to a Spotify search for that name, in a new tab. The catalog has no Spotify IDs, so it can't link to the artist page itself.
 
 Tiers are assigned within the pool (see [Assigning tiers](#assigning-tiers)), so a jazz room gets the biggest jazz acts as its headliners, even though they'd rank below today's pop stars across the whole catalog. Artists keep their catalog tier everywhere else, such as the catalog page.
 
-The API checks too: the genres must hold enough artists for the player limit (see [Pool depth](#pool-depth)), so a room can't be created with genres that don't, and the owner can't change the genres or the player limit to ones that don't (`too_few_artists`). The catalog can still shrink after that, so starting the draft checks again (`pool_too_small`).
+The API checks too: the genres and decades must hold enough artists for the player limit (see [Pool depth](#pool-depth)), so a room can't be created with ones that don't, and the owner can't change the genres, the decades or the player limit to ones that don't (`too_few_artists`), as clearing a genre or a decade can. The catalog can still shrink after that, so starting the draft checks again (`pool_too_small`).
 
 ## Artist data
 
@@ -50,7 +54,7 @@ Artists come from **our own catalog**, the `artists` table in the database. An i
 
 ### The catalog
 
-Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity`, `genres` and a `deezer` ID. The import writes them to `packages/catalog/artists.yml`:
+Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity`, `genres`, a `deezer` ID and `years`. The import writes them to `packages/catalog/artists.yml`:
 
 ```yaml
 - id: radiohead
@@ -59,12 +63,14 @@ Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity`, `gen
   genres: [rock, indie] # most fitting first; optional
   deezer: 399 # their Deezer artist ID, for samples; optional
   deezer_check: shared-name # why the backfill wasn't sure of it; optional
+  years: [1997, 1997, 2000, 1992, 2007] # when their top tracks first came out; optional
 ```
 
 - **Popularity is a ranking, not a tier.** It's the artist's Last.fm listener count, and only the order matters.
 - **Genres** come from a fixed list in `packages/catalog/src/genres.ts`: pop, rock, indie, hip-hop, rnb, electronic, folk and jazz, the eight the import's Last.fm users listen to most. Tags for other genres map to the nearest of them: metal and punk to rock, country to folk, and K-pop and Latin pop to pop. An artist can have up to three, or none. Rooms draft from the genres their owner picks (see [Room settings](#room-settings)). The list is also exported as `@draft/catalog/genres`, which `@draft/api` builds the room setting from, so `genres.ts` runs in the browser too and imports nothing.
 - **Deezer** is where players hear a sample of each artist (see [Samples](#samples)): the ID of their page, as in `deezer.com/artist/399`. The backfill fills it in (see [Deezer IDs](#deezer-ids)). It's missing for an artist nothing matched. `deezer_check` says why the backfill wasn't sure of it, for an admin to check: `shared-name` or `no-sample`.
-- **Rules:** ids and names are unique (names ignoring case), popularity is greater than 0, genres are from the list, without repeats, and a Deezer ID is a positive whole number. Loading fails if the file breaks one, with an error naming each bad entry.
+- **Years** say when each artist's best-known songs came out: the year each of their top 5 tracks on Deezer first came out, most played first. The years backfill fills them in (see [Years](#years)). They're missing until it has looked the artist up, and an artist without a Deezer ID has none. An artist is in each decade one of their years falls in, for rooms that draft from decades (see [Room settings](#room-settings)). The decades are listed in `packages/catalog/src/decades.ts`, which `@draft/api` builds the room setting from through the `@draft/catalog/decades` export, so it runs in the browser too, like `genres.ts`. The server applies them to the `artists` table with the rest of the import (`import_years`).
+- **Rules:** ids and names are unique (names ignoring case), popularity is greater than 0, genres are from the list, without repeats, a Deezer ID is a positive whole number, and years are up to 5 years from 1900 on. Loading fails if the file breaks one, with an error naming each bad entry.
 - **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A full 8-player room needs 80.
 - **Editing:** never change an `id`: lineups and votes refer to it. Hand edits to the file are lost the next time the import runs, so change the catalog by accepting suggestions instead (see [Reviewing](#reviewing)). `pnpm --filter @draft/catalog test` checks the file.
 
@@ -97,14 +103,15 @@ Undoing an edit is another edit, which puts back what each field was before. It'
 pnpm --filter @draft/catalog import:lastfm [count] [--chart]
 ```
 
-This replaces `artists.yml` with the artists a group of players listen to: the Last.fm users in `USERS` at the top of `packages/catalog/scripts/import-lastfm.ts`. `popularity` is each artist's global listener count and `genres` come from their Last.fm tags. It needs a Last.fm API key (free, from last.fm/api/account/create) in `LASTFM_API_KEY`, set in `.env` or the environment. It runs by hand, not in CI: libraries keep growing, so review the diff before committing. The server applies the file to the database when it next starts, so merging it deploys it (see [Catalog edits](#catalog-edits)). The catalog currently holds 328 artists: the group's top 200, and 128 more that fill out the genres.
+This replaces `artists.yml` with the artists a group of players listen to: the Last.fm users in `USERS` at the top of `packages/catalog/scripts/import-lastfm.ts`. `popularity` is each artist's global listener count and `genres` come from their Last.fm tags. It needs a Last.fm API key (free, from last.fm/api/account/create) in `LASTFM_API_KEY`, set in `.env` or the environment. It runs by hand, not in CI: libraries keep growing, so review the diff before committing. The server applies the file to the database when it next starts, so merging it deploys it (see [Catalog edits](#catalog-edits)). The catalog currently holds 399 artists: the group's top 200, 127 more that fill out the genres, and 72 that fill out the decades.
 
 - **Who's in:** it fetches every artist each user has ever played, all time rather than recent listening, and ranks them by the share of each user's plays they got, added up. Each user counts equally, so one heavy listener can't outweigh the rest. It takes the top `count` (default 200, at least 60), then keeps going down the ranking for artists in any genre with fewer than 50, until every genre has 50 or it has looked up 1,500 artists. It prints how many artists each genre ended up with.
+- **Decades:** then it makes sure every decade from the 1960s to the 2020s has enough artists for a 4-player room on its own (40), spread evenly across the genres that had artists then: no electronic before the 1970s, and no indie or hip-hop before the 1980s. Artists it keeps count in each decade their `years` put them in (see [Years](#years)). For a decade short of 48, it goes down Last.fm's top artists for the decade's tag ("60s", "70s" and so on), and takes one only when one of their genres has fewer than its even share of the 48 in that decade. If a genre runs out of candidates, those passed over fill the decade, the least-represented genre first. It stops after looking up 300 for a decade, and prints whom it added for each. The new artists have no years yet: run the Deezer backfill and then the years backfill, and check the decades the years backfill prints, since Last.fm's tags and the years don't always agree. The decades are listed in `packages/catalog/src/decades.ts`, and which genres each is balanced across in `decade-fill.ts`.
 - **Tiers** still come from global listeners, so they say how big an artist is, not how much the group plays them.
 - `--chart` builds the catalog from the top `count` of Last.fm's global top-artists chart instead, with popularity from the chart's listener counts.
 - Names with the same slug are one artist under different spellings, like `JAY-Z` and `JAŸ-Z`: the one with the most listeners stays (listeners overlap, so they aren't added up). A short list in `lastfm.ts` corrects Last.fm spellings that would otherwise show, such as `JAŸ-Z`, and the listener count comes from the corrected name, because the chart only counts the misspelling's.
 - An artist already in the catalog under a name with the same slug keeps its `id`. New artists get a slug of their name, numbered if it's already an existing artist's id.
-- It skips entries without a listener count, and names with no Latin letters to make an id from, and prints what it skipped and which artists left the catalog.
+- It skips entries without a listener count, names with no Latin letters to make an id from, and names in `EXCLUDED_NAMES` in `lastfm.ts`, which aren't performers a lineup could book, such as a cartoon's soundtrack. It prints what it skipped and which artists left the catalog. Removing an artist on `/admin/artists` (see [Editing artists](#editing-artists)) also keeps them out after an import; `EXCLUDED_NAMES` keeps them out of the file too, so they don't count toward a genre or a decade.
 - Removing an artist is safe: a room copies its pool when the draft starts, so finished lineups keep their names.
 - **Requests:** each artist it looks up takes two, for listeners and for tags. They start 250 ms apart, to stay under Last.fm's limit of 5 a second, without waiting for the answer to the one before. A request gives up after 10 seconds, because Last.fm now and then never answers, and a failed one is retried four times, waiting longer each time. A full run takes about 7 minutes. On a laptop, keep it awake for that long (on a Mac, prefix the command with `caffeinate -i`): if it sleeps, every request in flight fails and the import stops without writing anything.
 - **Genres:** tags map to genres through `TAG_GENRES` in `packages/catalog/src/lastfm.ts`, and tags that aren't genres, like "seen live" or "female vocalists", are ignored. Only tags used at least 20 on Last.fm's 0–100 scale count, and an artist keeps at most three genres, in tag order.
@@ -125,7 +132,22 @@ This fills in the `deezer` ID of each artist in `artists.yml` that has none, and
 
 It marks the artists it isn't sure of with `deezer_check`: `shared-name` for a guess among artists who share a name, and `no-sample` for a page with nothing to play. Once deployed, admins check them, with those it found no page for, on `/admin/artists` (see [Checking Deezer pages](#checking-deezer-pages)). It also lists them at the end.
 
-MusicBrainz allows one request a second for each IP address, so the script asks it only when the search is unsure, and slows down when it answers 503. The whole catalog takes about 10 minutes. Node's `fetch` doesn't use a proxy by default: behind one, as in a cloud session, run it with `NODE_USE_ENV_PROXY=1`.
+MusicBrainz allows one request a second for each IP address, so the script asks it only when the search is unsure, at most one request every 2 seconds, since other clients behind the same address count too, and slows down when it answers 503. The whole catalog takes about 10 minutes. Node's `fetch` doesn't use a proxy by default: behind one, as in a cloud session, run it with `NODE_USE_ENV_PROXY=1`.
+
+### Years
+
+```sh
+pnpm --filter @draft/catalog backfill:years [--all]
+```
+
+This fills in the `years` of each artist in `artists.yml` with a Deezer ID and no years, and changes nothing else. Like the Deezer backfill, it needs no key, runs by hand, saves every 20 artists and picks up where it left off, and `--all` looks everyone up again. It prints each artist's tracks with their years, to check by eye, and then how many artists each decade has: those with any of their top tracks in it, and those with most of them in it. The lookup is in `packages/catalog/src/years.ts`:
+
+1. **Their top tracks on Deezer:** the first 5 whose main artist is them, the same tracks a sample plays (see [Samples](#samples)).
+2. **Each track's year: when the song first came out.** Deezer dates a track by the release it's on, which for older artists is usually a remaster or a compilation, so The Smiths' hits come back as 2008. And a top track can be a later version of the song, such as "Smalltown Boy (feat. Perfume Genius)" from 2024. So MusicBrainz is searched for the song itself, by the artist and the song's own name, without version notes in brackets or after " - ", and without featured artists, and the earliest recording of it counts, along with Deezer's date. When the search finds nothing, as for a title MusicBrainz spells differently, the track's ISRC is looked up instead. A track with no date from either is left out.
+3. **A reissue's date never counts:** a remaster, a live recording, a remix, a re-recording, or a deluxe, expanded or anniversary edition. When the title says it's one after the song's name, as in "Hey Jude (Remastered 2015)" or "Valerie (Live At BBC Radio 1 Live Lounge)", Deezer's date is skipped, and years from the reissue's on are dropped, so a reissue whose original isn't found gets no year rather than the reissue's. The words only count after the song's name, so "Live Forever" isn't a live recording.
+4. **No year before the artist's career began.** MusicBrainz now and then has a recording dated wrong, which would win as the earliest: Jamiroquai's "Canned Heat" came back as 1984, before the band formed. So years before the artist's start are dropped: when MusicBrainz says a group formed, or 10 years after a person was born. When several artists share the name, the earliest start counts, so a namesake can't drop real years.
+
+A reissue that doesn't say so in its title, and isn't on MusicBrainz under the song's name, can still get the reissue's year. Each artist takes one MusicBrainz request for their start and one or two for each track, at most one every 2 seconds, so the whole catalog takes about an hour and a half. The Deezer backfill clears an artist's years when it changes their Deezer ID, since they'd be another page's.
 
 ### Assigning tiers
 

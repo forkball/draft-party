@@ -13,6 +13,7 @@ const results = (votingAudience: ResultsResponse["votingAudience"]): ResultsResp
   status: "voting",
   votingAudience,
   genres: [],
+  decades: [],
   budget: 30,
   anonymous: false,
   players: [

@@ -9,6 +9,7 @@ const results: ResultsResponse = {
   status: "voting",
   votingAudience: "players",
   genres: [],
+  decades: [],
   budget: 30,
   anonymous: false,
   players: [

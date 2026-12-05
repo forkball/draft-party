@@ -257,7 +257,7 @@
       <h2 id="lineups-heading" class="text-xl font-semibold">The lineups</h2>
       <!-- Waits for the ballot, so it doesn't show here and then jump into the ballot. -->
       {#if ballot && !ranking}
-        <DraftSettings genres={results.genres} budget={results.budget} />
+        <DraftSettings genres={results.genres} decades={results.decades} budget={results.budget} />
       {/if}
       <Lineups players={results.players} />
     </section>
@@ -297,7 +297,11 @@
     <Card.Content class="flex flex-col gap-5">
       {#if ranking && you.voterKind}
         <!-- Next to the ranking, where the lineups get judged. -->
-        <DraftSettings genres={results?.genres} budget={results?.budget} />
+        <DraftSettings
+          genres={results?.genres}
+          decades={results?.decades}
+          budget={results?.budget}
+        />
         <VoteBallot
           format={voting.format}
           voterKind={you.voterKind}

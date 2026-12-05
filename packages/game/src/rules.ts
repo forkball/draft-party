@@ -35,6 +35,16 @@ export const TIER_COUNT = 5;
 /** Every tier needs at least this many artists per player, or the draft can't start. */
 export const POOL_DEPTH_PER_PLAYER = 2;
 
+/**
+ * The most players a pool of this many artists is enough for, up to `MAX_PLAYERS`. Tiers split
+ * the pool evenly, so the smallest has `size / TIER_COUNT` artists, rounded down, and only the
+ * size matters.
+ */
+export function maxPlayersForPoolSize(size: number): number {
+  const smallestTier = Math.floor(size / TIER_COUNT);
+  return Math.min(MAX_PLAYERS, Math.floor(smallestTier / POOL_DEPTH_PER_PLAYER));
+}
+
 /** The break between a lot being won and the next lot starting. */
 export const LOT_BREAK_MS = 5_000;
 

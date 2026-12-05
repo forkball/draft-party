@@ -1,22 +1,26 @@
 import {
-  GENRES,
-  MAX_PLAYERS,
+  inPool,
+  type Decade,
+  type FilterArtist,
   type Genre,
   type RoomSettings,
   type RoomSettingsPatch,
 } from "@draft/api";
+import { maxPlayersForPoolSize } from "@draft/game";
 
-/** A genre a room can pick, and the most players it has enough artists for on its own. */
-export interface RoomGenre {
-  genre: Genre;
-  maxPlayers: number;
+/**
+ * The most players a room with these genres and decades has enough artists for, counted the
+ * way the API counts a room's pool.
+ */
+export function playersFor(
+  artists: readonly FilterArtist[],
+  genres: readonly Genre[],
+  decades: readonly Decade[],
+): number {
+  return maxPlayersForPoolSize(
+    artists.filter((artist) => inPool(artist, { genres, decades })).length,
+  );
 }
-
-/** Every genre, each assumed to fill a full room: what to offer when the API can't say. */
-export const ALL_ROOM_GENRES: readonly RoomGenre[] = GENRES.map((genre) => ({
-  genre,
-  maxPlayers: MAX_PLAYERS,
-}));
 
 export const VISIBILITY_LABELS: Record<RoomSettings["visibility"], string> = {
   private: "Private",
@@ -69,12 +73,20 @@ export function genresLabel(genres: readonly Genre[]): string {
   return genres.length === 0 ? "Any genre" : genres.map((g) => GENRE_LABELS[g]).join(", ");
 }
 
-/** The first `max` of a room's genres, for a line too narrow for all of them, and how many are left. */
-export function firstGenres(
-  genres: readonly Genre[],
+/** A decade for people to read: "1980s". */
+export const decadeLabel = (decade: Decade): string => `${decade}s`;
+
+/** The room's decades for people to read: "Any decade" when it drafts from all of them. */
+export function decadesLabel(decades: readonly Decade[]): string {
+  return decades.length === 0 ? "Any decade" : decades.map(decadeLabel).join(", ");
+}
+
+/** The first `max` labels, for a line too narrow for all of them, and how many are left. */
+export function firstLabels(
+  labels: readonly string[],
   max = 2,
-): { shown: readonly Genre[]; more: number } {
-  return { shown: genres.slice(0, max), more: Math.max(genres.length - max, 0) };
+): { shown: readonly string[]; more: number } {
+  return { shown: labels.slice(0, max), more: Math.max(labels.length - max, 0) };
 }
 
 type SettingValue = RoomSettings[keyof RoomSettings];

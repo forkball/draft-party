@@ -1,9 +1,14 @@
 <script lang="ts">
   import { DISPLAY_NAME_MAX } from "@draft/game";
-  import { DEFAULT_ROOM_SETTINGS, type CreateRoomRequest, type RoomView } from "@draft/api";
+  import {
+    DEFAULT_ROOM_SETTINGS,
+    type CreateRoomRequest,
+    type FilterArtist,
+    type RoomView,
+  } from "@draft/api";
   import { loadDisplayName, saveDisplayName } from "#lib/session/display-name.ts";
   import { errorMessage } from "#lib/errors.ts";
-  import { ALL_ROOM_GENRES, changedSettings, type RoomGenre } from "#lib/rooms/settings.ts";
+  import { changedSettings } from "#lib/rooms/settings.ts";
   import SettingsFields from "./SettingsFields.svelte";
   import ErrorAlert from "./ErrorAlert.svelte";
   import { Button } from "./ui/button/index.ts";
@@ -14,12 +19,12 @@
   let {
     create,
     oncreated,
-    genres = ALL_ROOM_GENRES,
+    artists,
   }: {
     create: (body: CreateRoomRequest) => Promise<RoomView>;
     oncreated: (room: RoomView) => void;
-    /** The genres a room can pick, or null while they load. */
-    genres?: readonly RoomGenre[] | null;
+    /** Every artist's genres and decades, for the settings to count with. Null while they load. */
+    artists?: readonly FilterArtist[] | null;
   } = $props();
 
   let displayName = $state(loadDisplayName());
@@ -59,7 +64,7 @@
     />
   </div>
   <Separator />
-  <SettingsFields bind:settings disabled={busy} {genres} />
+  <SettingsFields bind:settings disabled={busy} {artists} />
   {#if error}<ErrorAlert message={error} />{/if}
   <Button type="submit" size="lg" disabled={busy}>{busy ? "Creating…" : "Create room"}</Button>
 </form>

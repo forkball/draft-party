@@ -24,12 +24,15 @@ import {
   FIXED_NAMES,
   fetchLibrary,
   fetchListeners,
+  fetchTagArtists,
   fetchTopArtists,
   fetchTopTags,
   genresFromTags,
+  isExcluded,
   pickFromLibraries,
 } from "../src/lastfm.ts";
 import { slugify } from "../src/slug.ts";
+import { DECADE_TAGS, DECADE_TARGET, fillDecades } from "../src/decade-fill.ts";
 import { GENRES, type Genre } from "../src/genres.ts";
 
 /** The Last.fm users whose libraries make the catalog. Each counts equally. */
@@ -40,6 +43,9 @@ const USERS = ["tmwyw8ing4", "le-michael", "mayakschultz", "Amontanooo"];
  * 4 players); the rest is so consecutive games in one genre differ.
  */
 const PER_GENRE = 60;
+
+/** How far down each decade tag's artists to look for a decade that's short. */
+const DECADE_CANDIDATES = 500;
 
 /** How far down the combined ranking to look for artists in short genres. */
 const MAX_LOOKUPS = 1500;
@@ -96,7 +102,7 @@ if (!Number.isInteger(count) || count < 60) {
   process.exit(1);
 }
 
-// Only ids, names and Deezer IDs, unvalidated: the import has to run on a file that no longer
+// Only ids, names, Deezer IDs and years, unvalidated: the import has to run on a file that no longer
 // passes, as after a genre is dropped from the list.
 const existing = z
   .array(
@@ -105,10 +111,20 @@ const existing = z
       name: z.string(),
       deezer: z.number().optional(),
       deezer_check: z.enum(DEEZER_CHECKS).optional(),
+      years: z.array(z.number()).optional(),
     }),
   )
   .parse(parse(await readFile(DEFAULT_CATALOG_PATH, "utf8")));
 const unmapped = new Map<string, number>();
+
+/** An artist's listener count and genres. */
+async function lookUp(name: string) {
+  const [listeners, genres] = await Promise.all([
+    call(() => fetchListeners(apiKey!, name)),
+    genresOf(name),
+  ]);
+  return { listeners, genres };
+}
 
 async function genresOf(name: string): Promise<Genre[]> {
   const mapping = genresFromTags(await call(() => fetchTopTags(apiKey!, name)));
@@ -123,7 +139,8 @@ async function fromLibraries(): Promise<{ artists: Artist[]; skipped: string[] }
     console.log(`${user}: ${library.length} artists`);
     libraries.push(library);
   }
-  const candidates = aggregateLibraries(libraries);
+  // Left out before picking, so they don't count toward a genre's artists.
+  const candidates = aggregateLibraries(libraries).filter((c) => !isExcluded(c.name));
 
   let lookups = 0;
   const { picks, perGenre } = await pickFromLibraries(candidates, {
@@ -132,12 +149,9 @@ async function fromLibraries(): Promise<{ artists: Artist[]; skipped: string[] }
     maxLookups: MAX_LOOKUPS,
     readAhead: READ_AHEAD,
     async lookup(name) {
-      const [listeners, genres] = await Promise.all([
-        call(() => fetchListeners(apiKey!, name)),
-        genresOf(name),
-      ]);
+      const info = await lookUp(name);
       process.stderr.write(`\rLooked up ${++lookups} of ${candidates.length} artists`);
-      return { listeners, genres };
+      return info;
     },
   });
   process.stderr.write("\n");
@@ -188,12 +202,44 @@ async function fromChart(): Promise<{ artists: Artist[]; skipped: string[] }> {
 
 const { artists, skipped } = values.chart ? await fromChart() : await fromLibraries();
 
-// Artists who stay keep their Deezer ID, and whether it needs a check; the backfill looks up
-// the new ones.
+// Artists who stay keep their Deezer ID, whether it needs a check, and their years; the
+// backfills look up the new ones.
 const kept = new Map(existing.map((a) => [a.id, a]));
 for (const artist of artists) {
   artist.deezer = kept.get(artist.id)?.deezer;
   artist.deezer_check = kept.get(artist.id)?.deezer_check;
+  artist.years = kept.get(artist.id)?.years;
+}
+
+// Each decade gets enough artists for a room, spread across its genres, from Last.fm's decade
+// tags. Their years come from the years backfill, which decides the decades they end up in.
+let decadeLookups = 0;
+const decadePicks = await fillDecades(artists, {
+  candidates: async (decade) =>
+    (await call(() => fetchTagArtists(apiKey!, DECADE_TAGS[decade], DECADE_CANDIDATES))).filter(
+      (name) => !isExcluded(name),
+    ),
+  async lookup(name) {
+    process.stderr.write(`\rDecades: looked up ${++decadeLookups} artists`);
+    return lookUp(name);
+  },
+});
+if (decadeLookups > 0) process.stderr.write("\n");
+const usedIds = new Set(artists.map((a) => a.id));
+const decadeGenres = new Map(decadePicks.map((p) => [slugify(p.name), p.genres]));
+const added = buildCatalog(
+  decadePicks.map(({ name, listeners }) => ({ name, listeners })),
+  existing,
+).artists;
+for (const artist of added) {
+  const slug = artist.id;
+  for (let n = 2; usedIds.has(artist.id); n++) artist.id = `${slug}-${n}`;
+  usedIds.add(artist.id);
+  artist.genres = decadeGenres.get(slugify(artist.name)) ?? [];
+  artist.deezer = kept.get(artist.id)?.deezer;
+  artist.deezer_check = kept.get(artist.id)?.deezer_check;
+  artist.years = kept.get(artist.id)?.years;
+  artists.push(artist);
 }
 
 await writeFile(
@@ -208,6 +254,24 @@ console.log(`Wrote ${artists.length} artists to ${DEFAULT_CATALOG_PATH}`);
 if (skipped.length > 0) console.log(`Skipped:\n  ${skipped.join("\n  ")}`);
 if (dropped.length > 0) console.log(`No longer in the catalog:\n  ${dropped.join("\n  ")}`);
 if (noGenres.length > 0) console.log(`No genres found:\n  ${noGenres.join("\n  ")}`);
+if (decadePicks.length > 0) {
+  const lines = [...new Set(decadePicks.map((p) => p.decade))].map(
+    (decade) =>
+      `${decade}s: ${decadePicks
+        .filter((p) => p.decade === decade)
+        .map((p) => p.name)
+        .join(", ")}`,
+  );
+  console.log(
+    `Added for short decades (aiming for ${DECADE_TARGET} each):\n  ${lines.join("\n  ")}`,
+  );
+}
+const noYears = artists.filter((a) => a.years === undefined).length;
+if (noYears > 0) {
+  console.log(
+    `${noYears} artists have no years yet: run \`pnpm --filter @draft/catalog backfill:years\` after the Deezer backfill, then check the decades it prints.`,
+  );
+}
 const noDeezer = artists.filter((a) => a.deezer === undefined).length;
 if (noDeezer > 0) {
   console.log(

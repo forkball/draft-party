@@ -8,6 +8,7 @@ const room = (overrides: Partial<HistoryRoom>): HistoryRoom => ({
   code: "K7MPQ2",
   visibility: "private",
   genres: [],
+  decades: [],
   draftedAt: "2026-11-18T12:00:00Z",
   status: "closed",
   players: ["Ana", "Ben", "Cal"],
@@ -56,14 +57,16 @@ test.each([
 });
 
 test.each([
-  { genres: [], pills: ["Any genre"] },
-  { genres: ["rock"], pills: ["Rock"] },
-  { genres: ["pop", "rock"], pills: ["Pop", "Rock"] },
-  { genres: ["pop", "rock", "folk", "jazz"], pills: ["Pop", "Rock", "+2"] },
-] as const)("shows a room's genres as $pills", async ({ genres, pills }) => {
-  render(DraftHistory, { load: history([room({ genres: [...genres] })]) });
+  { genres: [], decades: [], pills: ["Any genre"] },
+  { genres: ["rock"], decades: [], pills: ["Rock"] },
+  { genres: ["pop", "rock"], decades: [], pills: ["Pop", "Rock"] },
+  { genres: ["pop", "rock", "folk", "jazz"], decades: [], pills: ["Pop", "Rock", "+2"] },
+  { genres: [], decades: [1980], pills: ["1980s"] },
+  { genres: ["rock"], decades: [1970, 1980], pills: ["1970s", "1980s", "+1"] },
+] as const)("shows a room's decades and genres as $pills", async ({ genres, decades, pills }) => {
+  render(DraftHistory, { load: history([room({ genres: [...genres], decades: [...decades] })]) });
 
-  const list = within(await card("K7MPQ2")).getByRole("list", { name: "Genres" });
+  const list = within(await card("K7MPQ2")).getByRole("list", { name: "Genres and decades" });
   expect(
     within(list)
       .getAllByRole("listitem")
@@ -71,11 +74,13 @@ test.each([
   ).toEqual(pills);
 });
 
-test("lists every genre in the pills' tooltip", async () => {
-  render(DraftHistory, { load: history([room({ genres: ["pop", "rock", "folk"] })]) });
+test("lists every decade and genre in the pills' tooltip", async () => {
+  render(DraftHistory, {
+    load: history([room({ genres: ["pop", "rock", "folk"], decades: [1990] })]),
+  });
 
-  const list = within(await card("K7MPQ2")).getByRole("list", { name: "Genres" });
-  expect(list.getAttribute("title")).toBe("Pop, Rock, Folk");
+  const list = within(await card("K7MPQ2")).getByRole("list", { name: "Genres and decades" });
+  expect(list.getAttribute("title")).toBe("1990s, Pop, Rock, Folk");
 });
 
 test("says voting is open until it ends", async () => {

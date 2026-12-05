@@ -713,6 +713,7 @@ describe("names while voting is open", () => {
     status: "voting",
     votingAudience: "link",
     genres: [],
+    decades: [],
     budget: 30,
     anonymous,
     players: (anonymous ? ["Lineup A", "Lineup B"] : ["Ana", "Ben"]).map((displayName, i) => ({
@@ -766,6 +767,7 @@ describe("puts the lineups", () => {
     status: "voting",
     votingAudience: "link",
     genres: [],
+    decades: [],
     budget: 30,
     anonymous: false,
     players: [

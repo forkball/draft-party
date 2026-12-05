@@ -85,6 +85,7 @@ describeWithDatabase("history service", () => {
         code,
         visibility: "private",
         genres: [],
+        decades: [],
         draftedAt: new Date(DONE).toISOString(),
         status: "voting",
         players: expect.arrayContaining(["Ana", "Ben"]),

@@ -53,7 +53,7 @@
 {:else if !results}
   <p role="status" class="text-muted-foreground">Loading the lineups…</p>
 {:else}
-  <DraftSettings genres={results.genres} budget={results.budget} />
+  <DraftSettings genres={results.genres} decades={results.decades} budget={results.budget} />
   {#if results.status === "voting"}
     <p>
       Voting is open. <a href={resolve("/vote/[code]", { code })}>Vote on the lineups</a>

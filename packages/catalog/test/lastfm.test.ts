@@ -7,9 +7,11 @@ import {
   catalogToYaml,
   fetchLibrary,
   fetchListeners,
+  fetchTagArtists,
   fetchTopArtists,
   fetchTopTags,
   genresFromTags,
+  isExcluded,
   pickFromLibraries,
   type ArtistInfo,
   type LibraryArtist,
@@ -22,6 +24,45 @@ function chartPage(names: string[]) {
     artists: { artist: names.map((name, i) => ({ name, listeners: String(1000 - i) })) },
   });
 }
+
+describe("isExcluded", () => {
+  it("leaves out excluded names however they're spelled", () => {
+    expect(isExcluded("Over The Garden Wall")).toBe(true);
+    expect(isExcluded("over the garden wall")).toBe(true);
+    expect(isExcluded("The Garden")).toBe(false);
+  });
+
+  it("is applied when building the catalog", () => {
+    const { artists, skipped } = buildCatalog([
+      { name: "Over the Garden Wall", listeners: 300 },
+      { name: "Radiohead", listeners: 100 },
+    ]);
+    expect(artists.map((a) => a.name)).toEqual(["Radiohead"]);
+    expect(skipped).toEqual(["Over the Garden Wall: excluded"]);
+  });
+});
+
+describe("fetchTagArtists", () => {
+  it("pages through a tag's artists until it has enough", async () => {
+    const page = (names: string[]) =>
+      Response.json({ topartists: { artist: names.map((name) => ({ name })) } });
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(page(["The Beatles", "The Doors"]))
+      .mockResolvedValueOnce(page(["Nina Simone", "The Kinks"]));
+    expect(await fetchTagArtists("key", "60s", 3, fetchFn)).toEqual([
+      "The Beatles",
+      "The Doors",
+      "Nina Simone",
+    ]);
+    const urls = fetchFn.mock.calls.map(([url]) => new URL(String(url)));
+    expect(urls.map((u) => u.searchParams.get("method"))).toEqual([
+      "tag.gettopartists",
+      "tag.gettopartists",
+    ]);
+    expect(urls[0]!.searchParams.get("tag")).toBe("60s");
+  });
+});
 
 describe("fetchTopArtists", () => {
   it("pages through the chart until it has enough", async () => {

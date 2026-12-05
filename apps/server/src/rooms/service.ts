@@ -92,13 +92,13 @@ export function createRoomService({
   generateCode = generateRoomCode,
 }: RoomServiceOptions) {
   /**
-   * Whether the room's genres hold enough artists for its player limit. The whole catalog always
-   * does (admins can't shrink it below that), so only a genre filter is checked. The catalog
-   * can still shrink after this, so starting the draft checks again.
+   * Whether the room's genres and decades hold enough artists for its player limit. The whole
+   * catalog always does (admins can't shrink it below that), so only a filter is checked. The
+   * catalog can still shrink after this, so starting the draft checks again.
    */
   async function fillsRoom(settings: RoomSettings): Promise<boolean> {
-    if (settings.genres.length === 0) return true;
-    const pool = poolFor(await catalog.getArtists(), settings.genres);
+    if (settings.genres.length === 0 && settings.decades.length === 0) return true;
+    const pool = poolFor(await catalog.getArtists(), settings);
     return isDeepEnough(pool, settings.maxPlayers);
   }
 
@@ -348,7 +348,10 @@ export function createRoomService({
         if (players.length > settings.maxPlayers) return fail("too_many_players");
         // Only when the change could make it too small, so an unrelated change still saves
         // after the catalog shrank.
-        const affectsPool = patch.genres !== undefined || patch.maxPlayers !== undefined;
+        const affectsPool =
+          patch.genres !== undefined ||
+          patch.decades !== undefined ||
+          patch.maxPlayers !== undefined;
         if (affectsPool && !(await fillsRoom(settings))) return fail("too_few_artists");
         await updateRoomSettings.run({ id: room.id, settings }, client);
         // Players said they were ready for the old settings, not these.
@@ -385,7 +388,7 @@ export function createRoomService({
           }
 
           const settings = readSettings(room.settings);
-          const pool = poolFor(await catalog.getArtists(), settings.genres);
+          const pool = poolFor(await catalog.getArtists(), settings);
           const now = clock();
           const options: DraftOptions = {
             players: players.map((p) => ({ id: p.player_id, name: p.display_name })),

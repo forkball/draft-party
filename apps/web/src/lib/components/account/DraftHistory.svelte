@@ -7,7 +7,7 @@
   import TrophyIcon from "@lucide/svelte/icons/trophy";
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
-  import HistoryGenres from "./HistoryGenres.svelte";
+  import HistoryFilters from "./HistoryFilters.svelte";
 
   let { load }: { load: () => Promise<HistoryResponse> } = $props();
 
@@ -89,7 +89,7 @@
                     <LockIcon class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span class="sr-only">Private</span>
                   {/if}
-                  <HistoryGenres genres={room.genres} />
+                  <HistoryFilters genres={room.genres} decades={room.decades} />
                 </span>
                 <span class="truncate text-muted-foreground" title={opponents(room)}>
                   {opponents(room)}
