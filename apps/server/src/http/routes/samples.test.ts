@@ -54,26 +54,53 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
     now = NOW;
     deezer.mockClear();
     answers = {
-      399: {
+      399: top(399),
+      12: {
         data: [
           {
-            title: "Creep",
-            link: "https://www.deezer.com/track/138547415",
-            preview: preview(399, NOW / 1000 + 15 * 60),
-          },
-          { title: "No Preview", link: "https://www.deezer.com/track/2", preview: "" },
-          {
-            title: "Karma Police",
-            link: "https://www.deezer.com/track/3",
-            preview: preview(3, NOW / 1000 + 15 * 60),
+            title: "Untitled",
+            link: "https://www.deezer.com/track/1",
+            preview: "",
+            artist: { id: 12 },
           },
         ],
       },
-      12: { data: [{ title: "Untitled", link: "https://www.deezer.com/track/1", preview: "" }] },
       5: "down",
+      7: top(7),
     };
-    answers[7] = answers[399];
   });
+
+  /** Their top tracks: one without a preview, and one they're only featured on. */
+  function top(artist: number) {
+    return {
+      data: [
+        {
+          title: "Creep",
+          link: "https://www.deezer.com/track/138547415",
+          preview: preview(399, NOW / 1000 + 15 * 60),
+          artist: { id: artist },
+        },
+        {
+          title: "No Preview",
+          link: "https://www.deezer.com/track/2",
+          preview: "",
+          artist: { id: artist },
+        },
+        {
+          title: "Their Feature",
+          link: "https://www.deezer.com/track/4",
+          preview: preview(4, NOW / 1000 + 15 * 60),
+          artist: { id: 1000 },
+        },
+        {
+          title: "Karma Police",
+          link: "https://www.deezer.com/track/3",
+          preview: preview(3, NOW / 1000 + 15 * 60),
+          artist: { id: artist },
+        },
+      ],
+    };
+  }
 
   const sample = (id: string) => call(app, null, "GET", `/api/artists/${id}/sample`);
 
@@ -84,7 +111,7 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
       previewUrl: preview(399, NOW / 1000 + 15 * 60),
       track: "Creep",
       trackUrl: "https://www.deezer.com/track/138547415",
-      // Then the next tracks that have a preview.
+      // Then the next of their own tracks that have a preview, skipping features.
       next: [
         {
           previewUrl: preview(3, NOW / 1000 + 15 * 60),
@@ -93,7 +120,26 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
         },
       ],
     });
-    expect(String(deezer.mock.calls[0]![0])).toMatch(/top\?limit=5$/);
+    expect(String(deezer.mock.calls[0]![0])).toMatch(/top\?limit=25$/);
+  });
+
+  test("plays at most five tracks", async () => {
+    const track = (n: number) => ({
+      title: `Track ${n}`,
+      link: `https://www.deezer.com/track/${n}`,
+      preview: preview(n, NOW / 1000 + 15 * 60),
+      artist: { id: 13 },
+    });
+    answers[13] = { data: [1, 2, 3, 4, 5, 6, 7].map(track) };
+    await db.pool.query("update artists set deezer_id = 13 where id = 'artist-1'");
+    const body = (await sample("artist-1")).json<ArtistSample>();
+    expect([body.track, ...body.next.map((t) => t.track)]).toEqual([
+      "Track 1",
+      "Track 2",
+      "Track 3",
+      "Track 4",
+      "Track 5",
+    ]);
   });
 
   test("asks Deezer once, until shortly before the link expires", async () => {
@@ -140,7 +186,7 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
     expect(response.statusCode).toBe(502);
     expect(response.json().error.code).toBe("sample_unavailable");
 
-    answers[5] = answers[399];
+    answers[5] = top(5);
     expect((await sample("artist-3")).statusCode).toBe(200);
   });
 });

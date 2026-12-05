@@ -13,7 +13,7 @@ export class DeezerError extends Error {
   override name = "DeezerError";
 }
 
-/** Samples of artists: the preview of their top track on Deezer. */
+/** Samples of artists: the previews of their top tracks on Deezer. */
 export interface SampleService {
   /** Throws a `DeezerError` when Deezer fails. */
   sample(artistId: string): Promise<Result<ArtistSample, SampleError>>;
@@ -25,6 +25,11 @@ const TIMEOUT_MS = 5_000;
 /** How many top tracks to play one after another: two and a half minutes of samples. */
 const TRACKS = 5;
 const PREVIEW_MS = 30_000;
+/**
+ * Deezer's top tracks include the ones the artist is only featured on, which are skipped, so
+ * more are asked for than are played.
+ */
+const CANDIDATES = 25;
 
 /**
  * Deezer's preview links stop working a few minutes after they're made (`exp` in the link),
@@ -36,7 +41,15 @@ const EXPIRY_MARGIN_MS = TRACKS * PREVIEW_MS + 60_000;
 const DEFAULT_TTL_MS = 10 * 60_000;
 
 const TopSchema = z.object({
-  data: z.array(z.object({ title: z.string(), link: z.string(), preview: z.string().optional() })),
+  data: z.array(
+    z.object({
+      title: z.string(),
+      link: z.string(),
+      preview: z.string().optional(),
+      // The track's main artist, not those featured on it.
+      artist: z.object({ id: z.number() }).optional(),
+    }),
+  ),
 });
 
 /** When a preview link stops working, from its `exp` (epoch seconds), if it says. */
@@ -69,7 +82,7 @@ export function createSampleService({
 
   async function fetchSample(deezerId: number): Promise<Cached> {
     const response = await fetchFn(
-      `https://api.deezer.com/artist/${deezerId}/top?limit=${TRACKS}`,
+      `https://api.deezer.com/artist/${deezerId}/top?limit=${CANDIDATES}`,
       {
         signal: AbortSignal.timeout(TIMEOUT_MS),
       },
@@ -84,9 +97,13 @@ export function createSampleService({
       }
       throw new Error("Deezer: unexpected answer");
     }
-    const tracks = top.data.data.flatMap((t) =>
-      t.preview ? [{ previewUrl: t.preview, track: t.title, trackUrl: t.link }] : [],
-    );
+    const tracks = top.data.data
+      .flatMap((t) =>
+        t.preview && t.artist?.id === deezerId
+          ? [{ previewUrl: t.preview, track: t.title, trackUrl: t.link }]
+          : [],
+      )
+      .slice(0, TRACKS);
     const [first, ...next] = tracks;
     if (!first) return { sample: null, until: clock() + DEFAULT_TTL_MS };
     // Kept until the first of the links expires, so every track can still play.
