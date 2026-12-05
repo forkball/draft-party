@@ -7,6 +7,7 @@ import {
   catalogToYaml,
   fetchLibrary,
   fetchListeners,
+  fetchTagArtists,
   fetchTopArtists,
   fetchTopTags,
   genresFromTags,
@@ -22,6 +23,28 @@ function chartPage(names: string[]) {
     artists: { artist: names.map((name, i) => ({ name, listeners: String(1000 - i) })) },
   });
 }
+
+describe("fetchTagArtists", () => {
+  it("pages through a tag's artists until it has enough", async () => {
+    const page = (names: string[]) =>
+      Response.json({ topartists: { artist: names.map((name) => ({ name })) } });
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(page(["The Beatles", "The Doors"]))
+      .mockResolvedValueOnce(page(["Nina Simone", "The Kinks"]));
+    expect(await fetchTagArtists("key", "60s", 3, fetchFn)).toEqual([
+      "The Beatles",
+      "The Doors",
+      "Nina Simone",
+    ]);
+    const urls = fetchFn.mock.calls.map(([url]) => new URL(String(url)));
+    expect(urls.map((u) => u.searchParams.get("method"))).toEqual([
+      "tag.gettopartists",
+      "tag.gettopartists",
+    ]);
+    expect(urls[0]!.searchParams.get("tag")).toBe("60s");
+  });
+});
 
 describe("fetchTopArtists", () => {
   it("pages through the chart until it has enough", async () => {

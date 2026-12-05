@@ -24,12 +24,14 @@ import {
   FIXED_NAMES,
   fetchLibrary,
   fetchListeners,
+  fetchTagArtists,
   fetchTopArtists,
   fetchTopTags,
   genresFromTags,
   pickFromLibraries,
 } from "../src/lastfm.ts";
 import { slugify } from "../src/slug.ts";
+import { DECADE_TAGS, DECADE_TARGET, fillDecades } from "../src/decades.ts";
 import { GENRES, type Genre } from "../src/genres.ts";
 
 /** The Last.fm users whose libraries make the catalog. Each counts equally. */
@@ -40,6 +42,9 @@ const USERS = ["tmwyw8ing4", "le-michael", "mayakschultz", "Amontanooo"];
  * 4 players); the rest is so consecutive games in one genre differ.
  */
 const PER_GENRE = 60;
+
+/** How far down each decade tag's artists to look for a decade that's short. */
+const DECADE_CANDIDATES = 500;
 
 /** How far down the combined ranking to look for artists in short genres. */
 const MAX_LOOKUPS = 1500;
@@ -111,6 +116,15 @@ const existing = z
   .parse(parse(await readFile(DEFAULT_CATALOG_PATH, "utf8")));
 const unmapped = new Map<string, number>();
 
+/** An artist's listener count and genres. */
+async function lookUp(name: string) {
+  const [listeners, genres] = await Promise.all([
+    call(() => fetchListeners(apiKey!, name)),
+    genresOf(name),
+  ]);
+  return { listeners, genres };
+}
+
 async function genresOf(name: string): Promise<Genre[]> {
   const mapping = genresFromTags(await call(() => fetchTopTags(apiKey!, name)));
   for (const tag of mapping.unmapped) unmapped.set(tag, (unmapped.get(tag) ?? 0) + 1);
@@ -133,12 +147,9 @@ async function fromLibraries(): Promise<{ artists: Artist[]; skipped: string[] }
     maxLookups: MAX_LOOKUPS,
     readAhead: READ_AHEAD,
     async lookup(name) {
-      const [listeners, genres] = await Promise.all([
-        call(() => fetchListeners(apiKey!, name)),
-        genresOf(name),
-      ]);
+      const info = await lookUp(name);
       process.stderr.write(`\rLooked up ${++lookups} of ${candidates.length} artists`);
-      return { listeners, genres };
+      return info;
     },
   });
   process.stderr.write("\n");
@@ -198,6 +209,35 @@ for (const artist of artists) {
   artist.years = kept.get(artist.id)?.years;
 }
 
+// Each decade gets enough artists for a room, spread across its genres, from Last.fm's decade
+// tags. Their years come from the years backfill, which decides the decades they end up in.
+let decadeLookups = 0;
+const decadePicks = await fillDecades(artists, {
+  candidates: (decade) =>
+    call(() => fetchTagArtists(apiKey!, DECADE_TAGS[decade], DECADE_CANDIDATES)),
+  async lookup(name) {
+    process.stderr.write(`\rDecades: looked up ${++decadeLookups} artists`);
+    return lookUp(name);
+  },
+});
+if (decadeLookups > 0) process.stderr.write("\n");
+const usedIds = new Set(artists.map((a) => a.id));
+const decadeGenres = new Map(decadePicks.map((p) => [slugify(p.name), p.genres]));
+const added = buildCatalog(
+  decadePicks.map(({ name, listeners }) => ({ name, listeners })),
+  existing,
+).artists;
+for (const artist of added) {
+  const slug = artist.id;
+  for (let n = 2; usedIds.has(artist.id); n++) artist.id = `${slug}-${n}`;
+  usedIds.add(artist.id);
+  artist.genres = decadeGenres.get(slugify(artist.name)) ?? [];
+  artist.deezer = kept.get(artist.id)?.deezer;
+  artist.deezer_check = kept.get(artist.id)?.deezer_check;
+  artist.years = kept.get(artist.id)?.years;
+  artists.push(artist);
+}
+
 await writeFile(
   DEFAULT_CATALOG_PATH,
   catalogToYaml(artists, new Date().toISOString().slice(0, 10), values.chart ? [] : USERS),
@@ -210,6 +250,24 @@ console.log(`Wrote ${artists.length} artists to ${DEFAULT_CATALOG_PATH}`);
 if (skipped.length > 0) console.log(`Skipped:\n  ${skipped.join("\n  ")}`);
 if (dropped.length > 0) console.log(`No longer in the catalog:\n  ${dropped.join("\n  ")}`);
 if (noGenres.length > 0) console.log(`No genres found:\n  ${noGenres.join("\n  ")}`);
+if (decadePicks.length > 0) {
+  const lines = [...new Set(decadePicks.map((p) => p.decade))].map(
+    (decade) =>
+      `${decade}s: ${decadePicks
+        .filter((p) => p.decade === decade)
+        .map((p) => p.name)
+        .join(", ")}`,
+  );
+  console.log(
+    `Added for short decades (aiming for ${DECADE_TARGET} each):\n  ${lines.join("\n  ")}`,
+  );
+}
+const noYears = artists.filter((a) => a.years === undefined).length;
+if (noYears > 0) {
+  console.log(
+    `${noYears} artists have no years yet: run \`pnpm --filter @draft/catalog backfill:years\` after the Deezer backfill, then check the decades it prints.`,
+  );
+}
 const noDeezer = artists.filter((a) => a.deezer === undefined).length;
 if (noDeezer > 0) {
   console.log(

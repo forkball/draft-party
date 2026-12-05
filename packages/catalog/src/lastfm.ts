@@ -185,6 +185,36 @@ export function aggregateLibraries(libraries: LibraryArtist[][]): Candidate[] {
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 }
 
+const TagArtistsSchema = z.object({
+  topartists: z.object({ artist: z.array(z.object({ name: z.string() })) }),
+});
+
+/** The artists Last.fm's listeners tag most with `tag`, such as "80s", most tagged first. */
+export async function fetchTagArtists(
+  apiKey: string,
+  tag: string,
+  count: number,
+  fetchFn: typeof fetch = fetch,
+): Promise<string[]> {
+  const names: string[] = [];
+  for (let page = 1; names.length < count; page++) {
+    const body = await request(
+      apiKey,
+      {
+        method: "tag.gettopartists",
+        tag,
+        page: String(page),
+        limit: String(Math.min(PAGE_SIZE, count)),
+      },
+      fetchFn,
+    );
+    const batch = TagArtistsSchema.parse(body).topartists.artist;
+    if (batch.length === 0) break;
+    names.push(...batch.map((a) => a.name));
+  }
+  return names.slice(0, count);
+}
+
 const ArtistInfoSchema = z.object({
   artist: z.object({ stats: z.object({ listeners: z.coerce.number() }) }),
 });

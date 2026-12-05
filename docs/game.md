@@ -206,4 +206,4 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 - Resetting a forgotten password (it needs a way to send email), and signing in with Google or other providers
 - Leagues and seasons, and public profiles
 - A scheduled Last.fm import (see [Planned](festival.md#planned))
-- Era or decade filters. Last.fm measures today's listening, so it can't rank how big an artist was in past decades.
+- Drafting by decade. The catalog has the data for it, the years of each artist's top tracks (see [Years](festival.md#years)), but no room setting uses it yet. Tiers would still come from today's listeners, not from how big an artist was at the time.
