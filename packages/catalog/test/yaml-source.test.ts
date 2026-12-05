@@ -22,7 +22,7 @@ describe("YamlCatalogSource", () => {
 
     const artists = await source.getArtists();
     expect(artists.length).toBeGreaterThanOrEqual(60);
-    for (const { deezer, deezer_check: _, ...artist } of artists) {
+    for (const { deezer, deezer_check: _, years: __, ...artist } of artists) {
       expect(artist).toEqual({
         id: expect.any(String),
         name: expect.any(String),
