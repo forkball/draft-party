@@ -18,6 +18,8 @@ export interface HistoryRoom {
   visibility: RoomSettings["visibility"];
   /** The genres the room drafted from: empty when it drafted from the whole catalog. */
   genres: RoomSettings["genres"];
+  /** The decades the room drafted from: empty when it drafted from any decade. */
+  decades: RoomSettings["decades"];
   /** ISO 8601. When the draft finished. */
   draftedAt: string;
   /** `voting` while the vote is open, `closed` once it has ended. */

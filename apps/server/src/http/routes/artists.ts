@@ -3,7 +3,7 @@ import {
   type ArtistSample,
   type ArtistSuggestionResponse,
   type CatalogArtist,
-  type GenresResponse,
+  type FiltersResponse,
 } from "@draft/api";
 import type { FastifyInstance } from "fastify";
 import { DeezerError } from "../../artists/samples.ts";
@@ -22,13 +22,10 @@ export async function artistRoutes(app: FastifyInstance, { services, auth, rateL
     async () => artists.listArtists(),
   );
 
-  app.get<{ Reply: GenresResponse }>(
-    "/api/genres",
+  app.get<{ Reply: FiltersResponse }>(
+    "/api/filters",
     { config: { rateLimit: rateLimit.perIp(60, "1 minute") } },
-    async () => {
-      const genres = await artists.listRoomGenres();
-      return { genres: [...genres.keys()], maxPlayers: Object.fromEntries(genres) };
-    },
+    async () => ({ artists: await artists.listFilterArtists() }),
   );
 
   // Open to anyone, like the results it plays on. Each press is at most one Deezer request a

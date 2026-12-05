@@ -896,6 +896,78 @@ describeWithDatabase("room service", () => {
     });
   });
 
+  describe("decades", () => {
+    // artist-1 to artist-50 have a 1980s top track, artist-51 to artist-100 a 2010s one.
+    // artist-1 to artist-30 and artist-51 to artist-100 are rock, the rest pop.
+    const catalog: Artist[] = Array.from({ length: 100 }, (_, i) => ({
+      id: `artist-${i + 1}`,
+      name: `Artist ${i + 1}`,
+      popularity: 100 - i,
+      genres: i < 30 || i >= 50 ? ["rock"] : ["pop"],
+      years: i < 50 ? [1984] : [2015],
+    }));
+    let service: RoomService;
+    beforeAll(() => {
+      service = createRoomService({
+        db: db.pool,
+        events,
+        catalog: { getArtists: async () => catalog },
+        clock: () => NOW,
+      });
+    });
+
+    test("are kept in order, without repeats", async () => {
+      const room = value(
+        await service.createRoom(randomUUID(), "Ana", { decades: [2010, 1980, 2010] }),
+      );
+      expect(room.settings.decades).toEqual([1980, 2010]);
+    });
+
+    test("a room can't pick decades and genres too small together for its player limit", async () => {
+      // 30 1980s rock artists: 6 per tier, enough for 3 players, and the default limit is 4.
+      expect(
+        await service.createRoom(randomUUID(), "Ana", { genres: ["rock"], decades: [1980] }),
+      ).toEqual(failure("too_few_artists"));
+      value(
+        await service.createRoom(randomUUID(), "Ana", {
+          genres: ["rock"],
+          decades: [1980],
+          maxPlayers: 3,
+        }),
+      );
+
+      const owner = randomUUID();
+      const { code } = value(await service.createRoom(owner, "Ana", { genres: ["rock"] }));
+      expect(await service.updateSettings(code, owner, { decades: [1980] })).toEqual(
+        failure("too_few_artists"),
+      );
+      expect(value(await service.getRoom(code)).settings.decades).toEqual([]);
+      value(await service.updateSettings(code, owner, { decades: [1980, 2010] }));
+    });
+
+    test("the draft's pool is the room's decades, tiered within them", async () => {
+      const owner = randomUUID();
+      const { code } = value(await service.createRoom(owner, "Ana", { decades: [1980] }));
+      for (let i = 1; i < DEFAULT_MAX_PLAYERS; i++) {
+        const id = randomUUID();
+        value(await service.joinRoom(code, id, `Player ${i}`));
+        value(await service.setReady(code, id, true));
+      }
+      value(await service.startDraft(code, owner));
+
+      const { rows } = await db.pool.query<{ artist_id: string }>(
+        `select artist_id from room_artists where room_id = (select id from rooms where code = $1)`,
+        [code],
+      );
+      expect(rows.map((row) => row.artist_id).sort()).toEqual(
+        catalog
+          .slice(0, 50)
+          .map((artist) => artist.id)
+          .sort(),
+      );
+    });
+  });
+
   describe("roomChanged", () => {
     test("fires on join, leave and settings changes", async () => {
       const owner = randomUUID();

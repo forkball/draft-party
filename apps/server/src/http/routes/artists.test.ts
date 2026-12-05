@@ -1,4 +1,4 @@
-import type { CatalogArtist } from "@draft/api";
+import type { CatalogArtist, FiltersResponse } from "@draft/api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { ERROR_MESSAGES } from "../errors.ts";
@@ -32,12 +32,14 @@ describeWithDatabase("artist routes", () => {
     });
   });
 
-  describe("GET /api/genres", () => {
-    test("lists only genres with enough artists for 2 players, without a token", async () => {
-      // The test catalog's artists have no genres. Which genres qualify is tested on the catalog.
-      const response = await call(app, null, "GET", "/api/genres");
+  describe("GET /api/filters", () => {
+    test("lists every artist's genres and decades, without names or a token", async () => {
+      // The test catalog's artists have neither. How they're worked out is tested on the catalog.
+      const response = await call(app, null, "GET", "/api/filters");
       expect(response.statusCode).toBe(200);
-      expect(response.json()).toEqual({ genres: [], maxPlayers: {} });
+      const { artists } = response.json<FiltersResponse>();
+      expect(artists).toHaveLength(40);
+      expect(artists[0]).toEqual({ genres: [], decades: [] });
     });
   });
 

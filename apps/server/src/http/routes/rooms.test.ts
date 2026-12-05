@@ -45,6 +45,7 @@ describeWithDatabase("room routes", () => {
           votingWindowHours: 24,
           visibility: "private",
           genres: [],
+          decades: [],
         },
         players: [{ playerId: owner.playerId, displayName: "Ana", isOwner: true, ready: true }],
         maxPlayers: 4,

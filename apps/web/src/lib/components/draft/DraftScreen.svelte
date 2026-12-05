@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { DraftArtists, DraftView, Genre } from "@draft/api";
+  import type { Decade, DraftArtists, DraftView, Genre } from "@draft/api";
   import { LINEUP_SIZE, openerAfterSkip } from "@draft/game";
   import { untrack } from "svelte";
   import { serverTime } from "#lib/draft/clock.ts";
@@ -33,6 +33,7 @@
     feedback,
     votingHref,
     genres,
+    decades,
   }: {
     view: DraftView;
     artists: DraftArtists;
@@ -47,6 +48,8 @@
     votingHref: string;
     /** The room's genres, for the settings at the top. Budgets show on the player cards. */
     genres?: readonly Genre[];
+    /** The room's decades, for the same. */
+    decades?: readonly Decade[];
   } = $props();
 
   // The site links are a tap away from leaving mid-auction, and no use here.
@@ -119,7 +122,7 @@
   </div>
 {/if}
 
-<DraftSettings {genres} />
+<DraftSettings {genres} {decades} />
 
 {#if view.phase === "complete"}
   <Card.Root>

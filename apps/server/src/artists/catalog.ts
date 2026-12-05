@@ -1,6 +1,15 @@
 import { createHash } from "node:crypto";
-import { GENRES, type Artist, type CatalogSource, type Genre } from "@draft/catalog";
-import { MAX_PLAYERS, MIN_PLAYERS, POOL_DEPTH_PER_PLAYER, splitTiers } from "@draft/game";
+import { inPool, type FilterArtist } from "@draft/api";
+import {
+  DECADES,
+  GENRES,
+  isInDecade,
+  type Artist,
+  type CatalogSource,
+  type Decade,
+  type Genre,
+} from "@draft/catalog";
+import { MAX_PLAYERS, maxPlayersForPoolSize, POOL_DEPTH_PER_PLAYER, splitTiers } from "@draft/game";
 import type { PoolClient } from "pg";
 import type { Pool } from "../db/pool.ts";
 import {
@@ -36,33 +45,31 @@ export function isDeepEnough(artists: readonly Artist[], players = MAX_PLAYERS):
 
 /** The most players a pool has enough artists for, up to `MAX_PLAYERS`. */
 export function maxPlayersFor(artists: readonly Artist[]): number {
-  const smallest = Math.min(...splitTiers(artists).map((tier) => tier.length));
-  return Math.min(MAX_PLAYERS, Math.floor(smallest / POOL_DEPTH_PER_PLAYER));
+  return maxPlayersForPoolSize(artists.length);
+}
+
+/** What a room's pool is drawn from. Empty lists mean any genre, or any decade. */
+export interface PoolFilter {
+  genres: readonly Genre[];
+  decades: readonly Decade[];
+}
+
+/** An artist as a room filters them: their genres, and the decades their top tracks are from. */
+export function filterArtist(artist: Artist): FilterArtist {
+  return {
+    genres: artist.genres,
+    decades: DECADES.filter((decade) => isInDecade(artist.years, decade)),
+  };
 }
 
 /**
- * The artists a room drafts from: those with any of its genres, or the whole catalog when it
- * has none. Tiers are split within this pool, so a jazz room's headliners are the biggest jazz
- * acts, not whichever jazz acts make the whole catalog's top fifth.
+ * The artists a room drafts from: those with any of its genres and a top track from any of its
+ * decades, so 1980s and rock is 80s rock. Tiers are split within this pool, so a jazz room's
+ * headliners are the biggest jazz acts, not whichever jazz acts make the whole catalog's top
+ * fifth. The room settings count pools the same way, with `inPool`, from `filterArtist`.
  */
-export function poolFor(catalog: readonly Artist[], genres: readonly Genre[]): Artist[] {
-  if (genres.length === 0) return [...catalog];
-  return catalog.filter((artist) => artist.genres.some((genre) => genres.includes(genre)));
-}
-
-/**
- * The genres a room can pick, each with the most players it has enough artists for on its own.
- * A genre too small for even `MIN_PLAYERS` is left out. A room is offered only the genres with
- * enough for its player limit, which keeps any choice of them startable: more genres only
- * make the pool bigger.
- */
-export function roomGenres(catalog: readonly Artist[]): Map<Genre, number> {
-  const genres = new Map<Genre, number>();
-  for (const genre of GENRES) {
-    const players = maxPlayersFor(poolFor(catalog, [genre]));
-    if (players >= MIN_PLAYERS) genres.set(genre, players);
-  }
-  return genres;
+export function poolFor(catalog: readonly Artist[], filter: PoolFilter): Artist[] {
+  return catalog.filter((artist) => inPool(filterArtist(artist), filter));
 }
 
 /** Whether a genre is on the list. One can drop off it after an import or an edit used it. */
@@ -93,6 +100,7 @@ export function catalogFromRows(rows: readonly ArtistRow[]): Artist[] {
       // A genre dropped from the list since is left out.
       genres: (row.genres ?? row.lastfm_genres).filter(isGenre),
       ...(deezer !== null && { deezer }),
+      ...(row.import_years.length > 0 && { years: row.import_years }),
     };
   };
 
@@ -128,7 +136,15 @@ export async function lockCatalog(client: PoolClient): Promise<void> {
 export function importHash(artists: readonly Artist[]): string {
   const sorted = [...artists]
     .sort((a, b) => (a.id < b.id ? -1 : 1))
-    .map((a) => [a.id, a.name, a.popularity, a.genres, a.deezer ?? null, a.deezer_check ?? null]);
+    .map((a) => [
+      a.id,
+      a.name,
+      a.popularity,
+      a.genres,
+      a.deezer ?? null,
+      a.deezer_check ?? null,
+      a.years ?? [],
+    ]);
   return createHash("sha256").update(JSON.stringify(sorted)).digest("hex");
 }
 
@@ -153,6 +169,7 @@ export async function applyImport(
     genres: a.genres,
     deezer: a.deezer ?? null,
     deezer_check: a.deezer_check ?? null,
+    years: a.years ?? [],
   }));
   // As a string: pg would send an array as a Postgres array, not JSON.
   await upsertImportedArtists.run({ artists: JSON.stringify(rows) }, client);

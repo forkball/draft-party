@@ -13,7 +13,7 @@
   import { openLiveRoom } from "#lib/draft/connect.ts";
   import type { LiveRoom } from "#lib/draft/live-room.svelte.ts";
   import { codeMessage, errorMessage } from "#lib/errors.ts";
-  import { roomGenres } from "#lib/rooms/genres.svelte.ts";
+  import { roomFilters } from "#lib/rooms/filters.svelte.ts";
 
   // Until the live connection is up (or if it can't be), the page asks for the room this often.
   const REFRESH_MS = 3000;
@@ -39,9 +39,9 @@
   const draft = $derived(live?.draft);
   const isOwner = $derived(!!room?.you?.isOwner);
 
-  // The owner's settings offer only the genres with enough artists.
+  // The owner's settings offer only the genres and decades with enough artists.
   $effect(() => {
-    if (isOwner && room?.status === "lobby") void roomGenres.load();
+    if (isOwner && room?.status === "lobby") void roomFilters.load();
   });
 
   // When the draft ends in front of you, a beat to see the last result, then on to voting.
@@ -142,6 +142,7 @@
     feedback={live.feedback}
     votingHref={resolve("/vote/[code]", { code: room.code })}
     genres={room.settings.genres}
+    decades={room.settings.decades}
   />
   {#if isOwner && draft.view.phase !== "complete"}
     <DeleteRoomButton code={room.code} drafting {deleteRoom} ondeleted={leaveDeleted} />
@@ -160,7 +161,7 @@
     onchange={(updated) => (fetched = updated)}
     onleft={() => goto(resolve("/"))}
     ondeleted={leaveDeleted}
-    genres={roomGenres.list}
+    artists={roomFilters.artists}
   />
 {:else if joined && room.status === "drafting"}
   <h1 class={heading}>Room {room.code}</h1>

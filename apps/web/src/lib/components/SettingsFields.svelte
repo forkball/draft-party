@@ -1,12 +1,21 @@
 <script lang="ts">
-  import { GENRES, MAX_PLAYERS, MIN_PLAYERS, type Genre, type RoomSettings } from "@draft/api";
+  import {
+    DECADES,
+    GENRES,
+    MAX_PLAYERS,
+    MIN_PLAYERS,
+    type Decade,
+    type FilterArtist,
+    type Genre,
+    type RoomSettings,
+  } from "@draft/api";
   import { AUCTION_SETTINGS } from "@draft/game";
   import {
-    ALL_ROOM_GENRES,
     AUDIENCE_OPTIONS,
     GENRE_LABELS,
     VISIBILITY_LABELS,
-    type RoomGenre,
+    decadeLabel,
+    playersFor,
   } from "#lib/rooms/settings.ts";
   import NumberField from "./NumberField.svelte";
   import { Button } from "./ui/button/index.ts";
@@ -18,14 +27,17 @@
     settings = $bindable(),
     disabled = false,
     joined = 1,
-    genres = ALL_ROOM_GENRES,
+    artists,
   }: {
     settings: RoomSettings;
     disabled?: boolean;
     /** How many players are already in, so the limit can't go below it. */
     joined?: number;
-    /** The genres a room can pick, or null while they load. */
-    genres?: readonly RoomGenre[] | null;
+    /**
+     * Every artist's genres and decades, to count what each choice has enough artists for. Null
+     * while they load. Without them, every genre is offered and no decade is.
+     */
+    artists?: readonly FilterArtist[] | null;
   } = $props();
 
   const { budget, openTimeoutSec, bidTimeoutSec, skipsPerPlayer } = AUCTION_SETTINGS;
@@ -36,25 +48,56 @@
 
   const groupTitle = "mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase";
 
-  const genreMaxPlayers = $derived(new Map(genres?.map((g) => [g.genre, g.maxPlayers])));
+  // An API older than the web app (a preview against production) sends no decades.
+  const chosenDecades = $derived<readonly Decade[]>(settings.decades ?? []);
 
-  // A genre the room already has stays, even if it can't be picked now, so it can be cleared.
+  // Offered: the genres with enough artists for 2 players on their own. One the room already
+  // has stays, even if it can't be picked now, so it can be cleared.
   const shownGenres = $derived(
-    genres === null
+    artists === null
       ? []
-      : GENRES.filter((g) => genreMaxPlayers.has(g) || settings.genres.includes(g)),
+      : GENRES.filter(
+          (g) =>
+            !artists || settings.genres.includes(g) || playersFor(artists, [g], []) >= MIN_PLAYERS,
+        ),
+  );
+  const shownDecades = $derived(
+    artists === null
+      ? []
+      : DECADES.filter(
+          (d) =>
+            chosenDecades.includes(d) || (!!artists && playersFor(artists, [], [d]) >= MIN_PLAYERS),
+        ),
   );
 
-  // Too few artists for this many players on its own. Picked together with a bigger genre,
-  // it could still work, but offering only these keeps every choice startable.
+  // Too few artists for this many players with the room's decades. Picked together with a
+  // bigger genre, it could still work, but offering only what works on its own keeps every
+  // choice startable.
   const tooSmall = (genre: Genre) =>
-    !settings.genres.includes(genre) && (genreMaxPlayers.get(genre) ?? 0) < settings.maxPlayers;
+    !!artists &&
+    !settings.genres.includes(genre) &&
+    playersFor(artists, [genre], chosenDecades) < settings.maxPlayers;
   const anyTooSmall = $derived(shownGenres.some(tooSmall));
+
+  // The same for a decade, with the room's genres.
+  const decadeTooSmall = (decade: Decade) =>
+    !!artists &&
+    !chosenDecades.includes(decade) &&
+    playersFor(artists, settings.genres, [decade]) < settings.maxPlayers;
+  const anyDecadeTooSmall = $derived(shownDecades.some(decadeTooSmall));
+
+  const genresNote = $derived(chosenDecades.length > 0 ? " in these decades" : "");
+  const decadesNote = $derived(settings.genres.length > 0 ? " in these genres" : "");
 
   // In GENRES order, as the API keeps them, so a save after toggling back sends nothing.
   function toggleGenre(genre: Genre) {
     const on = settings.genres.includes(genre);
     settings.genres = GENRES.filter((g) => (g === genre ? !on : settings.genres.includes(g)));
+  }
+
+  function toggleDecade(decade: Decade) {
+    const on = chosenDecades.includes(decade);
+    settings.decades = DECADES.filter((d) => (d === decade ? !on : chosenDecades.includes(d)));
   }
 </script>
 
@@ -91,23 +134,13 @@
     />
   </fieldset>
 
-  {#if genres === null || shownGenres.length > 0}
+  {#if artists === null || shownGenres.length > 0}
     <fieldset class="min-w-0">
       <legend class={groupTitle}>Genres</legend>
-      {#if settings.genres.length > 0}
-        <p id="{uid}-genres-hint" class="mb-3 text-sm text-muted-foreground">
-          Artists in any of these. Tiers are ranked within them.
-        </p>
-      {/if}
       <div
         class="flex flex-wrap gap-2"
         role="group"
-        aria-describedby={[
-          settings.genres.length > 0 && `${uid}-genres-hint`,
-          anyTooSmall && `${uid}-genres-size`,
-        ]
-          .filter(Boolean)
-          .join(" ") || undefined}
+        aria-describedby={anyTooSmall ? `${uid}-genres-size` : undefined}
       >
         {#each shownGenres as genre (genre)}
           {@const on = settings.genres.includes(genre)}
@@ -125,7 +158,37 @@
       </div>
       {#if anyTooSmall}
         <p id="{uid}-genres-size" class="mt-3 text-sm text-muted-foreground">
-          Greyed-out genres don't have enough artists for {settings.maxPlayers} players.
+          Greyed-out genres don't have enough artists for {settings.maxPlayers} players{genresNote}.
+        </p>
+      {/if}
+    </fieldset>
+  {/if}
+
+  {#if artists === null || shownDecades.length > 0}
+    <fieldset class="min-w-0">
+      <legend class={groupTitle}>Decades</legend>
+      <div
+        class="flex flex-wrap gap-2"
+        role="group"
+        aria-describedby={anyDecadeTooSmall ? `${uid}-decades-size` : undefined}
+      >
+        {#each shownDecades as decade (decade)}
+          {@const on = chosenDecades.includes(decade)}
+          <Button
+            type="button"
+            size="sm"
+            variant={on ? "default" : "outline"}
+            aria-pressed={on}
+            disabled={disabled || decadeTooSmall(decade)}
+            onclick={() => toggleDecade(decade)}
+          >
+            {decadeLabel(decade)}
+          </Button>
+        {/each}
+      </div>
+      {#if anyDecadeTooSmall}
+        <p id="{uid}-decades-size" class="mt-3 text-sm text-muted-foreground">
+          Greyed-out decades don't have enough artists for {settings.maxPlayers} players{decadesNote}.
         </p>
       {/if}
     </fieldset>

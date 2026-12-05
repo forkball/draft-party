@@ -5,6 +5,7 @@ import type {
   ArtistSuggestionView,
   CatalogArtist,
   ErrorCode,
+  FilterArtist,
   SuggestionEffect,
 } from "@draft/api";
 import type { Artist, Genre } from "@draft/catalog";
@@ -24,7 +25,7 @@ import {
   catalogFromRows,
   isDeepEnough,
   lockCatalog,
-  roomGenres,
+  filterArtist,
   tierById,
   type Catalog,
 } from "./catalog.ts";
@@ -55,8 +56,8 @@ export type ReviewError =
 export interface ArtistService {
   /** The whole catalog, as drafts tier it: headliners first, most popular first. */
   listArtists(): Promise<CatalogArtist[]>;
-  /** The genres a room can pick, each with the most players it has enough artists for. */
-  listRoomGenres(): Promise<Map<Genre, number>>;
+  /** Every artist as a room filters them, for the room settings to count pools with. */
+  listFilterArtists(): Promise<FilterArtist[]>;
   /** Saves a player's suggestion for the maintainers to review. */
   submitSuggestion(
     playerId: string,
@@ -105,8 +106,8 @@ export function createArtistService({
   return {
     listArtists,
 
-    async listRoomGenres() {
-      return roomGenres(await catalog.getArtists());
+    async listFilterArtists() {
+      return (await catalog.getArtists()).map(filterArtist);
     },
 
     async submitSuggestion(playerId, request) {

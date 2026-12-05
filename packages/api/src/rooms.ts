@@ -1,3 +1,4 @@
+import { DECADES } from "@draft/catalog/decades";
 import { GENRES } from "@draft/catalog/genres";
 import {
   AUCTION_SETTINGS,
@@ -8,6 +9,7 @@ import {
 } from "@draft/game";
 import { z } from "zod";
 
+export { DECADES, type Decade } from "@draft/catalog/decades";
 export { GENRES, type Genre } from "@draft/catalog/genres";
 export { DEFAULT_MAX_PLAYERS, MAX_PLAYERS, MIN_PLAYERS } from "@draft/game";
 
@@ -58,6 +60,13 @@ export const RoomSettingsSchema = z.object({
    * catalog. Kept in `GENRES` order without repeats, so the same choice always compares equal.
    */
   genres: z.array(z.enum(GENRES)).transform((chosen) => GENRES.filter((g) => chosen.includes(g))),
+  /**
+   * The decades the pool is drawn from: artists with a top track from any of them, among those
+   * in its genres. Empty means any decade. Kept in `DECADES` order without repeats, like genres.
+   */
+  decades: z
+    .array(z.literal(DECADES))
+    .transform((chosen) => DECADES.filter((d) => chosen.includes(d))),
 });
 export type RoomSettings = z.infer<typeof RoomSettingsSchema>;
 
@@ -71,6 +80,7 @@ export const DEFAULT_ROOM_SETTINGS: Readonly<RoomSettings> = Object.freeze({
   votingWindowHours: 24,
   visibility: "private",
   genres: [],
+  decades: [],
 });
 
 /** Some settings, to change. Unknown keys are rejected rather than ignored. */

@@ -1,8 +1,13 @@
 <script lang="ts">
-  import { MIN_PLAYERS, type RoomSettingsPatch, type RoomView } from "@draft/api";
+  import {
+    MIN_PLAYERS,
+    type RoomSettingsPatch,
+    type FilterArtist,
+    type RoomView,
+  } from "@draft/api";
   import { untrack } from "svelte";
   import { errorMessage } from "#lib/errors.ts";
-  import { ALL_ROOM_GENRES, changedSettings, type RoomGenre } from "#lib/rooms/settings.ts";
+  import { changedSettings } from "#lib/rooms/settings.ts";
   import DraftRundown from "./DraftRundown.svelte";
   import DeleteRoomButton from "./DeleteRoomButton.svelte";
   import ErrorAlert from "./ErrorAlert.svelte";
@@ -25,7 +30,7 @@
     onchange,
     onleft,
     ondeleted,
-    genres = ALL_ROOM_GENRES,
+    artists,
   }: {
     room: RoomView;
     shareUrl: string;
@@ -42,8 +47,8 @@
     onchange: (room: RoomView) => void;
     onleft: () => void;
     ondeleted: () => void;
-    /** The genres a room can pick, or null while they load. */
-    genres?: readonly RoomGenre[] | null;
+    /** Every artist's genres and decades, for the settings to count with. Null while they load. */
+    artists?: readonly FilterArtist[] | null;
   } = $props();
 
   const isOwner = $derived(room.you?.isOwner ?? false);
@@ -169,7 +174,7 @@
           bind:settings={draft}
           disabled={busy}
           joined={room.players.length}
-          {genres}
+          {artists}
         />
         <Button type="submit" variant="outline" disabled={busy || !dirty}>Save settings</Button>
         {#if error?.at === "settings"}<ErrorAlert message={error.message} />{/if}

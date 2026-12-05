@@ -32,7 +32,7 @@ import {
   pickFromLibraries,
 } from "../src/lastfm.ts";
 import { slugify } from "../src/slug.ts";
-import { DECADE_TAGS, DECADE_TARGET, fillDecades } from "../src/decades.ts";
+import { DECADE_TAGS, DECADE_TARGET, fillDecades } from "../src/decade-fill.ts";
 import { GENRES, type Genre } from "../src/genres.ts";
 
 /** The Last.fm users whose libraries make the catalog. Each counts equally. */

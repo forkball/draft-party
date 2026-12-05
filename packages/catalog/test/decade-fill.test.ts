@@ -2,14 +2,14 @@ import { POOL_DEPTH_PER_PLAYER, TIER_COUNT } from "@draft/game";
 import { describe, expect, it, vi } from "vitest";
 import {
   DECADE_PLAYERS,
-  DECADES,
   decadeCounts,
   fillDecades,
   genresOfDecade,
   MIN_PER_DECADE,
   type DecadeArtist,
   type DecadeCandidateInfo,
-} from "../src/decades.ts";
+} from "../src/decade-fill.ts";
+import { DECADES } from "../src/decades.ts";
 import type { Genre } from "../src/genres.ts";
 import { DEFAULT_CATALOG_PATH, YamlCatalogSource } from "../src/index.ts";
 

@@ -16,6 +16,7 @@ Before the draft starts, the room owner configures:
 - **Timers:** the opening time limit (default **15s**) and the bidding countdown (default **10s**)
 - **Skips per player:** how many times each player can skip opening over the whole draft, from **0 to 10** (default **3**). See Skipping, below
 - **Genres:** which genres the artists come from (default: **any genre**, the whole catalog). See [Room settings](festival.md#room-settings)
+- **Decades:** which decades the artists' best-known songs come from, such as the 1980s (default: **any decade**). Together with genres, 1980s and rock is 80s rock. See [Room settings](festival.md#room-settings)
 - **Voting audience:** whether voting is for players only, or also open to people outside the group (see [Voting](#voting)). The room owner can change this when the draft ends.
 - **Voting window:** how long voting stays open (default **24 hours**). The room owner can change it when the draft ends too.
 
@@ -188,7 +189,7 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 
 - Create and join rooms by link or code
 - Home page listing your rooms, recent results and public open lobbies
-- Room settings: visibility, genres, budget, timers, skips per player, voting audience, voting window
+- Room settings: visibility, genres, decades, budget, timers, skips per player, voting audience, voting window
 - Live auction with countdown timers and real-time bid updates
 - A random, rotating draft order that decides who makes the opening offer and who wins ties
 - Budget enforcement, and continuing the draft until every lineup has 5 artists
@@ -206,4 +207,3 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 - Resetting a forgotten password (it needs a way to send email), and signing in with Google or other providers
 - Leagues and seasons, and public profiles
 - A scheduled Last.fm import (see [Planned](festival.md#planned))
-- Drafting by decade. The catalog has the data for it, the years of each artist's top tracks (see [Years](festival.md#years)), but no room setting uses it yet. Tiers would still come from today's listeners, not from how big an artist was at the time.

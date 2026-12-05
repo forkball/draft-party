@@ -1,6 +1,11 @@
 <script lang="ts">
   import type { RoomSettings } from "@draft/api";
-  import { AUDIENCE_LABELS, VISIBILITY_LABELS, genresLabel } from "#lib/rooms/settings.ts";
+  import {
+    AUDIENCE_LABELS,
+    VISIBILITY_LABELS,
+    decadesLabel,
+    genresLabel,
+  } from "#lib/rooms/settings.ts";
 
   let { settings }: { settings: RoomSettings } = $props();
 
@@ -25,6 +30,11 @@
   <section>
     <h3 class={groupTitle}>Genres</h3>
     <p>{genresLabel(settings.genres)}</p>
+  </section>
+  <section>
+    <h3 class={groupTitle}>Decades</h3>
+    <!-- An API older than the web app (a preview against production) sends no decades. -->
+    <p>{decadesLabel(settings.decades ?? [])}</p>
   </section>
   <section>
     <h3 class={groupTitle}>Auction</h3>

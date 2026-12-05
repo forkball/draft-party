@@ -1,3 +1,4 @@
+import type { Decade } from "@draft/catalog/decades";
 import { GENRES, type Genre } from "@draft/catalog/genres";
 import { TIER_COUNT } from "@draft/game";
 import { z } from "zod";
@@ -12,14 +13,29 @@ export interface CatalogArtist {
   genres: Genre[];
 }
 
-/** `GET /api/genres`: the genres a room can pick, each with enough artists for 2 or more players. */
-export interface GenresResponse {
+/** An artist as the room settings count them: only what a room can filter by. */
+export interface FilterArtist {
   genres: Genre[];
-  /**
-   * The most players each genre has enough artists for on its own, up to `MAX_PLAYERS`. A room
-   * can pick a genre when this is at least its player limit.
-   */
-  maxPlayers: Partial<Record<Genre, number>>;
+  decades: Decade[];
+}
+
+/**
+ * `GET /api/filters`: every artist in the catalog, without names, so the room settings can
+ * count how many players any choice of genres and decades has enough artists for.
+ */
+export interface FiltersResponse {
+  artists: FilterArtist[];
+}
+
+/** Whether an artist is in the pool of a room with these genres and decades. Empty means any. */
+export function inPool(
+  artist: { genres: readonly Genre[]; decades: readonly Decade[] },
+  { genres, decades }: { genres: readonly Genre[]; decades: readonly Decade[] },
+): boolean {
+  return (
+    (genres.length === 0 || artist.genres.some((genre) => genres.includes(genre))) &&
+    (decades.length === 0 || artist.decades.some((decade) => decades.includes(decade)))
+  );
 }
 
 export const TierSchema = z.int().min(1).max(TIER_COUNT);

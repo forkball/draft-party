@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./decades": "./src/decades.ts",
     "./genres": "./src/genres.ts",
     "./deezer-links": "./src/deezer-links.ts"
   },

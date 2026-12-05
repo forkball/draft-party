@@ -31,6 +31,8 @@ export interface ResultsResponse {
   votingAudience: RoomSettings["votingAudience"];
   /** The genres the room drafted from: empty when it drafted from the whole catalog. */
   genres: RoomSettings["genres"];
+  /** The decades the room drafted from: empty when it drafted from any decade. */
+  decades: RoomSettings["decades"];
   /** Each player's budget. */
   budget: number;
   /**

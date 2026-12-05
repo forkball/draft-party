@@ -13,7 +13,7 @@ import type {
   BallotResponse,
   CatalogArtist,
   CreateRoomRequest,
-  GenresResponse,
+  FiltersResponse,
   FinishedRoomSummary,
   AuthResponse,
   SignInRequest,
@@ -142,8 +142,8 @@ export const voting = (api: ApiClient = apiClient()) => ({
 export const artists = (api: ApiClient = apiClient()) => ({
   /** The catalog, headliners first. */
   list: () => api.get<CatalogArtist[]>("/api/artists"),
-  /** The genres a room can pick. */
-  genres: () => api.get<GenresResponse>("/api/genres"),
+  /** Every artist's genres and decades, for the room settings to count pools with. */
+  filters: () => api.get<FiltersResponse>("/api/filters"),
   suggest: (body: ArtistSuggestionRequest) =>
     api.post<ArtistSuggestionResponse>("/api/artist-suggestions", body),
   /** The preview of their top track on Deezer. Its link expires within minutes. */

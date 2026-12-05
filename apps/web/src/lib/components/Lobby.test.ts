@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, type RoomView } from "@draft/api";
+import { MAX_PLAYERS, type Decade, type FilterArtist, type Genre, type RoomView } from "@draft/api";
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
@@ -12,6 +12,10 @@ function withReady(room: RoomView, playerId: string, ready: boolean): RoomView {
     players: room.players.map((p) => (p.playerId === playerId ? { ...p, ready } : p)),
   };
 }
+
+/** `count` artists with these genres and decades, as the API lists them for the settings. */
+const artists = (count: number, genres: Genre[], decades: Decade[] = []): FilterArtist[] =>
+  Array.from({ length: count }, () => ({ genres, decades }));
 
 function renderLobby(room: RoomView, overrides: Record<string, unknown> = {}) {
   const props = {
@@ -189,10 +193,8 @@ test("toggling a genre back on and off leaves nothing to save", async () => {
 
 test("only the genres a room can pick are offered, plus any the room already has", async () => {
   renderLobby(roomView({ settings: { ...roomView().settings, genres: ["folk"] } }), {
-    genres: [
-      { genre: "pop", maxPlayers: 8 },
-      { genre: "rock", maxPlayers: 8 },
-    ],
+    // 20 artists are enough for 2 players; 19 aren't.
+    artists: [...artists(20, ["pop"]), ...artists(20, ["rock"]), ...artists(19, ["jazz"])],
   });
 
   const offered = screen
@@ -205,11 +207,8 @@ test("only the genres a room can pick are offered, plus any the room already has
 test("genres too small for the player limit are greyed out, unless the room has them", async () => {
   const room = roomView({ settings: { ...roomView().settings, maxPlayers: 6, genres: ["folk"] } });
   renderLobby(room, {
-    genres: [
-      { genre: "pop", maxPlayers: 8 },
-      { genre: "folk", maxPlayers: 5 },
-      { genre: "jazz", maxPlayers: 5 },
-    ],
+    // 60 artists are enough for 6 players, 50 for 5.
+    artists: [...artists(80, ["pop"]), ...artists(50, ["folk"]), ...artists(50, ["jazz"])],
   });
 
   const enabled = (name: string) =>
@@ -228,9 +227,50 @@ test("genres too small for the player limit are greyed out, unless the room has 
   expect(screen.queryByText(/Greyed-out genres/)).toBeNull();
 });
 
-test("with no genres to pick, there's no genre setting", () => {
-  renderLobby(roomView(), { genres: [] });
+test("a genre greys out the decades without enough artists in it, and a decade the genres", async () => {
+  // 4 players need 40 artists.
+  renderLobby(roomView(), {
+    artists: [
+      ...artists(40, ["rock"], [1980]),
+      ...artists(20, ["pop"], [1980]),
+      ...artists(40, ["pop"], [2010]),
+    ],
+  });
+  const enabled = (name: string) =>
+    !screen.getByRole<HTMLButtonElement>("button", { name }).disabled;
+  expect([enabled("1980s"), enabled("2010s"), enabled("Rock"), enabled("Pop")]).toEqual([
+    true,
+    true,
+    true,
+    true,
+  ]);
+
+  await userEvent.click(screen.getByRole("button", { name: "Rock" }));
+  expect([enabled("1980s"), enabled("2010s")]).toEqual([true, false]);
+  expect(
+    screen.getByText("Greyed-out decades don't have enough artists for 4 players in these genres."),
+  ).toBeTruthy();
+
+  await userEvent.click(screen.getByRole("button", { name: "Rock" }));
+  await userEvent.click(screen.getByRole("button", { name: "2010s" }));
+  expect([enabled("Rock"), enabled("Pop")]).toEqual([false, true]);
+  expect(
+    screen.getByText("Greyed-out genres don't have enough artists for 4 players in these decades."),
+  ).toBeTruthy();
+  // With no genre picked, another decade only needs enough artists on its own.
+  expect(enabled("1980s")).toBe(true);
+});
+
+test("with no genres or decades to pick, there's no setting for them", () => {
+  renderLobby(roomView(), { artists: [] });
   expect(screen.queryByText("Genres")).toBeNull();
+  expect(screen.queryByText("Decades")).toBeNull();
+});
+
+test("when the API can't say, every genre is offered and no decade", () => {
+  renderLobby(roomView(), { artists: undefined });
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Jazz" }).disabled).toBe(false);
+  expect(screen.queryByText("Decades")).toBeNull();
 });
 
 test("other players see read-only settings, no Start button, and can leave", async () => {
