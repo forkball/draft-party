@@ -50,7 +50,7 @@ Artists come from **our own catalog**, the `artists` table in the database. An i
 
 ### The catalog
 
-Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity`, `genres` and a `deezer` ID. The import writes them to `packages/catalog/artists.yml`:
+Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity`, `genres`, a `deezer` ID and `years`. The import writes them to `packages/catalog/artists.yml`:
 
 ```yaml
 - id: radiohead
@@ -59,12 +59,14 @@ Each artist has a stable `id` (a lowercase slug), a `name`, a `popularity`, `gen
   genres: [rock, indie] # most fitting first; optional
   deezer: 399 # their Deezer artist ID, for samples; optional
   deezer_check: shared-name # why the backfill wasn't sure of it; optional
+  years: [1997, 1997, 2000, 1992, 2007] # when their top tracks first came out; optional
 ```
 
 - **Popularity is a ranking, not a tier.** It's the artist's Last.fm listener count, and only the order matters.
 - **Genres** come from a fixed list in `packages/catalog/src/genres.ts`: pop, rock, indie, hip-hop, rnb, electronic, folk and jazz, the eight the import's Last.fm users listen to most. Tags for other genres map to the nearest of them: metal and punk to rock, country to folk, and K-pop and Latin pop to pop. An artist can have up to three, or none. Rooms draft from the genres their owner picks (see [Room settings](#room-settings)). The list is also exported as `@draft/catalog/genres`, which `@draft/api` builds the room setting from, so `genres.ts` runs in the browser too and imports nothing.
 - **Deezer** is where players hear a sample of each artist (see [Samples](#samples)): the ID of their page, as in `deezer.com/artist/399`. The backfill fills it in (see [Deezer IDs](#deezer-ids)). It's missing for an artist nothing matched. `deezer_check` says why the backfill wasn't sure of it, for an admin to check: `shared-name` or `no-sample`.
-- **Rules:** ids and names are unique (names ignoring case), popularity is greater than 0, genres are from the list, without repeats, and a Deezer ID is a positive whole number. Loading fails if the file breaks one, with an error naming each bad entry.
+- **Years** say when each artist's best-known songs came out: the year each of their top 5 tracks on Deezer first came out, most played first. The years backfill fills them in (see [Years](#years)). They're missing until it has looked the artist up, and an artist without a Deezer ID has none. Nothing in the game reads them yet: they're the data a decade setting would build rooms from.
+- **Rules:** ids and names are unique (names ignoring case), popularity is greater than 0, genres are from the list, without repeats, a Deezer ID is a positive whole number, and years are up to 5 years from 1900 on. Loading fails if the file breaks one, with an error naming each bad entry.
 - **Size:** at least 60 artists, from huge to niche, so consecutive games feel different. A full 8-player room needs 80.
 - **Editing:** never change an `id`: lineups and votes refer to it. Hand edits to the file are lost the next time the import runs, so change the catalog by accepting suggestions instead (see [Reviewing](#reviewing)). `pnpm --filter @draft/catalog test` checks the file.
 
@@ -126,6 +128,19 @@ This fills in the `deezer` ID of each artist in `artists.yml` that has none, and
 It marks the artists it isn't sure of with `deezer_check`: `shared-name` for a guess among artists who share a name, and `no-sample` for a page with nothing to play. Once deployed, admins check them, with those it found no page for, on `/admin/artists` (see [Checking Deezer pages](#checking-deezer-pages)). It also lists them at the end.
 
 MusicBrainz allows one request a second for each IP address, so the script asks it only when the search is unsure, and slows down when it answers 503. The whole catalog takes about 10 minutes. Node's `fetch` doesn't use a proxy by default: behind one, as in a cloud session, run it with `NODE_USE_ENV_PROXY=1`.
+
+### Years
+
+```sh
+pnpm --filter @draft/catalog backfill:years [--all]
+```
+
+This fills in the `years` of each artist in `artists.yml` with a Deezer ID and no years, and changes nothing else. Like the Deezer backfill, it needs no key, runs by hand, saves every 20 artists and picks up where it left off, and `--all` looks everyone up again. It prints each artist's tracks with their years, to check by eye, and then how many artists each decade has: those with any of their top tracks in it, and those with most of them in it. The lookup is in `packages/catalog/src/years.ts`:
+
+1. **Their top tracks on Deezer:** the first 5 whose main artist is them, the same tracks a sample plays (see [Samples](#samples)).
+2. **Each track's year,** the earlier of two dates. Deezer dates a track by the release it's on, which for older artists is usually a remaster or a compilation, so The Smiths' hits come back as 2008. MusicBrainz knows when a recording first came out, found by the track's ISRC, so it puts them back in 1984–86. A track MusicBrainz doesn't have keeps Deezer's date, and one with no date from either is left out.
+
+A recording MusicBrainz only has as a reissue still gets the reissue's year. Each track asks MusicBrainz once, so the whole catalog takes about 30 minutes. The Deezer backfill clears an artist's years when it changes their Deezer ID, since they'd be another page's.
 
 ### Assigning tiers
 

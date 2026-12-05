@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DEEZER_CHECKS } from "./deezer-links.ts";
 import { GENRES } from "./genres.ts";
+import { TOP_TRACKS } from "./years.ts";
 
 /** Lowercase letters and digits, in groups joined by single hyphens: `the-national`. */
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -23,6 +24,14 @@ export const ArtistSchema = z.strictObject({
   deezer: z.int().positive("must be a Deezer artist ID").optional(),
   /** Why the backfill wasn't sure of `deezer`, for an admin to check. */
   deezer_check: z.enum(DEEZER_CHECKS).optional(),
+  /**
+   * The years their top tracks on Deezer first came out, most played first. Missing until the
+   * years backfill has looked them up, and empty when it found no dates.
+   */
+  years: z
+    .array(z.int().min(1900, "must be a year").max(2100, "must be a year"))
+    .max(TOP_TRACKS, `lists more than ${TOP_TRACKS} years`)
+    .optional(),
 });
 
 export type Artist = z.infer<typeof ArtistSchema>;

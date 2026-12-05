@@ -14,38 +14,11 @@ import { LookupError, matchDeezer, type DeezerMatch } from "../src/deezer.ts";
 import { deezerArtistUrl, type DeezerCheck } from "../src/deezer-links.ts";
 import { parseCatalog } from "../src/schema.ts";
 import { DEFAULT_CATALOG_PATH } from "../src/yaml-source.ts";
+import { DEEZER_GAP_MS, MUSICBRAINZ_GAP_MS, spaced } from "./spaced.ts";
 
-/** MusicBrainz allows one request a second from each client. */
-const MUSICBRAINZ_GAP_MS = 1100;
-/** Deezer allows 50 requests every 5 seconds. */
-const DEEZER_GAP_MS = 120;
 /** How many artists to look up between saves. */
 const SAVE_EVERY = 20;
 
-/**
- * Spaces requests `gapMs` apart. A 503 or 429 means the service wants fewer, so the request
- * is retried after a pause and the gap grows until requests get through again: MusicBrainz counts requests per IP address, and
- * other clients behind the same address use up some of the allowance.
- */
-function spaced(gapMs: number): typeof fetch {
-  let gap = gapMs;
-  let next = 0;
-  const call: typeof fetch = async (input, init) => {
-    const now = Date.now();
-    const at = Math.max(now, next);
-    next = at + gap;
-    await sleep(at - now);
-    const response = await fetch(input, init);
-    if (response.status !== 503 && response.status !== 429) {
-      gap = Math.max(gapMs, gap * 0.9);
-      return response;
-    }
-    gap = Math.min(gap * 1.5, gapMs * 5);
-    await sleep(gap);
-    return call(input, init);
-  };
-  return call;
-}
 const musicbrainz = spaced(MUSICBRAINZ_GAP_MS);
 const deezer = spaced(DEEZER_GAP_MS);
 
@@ -89,6 +62,8 @@ for (const [done, [i, artist]] of todo.entries()) {
         : match.preview
           ? null
           : "no-sample";
+  // Years from another Deezer page are another artist's: the years backfill looks them up again.
+  if ((match.id ?? undefined) !== artist.deezer) node.delete("years");
   if (match.id === null) node.delete("deezer");
   else node.set("deezer", match.id);
   if (check) node.set("deezer_check", check);

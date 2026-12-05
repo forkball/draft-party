@@ -12,8 +12,8 @@ import { parseDeezerId } from "./deezer-links.ts";
  * MusicBrainz is only asked when the search is unsure, because it allows one request a second.
  */
 
-const DEEZER_URL = "https://api.deezer.com";
-const MUSICBRAINZ_URL = "https://musicbrainz.org/ws/2";
+export const DEEZER_URL = "https://api.deezer.com";
+export const MUSICBRAINZ_URL = "https://musicbrainz.org/ws/2";
 
 /** MusicBrainz asks every client to say who it is. */
 const USER_AGENT = "draft-party-catalog/1.0 (https://github.com/forkball/draft-party)";
@@ -39,23 +39,26 @@ export class LookupError extends Error {
   override name = "LookupError";
   /** Worth trying again: a rate limit or a server error, not a bad answer. */
   readonly retry: boolean;
+  /** The HTTP status, when the service answered with an error status. */
+  readonly status: number | undefined;
 
-  constructor(message: string, retry: boolean) {
+  constructor(message: string, retry: boolean, status?: number) {
     super(message);
     this.retry = retry;
+    this.status = status;
   }
 }
 
-type Fetch = typeof fetch;
+export type Fetch = typeof fetch;
 
-async function getJson(fetchFn: Fetch, url: string): Promise<unknown> {
+export async function getJson(fetchFn: Fetch, url: string): Promise<unknown> {
   const response = await fetchFn(url, {
     headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!response.ok) {
     const retry = response.status === 429 || response.status >= 500;
-    throw new LookupError(`${url}: HTTP ${response.status}`, retry);
+    throw new LookupError(`${url}: HTTP ${response.status}`, retry, response.status);
   }
   return response.json();
 }
@@ -63,7 +66,7 @@ async function getJson(fetchFn: Fetch, url: string): Promise<unknown> {
 const DeezerErrorSchema = z.object({ error: z.object({ code: z.number(), message: z.string() }) });
 
 /** Deezer answers errors with status 200 and an `error` object. Null for "not found". */
-async function deezer<T extends z.ZodType>(
+export async function deezer<T extends z.ZodType>(
   fetchFn: Fetch,
   path: string,
   schema: T,

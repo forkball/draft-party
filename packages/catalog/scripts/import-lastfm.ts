@@ -96,7 +96,7 @@ if (!Number.isInteger(count) || count < 60) {
   process.exit(1);
 }
 
-// Only ids, names and Deezer IDs, unvalidated: the import has to run on a file that no longer
+// Only ids, names, Deezer IDs and years, unvalidated: the import has to run on a file that no longer
 // passes, as after a genre is dropped from the list.
 const existing = z
   .array(
@@ -105,6 +105,7 @@ const existing = z
       name: z.string(),
       deezer: z.number().optional(),
       deezer_check: z.enum(DEEZER_CHECKS).optional(),
+      years: z.array(z.number()).optional(),
     }),
   )
   .parse(parse(await readFile(DEFAULT_CATALOG_PATH, "utf8")));
@@ -188,12 +189,13 @@ async function fromChart(): Promise<{ artists: Artist[]; skipped: string[] }> {
 
 const { artists, skipped } = values.chart ? await fromChart() : await fromLibraries();
 
-// Artists who stay keep their Deezer ID, and whether it needs a check; the backfill looks up
-// the new ones.
+// Artists who stay keep their Deezer ID, whether it needs a check, and their years; the
+// backfills look up the new ones.
 const kept = new Map(existing.map((a) => [a.id, a]));
 for (const artist of artists) {
   artist.deezer = kept.get(artist.id)?.deezer;
   artist.deezer_check = kept.get(artist.id)?.deezer_check;
+  artist.years = kept.get(artist.id)?.years;
 }
 
 await writeFile(
