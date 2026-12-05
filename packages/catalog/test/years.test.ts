@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { LookupError } from "../src/deezer.ts";
-import { decadesOf, earliestYear, remasterOf, topTrackYears } from "../src/years.ts";
+import { decadesOf, earliestYear, reissueOf, topTrackYears } from "../src/years.ts";
 
 /** A fake service: answers each URL path from `routes`, or with `missing`. */
 function service(
@@ -31,27 +31,49 @@ describe("decadesOf", () => {
   });
 });
 
-describe("remasterOf", () => {
+describe("reissueOf", () => {
   test("reads the song's title and the remaster's year", () => {
-    expect(remasterOf("Hey Jude (Remastered 2015)")).toEqual({ title: "Hey Jude", year: 2015 });
-    expect(remasterOf("Dreams - 2004 Remaster")).toEqual({ title: "Dreams", year: 2004 });
-    expect(remasterOf("Stairway to Heaven (Remaster)")).toEqual({
+    expect(reissueOf("Hey Jude (Remastered 2015)")).toEqual({ title: "Hey Jude", year: 2015 });
+    expect(reissueOf("Dreams - 2004 Remaster")).toEqual({ title: "Dreams", year: 2004 });
+    expect(reissueOf("Stairway to Heaven (Remaster)")).toEqual({
       title: "Stairway to Heaven",
       year: null,
     });
-    expect(remasterOf("Wonderful Christmastime (Edited Version / Remastered 2011)")).toEqual({
+    expect(reissueOf("Wonderful Christmastime (Edited Version / Remastered 2011)")).toEqual({
       title: "Wonderful Christmastime",
       year: 2011,
     });
-    expect(remasterOf("Smooth Criminal (Remastered Radio Edit)")).toEqual({
+    expect(reissueOf("Smooth Criminal (Remastered Radio Edit)")).toEqual({
       title: "Smooth Criminal",
       year: null,
     });
   });
 
-  test("is null for a title that isn't a remaster", () => {
-    expect(remasterOf("Yellow")).toBeNull();
-    expect(remasterOf("1979")).toBeNull();
+  test("knows live recordings and other editions", () => {
+    expect(
+      reissueOf(
+        "While My Guitar Gently Weeps (Live from Madison Square Garden, New York, U.S.A, 1971 / Remastered 2009)",
+      ),
+    ).toEqual({ title: "While My Guitar Gently Weeps", year: 1971 });
+    expect(reissueOf("Hallelujah - Live")).toEqual({ title: "Hallelujah", year: null });
+    expect(reissueOf("Song [Live at Wembley]")).toEqual({ title: "Song", year: null });
+    expect(reissueOf("Dreams (Deluxe Edition)")).toEqual({ title: "Dreams", year: null });
+    expect(reissueOf("Song (Expanded Edition)")).toEqual({ title: "Song", year: null });
+    expect(reissueOf("Song (20th Anniversary Edition) [2019 Reissue]")).toEqual({
+      title: "Song",
+      year: 2019,
+    });
+  });
+
+  test("is null for a title that isn't a reissue", () => {
+    expect(reissueOf("Yellow")).toBeNull();
+    expect(reissueOf("1979")).toBeNull();
+    // The words count only after the song's name.
+    expect(reissueOf("Live Forever")).toBeNull();
+    expect(reissueOf("Live and Let Die")).toBeNull();
+    expect(reissueOf('Danger Zone (From "Top Gun" Original Soundtrack)')).toBeNull();
+    expect(reissueOf("Smooth Criminal (Radio Edit)")).toBeNull();
+    expect(reissueOf("Song (Alive Mix)")).toBeNull();
   });
 });
 
@@ -94,7 +116,7 @@ describe("topTrackYears", () => {
     expect(musicbrainz).toHaveBeenCalledTimes(2);
   });
 
-  test("never counts a remaster's date", async () => {
+  test("never counts a reissue's date", async () => {
     const BEATLES = 1;
     const fetchFn = service({
       [`/artist/${BEATLES}/top`]: {

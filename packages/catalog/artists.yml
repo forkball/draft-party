@@ -1190,7 +1190,7 @@
   popularity: 1026011
   genres: [rock, rnb]
   deezer: 666
-  years: [1990, 2015, 2001, 2001, 1990]
+  years: [1990, 2015, 1978, 2001, 1990]
 - id: leon-thomas
   name: Leon Thomas
   popularity: 1025143
@@ -1619,7 +1619,7 @@
   popularity: 503829
   genres: [folk, indie]
   deezer: 6293972
-  years: [2013, 2016, 2014, 2018, 2018]
+  years: [2011, 2016, 2014, 2018, 2018]
 - id: roy-ayers
   name: Roy Ayers
   popularity: 500101
@@ -1957,7 +1957,7 @@
   popularity: 69968
   genres: [indie, rock]
   deezer: 10188102
-  years: [2023, 2021, 2023, 2023, 2024]
+  years: [2021, 2023, 2024]
 - id: pami
   name: Pami
   popularity: 64118

@@ -9,10 +9,10 @@ import { deezer, getJson, LookupError, matchKey, MUSICBRAINZ_URL, type Fetch } f
  * or a compilation: The Smiths' hits come back as 2008. So each track's ISRC is looked up on
  * MusicBrainz too, whose recordings know when they first came out, and the earlier year wins.
  *
- * A remaster's date never counts. When the title says it's one, the ISRC is often the
- * remaster's own, so Deezer's date is skipped, MusicBrainz is also searched for the original
- * song by title and artist, and years from the remaster's on (2015 in "Remastered 2015") are
- * dropped.
+ * A reissue's date never counts: a remaster, a live recording, a deluxe, expanded or
+ * anniversary edition. When the title says it's one, the ISRC is often the reissue's own, so
+ * Deezer's date is skipped, MusicBrainz is also searched for the original song by title and
+ * artist, and years from the reissue's on (2015 in "Remastered 2015") are dropped.
  */
 
 /** How many top tracks count: as many as a sample plays. */
@@ -59,28 +59,35 @@ const MIN_SCORE = 90;
 /** A song can have a hundred recordings (live, covers, compilations): enough to find the first. */
 const SEARCH_LIMIT = 100;
 
-/** Deezer marks remasters in the title: "Hey Jude (Remastered 2015)", "Dreams - 2004 Remaster". */
-const REMASTER = /remaster/i;
-const REMASTER_PART = /\s*(?:\([^)]*remaster[^)]*\)|\[[^\]]*remaster[^\]]*\]|\s-\s.*remaster.*$)/gi;
+/**
+ * The parts of a title after the song's name, where Deezer says what version it is: "Hey Jude
+ * (Remastered 2015)", "Dreams - 2004 Remaster", "Song [Live]".
+ */
+const VERSION_PART = /\s*(?:\([^)]*\)|\[[^\]]*\]|\s-\s.*$)/g;
+/**
+ * Words in a version part that make it a reissue. Only looked for there, since they're common
+ * in song names too: "Live Forever", "Live and Let Die".
+ */
+const REISSUE = /\b(?:remaster\w*|live|deluxe|expanded|anniversary|reissue\w*)\b/i;
 
-export interface Remaster {
-  /** The song's title without the remaster's part. */
+export interface Reissue {
+  /** The song's title without the reissue's part. */
   title: string;
-  /** When the remaster came out, if the title says. */
+  /** When the reissue came out or was recorded, if the title says. */
   year: number | null;
 }
 
-/** What a title says about a remaster, or null when it isn't one. */
-export function remasterOf(title: string): Remaster | null {
-  if (!REMASTER.test(title)) return null;
-  const parts = title.match(REMASTER_PART) ?? [];
-  const year = parts.flatMap((part) =>
-    [...part.matchAll(/\b(19|20)\d\d\b/g)].map((m) => Number(m[0])),
+/** What a title says about a reissue, or null when it isn't one. */
+export function reissueOf(title: string): Reissue | null {
+  const parts = [...title.matchAll(VERSION_PART)]
+    .map((m) => m[0])
+    .filter((part) => REISSUE.test(part));
+  if (parts.length === 0) return null;
+  const years = parts.flatMap((part) =>
+    [...part.matchAll(/\b(?:19|20)\d\d\b/g)].map((m) => Number(m[0])),
   );
-  return {
-    title: title.replace(REMASTER_PART, "").trim() || title,
-    year: year.length > 0 ? Math.min(...year) : null,
-  };
+  const song = parts.reduce((rest, part) => rest.replace(part, ""), title).trim();
+  return { title: song || title, year: years.length > 0 ? Math.min(...years) : null };
 }
 
 export interface TopTrack {
@@ -155,15 +162,15 @@ export async function topTrackYears(
   const tracks: TopTrack[] = [];
   for (const { id, title, artist } of own) {
     const track = await deezer(fetchFn, `/track/${id}`, TrackSchema);
-    const remaster = remasterOf(title);
-    const dates = remaster ? [] : [track?.release_date];
+    const reissue = reissueOf(title);
+    const dates = reissue ? [] : [track?.release_date];
     if (track?.isrc) dates.push(...(await firstReleaseDates(musicbrainz, track.isrc)));
-    if (remaster && artist?.name) {
-      dates.push(...(await songReleaseDates(musicbrainz, remaster.title, artist.name)));
+    if (reissue && artist?.name) {
+      dates.push(...(await songReleaseDates(musicbrainz, reissue.title, artist.name)));
     }
     const year = earliestYear(dates);
-    const fromRemaster = remaster?.year != null && year !== null && year >= remaster.year;
-    tracks.push({ title, year: fromRemaster ? null : year });
+    const fromReissue = reissue?.year != null && year !== null && year >= reissue.year;
+    tracks.push({ title, year: fromReissue ? null : year });
   }
   return tracks;
 }
