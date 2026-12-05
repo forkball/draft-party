@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { LookupError } from "../src/deezer.ts";
-import { decadesOf, earliestYear, topTrackYears } from "../src/years.ts";
+import { decadesOf, earliestYear, remasterOf, topTrackYears } from "../src/years.ts";
 
 /** A fake service: answers each URL path from `routes`, or with `missing`. */
 function service(
@@ -31,6 +31,30 @@ describe("decadesOf", () => {
   });
 });
 
+describe("remasterOf", () => {
+  test("reads the song's title and the remaster's year", () => {
+    expect(remasterOf("Hey Jude (Remastered 2015)")).toEqual({ title: "Hey Jude", year: 2015 });
+    expect(remasterOf("Dreams - 2004 Remaster")).toEqual({ title: "Dreams", year: 2004 });
+    expect(remasterOf("Stairway to Heaven (Remaster)")).toEqual({
+      title: "Stairway to Heaven",
+      year: null,
+    });
+    expect(remasterOf("Wonderful Christmastime (Edited Version / Remastered 2011)")).toEqual({
+      title: "Wonderful Christmastime",
+      year: 2011,
+    });
+    expect(remasterOf("Smooth Criminal (Remastered Radio Edit)")).toEqual({
+      title: "Smooth Criminal",
+      year: null,
+    });
+  });
+
+  test("is null for a title that isn't a remaster", () => {
+    expect(remasterOf("Yellow")).toBeNull();
+    expect(remasterOf("1979")).toBeNull();
+  });
+});
+
 describe("topTrackYears", () => {
   test("dates the artist's own top tracks by when they first came out", async () => {
     const fetchFn = service({
@@ -39,7 +63,7 @@ describe("topTrackYears", () => {
           { id: 1, title: "There Is a Light That Never Goes Out", artist: { id: SMITHS } },
           // Only featured on it.
           { id: 2, title: "Someone Else's Song", artist: { id: 99 } },
-          { id: 3, title: "How Soon Is Now? (2008 Remaster)", artist: { id: SMITHS } },
+          { id: 3, title: "How Soon Is Now?", artist: { id: SMITHS } },
           { id: 4, title: "Unknown", artist: { id: SMITHS } },
         ],
       },
@@ -60,7 +84,7 @@ describe("topTrackYears", () => {
     );
     expect(await topTrackYears(SMITHS, { fetchFn, musicbrainz })).toEqual([
       { title: "There Is a Light That Never Goes Out", year: 1986 },
-      { title: "How Soon Is Now? (2008 Remaster)", year: 1984 },
+      { title: "How Soon Is Now?", year: 1984 },
       { title: "Unknown", year: null },
     ]);
     expect(fetchFn).not.toHaveBeenCalledWith(
@@ -68,6 +92,75 @@ describe("topTrackYears", () => {
       expect.anything(),
     );
     expect(musicbrainz).toHaveBeenCalledTimes(2);
+  });
+
+  test("never counts a remaster's date", async () => {
+    const BEATLES = 1;
+    const fetchFn = service({
+      [`/artist/${BEATLES}/top`]: {
+        data: [
+          {
+            id: 1,
+            title: "Hey Jude (Remastered 2015)",
+            artist: { id: BEATLES, name: "The Beatles" },
+          },
+          {
+            id: 2,
+            title: "Let It Be (Remastered 2009)",
+            artist: { id: BEATLES, name: "The Beatles" },
+          },
+          {
+            id: 3,
+            title: "Come Together (Remaster)",
+            artist: { id: BEATLES, name: "The Beatles" },
+          },
+        ],
+      },
+      // Deezer dates all three by their remaster.
+      "/track/1": { release_date: "2015-11-06", isrc: "GBUM71505078" },
+      "/track/2": { release_date: "2009-09-09", isrc: "GBAYE0601713" },
+      "/track/3": { release_date: "2009-09-09" },
+    });
+    const musicbrainz = vi.fn(async (input: string | URL | Request) => {
+      const url = new URL(String(input));
+      // The ISRCs are the remasters' own.
+      if (url.pathname === "/ws/2/isrc/GBUM71505078") {
+        return Response.json({ recordings: [{ "first-release-date": "2015-11-06" }] });
+      }
+      if (url.pathname === "/ws/2/isrc/GBAYE0601713") {
+        return Response.json({ recordings: [{ "first-release-date": "2009-09-09" }] });
+      }
+      const query = url.searchParams.get("query") ?? "";
+      const recording = (title: string, date: string, artist = "The Beatles", score = 100) => ({
+        score,
+        title,
+        "first-release-date": date,
+        "artist-credit": [{ name: artist }],
+      });
+      if (query.startsWith('recording:"Hey Jude"')) {
+        return Response.json({
+          recordings: [
+            recording("Hey Jude", "2019-04"),
+            recording("Hey Jude", "1968-08-26"),
+            // Not the song, or not the artist.
+            recording("Hey Jude (live)", "1965"),
+            recording("Hey Jude", "1964", "Some Cover Band"),
+            recording("Hey Jude", "1963", "The Beatles", 60),
+          ],
+        });
+      }
+      // The search doesn't find the original: only the remaster's year is left.
+      if (query.startsWith('recording:"Let It Be"')) return Response.json({ recordings: [] });
+      if (query.startsWith('recording:"Come Together"')) {
+        return Response.json({ recordings: [recording("Come Together", "1969-09-26")] });
+      }
+      return musicBrainzNotFound();
+    });
+    expect(await topTrackYears(BEATLES, { fetchFn, musicbrainz })).toEqual([
+      { title: "Hey Jude (Remastered 2015)", year: 1968 },
+      { title: "Let It Be (Remastered 2009)", year: null },
+      { title: "Come Together (Remaster)", year: 1969 },
+    ]);
   });
 
   test("keeps the first five of the artist's own tracks", async () => {

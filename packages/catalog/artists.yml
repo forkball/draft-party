@@ -62,7 +62,7 @@
   popularity: 7278825
   genres: [pop, electronic, rnb]
   deezer: 259
-  years: [1982, 2014, 1982, 1991, 2009]
+  years: [1982, 2014, 1982, 1991, 1987]
 - id: gorillaz
   name: Gorillaz
   popularity: 7091941
@@ -80,7 +80,7 @@
   popularity: 6717297
   genres: [rock]
   deezer: 1
-  years: [1969, 1969, 2015, 1965, 1970]
+  years: [1969, 1969, 1968, 1965, 1969]
 - id: beyonce
   name: Beyoncé
   popularity: 6605442
@@ -152,7 +152,7 @@
   popularity: 5314308
   genres: [rock, indie]
   deezer: 1297
-  years: [1986, 1984, 1986, 1986, 1984]
+  years: [1985, 1984, 1986, 1985, 1984]
 - id: outkast
   name: OutKast
   popularity: 5173501
@@ -446,7 +446,7 @@
   popularity: 3114113
   genres: [jazz, rnb]
   deezer: 221
-  years: [1954, 1960, 1964, 2009, 1990]
+  years: [1949, 1960, 1964, 1959, 1990]
 - id: cigarettes-after-sex
   name: Cigarettes After Sex
   popularity: 3104866
@@ -470,7 +470,7 @@
   popularity: 3042176
   genres: [rnb, jazz, electronic]
   deezer: 7
-  years: [1996, 1996, 1999, 1996, 2005]
+  years: [1996, 1996, 1984, 1996, 2005]
 - id: dean-martin
   name: Dean Martin
   popularity: 3038060
@@ -530,7 +530,7 @@
   popularity: 2846452
   genres: [rock, folk]
   deezer: 1379
-  years: [1992, 1972, 1972, 1989, 1970]
+  years: [1992, 1971, 1971, 1989, 1970]
 - id: grimes
   name: Grimes
   popularity: 2810558
@@ -590,7 +590,7 @@
   popularity: 2570156
   genres: [rock, folk]
   deezer: 1129
-  years: [1970, 1987, 1970, 1970, 2026]
+  years: [1970, 1987, 1970, 1970]
 - id: daniel-caesar
   name: Daniel Caesar
   popularity: 2556635
@@ -1082,7 +1082,7 @@
   popularity: 1218489
   genres: [rnb, jazz]
   deezer: 4613
-  years: [1991, 1971, 2008, 2007, 2007]
+  years: [1991, 1971, 2008, 1971, 2007]
 - id: weyes-blood
   name: Weyes Blood
   popularity: 1208087
@@ -1118,7 +1118,7 @@
   popularity: 1172923
   genres: [rnb, jazz]
   deezer: 5455
-  years: [1975, 1970, 1975, 1975, 1981]
+  years: [1975, 1970, 1975, 1975, 1975]
 - id: masego
   name: Masego
   popularity: 1148481
@@ -1172,7 +1172,7 @@
   popularity: 1049961
   genres: [rock]
   deezer: 12506
-  years: [1958, 1961, 1998, 2018, 1959]
+  years: [1958, 1960, 1998, 2018, 1959]
 - id: alice-phoebe-lou
   name: Alice Phoebe Lou
   popularity: 1043629
@@ -1450,7 +1450,7 @@
   popularity: 672034
   genres: [jazz]
   deezer: 4916
-  years: [1975, 1974, 2010, 1975, 2022]
+  years: [1975, 2010, 1975, 2022]
 - id: the-handsome-family
   name: The Handsome Family
   popularity: 671135

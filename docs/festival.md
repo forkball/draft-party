@@ -139,8 +139,9 @@ This fills in the `years` of each artist in `artists.yml` with a Deezer ID and n
 
 1. **Their top tracks on Deezer:** the first 5 whose main artist is them, the same tracks a sample plays (see [Samples](#samples)).
 2. **Each track's year,** the earlier of two dates. Deezer dates a track by the release it's on, which for older artists is usually a remaster or a compilation, so The Smiths' hits come back as 2008. MusicBrainz knows when a recording first came out, found by the track's ISRC, so it puts them back in 1984–86. A track MusicBrainz doesn't have keeps Deezer's date, and one with no date from either is left out.
+3. **A remaster's date never counts.** When the title says it's a remaster, as in "Hey Jude (Remastered 2015)", the ISRC is often the remaster's own. So Deezer's date is skipped, MusicBrainz is also searched for the original song by its title without the remaster's part and the artist, and years from the remaster's on are dropped. A remaster whose original isn't found gets no year rather than the remaster's.
 
-A recording MusicBrainz only has as a reissue still gets the reissue's year. Each track asks MusicBrainz once, at most one request every 2 seconds, so the whole catalog takes an hour or more. The Deezer backfill clears an artist's years when it changes their Deezer ID, since they'd be another page's.
+A reissue that doesn't say so in its title, such as a compilation's, can still get the reissue's year. Each track asks MusicBrainz once, at most one request every 2 seconds, so the whole catalog takes an hour or more. The Deezer backfill clears an artist's years when it changes their Deezer ID, since they'd be another page's.
 
 ### Assigning tiers
 
