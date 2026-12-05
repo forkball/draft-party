@@ -10,6 +10,8 @@
   import ErrorAlert from "#lib/components/ErrorAlert.svelte";
   import JoinRoomForm from "#lib/components/JoinRoomForm.svelte";
   import Lobby from "#lib/components/Lobby.svelte";
+  import SettingsSummary from "#lib/components/SettingsSummary.svelte";
+  import * as Card from "#lib/components/ui/card/index.ts";
   import { openLiveRoom } from "#lib/draft/connect.ts";
   import type { LiveRoom } from "#lib/draft/live-room.svelte.ts";
   import { codeMessage, errorMessage } from "#lib/errors.ts";
@@ -187,6 +189,16 @@
     onjoined={(updated) => (fetched = updated)}
   />
   <DraftRundown settings={room.settings} />
+  <!-- Everything the owner picked, so players know what they're signing up for before joining. -->
+  <Card.Root>
+    <Card.Header>
+      <Card.Title><h2>Settings</h2></Card.Title>
+      <Card.Description>The room owner can change these until the draft starts.</Card.Description>
+    </Card.Header>
+    <Card.Content>
+      <SettingsSummary settings={room.settings} />
+    </Card.Content>
+  </Card.Root>
 {:else}
   <h1 class={heading}>Room {room.code}</h1>
   <p>This draft is already in progress, so nobody new can join.</p>
