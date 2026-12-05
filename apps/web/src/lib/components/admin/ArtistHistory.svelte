@@ -1,6 +1,7 @@
 <script lang="ts">
-  import type { ArtistEditView, ArtistFieldChange, ArtistFieldValue } from "@draft/api";
+  import type { ArtistEditView, ArtistFieldChange, ArtistFieldValue, Genre } from "@draft/api";
   import { tierLabel } from "#lib/draft/tiers.ts";
+  import { GENRE_LABELS } from "#lib/rooms/settings.ts";
 
   let { edits }: { edits: ArtistEditView[] } = $props();
 
@@ -13,16 +14,19 @@
     removed: "Removed by an admin",
   };
 
+  // Null was what an artist had before anyone set it: whatever the import said.
   function value(field: ArtistFieldChange["field"], v: ArtistFieldValue): string {
     switch (field) {
       case "name":
-        return v === null ? "the import's" : String(v);
+        return v === null ? "automatic" : String(v);
       case "genres":
-        return v === null ? "the import's" : (v as string[]).join(", ") || "none";
+        return v === null
+          ? "automatic"
+          : (v as string[]).map((g) => GENRE_LABELS[g as Genre] ?? g).join(", ") || "none";
       case "tier":
         return v === null ? "set by listeners" : `${v}. ${tierLabel(v as number)}`;
       case "deezerId":
-        return v === null ? "the import's" : String(v);
+        return v === null ? "automatic" : String(v);
       case "added":
       case "removed":
         return v ? "yes" : "no";
@@ -46,7 +50,7 @@
 </script>
 
 {#if edits.length === 0}
-  <p class="text-muted-foreground">No changes yet: everything comes from the import.</p>
+  <p class="text-muted-foreground">No changes yet.</p>
 {:else}
   <ol class="flex flex-col divide-y" aria-label="Changes">
     {#each edits as edit (edit.id)}

@@ -72,6 +72,8 @@ describeWithDatabase("admin routes: editing artists", () => {
       tier: 1,
       deezerId: 892,
       deezerCheck: null,
+      listeners: 81,
+      decades: [],
       imported: true,
       lastfm: { name: "Artist 1", listeners: 81, genres: [], deezerId: 892 },
       decisions: {
@@ -106,9 +108,9 @@ describeWithDatabase("admin routes: editing artists", () => {
     expect(clash.statusCode).toBe(409);
     expect(clash.json().error.code).toBe("artist_exists");
 
-    // The import's own name isn't kept as theirs.
+    // Even the import's own name is kept as theirs, so a later import can't change it.
     const back = await edit("artist-80", { name: "Artist 80" });
-    expect(back.json<AdminArtist>().decisions.name).toBeNull();
+    expect(back.json<AdminArtist>().decisions.name).toBe("Artist 80");
   });
 
   test("sets genres from the list, and puts back the import's", async () => {
