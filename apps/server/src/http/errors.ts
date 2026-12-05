@@ -33,6 +33,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   already_in_tier: "That artist is already in that tier",
   same_genres: "That artist already has those genres",
   catalog_too_small: "That would leave a tier with too few artists for a full room",
+  tier_required: "Last.fm doesn't know how popular they are, so pick a tier",
   own_lineup: "You can't vote for your own lineup",
   incomplete_ranking: "Rank every lineup on the ballot, each once",
   not_eligible: "Only the players in this room can vote",

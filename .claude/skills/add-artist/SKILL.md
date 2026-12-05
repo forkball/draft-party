@@ -7,7 +7,7 @@ description: Add an artist to the festival catalog (packages/catalog/artists.yml
 
 The catalog lives in `packages/catalog/artists.yml`. When the change is merged, the deploy restarts the server and it copies the file into the `artists` table. You never write to the database yourself. The full reference is `docs/festival.md` ("Artist data").
 
-**Before you start, tell the user:** the next Last.fm import (`import:lastfm`) rewrites this file, and drops anyone the import doesn't find. To keep an artist for good, an admin can add them on `/admin/artists` in production instead. That is the durable route, and needs no code change.
+**Before you start, tell the user:** the next Last.fm import (`import:lastfm`) rewrites this file, and drops anyone the import doesn't find. To keep an artist for good, an admin can add them on `/admin/artists` in production instead. That is the durable route, and needs no code change: leaving the tier on "By listeners" looks them up on Last.fm, so their tier, genres and Deezer page fill themselves in.
 
 ## Steps
 

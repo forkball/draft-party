@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { testCatalog } from "../../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
+import type { ArtistLookup } from "../../artists/lookup.ts";
 import { buildTestApp, call, newGuest, type TestGuest } from "../../test/http.ts";
 
 describeWithDatabase("admin routes", () => {
@@ -170,10 +171,16 @@ describeWithDatabase("admin routes: changing the catalog", () => {
   const db = useTestDatabase();
   let app: FastifyInstance;
   let admin: TestGuest;
+  /** What the fake Last.fm knows, by name: anyone else, it doesn't know. */
+  const lastfm = new Map<string, ArtistLookup>();
 
   beforeAll(async () => {
     // 81 artists: one removal leaves 16 per tier, the least a full room needs.
-    app = buildTestApp(db.url, {}, { catalog: testCatalog(81) });
+    app = buildTestApp(
+      db.url,
+      {},
+      { catalog: testCatalog(81), lookUpArtist: async (name) => lastfm.get(name) ?? null },
+    );
     const guest = await newGuest(app);
     const response = await call(app, guest, "POST", "/api/auth/sign-up", {
       username: "catalog-admin",
@@ -249,9 +256,10 @@ describeWithDatabase("admin routes: changing the catalog", () => {
   test("accepting an addition adds the artist, in the tier the admin picks", async () => {
     const id = await suggest({ kind: "add", name: "Big Thief" });
 
+    // Last.fm doesn't know them, so nothing would set their tier.
     const untiered = await review(id, { status: "accepted" });
-    expect(untiered.statusCode).toBe(400);
-    expect(untiered.json().error.message).toMatch(/Pick a tier/);
+    expect(untiered.statusCode).toBe(409);
+    expect(untiered.json().error.code).toBe("tier_required");
 
     expect((await review(id, { status: "accepted", tier: 2 })).statusCode).toBe(204);
     expect((await catalog()).find((artist) => artist.name === "Big Thief")).toEqual({
@@ -270,6 +278,32 @@ describeWithDatabase("admin routes: changing the catalog", () => {
 
     await review(id, { status: "open" });
     expect(await tierOf("big-thief")).toBeUndefined();
+  });
+
+  test("accepting an addition Last.fm knows needs no tier: their listeners set it", async () => {
+    lastfm.set("Cameron Winter", {
+      listeners: 1_000_000,
+      genres: ["folk", "indie"],
+      deezer: 1182,
+      deezerCheck: null,
+    });
+    const id = await suggest({ kind: "add", name: "Cameron Winter" });
+
+    expect((await review(id, { status: "accepted" })).statusCode).toBe(204);
+    // More listeners than anyone in the test catalog: a headliner.
+    expect((await catalog()).find((artist) => artist.id === "cameron-winter")).toEqual({
+      id: "cameron-winter",
+      name: "Cameron Winter",
+      tier: 1,
+      genres: ["folk", "indie"],
+    });
+    const { rows } = await db.pool.query(
+      "select listeners, import_deezer_id, tier from artists where id = 'cameron-winter'",
+    );
+    expect(rows[0]).toEqual({ listeners: 1_000_000, import_deezer_id: 1182, tier: null });
+
+    await review(id, { status: "open" });
+    expect(await tierOf("cameron-winter")).toBeUndefined();
   });
 
   test("accepting a removal takes the artist out, unless a tier would be too small", async () => {

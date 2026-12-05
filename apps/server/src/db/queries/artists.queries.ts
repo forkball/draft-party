@@ -592,3 +592,64 @@ const getArtistDeezerIdsIR: any = {"usedParamSet":{"id":true},"params":[{"name":
 export const getArtistDeezerIds = new PreparedQuery<IGetArtistDeezerIdsParams,IGetArtistDeezerIdsResult>(getArtistDeezerIdsIR);
 
 
+/** 'SetLookedUpArtist' parameters type */
+export interface ISetLookedUpArtistParams {
+  deezer?: number | null | void;
+  deezer_check?: string | null | void;
+  genres: stringArray;
+  id: string;
+  listeners: number;
+}
+
+/** 'SetLookedUpArtist' return type */
+export type ISetLookedUpArtistResult = void;
+
+/** 'SetLookedUpArtist' query type */
+export interface ISetLookedUpArtistQuery {
+  params: ISetLookedUpArtistParams;
+  result: ISetLookedUpArtistResult;
+}
+
+const setLookedUpArtistIR: any = {"usedParamSet":{"listeners":true,"genres":true,"deezer":true,"deezer_check":true,"id":true},"params":[{"name":"listeners","required":true,"transform":{"type":"scalar"},"locs":[{"a":31,"b":41}]},{"name":"genres","required":true,"transform":{"type":"scalar"},"locs":[{"a":60,"b":67}]},{"name":"deezer","required":false,"transform":{"type":"scalar"},"locs":[{"a":89,"b":95}]},{"name":"deezer_check","required":false,"transform":{"type":"scalar"},"locs":[{"a":122,"b":134}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":147,"b":150}]}],"statement":"UPDATE artists\nSET listeners = :listeners!, lastfm_genres = :genres!, import_deezer_id = :deezer,\n  import_deezer_check = :deezer_check\nWHERE id = :id!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * UPDATE artists
+ * SET listeners = :listeners!, lastfm_genres = :genres!, import_deezer_id = :deezer,
+ *   import_deezer_check = :deezer_check
+ * WHERE id = :id!
+ * ```
+ */
+export const setLookedUpArtist = new PreparedQuery<ISetLookedUpArtistParams,ISetLookedUpArtistResult>(setLookedUpArtistIR);
+
+
+/** 'GetArtistSuggestion' parameters type */
+export interface IGetArtistSuggestionParams {
+  id: string;
+}
+
+/** 'GetArtistSuggestion' return type */
+export interface IGetArtistSuggestionResult {
+  artist_name: string | null;
+  kind: string;
+  status: string;
+}
+
+/** 'GetArtistSuggestion' query type */
+export interface IGetArtistSuggestionQuery {
+  params: IGetArtistSuggestionParams;
+  result: IGetArtistSuggestionResult;
+}
+
+const getArtistSuggestionIR: any = {"usedParamSet":{"id":true},"params":[{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":68,"b":71}]}],"statement":"SELECT kind, artist_name, status FROM artist_suggestions WHERE id = :id!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * SELECT kind, artist_name, status FROM artist_suggestions WHERE id = :id!
+ * ```
+ */
+export const getArtistSuggestion = new PreparedQuery<IGetArtistSuggestionParams,IGetArtistSuggestionResult>(getArtistSuggestionIR);
+
+

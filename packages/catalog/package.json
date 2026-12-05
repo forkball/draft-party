@@ -5,7 +5,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./decades": "./src/decades.ts",
+    "./deezer": "./src/deezer.ts",
     "./genres": "./src/genres.ts",
+    "./lastfm": "./src/lastfm.ts",
     "./deezer-links": "./src/deezer-links.ts"
   },
   "scripts": {

@@ -33,6 +33,7 @@ export const ERROR_STATUS = {
   already_in_tier: 409,
   same_genres: 409,
   catalog_too_small: 409,
+  tier_required: 409,
   own_lineup: 400,
   incomplete_ranking: 400,
   not_eligible: 403,

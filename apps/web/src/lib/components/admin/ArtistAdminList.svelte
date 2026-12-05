@@ -69,11 +69,11 @@
 
   async function onsubmit(event: SubmitEvent) {
     event.preventDefault();
-    if (!name.trim() || !tier) return;
+    if (!name.trim()) return;
     adding = true;
     addError = "";
     try {
-      added = await add({ name: name.trim(), tier: Number(tier) });
+      added = await add({ name: name.trim(), ...(tier && { tier: Number(tier) }) });
       name = "";
       tier = "";
       reload();
@@ -113,18 +113,23 @@
           bind:value={tier}
           disabled={adding}
         >
-          <option value="" disabled>Pick a tier</option>
+          <option value="">By listeners</option>
           {#each tiers as t (t)}
             <option value={String(t)}>{t}. {tierLabel(t)}</option>
           {/each}
         </select>
       </div>
-      <Button type="submit" class="h-10" disabled={adding || !name.trim() || !tier}>Add</Button>
+      <Button type="submit" class="h-10" disabled={adding || !name.trim()}>Add</Button>
     </form>
+    <p class="mt-2 text-xs text-muted-foreground">
+      By listeners looks them up on Last.fm, with their genres and Deezer page. Pick a tier for
+      someone Last.fm doesn't know.
+    </p>
     {#if addError}<ErrorAlert class="mt-3" message={addError} />{/if}
     {#if added}
       <p class="mt-3 text-sm">
-        Added <a href={resolve("/admin/artists/[id]", { id: added.id })}>{added.name}</a>.
+        Added <a href={resolve("/admin/artists/[id]", { id: added.id })}>{added.name}</a
+        >{added.tier === null ? "" : `, as ${tierLabel(added.tier)}`}.
       </p>
     {/if}
   </Card.Content>

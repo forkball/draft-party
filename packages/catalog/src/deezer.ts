@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseDeezerId } from "./deezer-links.ts";
+import { parseDeezerId, type DeezerCheck } from "./deezer-links.ts";
 
 /**
  * Finds each artist's page on Deezer, so players can hear a sample of them. Only the catalog
@@ -131,6 +131,13 @@ export interface DeezerMatch {
    * the one with the most fans is a guess worth checking.
    */
   sharedName: boolean;
+}
+
+/** Why a match is worth an admin's check, or null when it's sure: see `DeezerCheck`. */
+export function checkOf(match: DeezerMatch): DeezerCheck | null {
+  if (match.id === null) return null;
+  if (match.sharedName) return "shared-name";
+  return match.preview ? null : "no-sample";
 }
 
 /**

@@ -109,3 +109,12 @@ ORDER BY e.id DESC;
 
 /* @name GetArtistDeezerIds */
 SELECT deezer_id, import_deezer_id FROM artists WHERE id = :id!;
+
+/* @name SetLookedUpArtist */
+UPDATE artists
+SET listeners = :listeners!, lastfm_genres = :genres!, import_deezer_id = :deezer,
+  import_deezer_check = :deezer_check
+WHERE id = :id!;
+
+/* @name GetArtistSuggestion */
+SELECT kind, artist_name, status FROM artist_suggestions WHERE id = :id!;

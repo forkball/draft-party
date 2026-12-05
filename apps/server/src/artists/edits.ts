@@ -6,10 +6,12 @@ import {
   insertArtist,
   insertArtistEdit,
   listCatalogEditsToCarryOver,
+  setLookedUpArtist,
   updateArtistFields,
   type Json,
 } from "../db/queries/artists.queries.ts";
 import type { Result } from "../shared/result.ts";
+import type { ArtistLookup } from "./lookup.ts";
 import { displayName, isListed, type ArtistRow } from "./rows.ts";
 
 /** What admins decide about an artist: the fields an edit changes. Imports never touch them. */
@@ -150,12 +152,16 @@ export interface PlannedEdit {
   artistId: string;
   /** A new artist's name: their row is created, out of the catalog, before the edit. */
   create?: string;
+  /** What Last.fm says about an artist being added, to save as the import's data. */
+  lookup?: ArtistLookup;
   update: Partial<ArtistDecisions>;
 }
 
 /**
  * What accepting `suggestion` changes, given the table as it is: nothing for "something
- * else". `tierOverride` is the tier the admin picked, if not the suggested one.
+ * else". `tierOverride` is the tier the admin picked, if not the suggested one. `lookup` is what
+ * Last.fm said about an artist being added: with it, their listeners set their tier, so they
+ * need none picked.
  */
 export function planSuggestionEdit(
   suggestion: {
@@ -167,6 +173,7 @@ export function planSuggestionEdit(
   },
   rows: readonly ArtistRow[],
   tierOverride: number | undefined,
+  lookup: ArtistLookup | null = null,
 ): Result<PlannedEdit | undefined, SuggestionEditError> {
   const byId = new Map(rows.map((row) => [row.id, row]));
   const listed = (id: string | null) => {
@@ -179,7 +186,6 @@ export function planSuggestionEdit(
       if (!listed(suggestion.artist_id)) return { ok: false, error: "artist_not_found" };
       return { ok: true, value: { artistId: suggestion.artist_id!, update: { tier } } };
     case "add": {
-      if (tier === null) return { ok: false, error: "tier_required" };
       const name = suggestion.artist_name!;
       const artistId = slugify(name);
       if (!artistId) return { ok: false, error: "unusable_name" };
@@ -189,13 +195,19 @@ export function planSuggestionEdit(
       );
       if (taken) return { ok: false, error: "artist_exists" };
       // Someone the catalog had before, or an import still has but an admin removed, comes
-      // back with the import's data.
+      // back with the import's data: the lookup only fills in an artist without listeners.
       const row = byId.get(artistId);
+      const fill = row?.listeners == null ? (lookup ?? undefined) : undefined;
+      // Nothing to rank them by: an admin has to pick their tier.
+      if (tier === null && row?.listeners == null && !fill) {
+        return { ok: false, error: "tier_required" };
+      }
       return {
         ok: true,
         value: {
           artistId,
           create: row ? undefined : name,
+          ...(fill && { lookup: fill }),
           update: { added: true, removed: false, tier, ...(row && { name: nameOver(row, name) }) },
         },
       };
@@ -223,6 +235,13 @@ export async function makePlannedEdit(
 ): Promise<number | null> {
   if (plan.create !== undefined) {
     await insertArtist.run({ id: plan.artistId, lastfm_name: null, name: plan.create }, client);
+  }
+  if (plan.lookup) {
+    const { listeners, genres, deezer, deezerCheck } = plan.lookup;
+    await setLookedUpArtist.run(
+      { id: plan.artistId, listeners, genres, deezer, deezer_check: deezerCheck },
+      client,
+    );
   }
   return editArtist(client, plan.artistId, plan.update, options);
 }

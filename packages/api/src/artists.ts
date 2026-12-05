@@ -302,6 +302,7 @@ export type EditArtistRequest = z.input<typeof EditArtistRequestSchema>;
 /** `POST /api/admin/artists`: an artist to add, in a tier. */
 export const AddArtistRequestSchema = z.strictObject({
   name: ArtistNameSchema,
-  tier: TierSchema,
+  /** Leave it out to have their Last.fm listeners set it, when Last.fm knows them. */
+  tier: TierSchema.optional(),
 });
 export type AddArtistRequest = z.input<typeof AddArtistRequestSchema>;

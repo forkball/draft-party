@@ -13,6 +13,7 @@ import { splitTiers } from "@draft/game";
 import type { Pool } from "../db/pool.ts";
 import {
   activeSuggestionEdits,
+  getArtistSuggestion,
   getArtistSuggestionForUpdate,
   insertArtistSuggestion,
   listArtistRows,
@@ -20,6 +21,7 @@ import {
   setArtistSuggestionStatus,
 } from "../db/queries/artists.queries.ts";
 import { withTransaction } from "../db/transaction.ts";
+import { noLookup, type ArtistLookup, type LookUpArtist } from "./lookup.ts";
 import { fail, ok, type Result } from "../shared/result.ts";
 import {
   catalogFromRows,
@@ -73,7 +75,12 @@ export interface ArtistService {
   setSuggestionStatus(
     id: string,
     status: ArtistSuggestionStatus,
-    options: { adminId: string; tier?: number },
+    options: {
+      adminId: string;
+      tier?: number;
+      /** An addition's Last.fm lookup that failed, for the logs. */
+      onLookupError?: (error: unknown) => void;
+    },
   ): Promise<Result<void, ReviewError>>;
 }
 
@@ -94,9 +101,12 @@ function tiered(artists: readonly Artist[]): CatalogArtist[] {
 export function createArtistService({
   db,
   catalog,
+  lookUp = noLookup,
 }: {
   db: Pool;
   catalog: Catalog;
+  /** Looks up artists that accepted suggestions add. */
+  lookUp?: LookUpArtist;
 }): ArtistService {
   async function listArtists(): Promise<CatalogArtist[]> {
     // The same split a draft makes, so what players see here is what they'd see in a room.
@@ -227,9 +237,18 @@ export function createArtistService({
       }));
     },
 
-    async setSuggestionStatus(id, status, { adminId, tier }) {
+    async setSuggestionStatus(id, status, { adminId, tier, onLookupError }) {
       // A fresh database gets its artists before the first review reads them.
       await catalog.ready();
+      // Accepting an addition looks the artist up first, so the catalog isn't locked while
+      // Last.fm answers. The suggestion is read again, locked, below.
+      let lookup: ArtistLookup | null = null;
+      if (status === "accepted") {
+        const [found] = await getArtistSuggestion.run({ id }, db);
+        if (found?.kind === "add" && found.status !== "accepted" && found.artist_name) {
+          lookup = await lookUp(found.artist_name, onLookupError);
+        }
+      }
       const result = await withTransaction(
         db,
         async (client): Promise<Result<void, ReviewError>> => {
@@ -248,7 +267,7 @@ export function createArtistService({
             const [edit] = await activeSuggestionEdits.run({ suggestion_ids: [id] }, client);
             if (edit && !(await undoEdit(client, edit, options))) return fail("artist_changed");
           } else if (status === "accepted") {
-            const plan = planSuggestionEdit(suggestion, rows, tier);
+            const plan = planSuggestionEdit(suggestion, rows, tier, lookup);
             if (!plan.ok) return plan;
             if (plan.value) await makePlannedEdit(client, plan.value, options);
           }

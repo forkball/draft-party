@@ -8,12 +8,15 @@ import type {
 import { GENRES } from "@draft/catalog";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import type { ArtistLookup } from "../../artists/lookup.ts";
 import { testCatalog } from "../../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
 import { buildTestApp, call, newGuest, type TestGuest } from "../../test/http.ts";
 
 describeWithDatabase("admin routes: editing artists", () => {
   const db = useTestDatabase();
+  /** What the fake Last.fm knows, by name: anyone else, it doesn't know. */
+  const lastfm = new Map<string, ArtistLookup>();
   let app: FastifyInstance;
   let admin: TestGuest;
 
@@ -24,7 +27,11 @@ describeWithDatabase("admin routes: editing artists", () => {
     catalog.artists[76]!.deezer = 77;
     catalog.artists[74]!.deezer = 75;
     catalog.artists[74]!.deezer_check = "shared-name";
-    app = buildTestApp(db.url, {}, { catalog });
+    app = buildTestApp(
+      db.url,
+      {},
+      { catalog, lookUpArtist: async (name) => lastfm.get(name) ?? null },
+    );
     const guest = await newGuest(app);
     const response = await call(app, guest, "POST", "/api/auth/sign-up", {
       username: "artist-admin",
@@ -239,8 +246,35 @@ describeWithDatabase("admin routes: editing artists", () => {
 
     // With no listener count to rank them, they keep a tier.
     const unpinned = await edit("big-thief", { tier: null });
-    expect(unpinned.statusCode).toBe(400);
-    expect(unpinned.json().error.message).toMatch(/needs a tier/);
+    expect(unpinned.statusCode).toBe(409);
+    expect(unpinned.json().error.code).toBe("tier_required");
+  });
+
+  test("adds an artist Last.fm knows without a tier: their listeners set it", async () => {
+    lastfm.set("Cameron Winter", {
+      listeners: 51,
+      genres: ["folk", "indie"],
+      deezer: 1182,
+      deezerCheck: "shared-name",
+    });
+    const added = await call(app, admin, "POST", "/api/admin/artists", { name: "Cameron Winter" });
+    expect(added.statusCode).toBe(201);
+    // In a tier by their listeners, with none pinned.
+    expect(added.json<AdminArtist>()).toMatchObject({
+      id: "cameron-winter",
+      name: "Cameron Winter",
+      genres: ["folk", "indie"],
+      tier: expect.any(Number),
+      deezerId: 1182,
+      deezerCheck: "shared-name",
+      listeners: 51,
+      decisions: { tier: null, added: true },
+    });
+
+    // Last.fm doesn't know this one, so a tier is still needed.
+    const unknown = await call(app, admin, "POST", "/api/admin/artists", { name: "Nobody Knows" });
+    expect(unknown.statusCode).toBe(409);
+    expect(unknown.json().error.code).toBe("tier_required");
   });
 
   test("lists an artist's edits, newest first, with who made them", async () => {
