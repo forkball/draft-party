@@ -1993,13 +1993,6 @@
   genres: [jazz]
   deezer: 13882529
   years: [2025, 2026, 2023, 2023, 2026]
-- id: black
-  name: Black
-  popularity: 441495
-  genres: [pop, rock, folk]
-  deezer: 7344
-  deezer_check: no-sample
-  years: []
 - id: skinshape
   name: Skinshape
   popularity: 439705
@@ -2298,9 +2291,8 @@
   name: Brandon
   popularity: 162143
   genres: [electronic, rnb]
-  deezer: 189797377
-  deezer_check: shared-name
-  years: [2022, 2026, 2026, 2025, 2021]
+  deezer: 239119581
+  years: [2018, 2023, 2021, 2020, 2020]
 - id: ready-for-the-world
   name: Ready For The World
   popularity: 158758
@@ -2407,6 +2399,5 @@
   name: Lücy
   popularity: 23890
   genres: [indie, pop]
-  deezer: 10545897
-  deezer_check: shared-name
-  years: [2005, 2020, 2005, 2005, 2026]
+  deezer: 330213311
+  years: [2024, 2024, 2014, 2024, 2024]
