@@ -537,7 +537,7 @@ test("shows the time left and who can vote while voting is open", async () => {
 
 test("says so when everyone has voted and voting is ending early", async () => {
   show(fakeApi({ ballot: vi.fn(async () => ballotResponse({}, { endingEarly: true })) }));
-  expect(await screen.findByText(/Everyone has voted, so voting is ending early/)).toBeTruthy();
+  expect(await screen.findByText(/Everyone has voted/)).toBeTruthy();
   expect(screen.queryByText(/Anyone with the link/)).toBeNull();
 });
 

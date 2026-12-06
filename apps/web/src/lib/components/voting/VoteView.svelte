@@ -302,7 +302,7 @@
         {:else}
           <span class="font-medium text-foreground">{timeLeft(voting.closesAt, now)}</span> ·
           {#if voting.endingEarly}
-            Everyone has voted, so voting is ending early
+            Everyone has voted
           {:else}
             {AUDIENCE_LABELS[voting.audience]}
           {/if}
