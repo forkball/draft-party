@@ -142,11 +142,14 @@ test("head-to-head: a player concedes, confirms, and then sees the live standing
 
   expect(api.submit).toHaveBeenCalledWith(["ben"]);
   expect(await screen.findByRole("heading", { name: "Live standings" })).toBeTruthy();
-  expect(within(screen.getByRole("list", { name: "Your ballot" })).getByText("Ben")).toBeTruthy();
   // Read-only: nothing to vote with any more.
   expect(screen.queryByRole("button", { name: /Concede|Confirm vote|^Vote$/ })).toBeNull();
   const standings = screen.getByRole("table", { name: "Standings" });
   expect(standings.textContent).toMatch(/Ben.*1/);
+  // Your pick is circled in the table, rather than listed above it.
+  const benRow = within(standings).getByRole("rowheader", { name: "Ben" }).closest("tr")!;
+  expect(within(benRow).getByText(/including your vote/)).toBeTruthy();
+  expect(screen.getByText("Your vote", { selector: "p" })).toBeTruthy();
 });
 
 test("head-to-head: once the opponent concedes, the other player has nothing to vote on", async () => {
@@ -973,13 +976,13 @@ describe("offers a guest an account to save the draft", () => {
   test("not to the crowd, who have no draft to save", async () => {
     const ballot = async () => ballotResponse({ voterKind: "crowd", ...voted });
     show(fakeApi({ ballot }), undefined, true);
-    await screen.findByRole("list", { name: "Your ballot" });
+    await screen.findByText("Votes in");
     expect(prompt()).toBeNull();
   });
 
   test("not once they're signed in", async () => {
     show(fakeApi({ ballot: async () => ballotResponse(voted) }));
-    await screen.findByRole("list", { name: "Your ballot" });
+    await screen.findByText("Votes in");
     expect(prompt()).toBeNull();
   });
 });

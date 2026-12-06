@@ -254,7 +254,15 @@
   {#if !closed && tally.ballots === 0}
     <p class="text-sm text-muted-foreground">No votes yet.</p>
   {:else}
-    <PlaceBreakdown pick={tally} {format} {nameOf} {colorOf} live={!closed} />
+    <PlaceBreakdown
+      pick={tally}
+      {format}
+      {nameOf}
+      {colorOf}
+      yours={ballot?.you.ballot?.ranking}
+      {yourColor}
+      live={!closed}
+    />
   {/if}
 {/snippet}
 
@@ -353,26 +361,13 @@
       {:else if !settled}
         <p>Only the players in this room can vote.</p>
       {:else}
-        {#if !closed && (you.ballot || you.opponentConceded || you.abstained)}
+        <!-- A ballot shows as circles in the standings, so only what has no circle to show gets a card. -->
+        {#if !closed && !you.ballot && (you.opponentConceded || you.abstained)}
           <div class="rounded-lg border bg-muted/40 px-4 py-3">
             <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              Your ballot
+              Your vote
             </p>
-            {#if you.ballot}
-              <div class="flex flex-wrap items-baseline gap-x-3 text-xl font-semibold">
-                <span class="sr-only">You voted</span>
-                <ol class="contents" aria-label="Your ballot">
-                  {#each you.ballot.ranking as playerId, index (playerId)}
-                    <li>
-                      {#if you.ballot.ranking.length > 1}<span class="tabular-nums"
-                          >{index + 1}.</span
-                        >{/if}
-                      {nameOf(playerId)}
-                    </li>
-                  {/each}
-                </ol>
-              </div>
-            {:else if you.opponentConceded}
+            {#if you.opponentConceded}
               <p class="text-sm">
                 {nameOf(you.candidates[0] ?? "")} conceded to you, so there's nothing left for you to
                 vote on.
