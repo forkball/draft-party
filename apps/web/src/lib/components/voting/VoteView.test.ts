@@ -25,6 +25,7 @@ function votingView(overrides: Partial<VotingView> = {}): VotingView {
   return {
     format: "ranked",
     audience: "link",
+    visibility: "private",
     windowHours: 24,
     closesAt: new Date(NOW + 3 * 3_600_000).toISOString(),
     closed: false,
@@ -144,8 +145,8 @@ test("head-to-head: a player concedes, confirms, and then sees the live standing
   expect(within(screen.getByRole("list", { name: "Your ballot" })).getByText("Ben")).toBeTruthy();
   // Read-only: nothing to vote with any more.
   expect(screen.queryByRole("button", { name: /Concede|Confirm vote|^Vote$/ })).toBeNull();
-  const standings = screen.getByRole("list", { name: "Standings" });
-  expect(standings.textContent).toMatch(/Ben.*1 vote/);
+  const standings = screen.getByRole("table", { name: "Standings" });
+  expect(standings.textContent).toMatch(/Ben.*1/);
 });
 
 test("head-to-head: once the opponent concedes, the other player has nothing to vote on", async () => {
@@ -168,8 +169,8 @@ test("head-to-head: once the opponent concedes, the other player has nothing to 
   expect(screen.queryByRole("button", { name: /Concede|Vote/ })).toBeNull();
   expect(screen.queryByRole("button", { name: "Abstain" })).toBeNull();
   expect(screen.getByRole("heading", { name: "Live standings" })).toBeTruthy();
-  const standings = screen.getByRole("list", { name: "Standings" });
-  expect(standings.textContent).toMatch(/Ben.*1 vote/);
+  const standings = screen.getByRole("table", { name: "Standings" });
+  expect(standings.textContent).toMatch(/Ben.*1/);
 });
 
 const headToHead = (you: Partial<BallotResponse["you"]>) =>
@@ -485,8 +486,8 @@ test("once a ranked vote closes, shows how often each lineup was placed where, a
     ["Ana", "0", "1", "1", "2"],
   ]);
   expect(screen.queryByText(/votes/)).toBeNull();
-  // One table: no separate list of standings.
-  expect(screen.queryByRole("list", { name: "Standings" })).toBeNull();
+  // One table, not a second one for the standings.
+  expect(screen.getAllByRole("table", { name: "Standings" })).toHaveLength(1);
 });
 
 test("once a head-to-head vote closes, shows the votes in the same table, and your pick", async () => {
@@ -526,7 +527,7 @@ test("once a head-to-head vote closes, shows the votes in the same table, and yo
   expect(within(table).getAllByLabelText("Winner")).toHaveLength(1);
   expect(screen.getByText("Tied at the top, so the lineup that spent less wins.")).toBeTruthy();
   expect(screen.queryByText(/4 votes/)).toBeNull();
-  expect(screen.queryByRole("list", { name: "Standings" })).toBeNull();
+  expect(screen.getAllByRole("table", { name: "Standings" })).toHaveLength(1);
 });
 
 test("shows the time left and who can vote while voting is open", async () => {
@@ -690,8 +691,8 @@ test("live standings show the order so far, with no winner, tiebreak or spend", 
   });
   show(api);
 
-  const standings = await screen.findByRole("list", { name: "Standings" });
-  expect(standings.textContent).toMatch(/Ben.*3 points.*Ana.*3 points/);
+  const standings = await screen.findByRole("table", { name: "Standings" });
+  expect(standings.textContent).toMatch(/Ben.*3.*Ana.*3/);
   expect(standings.textContent).not.toMatch(/spent/);
   expect(screen.queryByLabelText("Winner")).toBeNull();
   expect(screen.queryByText(/Tied at the top/)).toBeNull();
@@ -714,7 +715,7 @@ test("with no ballots yet, says so, instead of crowning a winner on spend", asyn
   show(api);
 
   expect(await screen.findByText("No votes yet.")).toBeTruthy();
-  expect(screen.queryByRole("list", { name: "Standings" })).toBeNull();
+  expect(screen.queryByRole("table", { name: "Standings" })).toBeNull();
   expect(screen.queryByText(/Tied at the top/)).toBeNull();
 });
 

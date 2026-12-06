@@ -83,6 +83,7 @@ describeWithDatabase("voting service", () => {
         voting: {
           format: "head_to_head",
           audience: "players",
+          visibility: "private",
           windowHours: 24,
           closesAt: new Date(DONE + 24 * HOUR).toISOString(),
           closed: false,

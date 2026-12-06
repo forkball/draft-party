@@ -99,6 +99,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     return {
       format: ballotFormat(lineups.length),
       audience: room.settings.votingAudience,
+      visibility: room.settings.visibility,
       windowHours: room.settings.votingWindowHours,
       closesAt: room.closesAt.toISOString(),
       closed: isClosed(room, now),

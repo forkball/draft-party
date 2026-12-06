@@ -26,6 +26,8 @@ export type UpdateVotingRequest = z.input<typeof UpdateVotingRequestSchema>;
 export interface VotingView {
   format: BallotFormat;
   audience: z.infer<typeof RoomSettingsSchema.shape.votingAudience>;
+  /** Whether the room is listed on the home page (`public`) or reachable only by link or code. */
+  visibility: z.infer<typeof RoomSettingsSchema.shape.visibility>;
   windowHours: number;
   /** ISO 8601. When the window runs out, or ran out. */
   closesAt: string;

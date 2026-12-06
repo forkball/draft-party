@@ -25,7 +25,6 @@
   import * as Card from "../ui/card/index.ts";
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";
   import PlaceBreakdown from "./PlaceBreakdown.svelte";
-  import Standings from "./Standings.svelte";
   import VoteBallot from "./VoteBallot.svelte";
 
   let {
@@ -252,14 +251,11 @@
 </script>
 
 {#snippet standings(tally: Pick, format: BallotFormat)}
-  <Standings
-    empty={closed ? undefined : "No votes yet."}
-    live={!closed}
-    pick={tally}
-    {format}
-    {nameOf}
-    {colorOf}
-  />
+  {#if !closed && tally.ballots === 0}
+    <p class="text-sm text-muted-foreground">No votes yet.</p>
+  {:else}
+    <PlaceBreakdown pick={tally} {format} {nameOf} {colorOf} live={!closed} />
+  {/if}
 {/snippet}
 
 {#snippet lineups()}
@@ -298,11 +294,16 @@
         </h2>
       </Card.Title>
       <Card.Description>
-        {#if closed}
-          Voting has closed.
-        {:else}
-          {AUDIENCE_LABELS[voting.audience]}
-        {/if}
+        <span class="flex flex-wrap items-center gap-2">
+          <Badge variant={voting.visibility === "public" ? "secondary" : "outline"}>
+            {voting.visibility === "public" ? "Public room" : "Private room"}
+          </Badge>
+          {#if closed}
+            Voting has closed.
+          {:else}
+            {AUDIENCE_LABELS[voting.audience]}
+          {/if}
+        </span>
       </Card.Description>
     </Card.Header>
     <Card.Content class="flex flex-col gap-5">
