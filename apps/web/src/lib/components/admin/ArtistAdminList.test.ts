@@ -42,14 +42,13 @@ async function openAddDialog() {
   return screen.findByRole("dialog", { name: "Add an artist" });
 }
 
-test("lists the catalog's artists, with their tier and what admins changed", async () => {
+test("lists the catalog's artists, with their tier", async () => {
   setup();
   const list = await screen.findByRole("list", { name: "Artists" });
   const items = within(list).getAllByRole("listitem");
   expect(items).toHaveLength(2);
   expect(items[0]!.textContent).toMatch(/Radiohead.*Headliner/);
-  expect(items[0]!.textContent).not.toMatch(/Deezer/);
-  expect(items[1]!.textContent).toMatch(/Björk.*Pinned.*No Deezer page.*Mid-card/);
+  expect(items[1]!.textContent).toMatch(/Björk.*Mid-card/);
   expect(within(items[0]!).getByRole("link", { name: "Radiohead" }).getAttribute("href")).toBe(
     "/admin/artists/radiohead",
   );
@@ -66,9 +65,7 @@ test("shows artists out of the catalog when asked, and finds them by name", asyn
 
   await userEvent.click(screen.getByRole("button", { name: /^Out of the catalog 1$/ }));
   expect(names()).toEqual(["Twice"]);
-  expect(screen.getByText("Twice").closest("li")!.textContent).toMatch(
-    /Not in the import.*Out of the catalog/,
-  );
+  expect(screen.getByText("Twice").closest("li")!.textContent).toMatch(/Twice.*Out of the catalog/);
 
   await userEvent.click(screen.getByRole("button", { name: /^Mid-card 1$/ }));
   await userEvent.type(screen.getByLabelText("Find an artist"), "bjork");

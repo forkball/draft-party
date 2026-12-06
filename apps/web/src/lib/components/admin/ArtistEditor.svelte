@@ -11,6 +11,7 @@
     type Genre,
   } from "@draft/api";
   import { TIER_COUNT } from "@draft/game";
+  import { adminChanges } from "#lib/artists/admin-changes.ts";
   import { tierLabel } from "#lib/draft/tiers.ts";
   import { errorMessage } from "#lib/errors.ts";
   import { GENRE_LABELS, decadeLabel, decadesLabel } from "#lib/rooms/settings.ts";
@@ -206,6 +207,8 @@
     <dd>
       {listeners(artist.listeners)}{artist.decisions.tier === null ? "" : ", but pinned to a tier"}
     </dd>
+    <dt class="text-muted-foreground">Changed</dt>
+    <dd>{adminChanges(artist).join(", ") || "Nothing"}</dd>
   </dl>
 
   <Card.Root>
