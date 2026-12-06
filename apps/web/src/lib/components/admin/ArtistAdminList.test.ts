@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/svelte";
+import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import type { AdminArtist } from "@draft/api";
@@ -36,6 +36,12 @@ function setup(
   return { load, add, confirmDeezer };
 }
 
+async function openAddDialog() {
+  await screen.findByRole("list", { name: "Artists" });
+  await userEvent.click(screen.getByRole("button", { name: "Add an artist" }));
+  return screen.findByRole("dialog", { name: "Add an artist" });
+}
+
 test("lists the catalog's artists, with their tier and what admins changed", async () => {
   setup();
   const list = await screen.findByRole("list", { name: "Artists" });
@@ -49,30 +55,67 @@ test("lists the catalog's artists, with their tier and what admins changed", asy
   );
 });
 
+const names = () =>
+  within(screen.getByRole("list", { name: "Artists" }))
+    .getAllByRole("link")
+    .map((link) => link.textContent);
+
 test("shows artists out of the catalog when asked, and finds them by name", async () => {
   setup();
   await screen.findByRole("list", { name: "Artists" });
 
-  await userEvent.click(screen.getByLabelText(/Show artists out of the catalog \(1\)/));
+  await userEvent.click(screen.getByRole("button", { name: /^Out of the catalog 1$/ }));
+  expect(names()).toEqual(["Twice"]);
   expect(screen.getByText("Twice").closest("li")!.textContent).toMatch(
     /Not in the import.*Out of the catalog/,
   );
 
+  await userEvent.click(screen.getByRole("button", { name: /^Mid-card 1$/ }));
   await userEvent.type(screen.getByLabelText("Find an artist"), "bjork");
-  const items = within(screen.getByRole("list", { name: "Artists" })).getAllByRole("listitem");
-  expect(items.map((item) => item.textContent)).toEqual([expect.stringMatching(/Björk/)]);
+  expect(names()).toEqual(["Björk"]);
+});
+
+test("filters by tier, genre and decade, and counts each choice", async () => {
+  setup(undefined, [
+    adminArtist("radiohead", { genres: ["rock"], decades: [1990, 2000] }),
+    adminArtist("muse", { genres: ["rock"], decades: [2000] }),
+    adminArtist("norah-jones", { tier: 2, genres: ["jazz"], decades: [2000] }),
+    adminArtist("big-thief", { tier: 3, genres: ["rock"], decades: [2010] }),
+  ]);
+  await screen.findByRole("list", { name: "Artists" });
+  expect(screen.getByText("4 artists")).toBeTruthy();
+
+  const headliners = screen.getByRole("button", { name: /^Headliner 2$/ });
+  await userEvent.click(headliners);
+  expect(headliners.getAttribute("aria-pressed")).toBe("true");
+  expect(names()).toEqual(["Radiohead", "Muse"]);
+  // Counts follow the other filters: among headliners, nobody is jazz.
+  expect(screen.getByRole("button", { name: /^Jazz 0$/ })).toBeTruthy();
+
+  await userEvent.click(screen.getByRole("button", { name: /^1990s 1$/ }));
+  expect(names()).toEqual(["Radiohead"]);
+
+  // Within a group, any choice matches.
+  await userEvent.click(screen.getByRole("button", { name: /^Mid-card/ }));
+  await userEvent.click(screen.getByRole("button", { name: /^2010s/ }));
+  expect(names()).toEqual(["Radiohead", "Big Thief"]);
+
+  await userEvent.click(screen.getByRole("button", { name: /^Jazz/ }));
+  expect(screen.getByText("No artist matches these filters.")).toBeTruthy();
 });
 
 test("adds an artist in a tier, and links to them", async () => {
   const { add, load } = setup();
-  await screen.findByRole("list", { name: "Artists" });
+  await openAddDialog();
 
   await userEvent.type(screen.getByLabelText("Name or Last.fm link"), " Big Thief ");
   await userEvent.selectOptions(screen.getByLabelText("Tier"), "2. Sub-headliner");
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
 
   expect(add).toHaveBeenCalledWith({ name: "Big Thief", tier: 2 });
-  expect((await screen.findByRole("link", { name: "Big Thief" })).getAttribute("href")).toBe(
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const status = await screen.findByRole("status");
+  expect(within(status).getByRole("link", { name: "Big Thief" }).getAttribute("href")).toBe(
     "/admin/artists/big-thief",
   );
   expect(load).toHaveBeenCalledTimes(2);
@@ -80,7 +123,7 @@ test("adds an artist in a tier, and links to them", async () => {
 
 test("adds an artist by their listeners, without a tier, and says where they landed", async () => {
   const { add } = setup(vi.fn(async () => adminArtist("cameron-winter", { tier: 5 })));
-  await screen.findByRole("list", { name: "Artists" });
+  await openAddDialog();
   expect(screen.getByLabelText<HTMLSelectElement>("Tier").value).toBe("");
 
   await userEvent.type(screen.getByLabelText("Name or Last.fm link"), "Cameron Winter");
@@ -92,7 +135,7 @@ test("adds an artist by their listeners, without a tier, and says where they lan
 
 test("adds the artist a pasted Last.fm link is for, spelled as Last.fm spells them", async () => {
   const { add } = setup(vi.fn(async () => adminArtist("lucy", { name: "Lücy", tier: 5 })));
-  await screen.findByRole("list", { name: "Artists" });
+  await openAddDialog();
 
   await userEvent.type(
     screen.getByLabelText("Name or Last.fm link"),
@@ -106,17 +149,18 @@ test("adds the artist a pasted Last.fm link is for, spelled as Last.fm spells th
 
 test("says to pick a tier when Last.fm doesn't know the artist", async () => {
   setup(vi.fn(() => Promise.reject(apiError(409, "tier_required"))));
-  await screen.findByRole("list", { name: "Artists" });
+  await openAddDialog();
 
   await userEvent.type(screen.getByLabelText("Name or Last.fm link"), "Nobody Knows");
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
 
-  expect((await screen.findByRole("alert")).textContent).toMatch(/Last\.fm doesn't know/);
+  const dialog = screen.getByRole("dialog");
+  expect((await within(dialog).findByRole("alert")).textContent).toMatch(/Last\.fm doesn't know/);
 });
 
 test("explains an addition that was turned away", async () => {
   setup(vi.fn(() => Promise.reject(apiError(409, "artist_exists"))));
-  await screen.findByRole("list", { name: "Artists" });
+  await openAddDialog();
 
   await userEvent.type(screen.getByLabelText("Name or Last.fm link"), "Radiohead");
   await userEvent.selectOptions(screen.getByLabelText("Tier"), "1. Headliner");
