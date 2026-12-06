@@ -592,6 +592,26 @@ describeWithDatabase("voting service", () => {
     });
   });
 
+  describe("when every player has voted", () => {
+    const closesAt = async (code: string) =>
+      value(await voting.getBallot(code, null)).voting.closesAt;
+
+    test("a private room's vote ends a minute later", async () => {
+      const { code, ana, ben, cal } = await voted(3);
+      value(await voting.submitBallot(code, ana, [ben, cal]));
+      value(await voting.abstain(code, cal));
+      expect(await closesAt(code)).toBe(new Date(DONE + 24 * HOUR).toISOString());
+      value(await voting.submitBallot(code, ben, [ana, cal]));
+      expect(await closesAt(code)).toBe(new Date(now + 60_000).toISOString());
+    });
+
+    test("a public room keeps its window", async () => {
+      const { code, ana, ben } = await voted(2, { visibility: "public" });
+      value(await voting.submitBallot(code, ana, [ben]));
+      expect(await closesAt(code)).toBe(new Date(DONE + 24 * HOUR).toISOString());
+    });
+  });
+
   describe("closeVoting", () => {
     test("the owner ends voting early, and the room is closed", async () => {
       const { code, ana } = await voted(2);

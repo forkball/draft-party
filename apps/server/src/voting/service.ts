@@ -40,6 +40,9 @@ import { isVotingClosed } from "./window.ts";
 
 const HOUR_MS = 3_600_000;
 
+/** In a private room, how long voting stays open once every player has voted. */
+export const ALL_VOTED_GRACE_MS = 60_000;
+
 /** How far back, and how many, finished rooms `GET /api/me/results` lists: the home page's recent results. */
 export const FINISHED_ROOMS_DAYS = 7;
 export const FINISHED_ROOMS_LIMIT = 5;
@@ -170,6 +173,33 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     return (await ballotOf(client, roomId, opponent.playerId)) !== null;
   }
 
+  /**
+   * In a private room, once every player has voted (or has nothing left to
+   * vote on), cuts the remaining voting time down to a minute. It never extends
+   * a window that's already shorter.
+   */
+  async function shortenIfAllVoted(
+    client: PoolClient,
+    room: VotingRoom,
+    lineups: Lineup[],
+    now: number,
+  ) {
+    if (room.settings.visibility !== "private") return;
+    const deadline = now + ALL_VOTED_GRACE_MS;
+    if (room.closesAt.getTime() <= deadline) return;
+    for (const { playerId } of lineups) {
+      const done =
+        (await ballotOf(client, room.row.id, playerId)) !== null ||
+        (await abstainedIn(client, room.row.id, playerId)) ||
+        (await opponentConceded(client, room.row.id, lineups, playerId));
+      if (!done) return;
+    }
+    await updateVoting.run(
+      { id: room.row.id, settings: room.settings, voting_closes_at: new Date(deadline) },
+      client,
+    );
+  }
+
   /** Runs `fn` with the room's row locked, so ballots, changes and closing happen one at a time. */
   async function withVotingRoom<T>(
     code: string,
@@ -288,6 +318,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
         );
         // The room's row is locked, so this only happens if that lock is ever dropped.
         if (!inserted) return fail("already_voted");
+        await shortenIfAllVoted(client, room, lineups, now);
         return ok(toBallot(inserted));
       });
       return announcingVotes(code, result);
@@ -311,6 +342,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
           { room_id: room.row.id, player_id: playerId, created_at: new Date(now) },
           client,
         );
+        await shortenIfAllVoted(client, room, lineups, now);
         return ok(undefined);
       });
       return announcingVotes(code, result);

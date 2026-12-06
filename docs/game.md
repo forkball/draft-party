@@ -142,7 +142,7 @@ On a ranked ballot, players rank **every lineup except their own**. Each place i
 
 ### When voting ends
 
-Voting stays open for the **voting window** (default 24 hours), counted from the end of the draft. The room owner can also **close it early** at any time. The room owner sets the window before the draft and can change it while voting is open.
+Voting stays open for the **voting window** (default 24 hours), counted from the end of the draft. In a **private** room, once every player has voted or abstained (or has nothing left to vote on), the time left drops to **1 minute**. The room owner can also **close it early** at any time. The room owner sets the window before the draft and can change it while voting is open.
 
 **Ballots are final**, and so is abstaining. Once you submit a ballot or abstain, you can't change or withdraw it.
 
