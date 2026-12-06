@@ -229,11 +229,11 @@ describe("live updates", () => {
     });
     show(api, 3_600_000);
 
-    expect(await screen.findByText("1 vote so far.", { exact: false })).toBeTruthy();
+    expect(await screen.findByText("1 vote so far", { exact: false })).toBeTruthy();
     live(true);
     ballots = 2;
     changed();
-    expect(await screen.findByText("2 votes so far.", { exact: false })).toBeTruthy();
+    expect(await screen.findByText("2 votes so far", { exact: false })).toBeTruthy();
   });
 
   test("the owner closing voting shows the results at once", async () => {

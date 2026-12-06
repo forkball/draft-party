@@ -352,26 +352,32 @@
       {:else if !settled}
         <p>Only the players in this room can vote.</p>
       {:else}
-        {#if !closed}
-          <div class="flex min-h-8 items-center gap-2 text-sm text-muted-foreground">
+        {#if !closed && (you.ballot || you.opponentConceded || you.abstained)}
+          <div class="rounded-lg border bg-muted/40 px-4 py-3">
+            <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              Your ballot
+            </p>
             {#if you.ballot}
-              <span>You voted</span>
-              <ol class="contents" aria-label="Your ballot">
-                {#each you.ballot.ranking as playerId, index (playerId)}
-                  <li class="font-medium text-foreground">
-                    {#if you.ballot.ranking.length > 1}<span class="tabular-nums">{index + 1}.</span
-                      >{/if}
-                    {nameOf(playerId)}
-                  </li>
-                {/each}
-              </ol>
+              <div class="flex flex-wrap items-baseline gap-x-3 text-xl font-semibold">
+                <span class="sr-only">You voted</span>
+                <ol class="contents" aria-label="Your ballot">
+                  {#each you.ballot.ranking as playerId, index (playerId)}
+                    <li>
+                      {#if you.ballot.ranking.length > 1}<span class="tabular-nums"
+                          >{index + 1}.</span
+                        >{/if}
+                      {nameOf(playerId)}
+                    </li>
+                  {/each}
+                </ol>
+              </div>
             {:else if you.opponentConceded}
-              <span>
+              <p class="text-sm">
                 {nameOf(you.candidates[0] ?? "")} conceded to you, so there's nothing left for you to
                 vote on.
-              </span>
-            {:else if you.abstained}
-              <span>You abstained.</span>
+              </p>
+            {:else}
+              <p class="text-xl font-semibold">You abstained.</p>
             {/if}
           </div>
         {/if}
@@ -389,9 +395,13 @@
         {:else if closed}
           <p role="status" class="text-muted-foreground">Loading the results…</p>
         {:else}
-          <p>
-            {voteCount(ballotCount)} so far. The results show here when voting closes.
-          </p>
+          <div class="rounded-lg border bg-muted/40 px-4 py-3">
+            <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              Votes in
+            </p>
+            <p class="text-xl font-semibold">{voteCount(ballotCount)} so far</p>
+            <p class="text-sm text-muted-foreground">The results show here when voting closes.</p>
+          </div>
         {/if}
       {/if}
     </Card.Content>
