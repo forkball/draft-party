@@ -27,6 +27,8 @@ describeWithDatabase("admin routes: editing artists", () => {
     catalog.artists[76]!.deezer = 77;
     catalog.artists[74]!.deezer = 75;
     catalog.artists[74]!.deezer_check = "shared-name";
+    // A compilation's date puts them in the 1990s too.
+    catalog.artists[29]!.years = [1993, 1972, 1969, 1957];
     app = buildTestApp(
       db.url,
       {},
@@ -81,11 +83,13 @@ describeWithDatabase("admin routes: editing artists", () => {
       deezerCheck: null,
       listeners: 81,
       decades: [],
+      trackDecades: [],
       imported: true,
       lastfm: { name: "Artist 1", listeners: 81, genres: [], deezerId: 892 },
       decisions: {
         name: null,
         genres: null,
+        decades: null,
         tier: null,
         deezerId: null,
         added: false,
@@ -135,6 +139,41 @@ describeWithDatabase("admin routes: editing artists", () => {
 
     const cleared = await edit("artist-79", { genres: null });
     expect(cleared.json<AdminArtist>()).toMatchObject({ genres: [], decisions: { genres: null } });
+  });
+
+  test("sets decades over their top tracks', and lets the tracks decide again", async () => {
+    const decadesOf = async () =>
+      (await list()).artists.find((artist) => artist.id === "artist-30")!.decades;
+    const filtered = async () =>
+      (await call(app, null, "GET", "/api/filters"))
+        .json<{ artists: { decades: number[] }[] }>()
+        .artists.filter((artist) => artist.decades.includes(1990)).length;
+    expect(await decadesOf()).toEqual([1960, 1970, 1990]);
+    expect(await filtered()).toBe(1);
+
+    // In the order of the list, whatever order they're sent in.
+    const set = await edit("artist-30", { decades: [1970, 1960] });
+    expect(set.statusCode).toBe(200);
+    expect(set.json<AdminArtist>()).toMatchObject({
+      decades: [1960, 1970],
+      trackDecades: [1960, 1970, 1990],
+      decisions: { decades: [1960, 1970] },
+    });
+    expect(await filtered()).toBe(0);
+    expect((await history("artist-30"))[0]!.changes).toEqual([
+      { field: "decades", before: null, after: [1960, 1970] },
+    ]);
+
+    for (const decades of [[], [1950], [1985]]) {
+      expect((await edit("artist-30", { decades })).statusCode).toBe(400);
+    }
+
+    const back = await edit("artist-30", { decades: null });
+    expect(back.json<AdminArtist>()).toMatchObject({
+      decades: [1960, 1970, 1990],
+      decisions: { decades: null },
+    });
+    expect(await filtered()).toBe(1);
   });
 
   test("sets a Deezer ID over the import's, and puts the import's back", async () => {

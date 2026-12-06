@@ -6,7 +6,7 @@ import type {
   ArtistField,
   EditArtistRequest,
 } from "@draft/api";
-import { DECADES, GENRES, isInDecade } from "@draft/catalog";
+import { GENRES } from "@draft/catalog";
 import type { PoolClient } from "pg";
 import type { Pool } from "../db/pool.ts";
 import { listArtistEdits, listArtistRows } from "../db/queries/artists.queries.ts";
@@ -15,6 +15,7 @@ import { noLookup, type LookUpArtist } from "./lookup.ts";
 import type { Result } from "../shared/result.ts";
 import {
   catalogFromRows,
+  decadesOf,
   deezerCheckOf,
   deezerIdOf,
   displayName,
@@ -23,6 +24,7 @@ import {
   isListed,
   lockCatalog,
   tierById,
+  trackDecadesOf,
   type ArtistRow,
   type Catalog,
 } from "./catalog.ts";
@@ -67,7 +69,15 @@ export interface ArtistAdminService {
   ): Promise<Result<AdminArtist, ArtistEditError>>;
 }
 
-const FIELDS: readonly ArtistField[] = ["name", "genres", "tier", "deezerId", "added", "removed"];
+const FIELDS: readonly ArtistField[] = [
+  "name",
+  "genres",
+  "decades",
+  "tier",
+  "deezerId",
+  "added",
+  "removed",
+];
 
 function view(row: ArtistRow, tiers: Map<string, number>): AdminArtist {
   return {
@@ -78,7 +88,8 @@ function view(row: ArtistRow, tiers: Map<string, number>): AdminArtist {
     deezerId: deezerIdOf(row),
     deezerCheck: deezerCheckOf(row),
     listeners: row.listeners,
-    decades: DECADES.filter((decade) => isInDecade(row.import_years, decade)),
+    decades: decadesOf(row),
+    trackDecades: trackDecadesOf(row),
     imported: row.imported,
     lastfm:
       row.lastfm_name === null
@@ -225,6 +236,9 @@ export function createArtistAdminService({
             }
             update.genres = genres as ArtistDecisions["genres"];
           }
+          // Kept as an admin's even when they're their top tracks' now, so a later import or
+          // lookup can't change them.
+          if (request.decades !== undefined) update.decades = request.decades;
           if (request.tier !== undefined) update.tier = request.tier;
           if (request.deezerId !== undefined) update.deezerId = request.deezerId;
           if (request.listed !== undefined) {

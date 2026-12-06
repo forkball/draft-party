@@ -1,4 +1,4 @@
-import { slugify, type Genre } from "@draft/catalog";
+import { slugify, type Decade, type Genre } from "@draft/catalog";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import {
@@ -20,6 +20,11 @@ export interface ArtistDecisions {
   name: string | null;
   /** Their genres, when they aren't the import's. */
   genres: Genre[] | null;
+  /**
+   * Their decades, as each one's first year, when they aren't the ones their top tracks'
+   * years give: a compilation's date can put a 1950s artist in the 1990s.
+   */
+  decades: Decade[] | null;
   /** The tier they're pinned to, whatever their listeners say. */
   tier: number | null;
   /**
@@ -34,7 +39,15 @@ export interface ArtistDecisions {
 }
 
 type Field = keyof ArtistDecisions;
-const FIELDS: readonly Field[] = ["name", "genres", "tier", "deezerId", "added", "removed"];
+const FIELDS: readonly Field[] = [
+  "name",
+  "genres",
+  "decades",
+  "tier",
+  "deezerId",
+  "added",
+  "removed",
+];
 
 /** What an edit changed: each field, before and after. */
 export type Changes = { [F in Field]?: [ArtistDecisions[F], ArtistDecisions[F]] };
@@ -44,6 +57,7 @@ const ChangesSchema = z.strictObject({
   name: pair(z.string().nullable()),
   // Unchecked against the genre list, which can lose a genre after the edit was made.
   genres: pair(z.array(z.string()).nullable()),
+  decades: pair(z.array(z.int()).nullable()),
   tier: pair(z.int().nullable()),
   deezerId: pair(z.int().nullable()),
   added: pair(z.boolean()),
@@ -59,6 +73,7 @@ export function decisionsOf(row: ArtistRow): ArtistDecisions {
   return {
     name: row.name,
     genres: row.genres as Genre[] | null,
+    decades: row.decades as Decade[] | null,
     tier: row.tier,
     deezerId: row.deezer_id,
     added: row.added,

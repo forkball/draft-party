@@ -63,12 +63,12 @@ WHERE imported AND NOT (id = ANY (:ids!::text[]));
 
 /* @name ListArtistRows */
 SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,
-  import_years, name, genres, tier, deezer_id, added, removed
+  import_years, name, genres, decades, tier, deezer_id, added, removed
 FROM artists;
 
 /* @name GetArtistRowForUpdate */
 SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,
-  import_years, name, genres, tier, deezer_id, added, removed
+  import_years, name, genres, decades, tier, deezer_id, added, removed
 FROM artists
 WHERE id = :id!
 FOR UPDATE;
@@ -80,7 +80,7 @@ ON CONFLICT (id) DO NOTHING;
 
 /* @name UpdateArtistFields */
 UPDATE artists
-SET name = :name, genres = :genres, tier = :tier, deezer_id = :deezerId, added = :added!,
+SET name = :name, genres = :genres, decades = :decades, tier = :tier, deezer_id = :deezerId, added = :added!,
   removed = :removed!
 WHERE id = :id!;
 

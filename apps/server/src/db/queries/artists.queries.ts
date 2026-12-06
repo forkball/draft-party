@@ -315,6 +315,7 @@ export type IListArtistRowsParams = void;
 /** 'ListArtistRows' return type */
 export interface IListArtistRowsResult {
   added: boolean;
+  decades: numberArray | null;
   deezer_id: number | null;
   genres: stringArray | null;
   id: string;
@@ -336,13 +337,13 @@ export interface IListArtistRowsQuery {
   result: IListArtistRowsResult;
 }
 
-const listArtistRowsIR: any = {"usedParamSet":{},"params":[],"statement":"SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,\n  import_years, name, genres, tier, deezer_id, added, removed\nFROM artists"};
+const listArtistRowsIR: any = {"usedParamSet":{},"params":[],"statement":"SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,\n  import_years, name, genres, decades, tier, deezer_id, added, removed\nFROM artists"};
 
 /**
  * Query generated from SQL:
  * ```
  * SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,
- *   import_years, name, genres, tier, deezer_id, added, removed
+ *   import_years, name, genres, decades, tier, deezer_id, added, removed
  * FROM artists
  * ```
  */
@@ -357,6 +358,7 @@ export interface IGetArtistRowForUpdateParams {
 /** 'GetArtistRowForUpdate' return type */
 export interface IGetArtistRowForUpdateResult {
   added: boolean;
+  decades: numberArray | null;
   deezer_id: number | null;
   genres: stringArray | null;
   id: string;
@@ -378,13 +380,13 @@ export interface IGetArtistRowForUpdateQuery {
   result: IGetArtistRowForUpdateResult;
 }
 
-const getArtistRowForUpdateIR: any = {"usedParamSet":{"id":true},"params":[{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":185,"b":188}]}],"statement":"SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,\n  import_years, name, genres, tier, deezer_id, added, removed\nFROM artists\nWHERE id = :id!\nFOR UPDATE"};
+const getArtistRowForUpdateIR: any = {"usedParamSet":{"id":true},"params":[{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":194,"b":197}]}],"statement":"SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,\n  import_years, name, genres, decades, tier, deezer_id, added, removed\nFROM artists\nWHERE id = :id!\nFOR UPDATE"};
 
 /**
  * Query generated from SQL:
  * ```
  * SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,
- *   import_years, name, genres, tier, deezer_id, added, removed
+ *   import_years, name, genres, decades, tier, deezer_id, added, removed
  * FROM artists
  * WHERE id = :id!
  * FOR UPDATE
@@ -425,6 +427,7 @@ export const insertArtist = new PreparedQuery<IInsertArtistParams,IInsertArtistR
 /** 'UpdateArtistFields' parameters type */
 export interface IUpdateArtistFieldsParams {
   added: boolean;
+  decades?: numberArray | null | void;
   deezerId?: number | null | void;
   genres?: stringArray | null | void;
   id: string;
@@ -442,13 +445,13 @@ export interface IUpdateArtistFieldsQuery {
   result: IUpdateArtistFieldsResult;
 }
 
-const updateArtistFieldsIR: any = {"usedParamSet":{"name":true,"genres":true,"tier":true,"deezerId":true,"added":true,"removed":true,"id":true},"params":[{"name":"name","required":false,"transform":{"type":"scalar"},"locs":[{"a":26,"b":30}]},{"name":"genres","required":false,"transform":{"type":"scalar"},"locs":[{"a":42,"b":48}]},{"name":"tier","required":false,"transform":{"type":"scalar"},"locs":[{"a":58,"b":62}]},{"name":"deezerId","required":false,"transform":{"type":"scalar"},"locs":[{"a":77,"b":85}]},{"name":"added","required":true,"transform":{"type":"scalar"},"locs":[{"a":96,"b":102}]},{"name":"removed","required":true,"transform":{"type":"scalar"},"locs":[{"a":117,"b":125}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":138,"b":141}]}],"statement":"UPDATE artists\nSET name = :name, genres = :genres, tier = :tier, deezer_id = :deezerId, added = :added!,\n  removed = :removed!\nWHERE id = :id!"};
+const updateArtistFieldsIR: any = {"usedParamSet":{"name":true,"genres":true,"decades":true,"tier":true,"deezerId":true,"added":true,"removed":true,"id":true},"params":[{"name":"name","required":false,"transform":{"type":"scalar"},"locs":[{"a":26,"b":30}]},{"name":"genres","required":false,"transform":{"type":"scalar"},"locs":[{"a":42,"b":48}]},{"name":"decades","required":false,"transform":{"type":"scalar"},"locs":[{"a":61,"b":68}]},{"name":"tier","required":false,"transform":{"type":"scalar"},"locs":[{"a":78,"b":82}]},{"name":"deezerId","required":false,"transform":{"type":"scalar"},"locs":[{"a":97,"b":105}]},{"name":"added","required":true,"transform":{"type":"scalar"},"locs":[{"a":116,"b":122}]},{"name":"removed","required":true,"transform":{"type":"scalar"},"locs":[{"a":137,"b":145}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":158,"b":161}]}],"statement":"UPDATE artists\nSET name = :name, genres = :genres, decades = :decades, tier = :tier, deezer_id = :deezerId, added = :added!,\n  removed = :removed!\nWHERE id = :id!"};
 
 /**
  * Query generated from SQL:
  * ```
  * UPDATE artists
- * SET name = :name, genres = :genres, tier = :tier, deezer_id = :deezerId, added = :added!,
+ * SET name = :name, genres = :genres, decades = :decades, tier = :tier, deezer_id = :deezerId, added = :added!,
  *   removed = :removed!
  * WHERE id = :id!
  * ```

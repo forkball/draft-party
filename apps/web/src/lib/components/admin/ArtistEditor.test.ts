@@ -169,3 +169,40 @@ test("still shows an artist from an API without decades or listeners", async () 
   expect(shown.getByText("Not known yet")).toBeTruthy();
   expect(shown.getByText("unknown")).toBeTruthy();
 });
+
+test("puts an artist in other decades than their top tracks, and back", async () => {
+  const elvis = adminArtist("big-thief", {
+    decades: [1960, 1970, 1990],
+    trackDecades: [1960, 1970, 1990],
+  });
+  const save = vi.fn(async (body: { decades?: number[] | null }) =>
+    adminArtist("big-thief", {
+      decades: (body.decades ?? elvis.trackDecades) as AdminArtist["decades"],
+      trackDecades: elvis.trackDecades,
+      decisions: { ...elvis.decisions, decades: body.decades ?? null },
+    }),
+  );
+  setup(elvis, save);
+  expect(await screen.findByText(/From their top tracks/)).toBeTruthy();
+  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "1990s" }).checked).toBe(true);
+
+  await userEvent.click(screen.getByRole("checkbox", { name: "1990s" }));
+  expect(screen.getByText(/Their top tracks say 1960s, 1970s, 1990s/)).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(save).toHaveBeenLastCalledWith({ decades: [1960, 1970] });
+  expect((await now()).getByText("1960s, 1970s")).toBeTruthy();
+
+  await userEvent.click(screen.getByRole("button", { name: "Follow their top tracks" }));
+  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "1990s" }).checked).toBe(true);
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(save).toHaveBeenLastCalledWith({ decades: null });
+});
+
+test("won't save an artist in no decade", async () => {
+  const { save } = setup();
+  await userEvent.click(await screen.findByRole("checkbox", { name: "2010s" }));
+  await userEvent.click(screen.getByRole("checkbox", { name: "2020s" }));
+  expect(screen.getByText(/Pick at least one/)).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true);
+  expect(save).not.toHaveBeenCalled();
+});

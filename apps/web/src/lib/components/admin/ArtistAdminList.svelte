@@ -63,6 +63,8 @@
       decisions.tier !== null && "Pinned",
       decisions.name !== null && artist.lastfm !== null && "Renamed",
       decisions.genres !== null && "Own genres",
+      // An API older than the web app (a preview against production) doesn't send it.
+      decisions.decades != null && "Own decades",
       decisions.deezerId !== null &&
         (decisions.deezerId === artist.lastfm?.deezerId ? "Deezer checked" : "Own Deezer ID"),
       artist.deezerId === null && "No Deezer page",

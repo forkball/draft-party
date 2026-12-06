@@ -21,12 +21,27 @@ import {
 } from "../db/queries/artists.queries.ts";
 import { withTransaction } from "../db/transaction.ts";
 import { carryOverCatalogEdits } from "./edits.ts";
-import { deezerIdOf, displayName, isListed, type ArtistRow } from "./rows.ts";
+import { decadesOf, deezerIdOf, displayName, isListed, type ArtistRow } from "./rows.ts";
 
-export { deezerCheckOf, deezerIdOf, displayName, isListed, type ArtistRow } from "./rows.ts";
+export {
+  decadesOf,
+  deezerCheckOf,
+  deezerIdOf,
+  displayName,
+  isListed,
+  trackDecadesOf,
+  type ArtistRow,
+} from "./rows.ts";
+
+/** An artist drafts start from, with the decades an admin put them in, if any. */
+export interface CatalogArtist extends Artist {
+  /** An admin's decades, over the ones their `years` give. */
+  decades?: Decade[];
+}
 
 /** The artists drafts start from: the `artists` table, kept up to date with the import. */
 export interface Catalog extends CatalogSource {
+  getArtists(): Promise<CatalogArtist[]>;
   /** The import the server applies, `artists.yml`. The API checks it on boot. */
   readonly source: CatalogSource;
   /** Applies the import if it changed. Once per process, before the table is first read. */
@@ -54,11 +69,14 @@ export interface PoolFilter {
   decades: readonly Decade[];
 }
 
-/** An artist as a room filters them: their genres, and the decades their top tracks are from. */
-export function filterArtist(artist: Artist): FilterArtist {
+/**
+ * An artist as a room filters them: their genres, and the decades an admin put them in, or
+ * else those their top tracks are from.
+ */
+export function filterArtist(artist: CatalogArtist): FilterArtist {
   return {
     genres: artist.genres,
-    decades: DECADES.filter((decade) => isInDecade(artist.years, decade)),
+    decades: artist.decades ?? DECADES.filter((decade) => isInDecade(artist.years, decade)),
   };
 }
 
@@ -68,7 +86,7 @@ export function filterArtist(artist: Artist): FilterArtist {
  * headliners are the biggest jazz acts, not whichever jazz acts make the whole catalog's top
  * fifth. The room settings count pools the same way, with `inPool`, from `filterArtist`.
  */
-export function poolFor(catalog: readonly Artist[], filter: PoolFilter): Artist[] {
+export function poolFor(catalog: readonly CatalogArtist[], filter: PoolFilter): CatalogArtist[] {
   return catalog.filter((artist) => inPool(filterArtist(artist), filter));
 }
 
@@ -82,16 +100,16 @@ export function tierById(artists: readonly Artist[]): Map<string, number> {
 }
 
 /**
- * The catalog from the table's rows: the listed artists, with admins' names and genres over
- * the import's, most popular first.
+ * The catalog from the table's rows: the listed artists, with admins' names, genres and
+ * decades over the import's, most popular first.
  *
  * Tiers come from popularity, so an artist pinned to a tier gets the popularity of the
  * artist in the middle of it. That keeps them there as imports move the numbers, and keeps
  * game code reading tiers from popularity alone.
  */
-export function catalogFromRows(rows: readonly ArtistRow[]): Artist[] {
+export function catalogFromRows(rows: readonly ArtistRow[]): CatalogArtist[] {
   const listed = rows.filter(isListed);
-  const artist = (row: ArtistRow, popularity: number): Artist => {
+  const artist = (row: ArtistRow, popularity: number): CatalogArtist => {
     const deezer = deezerIdOf(row);
     return {
       id: row.id,
@@ -101,6 +119,7 @@ export function catalogFromRows(rows: readonly ArtistRow[]): Artist[] {
       genres: (row.genres ?? row.lastfm_genres).filter(isGenre),
       ...(deezer !== null && { deezer }),
       ...(row.import_years.length > 0 && { years: row.import_years }),
+      ...(row.decades !== null && { decades: decadesOf(row) }),
     };
   };
 
@@ -183,7 +202,7 @@ export async function applyImport(
 /** The catalog from the table, read on first use and kept until the next edit. */
 export function createCatalog({ source, db }: { source: CatalogSource; db: Pool }): Catalog {
   let imported: Promise<void> | undefined;
-  let cached: Promise<Artist[]> | undefined;
+  let cached: Promise<CatalogArtist[]> | undefined;
 
   function ready(): Promise<void> {
     if (!imported) {

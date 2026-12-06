@@ -1,13 +1,20 @@
 <script lang="ts">
-  import type { ArtistEditView, ArtistFieldChange, ArtistFieldValue, Genre } from "@draft/api";
+  import type {
+    ArtistEditView,
+    ArtistFieldChange,
+    ArtistFieldValue,
+    Decade,
+    Genre,
+  } from "@draft/api";
   import { tierLabel } from "#lib/draft/tiers.ts";
-  import { GENRE_LABELS } from "#lib/rooms/settings.ts";
+  import { GENRE_LABELS, decadeLabel } from "#lib/rooms/settings.ts";
 
   let { edits }: { edits: ArtistEditView[] } = $props();
 
   const LABELS: Record<ArtistFieldChange["field"], string> = {
     name: "Name",
     genres: "Genres",
+    decades: "Decades",
     tier: "Tier",
     deezerId: "Deezer ID",
     added: "Added by an admin",
@@ -23,6 +30,10 @@
         return v === null
           ? "automatic"
           : (v as string[]).map((g) => GENRE_LABELS[g as Genre] ?? g).join(", ") || "none";
+      case "decades":
+        return v === null
+          ? "from their top tracks"
+          : (v as Decade[]).map(decadeLabel).join(", ") || "none";
       case "tier":
         return v === null ? "set by listeners" : `${v}. ${tierLabel(v as number)}`;
       case "deezerId":

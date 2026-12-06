@@ -31,11 +31,13 @@ export function adminArtist(id: string, overrides: Partial<AdminArtist> = {}): A
     deezerCheck: null,
     listeners: 1000,
     decades: [],
+    trackDecades: [],
     imported: true,
     lastfm: { name, listeners: 1000, genres: [], deezerId: null },
     decisions: {
       name: null,
       genres: null,
+      decades: null,
       tier: null,
       deezerId: null,
       added: false,
