@@ -75,7 +75,7 @@ test("shows artists out of the catalog when asked, and finds them by name", asyn
   expect(names()).toEqual(["Björk"]);
 });
 
-test("filters by tier, genre and decade, counting each choice, and clears them", async () => {
+test("filters by tier, genre and decade, and counts each choice", async () => {
   setup(undefined, [
     adminArtist("radiohead", { genres: ["rock"], decades: [1990, 2000] }),
     adminArtist("muse", { genres: ["rock"], decades: [2000] }),
@@ -102,10 +102,6 @@ test("filters by tier, genre and decade, counting each choice, and clears them",
 
   await userEvent.click(screen.getByRole("button", { name: /^Jazz/ }));
   expect(screen.getByText("No artist matches these filters.")).toBeTruthy();
-
-  await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-  expect(names()).toHaveLength(4);
-  expect(screen.getByRole("button", { name: "Clear filters" })).toHaveProperty("disabled", true);
 });
 
 test("adds an artist in a tier, and links to them", async () => {

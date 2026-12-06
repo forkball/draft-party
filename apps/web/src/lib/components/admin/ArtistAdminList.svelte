@@ -86,9 +86,6 @@
   }
 
   const shown = $derived((artists ?? []).filter((a) => matches(a)));
-  const filtering = $derived(
-    search.trim() !== "" || tiers.length + genres.length + decades.length > 0,
-  );
 
   // Each chip counts what picking it alone in its group would show, given the other groups.
   const count = (f: Parameters<typeof matches>[1]) =>
@@ -96,13 +93,6 @@
 
   function toggle<T>(list: T[], value: T): T[] {
     return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
-  }
-
-  function clear() {
-    search = "";
-    tiers = [];
-    genres = [];
-    decades = [];
   }
 
   const tierFilterLabel = (t: TierFilter) => (t === "out" ? "Out of the catalog" : tierLabel(t));
@@ -173,20 +163,9 @@
 
 <Card.Root>
   <Card.Content class="flex flex-col gap-4">
-    <div class="flex items-end gap-3">
-      <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-        <Label for="{uid}-search">Find an artist</Label>
-        <Input
-          id="{uid}-search"
-          class="h-10"
-          type="search"
-          bind:value={search}
-          autocomplete="off"
-        />
-      </div>
-      <Button variant="outline" class="h-10 shrink-0" disabled={!filtering} onclick={clear}>
-        Clear filters
-      </Button>
+    <div class="flex flex-col gap-1.5">
+      <Label for="{uid}-search">Find an artist</Label>
+      <Input id="{uid}-search" class="h-10" type="search" bind:value={search} autocomplete="off" />
     </div>
     {@render chips(
       "Tier",
