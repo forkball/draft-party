@@ -1,16 +1,20 @@
 <script lang="ts">
   import { nameMatches } from "#lib/artists/search.ts";
   import {
-    lastfmArtistName,
+    DECADES,
     type AddArtistRequest,
     type AdminArtist,
     type AdminArtistsResponse,
+    type Decade,
+    type Genre,
   } from "@draft/api";
   import { resolve } from "$app/paths";
   import { TIER_COUNT } from "@draft/game";
   import { tierLabel } from "#lib/draft/tiers.ts";
+  import { GENRE_LABELS, decadeLabel } from "#lib/rooms/settings.ts";
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
+  import AddArtistDialog from "./AddArtistDialog.svelte";
   import DeezerChecks from "./DeezerChecks.svelte";
   import { Badge } from "../ui/badge/index.ts";
   import { Button } from "../ui/button/index.ts";
@@ -30,31 +34,79 @@
   } = $props();
 
   const uid = $props.id();
-  const tiers = Array.from({ length: TIER_COUNT }, (_, i) => i + 1);
+
+  /** A tier filter: one of the catalog's tiers, or artists out of it. */
+  type TierFilter = number | "out";
+  const TIER_FILTERS: TierFilter[] = [
+    ...Array.from({ length: TIER_COUNT }, (_, i) => i + 1),
+    "out",
+  ];
 
   let artists = $state<AdminArtist[]>();
+  let genreList = $state<string[]>([]);
   let loadError = $state("");
-  let filter = $state("");
-  let showOutside = $state(false);
-
-  let name = $state("");
-  let tier = $state("");
-  let adding = $state(false);
-  let addError = $state("");
   let added = $state<AdminArtist>();
+
+  let search = $state("");
+  let tiers = $state<TierFilter[]>([]);
+  let genres = $state<string[]>([]);
+  let decades = $state<Decade[]>([]);
 
   function reload() {
     load().then(
-      (loaded) => (artists = loaded.artists),
+      (loaded) => {
+        artists = loaded.artists;
+        genreList = loaded.genres;
+      },
       (e) => (loadError = errorMessage(e)),
     );
   }
   reload();
 
-  const shown = $derived(
-    (artists ?? []).filter((a) => (showOutside || a.tier !== null) && nameMatches(a.name, filter)),
+  // Within a group, any chosen value matches; across groups, all must. With no tier chosen,
+  // it's the catalog: artists out of it are rarely what an admin is after.
+  const tierMatches = (a: AdminArtist, chosen: TierFilter[]) =>
+    chosen.length === 0 ? a.tier !== null : chosen.includes(a.tier ?? "out");
+  const genreMatches = (a: AdminArtist, chosen: string[]) =>
+    chosen.length === 0 || chosen.some((g) => a.genres.includes(g));
+  // An API older than the web app (a preview against production) may send no decades.
+  const decadeMatches = (a: AdminArtist, chosen: Decade[]) =>
+    chosen.length === 0 || chosen.some((d) => (a.decades ?? []).includes(d));
+
+  function matches(
+    a: AdminArtist,
+    f: { tiers?: TierFilter[]; genres?: string[]; decades?: Decade[] } = {},
+  ) {
+    return (
+      nameMatches(a.name, search) &&
+      tierMatches(a, f.tiers ?? tiers) &&
+      genreMatches(a, f.genres ?? genres) &&
+      decadeMatches(a, f.decades ?? decades)
+    );
+  }
+
+  const shown = $derived((artists ?? []).filter((a) => matches(a)));
+  const filtering = $derived(
+    search.trim() !== "" || tiers.length + genres.length + decades.length > 0,
   );
-  const outsideCount = $derived((artists ?? []).filter((a) => a.tier === null).length);
+
+  // Each chip counts what picking it alone in its group would show, given the other groups.
+  const count = (f: Parameters<typeof matches>[1]) =>
+    (artists ?? []).filter((a) => matches(a, f)).length;
+
+  function toggle<T>(list: T[], value: T): T[] {
+    return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+  }
+
+  function clear() {
+    search = "";
+    tiers = [];
+    genres = [];
+    decades = [];
+  }
+
+  const tierFilterLabel = (t: TierFilter) => (t === "out" ? "Out of the catalog" : tierLabel(t));
+  const genreLabel = (genre: string) => GENRE_LABELS[genre as Genre] ?? genre;
 
   /** What admins changed about an artist, as short labels. */
   function flags(artist: AdminArtist): string[] {
@@ -74,126 +126,138 @@
     ].filter((flag) => flag !== false);
   }
 
-  // A pasted Last.fm link adds the artist it's for, spelled exactly as Last.fm spells them.
-  const fromLink = $derived(lastfmArtistName(name));
-  const nameToAdd = $derived(fromLink ?? name.trim());
-
-  async function onsubmit(event: SubmitEvent) {
-    event.preventDefault();
-    if (!nameToAdd) return;
-    adding = true;
-    addError = "";
-    try {
-      added = await add({ name: nameToAdd, ...(tier && { tier: Number(tier) }) });
-      name = "";
-      tier = "";
-      reload();
-    } catch (e) {
-      addError = errorMessage(e);
-    } finally {
-      adding = false;
-    }
+  function onadded(artist: AdminArtist) {
+    added = artist;
+    reload();
   }
 </script>
+
+{#snippet chips<T>(
+  legend: string,
+  values: readonly T[],
+  chosen: T[],
+  label: (value: T) => string,
+  countFor: (value: T) => number,
+  onpick: (value: T) => void,
+)}
+  <fieldset class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-baseline sm:gap-3">
+    <legend
+      class="float-left mb-1.5 w-20 shrink-0 text-xs font-semibold tracking-wide text-muted-foreground uppercase sm:mb-0"
+    >
+      {legend}
+    </legend>
+    <div class="flex flex-wrap gap-1.5">
+      {#each values as value (value)}
+        {@const on = chosen.includes(value)}
+        <Button
+          type="button"
+          size="sm"
+          variant={on ? "default" : "outline"}
+          class="h-7 rounded-full px-2.5 text-xs"
+          aria-pressed={on}
+          onclick={() => onpick(value)}
+        >
+          {label(value)}
+          <span class={on ? "opacity-70" : "text-muted-foreground"}>{countFor(value)}</span>
+        </Button>
+      {/each}
+    </div>
+  </fieldset>
+{/snippet}
 
 {#if artists}
   <DeezerChecks {artists} confirm={confirmDeezer} onconfirmed={reload} />
 {/if}
 
+{#if loadError}<ErrorAlert message={loadError} />{/if}
+
 <Card.Root>
-  <Card.Header>
-    <Card.Title><h2>Add an artist</h2></Card.Title>
-  </Card.Header>
-  <Card.Content>
-    <form class="flex flex-col gap-3 sm:flex-row sm:items-end" {onsubmit}>
+  <Card.Content class="flex flex-col gap-4">
+    <div class="flex items-end gap-3">
       <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-        <Label for="{uid}-name">Name or Last.fm link</Label>
+        <Label for="{uid}-search">Find an artist</Label>
         <Input
-          id="{uid}-name"
+          id="{uid}-search"
           class="h-10"
-          bind:value={name}
-          disabled={adding}
+          type="search"
+          bind:value={search}
           autocomplete="off"
-          aria-describedby="{uid}-add-help"
         />
       </div>
-      <div class="flex min-w-0 flex-col gap-1.5">
-        <Label for="{uid}-tier">Tier</Label>
-        <select
-          id="{uid}-tier"
-          class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-48"
-          bind:value={tier}
-          disabled={adding}
-        >
-          <option value="">By listeners</option>
-          {#each tiers as t (t)}
-            <option value={String(t)}>{t}. {tierLabel(t)}</option>
-          {/each}
-        </select>
-      </div>
-      <Button type="submit" class="h-10" disabled={adding || !nameToAdd}>Add</Button>
-    </form>
-    <p id="{uid}-add-help" class="mt-2 text-xs text-muted-foreground">
-      {#if fromLink}
-        Adds <span class="font-medium text-foreground">{fromLink}</span>, as Last.fm spells them.
-      {:else}
-        A link to their Last.fm page gets their name exactly right.
-      {/if}
-      By listeners looks them up on Last.fm, with their genres and Deezer page. Pick a tier for someone
-      Last.fm doesn't know.
-    </p>
-    {#if addError}<ErrorAlert class="mt-3" message={addError} />{/if}
+      <AddArtistDialog {add} {onadded} />
+    </div>
     {#if added}
-      <p class="mt-3 text-sm">
+      <p class="text-sm" role="status">
         Added <a href={resolve("/admin/artists/[id]", { id: added.id })}>{added.name}</a
         >{added.tier === null ? "" : `, as ${tierLabel(added.tier)}`}.
       </p>
     {/if}
+    {@render chips(
+      "Tier",
+      TIER_FILTERS,
+      tiers,
+      tierFilterLabel,
+      (t) => count({ tiers: [t] }),
+      (t) => (tiers = toggle(tiers, t)),
+    )}
+    {#if genreList.length > 0}
+      {@render chips(
+        "Genres",
+        genreList,
+        genres,
+        genreLabel,
+        (g) => count({ genres: [g] }),
+        (g) => (genres = toggle(genres, g)),
+      )}
+    {/if}
+    {@render chips(
+      "Decades",
+      DECADES,
+      decades,
+      decadeLabel,
+      (d) => count({ decades: [d] }),
+      (d) => (decades = toggle(decades, d)),
+    )}
   </Card.Content>
 </Card.Root>
 
-{#if loadError}<ErrorAlert message={loadError} />{/if}
-
-<div class="flex flex-col gap-3">
-  <div class="flex flex-col gap-1.5">
-    <Label for="{uid}-filter">Find an artist</Label>
-    <Input id="{uid}-filter" class="h-10" type="search" bind:value={filter} autocomplete="off" />
-  </div>
-  <label class="flex items-center gap-2 text-sm">
-    <input type="checkbox" class="size-4 accent-primary" bind:checked={showOutside} />
-    Show artists out of the catalog ({outsideCount})
-  </label>
-</div>
-
 {#if artists === undefined}
   {#if !loadError}<p class="text-muted-foreground">Loading…</p>{/if}
-{:else if shown.length === 0}
-  <p class="text-muted-foreground">No artist matches “{filter.trim()}”.</p>
 {:else}
-  <Card.Root>
-    <Card.Content>
-      <ul class="flex flex-col divide-y" aria-label="Artists">
-        {#each shown as artist (artist.id)}
-          <li class="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
-            <div class="flex min-w-0 flex-col gap-1">
-              <a
-                href={resolve("/admin/artists/[id]", { id: artist.id })}
-                class="font-medium [overflow-wrap:anywhere]">{artist.name}</a
-              >
-              {#if flags(artist).length > 0}
-                <div class="flex flex-wrap gap-1">
-                  {#each flags(artist) as flag (flag)}
-                    <Badge variant="outline">{flag}</Badge>
-                  {/each}
-                </div>
-              {/if}
-            </div>
-            <span class="shrink-0 text-xs text-muted-foreground">
-              {artist.tier === null ? "Out of the catalog" : tierLabel(artist.tier)}
-            </span>
-          </li>
-        {/each}
-      </ul>
-    </Card.Content>
-  </Card.Root>
+  <div class="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+    <p aria-live="polite">{shown.length} {shown.length === 1 ? "artist" : "artists"}</p>
+    {#if filtering}
+      <Button variant="link" size="sm" class="h-auto p-0" onclick={clear}>Clear filters</Button>
+    {/if}
+  </div>
+  {#if shown.length === 0}
+    <p class="text-muted-foreground">No artist matches these filters.</p>
+  {:else}
+    <Card.Root>
+      <Card.Content>
+        <ul class="flex flex-col divide-y" aria-label="Artists">
+          {#each shown as artist (artist.id)}
+            <li class="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
+              <div class="flex min-w-0 flex-col gap-1">
+                <a
+                  href={resolve("/admin/artists/[id]", { id: artist.id })}
+                  class="font-medium [overflow-wrap:anywhere]">{artist.name}</a
+                >
+                {#if flags(artist).length > 0}
+                  <div class="flex flex-wrap gap-1">
+                    {#each flags(artist) as flag (flag)}
+                      <Badge variant="outline">{flag}</Badge>
+                    {/each}
+                  </div>
+                {/if}
+              </div>
+              <span class="shrink-0 text-xs text-muted-foreground">
+                {artist.tier === null ? "Out of the catalog" : tierLabel(artist.tier)}
+              </span>
+            </li>
+          {/each}
+        </ul>
+      </Card.Content>
+    </Card.Root>
+  {/if}
 {/if}
