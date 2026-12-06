@@ -16,7 +16,6 @@
   import ErrorAlert from "../ErrorAlert.svelte";
   import AddArtistDialog from "./AddArtistDialog.svelte";
   import DeezerChecks from "./DeezerChecks.svelte";
-  import { Badge } from "../ui/badge/index.ts";
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
   import { Input } from "../ui/input/index.ts";
@@ -221,17 +220,14 @@
         <ul class="flex flex-col divide-y" aria-label="Artists">
           {#each shown as artist (artist.id)}
             <li class="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
-              <div class="flex min-w-0 flex-col gap-1">
+              <div class="flex min-w-0 flex-col gap-0.5">
                 <a
                   href={resolve("/admin/artists/[id]", { id: artist.id })}
                   class="font-medium [overflow-wrap:anywhere]">{artist.name}</a
                 >
                 {#if flags(artist).length > 0}
-                  <div class="flex flex-wrap gap-1">
-                    {#each flags(artist) as flag (flag)}
-                      <Badge variant="outline">{flag}</Badge>
-                    {/each}
-                  </div>
+                  <!-- Plain text rather than badges: a long list reads quieter. -->
+                  <span class="text-xs text-muted-foreground">{flags(artist).join(" · ")}</span>
                 {/if}
               </div>
               <span class="shrink-0 text-xs text-muted-foreground">
