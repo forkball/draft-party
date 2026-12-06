@@ -31,6 +31,8 @@ export interface VotingView {
   closesAt: string;
   /** The window ran out, or the owner closed voting early. Ballots are no longer taken. */
   closed: boolean;
+  /** Every player has voted in a private room, so voting ends a minute after the last one. */
+  endingEarly: boolean;
 }
 
 /** A lineup on the ballot. */

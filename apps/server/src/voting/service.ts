@@ -102,6 +102,10 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       windowHours: room.settings.votingWindowHours,
       closesAt: room.closesAt.toISOString(),
       closed: isClosed(room, now),
+      // The window is otherwise exactly the setting's hours from the draft's end.
+      endingEarly:
+        room.closesAt.getTime() <
+        room.draftCompletedAt.getTime() + room.settings.votingWindowHours * HOUR_MS,
     };
   }
 

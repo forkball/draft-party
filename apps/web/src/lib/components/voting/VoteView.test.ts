@@ -28,6 +28,7 @@ function votingView(overrides: Partial<VotingView> = {}): VotingView {
     windowHours: 24,
     closesAt: new Date(NOW + 3 * 3_600_000).toISOString(),
     closed: false,
+    endingEarly: false,
     ...overrides,
   };
 }
@@ -532,6 +533,12 @@ test("shows the time left and who can vote while voting is open", async () => {
   show(fakeApi());
   expect(await screen.findByText("3 hours left")).toBeTruthy();
   expect(screen.getByText(/Anyone with the link/)).toBeTruthy();
+});
+
+test("says so when everyone has voted and voting is ending early", async () => {
+  show(fakeApi({ ballot: vi.fn(async () => ballotResponse({}, { endingEarly: true })) }));
+  expect(await screen.findByText(/Everyone has voted, so voting is ending early/)).toBeTruthy();
+  expect(screen.queryByText(/Anyone with the link/)).toBeNull();
 });
 
 test("the owner's controls appear only for the owner", async () => {

@@ -301,7 +301,11 @@
           Voting has closed.
         {:else}
           <span class="font-medium text-foreground">{timeLeft(voting.closesAt, now)}</span> ·
-          {AUDIENCE_LABELS[voting.audience]}
+          {#if voting.endingEarly}
+            Everyone has voted, so voting is ending early
+          {:else}
+            {AUDIENCE_LABELS[voting.audience]}
+          {/if}
         {/if}
       </Card.Description>
     </Card.Header>
