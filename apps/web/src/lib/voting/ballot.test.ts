@@ -57,7 +57,9 @@ describe("timeLeft", () => {
   test.each([
     { ms: 0, text: "Voting has closed" },
     { ms: -1, text: "Voting has closed" },
-    { ms: 30_000, text: "Less than a minute left" },
+    { ms: 400, text: "1 second left" },
+    { ms: 10_000, text: "10 seconds left" },
+    { ms: 59_999, text: "60 seconds left" },
     { ms: 60_000, text: "1 minute left" },
     { ms: 59 * 60_000, text: "59 minutes left" },
     { ms: 60 * 60_000, text: "1 hour left" },

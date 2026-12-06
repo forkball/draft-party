@@ -40,8 +40,8 @@ import { isVotingClosed } from "./window.ts";
 
 const HOUR_MS = 3_600_000;
 
-/** In a private room, how long voting stays open once every player has voted. */
-export const ALL_VOTED_GRACE_MS = 60_000;
+/** In a players-only vote, how long voting stays open once every player has voted. */
+export const ALL_VOTED_GRACE_MS = 10_000;
 
 /** How far back, and how many, finished rooms `GET /api/me/results` lists: the home page's recent results. */
 export const FINISHED_ROOMS_DAYS = 7;
@@ -179,9 +179,9 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
   }
 
   /**
-   * In a private room, once every player has voted (or has nothing left to
-   * vote on), cuts the remaining voting time down to a minute. It never extends
-   * a window that's already shorter.
+   * In a players-only vote, once every player has voted (or has nothing left
+   * to vote on), nobody else is coming, so the remaining time drops to a few
+   * seconds. It never extends a window that's already shorter.
    */
   async function shortenIfAllVoted(
     client: PoolClient,
@@ -189,7 +189,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     lineups: Lineup[],
     now: number,
   ) {
-    if (room.settings.visibility !== "private") return;
+    if (room.settings.votingAudience !== "players") return;
     const deadline = now + ALL_VOTED_GRACE_MS;
     if (room.closesAt.getTime() <= deadline) return;
     for (const { playerId } of lineups) {

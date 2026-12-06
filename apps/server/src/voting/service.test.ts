@@ -598,17 +598,17 @@ describeWithDatabase("voting service", () => {
     const closesAt = async (code: string) =>
       value(await voting.getBallot(code, null)).voting.closesAt;
 
-    test("a private room's vote ends a minute later", async () => {
+    test("a players-only vote ends 10 seconds later", async () => {
       const { code, ana, ben, cal } = await voted(3);
       value(await voting.submitBallot(code, ana, [ben, cal]));
       value(await voting.abstain(code, cal));
       expect(await closesAt(code)).toBe(new Date(DONE + 24 * HOUR).toISOString());
       value(await voting.submitBallot(code, ben, [ana, cal]));
-      expect(await closesAt(code)).toBe(new Date(now + 60_000).toISOString());
+      expect(await closesAt(code)).toBe(new Date(now + 10_000).toISOString());
     });
 
-    test("a public room keeps its window", async () => {
-      const { code, ana, ben } = await voted(2, { visibility: "public" });
+    test("a vote open to outsiders keeps its window", async () => {
+      const { code, ana, ben } = await voted(2, { votingAudience: "link" });
       value(await voting.submitBallot(code, ana, [ben]));
       expect(await closesAt(code)).toBe(new Date(DONE + 24 * HOUR).toISOString());
     });
@@ -654,8 +654,8 @@ describeWithDatabase("voting service", () => {
 
   describe("listFinishedRoomsForPlayer", () => {
     test("lists a room once its window runs out, with the players' pick winner", async () => {
-      // Public, so the window runs its course rather than ending a minute after both players are done.
-      const { code, ana, ben } = await voted(2, { visibility: "public" });
+      // Open to outsiders, so the window runs its course rather than ending once both players are done.
+      const { code, ana, ben } = await voted(2, { votingAudience: "link" });
       value(await voting.submitBallot(code, ana, [ben]));
       expect(await voting.listFinishedRoomsForPlayer(ana)).toEqual([]);
       now = DONE + 24 * HOUR;

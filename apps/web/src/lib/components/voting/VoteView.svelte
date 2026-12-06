@@ -123,10 +123,12 @@
     return () => (current = false);
   });
 
-  // The time left ticks down, and the results load once the window runs out.
+  // The time left ticks down, and the results load once the window runs out:
+  // every second in the last minute, which counts down in seconds.
   $effect(() => {
-    const timer = setInterval(() => (now = clock()), 30_000);
-    return () => clearInterval(timer);
+    const left = voting ? Date.parse(voting.closesAt) - now : Infinity;
+    const timer = setTimeout(() => (now = clock()), left < 60_000 ? 1_000 : 30_000);
+    return () => clearTimeout(timer);
   });
   let refreshedOnClose = false;
   $effect(() => {

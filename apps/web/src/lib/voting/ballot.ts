@@ -76,12 +76,15 @@ export function scoreLabel(score: number, format: BallotFormat): string {
   return `${score} ${unit}${score === 1 ? "" : "s"}`;
 }
 
-/** How long until `closesAt`, roughly: "3 hours left", "12 minutes left", "less than a minute left". */
+/** How long until `closesAt`, roughly: "3 hours left", "12 minutes left", "10 seconds left". */
 export function timeLeft(closesAt: string, now: number): string {
   const ms = Date.parse(closesAt) - now;
   if (ms <= 0) return "Voting has closed";
   const minutes = Math.floor(ms / 60_000);
-  if (minutes < 1) return "Less than a minute left";
+  if (minutes < 1) {
+    const seconds = Math.ceil(ms / 1000);
+    return `${seconds} second${seconds === 1 ? "" : "s"} left`;
+  }
   if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} left`;
   const hours = Math.floor(minutes / 60);
   if (hours < 48) return `${hours} hour${hours === 1 ? "" : "s"} left`;

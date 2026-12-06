@@ -543,11 +543,11 @@ test("says so when everyone has voted and voting is ending early", async () => {
   show(
     fakeApi({
       ballot: vi.fn(async () =>
-        ballotResponse({}, { endingEarly: true, closesAt: new Date(NOW + 30_000).toISOString() }),
+        ballotResponse({}, { endingEarly: true, closesAt: new Date(NOW + 10_000).toISOString() }),
       ),
     }),
   );
-  expect(await screen.findByText("Less than a minute")).toBeTruthy();
+  expect(await screen.findByText("10 seconds")).toBeTruthy();
   expect(screen.getByText(/Everyone has voted/)).toBeTruthy();
 });
 
