@@ -531,19 +531,25 @@ test("once a head-to-head vote closes, shows the votes in the same table, and yo
 
 test("shows the time left and who can vote while voting is open", async () => {
   show(fakeApi());
-  expect(await screen.findByText("3 hours left")).toBeTruthy();
+  expect(await screen.findByText("3 hours")).toBeTruthy();
   expect(screen.getByText(/Anyone with the link/)).toBeTruthy();
 });
 
 test("says so when everyone has voted and voting is ending early", async () => {
-  show(fakeApi({ ballot: vi.fn(async () => ballotResponse({}, { endingEarly: true })) }));
-  expect(await screen.findByText(/Everyone has voted/)).toBeTruthy();
-  expect(screen.queryByText(/Anyone with the link/)).toBeNull();
+  show(
+    fakeApi({
+      ballot: vi.fn(async () =>
+        ballotResponse({}, { endingEarly: true, closesAt: new Date(NOW + 30_000).toISOString() }),
+      ),
+    }),
+  );
+  expect(await screen.findByText("Less than a minute")).toBeTruthy();
+  expect(screen.getByText(/Everyone has voted/)).toBeTruthy();
 });
 
 test("the owner's controls appear only for the owner", async () => {
   show(fakeApi());
-  await screen.findByText("3 hours left");
+  await screen.findByText("3 hours");
   expect(screen.queryByRole("region", { name: "Owner controls" })).toBeNull();
 });
 
@@ -645,9 +651,7 @@ test("the owner opens the vote to anyone with the link from the share dialog, ne
   // The card says who can vote now.
   await user.keyboard("{Escape}");
   await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(screen.getByText(/3 hours left/).parentElement?.textContent).toMatch(
-    /Anyone with the link/,
-  );
+  expect(screen.getByText(/Anyone with the link/)).toBeTruthy();
 });
 
 test("anyone can pass the link on once outside voters are allowed", async () => {
@@ -657,7 +661,7 @@ test("anyone can pass the link on once outside voters are allowed", async () => 
 
 test("a players-only vote has no share button for players", async () => {
   show(fakeApi({ ballot: async () => ballotResponse({}, { audience: "players" }) }));
-  await screen.findByText("3 hours left");
+  await screen.findByText("3 hours");
   expect(screen.queryByRole("button", { name: "Share the vote" })).toBeNull();
 });
 

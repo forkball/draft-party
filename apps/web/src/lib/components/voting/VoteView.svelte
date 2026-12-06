@@ -21,6 +21,7 @@
   import DraftSettings from "../DraftSettings.svelte";
   import Lineups from "../Lineups.svelte";
   import ShareButton from "../ShareButton.svelte";
+  import { Badge } from "../ui/badge/index.ts";
   import * as Card from "../ui/card/index.ts";
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";
   import PlaceBreakdown from "./PlaceBreakdown.svelte";
@@ -300,16 +301,31 @@
         {#if closed}
           Voting has closed.
         {:else}
-          <span class="font-medium text-foreground">{timeLeft(voting.closesAt, now)}</span> ·
-          {#if voting.endingEarly}
-            Everyone has voted
-          {:else}
-            {AUDIENCE_LABELS[voting.audience]}
-          {/if}
+          {AUDIENCE_LABELS[voting.audience]}
         {/if}
       </Card.Description>
     </Card.Header>
     <Card.Content class="flex flex-col gap-5">
+      {#if !closed}
+        <!-- Its own section, so the clock isn't buried in a sentence. -->
+        <div
+          class="flex items-center justify-between gap-3 rounded-lg border px-4 py-3 {voting.endingEarly
+            ? 'border-primary/40 bg-primary/5'
+            : 'bg-muted/40'}"
+        >
+          <div>
+            <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              Time left
+            </p>
+            <p class="text-xl font-semibold tabular-nums first-letter:uppercase">
+              {timeLeft(voting.closesAt, now).replace(/ left$/, "")}
+            </p>
+          </div>
+          {#if voting.endingEarly}
+            <Badge>Everyone has voted</Badge>
+          {/if}
+        </div>
+      {/if}
       {#if ranking && you.voterKind}
         <!-- Next to the ranking, where the lineups get judged. -->
         <DraftSettings
