@@ -14,6 +14,7 @@ function row(id: string, overrides: Partial<ArtistRow> = {}): ArtistRow {
     import_years: [],
     name: null,
     genres: null,
+    decades: null,
     tier: null,
     deezer_id: null,
     added: false,

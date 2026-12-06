@@ -1,4 +1,5 @@
 import type { AdminDeezerCheck } from "@draft/api";
+import { DECADES, isInDecade, type Decade } from "@draft/catalog";
 import type { DeezerCheck } from "@draft/catalog/deezer-links";
 import type { IListArtistRowsResult } from "../db/queries/artists.queries.ts";
 
@@ -28,6 +29,20 @@ export function deezerCheckOf(
   if (row.deezer_id !== null) return null;
   if (row.import_deezer_id === null) return "not-found";
   return row.import_deezer_check as DeezerCheck | null;
+}
+
+/** The decades their top tracks first came out in. */
+export function trackDecadesOf(row: Pick<ArtistRow, "import_years">): Decade[] {
+  return DECADES.filter((decade) => isInDecade(row.import_years, decade));
+}
+
+/**
+ * The decades rooms find them in: an admin's, or else their top tracks'. A decade dropped from
+ * the list since is left out.
+ */
+export function decadesOf(row: Pick<ArtistRow, "decades" | "import_years">): Decade[] {
+  if (row.decades === null) return trackDecadesOf(row);
+  return DECADES.filter((decade) => row.decades!.includes(decade));
 }
 
 /** The name players see: an admin's, or else the import's. */

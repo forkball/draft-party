@@ -34,6 +34,7 @@ function row(i: number, overrides: Partial<ArtistRow> = {}): ArtistRow {
     import_years: [],
     name: null,
     genres: null,
+    decades: null,
     tier: null,
     deezer_id: null,
     added: false,
@@ -134,6 +135,17 @@ describe("pools", () => {
     // Before the first decade a room can pick, or without years: in no decade.
     expect(filterArtist({ ...artists[0]!, years: [1957] }).decades).toEqual([]);
     expect(filterArtist({ ...artists[0]!, years: undefined }).decades).toEqual([]);
+  });
+
+  test("an admin's decades replace the ones their top tracks give", () => {
+    expect(filterArtist({ ...artists[0]!, years: [1993, 1957], decades: [1960] }).decades).toEqual([
+      1960,
+    ]);
+    const [artist] = catalogFromRows([
+      row(1, { import_years: [1993, 1972], decades: [1970, 1960] }),
+    ]);
+    expect(artist).toMatchObject({ years: [1993, 1972], decades: [1960, 1970] });
+    expect(catalogFromRows([row(1, { import_years: [1993] })])[0]).not.toHaveProperty("decades");
   });
 
   test("a pool is the artists in any of the genres, with a top track from any of the decades", () => {

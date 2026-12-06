@@ -10,7 +10,15 @@ const artists = [
   adminArtist("bjork", {
     name: "Björk",
     tier: 3,
-    decisions: { name: null, genres: null, tier: 3, deezerId: null, added: false, removed: false },
+    decisions: {
+      name: null,
+      genres: null,
+      decades: null,
+      tier: 3,
+      deezerId: null,
+      added: false,
+      removed: false,
+    },
   }),
   adminArtist("twice", {
     tier: null,

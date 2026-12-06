@@ -1,17 +1,19 @@
 <script lang="ts">
   import {
+    DECADES,
     deezerArtistUrl,
     parseDeezerId,
     type AdminArtist,
     type AdminArtistsResponse,
     type ArtistEditView,
+    type Decade,
     type EditArtistRequest,
     type Genre,
   } from "@draft/api";
   import { TIER_COUNT } from "@draft/game";
   import { tierLabel } from "#lib/draft/tiers.ts";
   import { errorMessage } from "#lib/errors.ts";
-  import { GENRE_LABELS, decadesLabel } from "#lib/rooms/settings.ts";
+  import { GENRE_LABELS, decadeLabel, decadesLabel } from "#lib/rooms/settings.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
   import ExternalLink from "../ExternalLink.svelte";
   import { Button } from "../ui/button/index.ts";
@@ -47,6 +49,9 @@
   // The form, seeded from the artist as drafts see them, and again after each save.
   let name = $state("");
   let genres = $state<string[]>([]);
+  /** Whether their decades follow their top tracks, rather than an admin's. */
+  let decadesAuto = $state(true);
+  let decadeList = $state<Decade[]>([]);
   let tier = $state("");
   let deezer = $state("");
   let listed = $state(true);
@@ -55,6 +60,8 @@
     artist = from;
     name = from.name;
     genres = [...from.genres];
+    decadesAuto = adminDecades(from) === null;
+    decadeList = [...(from.decades ?? [])];
     tier = from.decisions.tier === null ? "" : String(from.decisions.tier);
     deezer = from.deezerId === null ? "" : String(from.deezerId);
     listed = from.tier !== null;
@@ -91,13 +98,22 @@
   const deezerInvalid = $derived(
     deezerValue === undefined || (deezerValue === null && artist?.deezerId != null),
   );
-  const invalid = $derived(nameMissing || deezerInvalid);
+  const decadesMissing = $derived(!decadesAuto && decadeList.length === 0);
+  const invalid = $derived(nameMissing || deezerInvalid || decadesMissing);
+
+  // An API older than the web app (a preview against production) sends neither of these.
+  const adminDecades = (a: AdminArtist) => a.decisions.decades ?? null;
+  const trackDecades = $derived(artist ? (artist.trackDecades ?? artist.decades) : []);
 
   /** Only what the form changed, so a save doesn't undo someone else's edit to another field. */
   function changes(current: AdminArtist): EditArtistRequest {
     const body: EditArtistRequest = {};
     if (name.trim() !== current.name) body.name = name.trim();
     if (JSON.stringify(genres) !== JSON.stringify(current.genres)) body.genres = [...genres];
+    const wasAuto = adminDecades(current) === null;
+    if (decadesAuto !== wasAuto || (!decadesAuto && !sameDecades(decadeList, current.decades))) {
+      body.decades = decadesAuto ? null : DECADES.filter((d) => decadeList.includes(d));
+    }
     const tierValue = tier === "" ? null : Number(tier);
     if (tierValue !== current.decisions.tier) body.tier = tierValue;
     if (deezerValue != null && deezerValue !== current.deezerId) body.deezerId = deezerValue;
@@ -106,6 +122,19 @@
   }
 
   const pending = $derived(artist ? Object.keys(changes(artist)).length > 0 : false);
+
+  const sameDecades = (a: readonly Decade[], b: readonly Decade[]) =>
+    a.length === b.length && a.every((d) => b.includes(d));
+
+  function toggleDecade(decade: Decade, on: boolean) {
+    decadesAuto = false;
+    decadeList = on ? [...decadeList, decade] : decadeList.filter((d) => d !== decade);
+  }
+
+  function followTopTracks() {
+    decadesAuto = true;
+    decadeList = [...trackDecades];
+  }
 
   // Added at the end: the first is the most fitting.
   function toggleGenre(genre: string, on: boolean) {
@@ -158,7 +187,13 @@
     <dt class="text-muted-foreground">Genres</dt>
     <dd>{artist.genres.map(genreLabel).join(", ") || "None"}</dd>
     <dt class="text-muted-foreground">Decades</dt>
-    <dd>{decades.length > 0 ? decadesLabel(decades) : "Not known yet"}</dd>
+    <dd>
+      {#if decades.length > 0}
+        {decadesLabel(decades)}
+      {:else}
+        {adminDecades(artist) === null ? "Not known yet" : "None"}
+      {/if}
+    </dd>
     <dt class="text-muted-foreground">Deezer</dt>
     <dd>
       {#if artist.deezerId === null}
@@ -213,6 +248,40 @@
             {/each}
           </div>
           <span class="text-xs text-muted-foreground">Up to {MAX_GENRES}, most fitting first.</span>
+        </fieldset>
+
+        <fieldset class="flex min-w-0 flex-col gap-2" disabled={busy}>
+          <legend class="mb-1.5 text-sm font-medium">Decades</legend>
+          <div class="flex flex-wrap gap-x-4 gap-y-2">
+            {#each DECADES as decade (decade)}
+              <label class="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  class="size-4 accent-primary"
+                  checked={decadeList.includes(decade)}
+                  onchange={(e) => toggleDecade(decade, e.currentTarget.checked)}
+                />
+                {decadeLabel(decade)}
+              </label>
+            {/each}
+          </div>
+          <span class="text-xs text-muted-foreground">
+            {#if decadesMissing}
+              <span class="text-destructive">Pick at least one, or follow their top tracks.</span>
+            {:else if decadesAuto}
+              From their top tracks{trackDecades.length > 0 ? "" : ", once they're looked up"}. Pick
+              others when a compilation's date put them in the wrong decade.
+            {:else}
+              Their top tracks say {trackDecades.length > 0
+                ? decadesLabel(trackDecades)
+                : "nothing yet"}.
+              <button
+                type="button"
+                class="underline underline-offset-2 hover:text-foreground"
+                onclick={followTopTracks}>Follow their top tracks</button
+              >
+            {/if}
+          </span>
         </fieldset>
 
         <div class="flex min-w-0 flex-col gap-1.5">
