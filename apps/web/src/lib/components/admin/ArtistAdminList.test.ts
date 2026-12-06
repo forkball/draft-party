@@ -105,7 +105,7 @@ test("filters by tier, genre and decade, counting each choice, and clears them",
 
   await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
   expect(names()).toHaveLength(4);
-  expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Clear filters" })).toHaveProperty("disabled", true);
 });
 
 test("adds an artist in a tier, and links to them", async () => {

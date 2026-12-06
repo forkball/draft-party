@@ -184,14 +184,10 @@
           autocomplete="off"
         />
       </div>
-      <AddArtistDialog {add} {onadded} />
+      <Button variant="outline" class="h-10 shrink-0" disabled={!filtering} onclick={clear}>
+        Clear filters
+      </Button>
     </div>
-    {#if added}
-      <p class="text-sm" role="status">
-        Added <a href={resolve("/admin/artists/[id]", { id: added.id })}>{added.name}</a
-        >{added.tier === null ? "" : `, as ${tierLabel(added.tier)}`}.
-      </p>
-    {/if}
     {@render chips(
       "Tier",
       TIER_FILTERS,
@@ -224,12 +220,20 @@
 {#if artists === undefined}
   {#if !loadError}<p class="text-muted-foreground">Loading…</p>{/if}
 {:else}
-  <div class="flex items-center justify-between gap-3 text-sm text-muted-foreground">
-    <p aria-live="polite">{shown.length} {shown.length === 1 ? "artist" : "artists"}</p>
-    {#if filtering}
-      <Button variant="link" size="sm" class="h-auto p-0" onclick={clear}>Clear filters</Button>
-    {/if}
+  <div class="flex items-center justify-between gap-3">
+    <p class="text-sm text-muted-foreground" aria-live="polite">
+      {shown.length}
+      {shown.length === 1 ? "artist" : "artists"}
+    </p>
+    <AddArtistDialog {add} {onadded} />
   </div>
+  {#if added}
+    <p class="text-sm" role="status">
+      Added <a href={resolve("/admin/artists/[id]", { id: added.id })}>{added.name}</a
+      >{added.tier === null ? "" : `, as ${tierLabel(added.tier)}`}.
+    </p>
+  {/if}
+
   {#if shown.length === 0}
     <p class="text-muted-foreground">No artist matches these filters.</p>
   {:else}
