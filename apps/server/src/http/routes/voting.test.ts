@@ -303,9 +303,11 @@ describeWithDatabase("voting routes", () => {
       expect(response.json<VotingView>()).toEqual({
         format: "head_to_head",
         audience: "public",
+        visibility: "private",
         windowHours: 48,
         closesAt: new Date(DONE + 48 * HOUR).toISOString(),
         closed: false,
+        endingEarly: false,
       });
     });
 

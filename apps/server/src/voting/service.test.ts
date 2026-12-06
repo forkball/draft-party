@@ -654,7 +654,8 @@ describeWithDatabase("voting service", () => {
 
   describe("listFinishedRoomsForPlayer", () => {
     test("lists a room once its window runs out, with the players' pick winner", async () => {
-      const { code, ana, ben } = await voted(2);
+      // Public, so the window runs its course rather than ending a minute after both players are done.
+      const { code, ana, ben } = await voted(2, { visibility: "public" });
       value(await voting.submitBallot(code, ana, [ben]));
       expect(await voting.listFinishedRoomsForPlayer(ana)).toEqual([]);
       now = DONE + 24 * HOUR;
