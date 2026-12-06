@@ -59,6 +59,7 @@ test("shows the artist as drafts use them now, and their history", async () => {
     "https://www.deezer.com/artist/77",
   );
   expect(shown.getByText((1500000).toLocaleString())).toBeTruthy();
+  expect(shown.getByText("Nothing")).toBeTruthy();
   expect(screen.queryByText(/Big Thief Band|Folk|import/i)).toBeNull();
 
   // The form starts from the same values.
@@ -70,6 +71,29 @@ test("shows the artist as drafts use them now, and their history", async () => {
   expect(changes.textContent).toMatch(/Tier: set by listeners → 1\. Headliner/);
   expect(changes.textContent).toMatch(/Removed by an admin: no → yes/);
   expect(changes.textContent).toMatch(/by ana · edited directly/);
+});
+
+test("says what admins changed about the artist", async () => {
+  setup(
+    adminArtist("big-thief", {
+      tier: 2,
+      deezerId: 12,
+      imported: false,
+      lastfm: { name: "Big Thief", listeners: 1500000, genres: [], deezerId: 12 },
+      decisions: {
+        name: null,
+        genres: ["indie"],
+        decades: null,
+        tier: 2,
+        deezerId: 12,
+        added: false,
+        removed: false,
+      },
+    }),
+  );
+  expect(
+    (await now()).getByText("Pinned, Own genres, Deezer checked, Not in the import"),
+  ).toBeTruthy();
 });
 
 test("says what an artist without decades or a Deezer page has", async () => {

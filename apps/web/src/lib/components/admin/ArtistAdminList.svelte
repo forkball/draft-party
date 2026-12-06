@@ -16,7 +16,6 @@
   import ErrorAlert from "../ErrorAlert.svelte";
   import AddArtistDialog from "./AddArtistDialog.svelte";
   import DeezerChecks from "./DeezerChecks.svelte";
-  import { Badge } from "../ui/badge/index.ts";
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
   import { Input } from "../ui/input/index.ts";
@@ -97,24 +96,6 @@
 
   const tierFilterLabel = (t: TierFilter) => (t === "out" ? "Out of the catalog" : tierLabel(t));
   const genreLabel = (genre: string) => GENRE_LABELS[genre as Genre] ?? genre;
-
-  /** What admins changed about an artist, as short labels. */
-  function flags(artist: AdminArtist): string[] {
-    const { decisions } = artist;
-    return [
-      decisions.tier !== null && "Pinned",
-      decisions.name !== null && artist.lastfm !== null && "Renamed",
-      decisions.genres !== null && "Own genres",
-      // An API older than the web app (a preview against production) doesn't send it.
-      decisions.decades != null && "Own decades",
-      decisions.deezerId !== null &&
-        (decisions.deezerId === artist.lastfm?.deezerId ? "Deezer checked" : "Own Deezer ID"),
-      artist.deezerId === null && "No Deezer page",
-      decisions.added && "Added",
-      decisions.removed && "Removed",
-      !artist.imported && !decisions.added && "Not in the import",
-    ].filter((flag) => flag !== false);
-  }
 
   function onadded(artist: AdminArtist) {
     added = artist;
@@ -221,19 +202,10 @@
         <ul class="flex flex-col divide-y" aria-label="Artists">
           {#each shown as artist (artist.id)}
             <li class="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
-              <div class="flex min-w-0 flex-col gap-1">
-                <a
-                  href={resolve("/admin/artists/[id]", { id: artist.id })}
-                  class="font-medium [overflow-wrap:anywhere]">{artist.name}</a
-                >
-                {#if flags(artist).length > 0}
-                  <div class="flex flex-wrap gap-1">
-                    {#each flags(artist) as flag (flag)}
-                      <Badge variant="outline">{flag}</Badge>
-                    {/each}
-                  </div>
-                {/if}
-              </div>
+              <a
+                href={resolve("/admin/artists/[id]", { id: artist.id })}
+                class="min-w-0 font-medium [overflow-wrap:anywhere]">{artist.name}</a
+              >
               <span class="shrink-0 text-xs text-muted-foreground">
                 {artist.tier === null ? "Out of the catalog" : tierLabel(artist.tier)}
               </span>
