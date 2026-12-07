@@ -21,16 +21,17 @@ import {
   aggregateLibraries,
   buildCatalog,
   catalogToYaml,
-  FIXED_NAMES,
+  pickFromLibraries,
+} from "../src/catalog-build.ts";
+import {
   fetchLibrary,
   fetchListeners,
   fetchTagArtists,
   fetchTopArtists,
   fetchTopTags,
-  genresFromTags,
-  isExcluded,
-  pickFromLibraries,
 } from "../src/lastfm.ts";
+import { FIXED_NAMES, isExcluded } from "../src/names.ts";
+import { genresFromTags } from "../src/tag-genres.ts";
 import { slugify } from "../src/slug.ts";
 import { DECADE_TAGS, DECADE_TARGET, fillDecades } from "../src/decade-fill.ts";
 import { GENRES, type Genre } from "@draft/festival";

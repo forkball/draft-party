@@ -219,4 +219,16 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
     answers[5] = top(5);
     expect((await sample("artist-3")).statusCode).toBe(200);
   });
+
+  test("doesn't take Deezer's other errors for no sample", async () => {
+    // Too many requests: the artist may well have a sample, so it isn't kept as none.
+    answers[21] = { error: { code: 4, message: "Quota limit exceeded" } };
+    await db.pool.query("update artists set deezer_id = 21 where id = 'artist-2'");
+    const response = await sample("artist-2");
+    expect(response.statusCode).toBe(502);
+    expect(response.json().error.code).toBe("sample_unavailable");
+
+    answers[21] = top(21);
+    expect((await sample("artist-2")).statusCode).toBe(200);
+  });
 });

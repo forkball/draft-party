@@ -6,7 +6,8 @@
     ".": "./src/index.ts",
     "./deezer": "./src/deezer.ts",
     "./lastfm": "./src/lastfm.ts",
-    "./years": "./src/years.ts"
+    "./years": "./src/years.ts",
+    "./tag-genres": "./src/tag-genres.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
