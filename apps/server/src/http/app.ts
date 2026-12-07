@@ -60,11 +60,10 @@ function loggerOptions(
  */
 export function buildApp(services: Services, options: BuildAppOptions = {}): FastifyInstance {
   const { config } = services;
-  const behindFly = config.nodeEnv === "production";
   const app = Fastify({
     logger: loggerOptions(config, options),
     // Fly's proxy sets X-Forwarded-For and Fly-Client-IP.
-    trustProxy: behindFly,
+    trustProxy: config.behindFlyProxy,
     // The web server sends the id it logs its own API calls with, so one id finds a request
     // in both apps' logs. Anything else gets a fresh one: the header is the caller's to set.
     requestIdHeader: false,
@@ -104,7 +103,7 @@ export function buildApp(services: Services, options: BuildAppOptions = {}): Fas
     isRecovered: () => roomServer.recovered,
     auth: authenticate(services.tokens),
     optionalAuth: authenticateOptional(services.tokens),
-    rateLimit: createRateLimits(app, behindFly),
+    rateLimit: createRateLimits(app, config.behindFlyProxy),
   };
 
   // Auth is a bearer header, not cookies, so no credentials mode.

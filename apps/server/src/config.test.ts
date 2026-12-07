@@ -17,6 +17,7 @@ describe("loadConfig", () => {
       guestTokenSecret: GUEST_TOKEN_SECRET,
       allowedOrigins: [],
       allowedOriginPattern: null,
+      behindFlyProxy: false,
       catalogPath: undefined,
       guestRateLimit: 10,
       resumeGraceMs: 5_000,
@@ -35,6 +36,7 @@ describe("loadConfig", () => {
         GUEST_TOKEN_SECRET,
         ALLOWED_ORIGINS: "https://draft.example.com, http://localhost:5173",
         ALLOWED_ORIGIN_PATTERN: "^https://draft-[a-z0-9]+\\.example\\.com$",
+        BEHIND_FLY_PROXY: "true",
         CATALOG_PATH: "/app/artists.yml",
         GUEST_RATE_LIMIT: "100",
         RESUME_GRACE_MS: "0",
@@ -49,11 +51,32 @@ describe("loadConfig", () => {
       guestTokenSecret: GUEST_TOKEN_SECRET,
       allowedOrigins: ["https://draft.example.com", "http://localhost:5173"],
       allowedOriginPattern: /^https:\/\/draft-[a-z0-9]+\.example\.com$/,
+      behindFlyProxy: true,
       catalogPath: "/app/artists.yml",
       guestRateLimit: 100,
       resumeGraceMs: 0,
       lotBreakMs: 500,
     });
+  });
+
+  test("BEHIND_FLY_PROXY is independent of NODE_ENV", () => {
+    expect(loadConfig({ ...required, NODE_ENV: "production" }).behindFlyProxy).toBe(false);
+    expect(
+      loadConfig({ ...required, NODE_ENV: "development", BEHIND_FLY_PROXY: "true" }),
+    ).toMatchObject({
+      nodeEnv: "development",
+      behindFlyProxy: true,
+    });
+  });
+
+  test.each([
+    { value: "true", expected: true },
+    { value: "1", expected: true },
+    { value: "false", expected: false },
+    { value: "0", expected: false },
+    { value: "", expected: false },
+  ])("reads BEHIND_FLY_PROXY=$value as $expected", ({ value, expected }) => {
+    expect(loadConfig({ ...required, BEHIND_FLY_PROXY: value }).behindFlyProxy).toBe(expected);
   });
 
   test("treats empty strings as unset", () => {
@@ -75,6 +98,7 @@ describe("loadConfig", () => {
     { env: { PORT: "65536" }, variable: "PORT" },
     { env: { LOG_LEVEL: "verbose" }, variable: "LOG_LEVEL" },
     { env: { NODE_ENV: "staging" }, variable: "NODE_ENV" },
+    { env: { BEHIND_FLY_PROXY: "maybe" }, variable: "BEHIND_FLY_PROXY" },
     { env: { DATABASE_URL: undefined }, variable: "DATABASE_URL" },
     { env: { DATABASE_URL: "" }, variable: "DATABASE_URL" },
     { env: { DATABASE_URL: "not a url" }, variable: "DATABASE_URL" },

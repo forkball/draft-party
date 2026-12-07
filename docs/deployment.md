@@ -8,6 +8,8 @@ Live at `https://draft-party-api.fly.dev`. Every merge to `main` deploys the API
 
 **Migrations run on deploy.** Before replacing the machine, Fly applies new migrations to the production database (the `release_command` in `apps/server/fly.toml`). If a migration fails, the deploy stops and the old version keeps running. The old version runs against the new schema until the machine is replaced, so a migration must not break the code already on `main`: add columns and tables in one release, and drop or rename them in a later one. Reverting a pull request doesn't undo its migrations: add a new migration that does.
 
+`BEHIND_FLY_PROXY=true` is set in `fly.toml`'s `[env]` (not a secret). It makes the API trust Fly's `Fly-Client-IP` header for rate limits, which is safe only because Fly's proxy overwrites it. Don't set it on the CI `image` job or a local `docker run`: the image runs in production mode there, but nothing in front of it sets the header.
+
 | Task              | How                             |
 | ----------------- | ------------------------------- |
 | See logs          | `fly logs -a draft-party-api`   |

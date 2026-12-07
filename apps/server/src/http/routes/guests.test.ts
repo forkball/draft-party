@@ -80,14 +80,29 @@ describe("POST /api/guests", () => {
     expect((await post()).statusCode).toBe(429);
   });
 
-  test("on Fly, limits by Fly-Client-IP", async () => {
+  test("behind Fly's proxy, limits by Fly-Client-IP", async () => {
     await app.close();
-    app = buildTestApp(UNREACHABLE_DATABASE_URL, { NODE_ENV: "production" });
+    app = buildTestApp(UNREACHABLE_DATABASE_URL, { BEHIND_FLY_PROXY: "true" });
     const post = (ip: string) =>
       app.inject({ method: "POST", url: "/api/guests", headers: { "fly-client-ip": ip } });
     for (let i = 0; i < 10; i++) expect((await post("203.0.113.1")).statusCode).toBe(201);
     expect((await post("203.0.113.1")).statusCode).toBe(429);
     expect((await post("203.0.113.2")).statusCode).toBe(201);
+  });
+
+  test("production mode alone doesn't trust Fly-Client-IP", async () => {
+    await app.close();
+    app = buildTestApp(UNREACHABLE_DATABASE_URL, { NODE_ENV: "production" });
+    // A client picking a new header value each time must not get a new limit.
+    const post = (ip: string) =>
+      app.inject({
+        method: "POST",
+        url: "/api/guests",
+        remoteAddress: "10.0.0.9",
+        headers: { "fly-client-ip": ip },
+      });
+    for (let i = 0; i < 10; i++) expect((await post(`203.0.113.${i}`)).statusCode).toBe(201);
+    expect((await post("203.0.113.99")).statusCode).toBe(429);
   });
 });
 

@@ -17,6 +17,9 @@ kill_timeout = "30s"
   release_command = "node node_modules/node-pg-migrate/bin/node-pg-migrate.js up -m db/migrations --advisory-lock-mode wait"
 
 [env]
+  # Fly's proxy overwrites Fly-Client-IP, so the API trusts it for rate limits. Never set this
+  # anywhere else: a client could pick its own address.
+  BEHIND_FLY_PROXY = "true"
   # CORS: the production web app, and its preview deployments. Secrets
   # (DATABASE_URL, GUEST_TOKEN_SECRET) are set with `fly secrets`, not here.
   ALLOWED_ORIGINS = "https://draft-party-topaz.vercel.app"
