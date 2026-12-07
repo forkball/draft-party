@@ -50,6 +50,11 @@ const EnvSchema = z.object({
         return z.NEVER;
       }
     }),
+  // Whether a proxy that overwrites client-supplied forwarding headers, like Fly's, is in front
+  // of the API. Only then are X-Forwarded-For and Fly-Client-IP the client's real address; anywhere
+  // else the client sets them, so trusting them lets one client dodge the rate limits. Off by
+  // default, and independent of NODE_ENV: a production image runs in CI and locally too.
+  BEHIND_FLY_PROXY: z.stringbool().default(false),
   CATALOG_PATH: z.string().optional(),
   // Looks up artists admins add, so their tier comes from their listeners. Optional: without
   // it, an admin picks the tier.
@@ -82,6 +87,8 @@ export interface Config {
   allowedOrigins: string[];
   /** Also allowed: origins matching this, like the web app's preview deployments. */
   allowedOriginPattern: RegExp | null;
+  /** Behind Fly's proxy: trust its forwarding headers for the client's IP. */
+  behindFlyProxy: boolean;
   /** The artist catalog's YAML file. Unset means the one in `@draft/catalog`. */
   catalogPath: string | undefined;
   /** For looking up artists admins add. Unset means admins pick their tier. */
@@ -126,6 +133,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     guestTokenSecret: data.GUEST_TOKEN_SECRET,
     allowedOrigins: data.ALLOWED_ORIGINS,
     allowedOriginPattern: data.ALLOWED_ORIGIN_PATTERN,
+    behindFlyProxy: data.BEHIND_FLY_PROXY,
     catalogPath: data.CATALOG_PATH,
     lastfmApiKey: data.LASTFM_API_KEY,
     guestRateLimit: data.GUEST_RATE_LIMIT,
