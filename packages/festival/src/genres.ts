@@ -4,8 +4,7 @@
  * eight are what the group in the import listens to most; tags for others, like metal or
  * country, map to the nearest of them.
  *
- * `@draft/api` builds the room setting from it, through the `@draft/catalog/genres` export, so
- * this file runs in the browser too: no imports.
+ * `@draft/api` builds the room setting from it, so this file runs in the browser too.
  */
 export const GENRES = [
   "pop",

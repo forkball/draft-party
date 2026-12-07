@@ -8,7 +8,8 @@ import type {
   FilterArtist,
   SuggestionEffect,
 } from "@draft/api";
-import type { Artist, Genre } from "@draft/catalog";
+import type { Artist } from "@draft/catalog";
+import type { Genre } from "@draft/festival";
 import { splitTiers } from "@draft/game";
 import type { Pool } from "../db/pool.ts";
 import {

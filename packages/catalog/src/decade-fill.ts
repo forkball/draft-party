@@ -1,5 +1,5 @@
-import { DECADES, type Decade } from "./decades.ts";
-import { GENRES, type Genre } from "./genres.ts";
+import { DECADES, type Decade } from "@draft/festival";
+import { GENRES, type Genre } from "@draft/festival";
 import { slugify } from "./slug.ts";
 import { decadesOf } from "./years.ts";
 

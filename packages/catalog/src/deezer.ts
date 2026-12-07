@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseDeezerId, type DeezerCheck } from "./deezer-links.ts";
+import { parseDeezerId, type DeezerCheck } from "@draft/festival";
 
 /**
  * Finds each artist's page on Deezer, so players can hear a sample of them. Only the catalog

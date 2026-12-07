@@ -15,7 +15,7 @@ import { parseArgs } from "node:util";
 import type { Artist } from "../src/schema.ts";
 import { parse } from "yaml";
 import { z } from "zod";
-import { DEEZER_CHECKS } from "../src/deezer-links.ts";
+import { DEEZER_CHECKS } from "@draft/festival";
 import { DEFAULT_CATALOG_PATH } from "../src/yaml-source.ts";
 import {
   aggregateLibraries,
@@ -33,7 +33,7 @@ import {
 } from "../src/lastfm.ts";
 import { slugify } from "../src/slug.ts";
 import { DECADE_TAGS, DECADE_TARGET, fillDecades } from "../src/decade-fill.ts";
-import { GENRES, type Genre } from "../src/genres.ts";
+import { GENRES, type Genre } from "@draft/festival";
 
 /** The Last.fm users whose libraries make the catalog. Each counts equally. */
 const USERS = ["tmwyw8ing4", "le-michael", "mayakschultz", "Amontanooo"];

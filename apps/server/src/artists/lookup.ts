@@ -1,6 +1,5 @@
-import type { Genre } from "@draft/catalog";
 import { checkOf, matchDeezer } from "@draft/catalog/deezer";
-import type { DeezerCheck } from "@draft/catalog/deezer-links";
+import type { DeezerCheck, Genre } from "@draft/festival";
 import { fetchListeners, fetchTopTags, genresFromTags } from "@draft/catalog/lastfm";
 import { spaced } from "./musicbrainz.ts";
 

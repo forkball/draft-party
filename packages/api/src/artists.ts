@@ -1,5 +1,4 @@
-import { DECADES, type Decade } from "@draft/catalog/decades";
-import { GENRES, type Genre } from "@draft/catalog/genres";
+import { DECADES, GENRES, type Decade, type DeezerCheck, type Genre } from "@draft/festival";
 import { TIER_COUNT } from "@draft/game";
 import { z } from "zod";
 
@@ -301,8 +300,7 @@ export interface ArtistEditView {
 /** A genre, as the server's list names it. */
 export const GenreNameSchema = z.string().min(1).max(30);
 
-import type { DeezerCheck } from "@draft/catalog/deezer-links";
-export { deezerArtistUrl, parseDeezerId, type DeezerCheck } from "@draft/catalog/deezer-links";
+export { deezerArtistUrl, parseDeezerId, type DeezerCheck } from "@draft/festival";
 
 /** Why an admin should check an artist's Deezer page: the backfill's reason, or that there's none. */
 export type AdminDeezerCheck = DeezerCheck | "not-found";

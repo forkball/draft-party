@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { DEEZER_CHECKS } from "./deezer-links.ts";
-import { GENRES } from "./genres.ts";
+import { DEEZER_CHECKS } from "@draft/festival";
+import { GENRES } from "@draft/festival";
 import { TOP_TRACKS } from "./years.ts";
 
 /** Lowercase letters and digits, in groups joined by single hyphens: `the-national`. */

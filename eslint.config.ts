@@ -6,7 +6,8 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
-const browserSafe = "@draft/api and @draft/game run in the browser, so they can't use Node APIs.";
+const browserSafe =
+  "@draft/api, @draft/festival and @draft/game run in the browser, so they can't use Node APIs.";
 
 export default defineConfig(
   globalIgnores([
@@ -32,7 +33,7 @@ export default defineConfig(
       "@typescript-eslint/await-thenable": "error",
     },
   },
-  ...["api", "game"].map((name) => ({
+  ...["api", "festival", "game"].map((name) => ({
     // Their tsconfig.json leaves out tests, which get tsconfig.test.json, so the project service
     // wouldn't find them.
     files: [`packages/${name}/**/*.ts`],
@@ -98,7 +99,7 @@ export default defineConfig(
     // These packages run in the browser and on the server, so they can't use
     // Node or DOM APIs. Their tsconfig has no Node types or DOM lib, which also
     // catches globals; this names the problem for imports.
-    files: ["packages/api/src/**", "packages/game/src/**"],
+    files: ["packages/api/src/**", "packages/festival/src/**", "packages/game/src/**"],
     ignores: ["**/*.test.ts"],
     rules: {
       "no-restricted-imports": [

@@ -1,14 +1,7 @@
 import { createHash } from "node:crypto";
 import { inPool, type FilterArtist } from "@draft/api";
-import {
-  DECADES,
-  GENRES,
-  isInDecade,
-  type Artist,
-  type CatalogSource,
-  type Decade,
-  type Genre,
-} from "@draft/catalog";
+import type { Artist, CatalogSource } from "@draft/catalog";
+import { DECADES, GENRES, isInDecade, type Decade, type Genre } from "@draft/festival";
 import { MAX_PLAYERS, maxPlayersForPoolSize, POOL_DEPTH_PER_PLAYER, splitTiers } from "@draft/game";
 import type { PoolClient } from "pg";
 import type { Pool } from "../db/pool.ts";

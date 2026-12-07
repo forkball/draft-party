@@ -1,6 +1,5 @@
 import type { AdminDeezerCheck } from "@draft/api";
-import { DECADES, isInDecade, type Decade } from "@draft/catalog";
-import type { DeezerCheck } from "@draft/catalog/deezer-links";
+import { DECADES, isInDecade, type Decade, type DeezerCheck } from "@draft/festival";
 import type { IListArtistRowsResult } from "../db/queries/artists.queries.ts";
 
 /** An artist as the `artists` table has them: the import's fields and the admins'. */

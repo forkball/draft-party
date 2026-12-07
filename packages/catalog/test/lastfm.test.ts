@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { parse } from "yaml";
-import { GENRES } from "../src/genres.ts";
+import { GENRES } from "@draft/festival";
 import {
   aggregateLibraries,
   buildCatalog,

@@ -9,8 +9,8 @@ import {
   type DecadeArtist,
   type DecadeCandidateInfo,
 } from "../src/decade-fill.ts";
-import { DECADES } from "../src/decades.ts";
-import type { Genre } from "../src/genres.ts";
+import { DECADES } from "@draft/festival";
+import type { Genre } from "@draft/festival";
 import { DEFAULT_CATALOG_PATH, YamlCatalogSource } from "../src/index.ts";
 
 describe("genresOfDecade", () => {

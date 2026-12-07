@@ -6,7 +6,7 @@ import type {
   ArtistField,
   EditArtistRequest,
 } from "@draft/api";
-import { GENRES } from "@draft/catalog";
+import { GENRES } from "@draft/festival";
 import type { PoolClient } from "pg";
 import type { Pool } from "../db/pool.ts";
 import { listArtistEdits, listArtistRows } from "../db/queries/artists.queries.ts";

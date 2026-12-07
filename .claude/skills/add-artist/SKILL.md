@@ -15,7 +15,7 @@ The catalog lives in `packages/catalog/artists.yml`. When the change is merged, 
 
 2. **Get their popularity:** their Last.fm listener count (the "Listeners" number on `last.fm/music/<name>`). If you can't fetch it, ask the user for it. Only the order matters, since it sets the tier.
 
-3. **Pick 1–3 genres**, most fitting first, only from `packages/catalog/src/genres.ts`: pop, rock, indie, hip-hop, rnb, electronic, folk, jazz. Metal and punk count as rock, country as folk.
+3. **Pick 1–3 genres**, most fitting first, only from `packages/festival/src/genres.ts`: pop, rock, indie, hip-hop, rnb, electronic, folk, jazz. Metal and punk count as rock, country as folk.
 
 4. **Add the entry**, keeping the file sorted by `popularity`, biggest first. Leave out `deezer` and `years`: the next steps fill them in.
 
