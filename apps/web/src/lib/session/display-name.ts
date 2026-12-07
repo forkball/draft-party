@@ -1,3 +1,5 @@
+import { sanitizeDisplayName } from "@draft/api";
+
 /** Where the browser remembers the name the player last used. */
 export const DISPLAY_NAME_KEY = "draft-party:display-name";
 
@@ -6,7 +8,8 @@ export const DISPLAY_NAME_KEY = "draft-party:display-name";
 
 export function loadDisplayName(): string {
   try {
-    return localStorage.getItem(DISPLAY_NAME_KEY) ?? "";
+    // Saved before invisible characters were refused: clean it so the form doesn't pre-fill a name it will reject.
+    return sanitizeDisplayName(localStorage.getItem(DISPLAY_NAME_KEY) ?? "");
   } catch {
     return "";
   }
@@ -14,7 +17,7 @@ export function loadDisplayName(): string {
 
 export function saveDisplayName(name: string) {
   try {
-    localStorage.setItem(DISPLAY_NAME_KEY, name.trim());
+    localStorage.setItem(DISPLAY_NAME_KEY, sanitizeDisplayName(name));
   } catch {
     // Not remembered, that's all.
   }

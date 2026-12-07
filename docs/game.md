@@ -20,7 +20,7 @@ Before the draft starts, the room owner configures:
 - **Voting audience:** whether voting is for players only, or also open to people outside the group (see [Voting](#voting)). The room owner can change this when the draft ends.
 - **Voting window:** how long voting stays open (default **24 hours**). The room owner can change it when the draft ends too.
 
-Players pick a name of up to **12 characters** (so it fits on a player card), unique in the room ignoring case.
+Players pick a name of up to **12 characters** (so it fits on a player card), unique in the room ignoring case. Names are normalized (NFC) and trimmed, and can't contain control characters or invisible ones such as zero-width spaces and right-to-left overrides. The only exceptions are the joiner inside an emoji (👨‍👩‍👧), the flag of England, Scotland and Wales, and the non-joiner inside Persian words.
 
 Each player also has a **color** that stands for them, shown by their name in the lobby, the draft, the lineups and the ballot. There are 8, one for each seat in a full room, and no two players in a room share one. A player gets the color they last picked, on this device or on their account, when it's free, or else the first free one. They can change it in the lobby, picking from the colors nobody else has, and changing it doesn't clear anyone's ready. Colors are fixed once the draft starts.
 

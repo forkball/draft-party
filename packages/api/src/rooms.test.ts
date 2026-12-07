@@ -3,6 +3,7 @@ import {
   CreateRoomRequestSchema,
   DEFAULT_ROOM_SETTINGS,
   DisplayNameSchema,
+  sanitizeDisplayName,
   MAX_PLAYERS,
   RoomCodeSchema,
   RoomSettingsPatchSchema,
@@ -28,6 +29,22 @@ describe("DisplayNameSchema", () => {
     { input: "  Ana  ", output: "Ana" },
     { input: "x".repeat(12), output: "x".repeat(12) },
     { input: "DJ 🎧 Ünïcödé", output: "DJ 🎧 Ünïcödé" },
+    { input: "José", output: "José" },
+    { input: "Zoë", output: "Zoë" },
+    { input: "田中太郎", output: "田中太郎" },
+    { input: "김민준", output: "김민준" },
+    { input: "محمد", output: "محمد" },
+    { input: "می\u200cخواهم", output: "می\u200cخواهم" },
+    { input: "👨\u200d👩\u200d👧\u200d👦", output: "👨\u200d👩\u200d👧\u200d👦" },
+    { input: "🏳️\u200d🌈", output: "🏳️\u200d🌈" },
+    { input: "👩🏽\u200d💻", output: "👩🏽\u200d💻" },
+    { input: "🇧🇷🇯🇵", output: "🇧🇷🇯🇵" },
+    {
+      input: "🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}",
+      output: "🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}",
+    },
+    // Composed and decomposed é are the same name once normalized.
+    { input: "Jose\u0301", output: "Jos\u00e9" },
   ])("accepts $input", ({ input, output }) => {
     expect(DisplayNameSchema.parse(input)).toBe(output);
   });
@@ -38,6 +55,51 @@ describe("DisplayNameSchema", () => {
       expect(DisplayNameSchema.safeParse(name).success).toBe(false);
     },
   );
+
+  test.each([
+    ["zero-width space", "A\u200bna"],
+    ["only a zero-width space", "\u200b"],
+    ["zero-width non-joiner between Latin letters", "A\u200cna"],
+    ["zero-width joiner between Latin letters", "A\u200dna"],
+    ["word joiner", "A\u2060na"],
+    ["BOM", "A\ufeffna"],
+    ["soft hyphen", "A\u00adna"],
+    ["right-to-left override", "Ana\u202e"],
+    ["bidi isolate", "\u2066Ana\u2069"],
+    ["Arabic letter mark", "\u061cAna"],
+    ["joiner at the start of an emoji", "\u200d👨"],
+    ["joiner at the end of an emoji", "👨\u200d"],
+    ["joiner between an emoji and a letter", "👨\u200dA"],
+    ["tag characters with no flag", "Ana\u{E0067}\u{E007F}"],
+    ["ASCII hidden in tag characters", "🏴\u{E0067}\u{E0062}"],
+  ])("rejects %s", (_label, name) => {
+    expect(DisplayNameSchema.safeParse(name).success).toBe(false);
+  });
+
+  test("counts the length after normalizing", () => {
+    expect(DisplayNameSchema.parse("e\u0301".repeat(12))).toBe("\u00e9".repeat(12));
+  });
+});
+
+describe("sanitizeDisplayName", () => {
+  test.each([
+    { input: "A\u200bn\u202ea", output: "Ana" },
+    { input: "\u200b\u200b", output: "" },
+    { input: "  Ana\u0000 ", output: "Ana" },
+    { input: "👨\u200d👩\u200d👧\u200d👦", output: "👨\u200d👩\u200d👧\u200d👦" },
+    { input: "🏳️\u200d🌈\u200b", output: "🏳️\u200d🌈" },
+    { input: "A\u200dna", output: "Ana" },
+    { input: "می\u200cخواهم", output: "می\u200cخواهم" },
+    { input: "Jose\u0301", output: "Jos\u00e9" },
+  ])("turns $input into $output", ({ input, output }) => {
+    expect(sanitizeDisplayName(input)).toBe(output);
+  });
+
+  test("leaves what the schema accepts as the schema returns it", () => {
+    for (const name of ["Ana", "田中", "محمد", "👨\u200d👩\u200d👧", "🇧🇷"]) {
+      expect(sanitizeDisplayName(name)).toBe(DisplayNameSchema.parse(name));
+    }
+  });
 });
 
 describe("room settings", () => {
