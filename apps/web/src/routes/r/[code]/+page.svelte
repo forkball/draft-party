@@ -1,9 +1,8 @@
 <script lang="ts">
-  import type { RoomView } from "@draft/api";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import { ApiError, rooms } from "#lib/api/endpoints.ts";
+  import { rooms } from "#lib/api/endpoints.ts";
   import DraftScreen from "#lib/components/draft/DraftScreen.svelte";
   import DeleteRoomButton from "#lib/components/DeleteRoomButton.svelte";
   import DraftRundown from "#lib/components/DraftRundown.svelte";
@@ -11,103 +10,41 @@
   import JoinRoomForm from "#lib/components/JoinRoomForm.svelte";
   import Lobby from "#lib/components/Lobby.svelte";
   import { openLiveRoom } from "#lib/draft/connect.ts";
-  import type { LiveRoom } from "#lib/draft/live-room.svelte.ts";
   import { codeMessage, errorMessage } from "#lib/errors.ts";
   import { colorsById } from "#lib/players/colors.ts";
   import { roomFilters } from "#lib/rooms/filters.svelte.ts";
+  import { RoomPage } from "#lib/rooms/room.svelte.ts";
   import { loadPlayerColor } from "#lib/session/player-color.ts";
 
-  // Until the live connection is up (or if it can't be), the page asks for the room this often.
-  const REFRESH_MS = 3000;
-  /** How long the "draft is over" card shows before the page moves on to voting. */
-  const TO_VOTING_DELAY_MS = 3000;
   const heading = "text-2xl font-bold tracking-tight";
 
   const code = $derived(page.params.code!.toUpperCase());
   const api = rooms();
 
-  let fetched = $state<RoomView>();
-  let error = $state<unknown>();
-  let live = $state<LiveRoom>();
-
-  // The live connection's room is the freshest, once it has one. Its broadcasts
-  // leave out `you`, so that comes from the HTTP room when they do.
-  const room = $derived(
-    live?.room ? { ...live.room, you: live.room.you ?? fetched?.you } : fetched,
+  // A fresh state for each room, so nothing carries over when the code changes.
+  const roomPage = $derived(
+    new RoomPage(code, {
+      getRoom: (code) => api.get(code),
+      openLive: openLiveRoom,
+      toVoting: () => void goto(resolve("/vote/[code]", { code })),
+    }),
   );
-  const joined = $derived(!!room?.you?.joined);
-  // Whether to connect: decided by the HTTP room, so the connection can't close itself.
-  const connect = $derived(!!fetched?.you?.joined);
-  const draft = $derived(live?.draft);
-  const isOwner = $derived(!!room?.you?.isOwner);
+  $effect(() => roomPage.start());
+
+  const room = $derived(roomPage.room);
+  const live = $derived(roomPage.live);
+  const draft = $derived(roomPage.draft);
+  const error = $derived(roomPage.error);
+  const joined = $derived(roomPage.joined);
+  const isOwner = $derived(roomPage.isOwner);
 
   // The owner's settings offer only the genres and decades with enough artists.
   $effect(() => {
     if (isOwner && room?.status === "lobby") void roomFilters.load();
   });
 
-  // When the draft ends in front of you, a beat to see the last result, then on to voting.
-  const finished = $derived(draft?.view.phase === "complete");
-  $effect(() => {
-    if (!finished) return;
-    const timer = setTimeout(
-      () => void goto(resolve("/vote/[code]", { code })),
-      TO_VOTING_DELAY_MS,
-    );
-    return () => clearTimeout(timer);
-  });
-
   const deleteRoom = () => api.delete(code);
   const leaveDeleted = () => goto(resolve("/"));
-
-  async function refresh() {
-    try {
-      fetched = await api.get(code);
-      error = undefined;
-    } catch (e) {
-      // Keep showing the last room through a blip, unless the room is gone.
-      if (!fetched || (e instanceof ApiError && e.code === "room_not_found")) error = e;
-    }
-  }
-
-  $effect(() => {
-    void code;
-    fetched = undefined;
-    error = undefined;
-    void refresh();
-    const timer = setInterval(() => {
-      if (!document.hidden && live?.status !== "live") void refresh();
-    }, REFRESH_MS);
-    const onVisible = () => {
-      if (!document.hidden && live?.status !== "live") void refresh();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  });
-
-  // Players get the live connection: lobby updates, presence, the start, and the draft.
-  $effect(() => {
-    if (!connect) return;
-    const roomCode = code;
-    let close: (() => void) | undefined;
-    let cancelled = false;
-    openLiveRoom(roomCode)
-      .then((opened) => {
-        if (cancelled) return;
-        live = opened;
-        close = opened.connect();
-      })
-      // Without it, the page keeps polling, and the draft waits for a reload.
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-      close?.();
-      live = undefined;
-    };
-  });
 </script>
 
 <svelte:head>
@@ -162,7 +99,7 @@
     setColor={(color) => api.updatePlayer(code, { color })}
     {deleteRoom}
     start={live?.status === "live" ? () => live!.start() : undefined}
-    onchange={(updated) => (fetched = updated)}
+    onchange={(updated) => roomPage.received(updated)}
     onleft={() => goto(resolve("/"))}
     ondeleted={leaveDeleted}
     artists={roomFilters.artists}
@@ -188,7 +125,7 @@
   <JoinRoomForm
     {room}
     join={(displayName) => api.join(code, { displayName, color: loadPlayerColor() })}
-    onjoined={(updated) => (fetched = updated)}
+    onjoined={(updated) => roomPage.received(updated)}
   />
   <DraftRundown settings={room.settings} />
 {:else}
