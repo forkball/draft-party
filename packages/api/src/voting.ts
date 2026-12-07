@@ -29,6 +29,17 @@ export type UpdateVotingRequest = z.input<typeof UpdateVotingRequestSchema>;
  */
 export const ALL_VOTED_GRACE_SEC = 10;
 
+export const HOUR_MS = 3_600_000;
+
+/**
+ * The shortest voting window, in whole hours, that hasn't already run out: it
+ * counts from the end of the draft, so one ending now or earlier has passed.
+ * The API refuses a shorter one, and the share dialog won't offer it.
+ */
+export function shortestWindowHours(draftCompletedAt: number, now: number): number {
+  return Math.max(1, Math.floor((now - draftCompletedAt) / HOUR_MS) + 1);
+}
+
 /** A room's vote: its format, who can vote, and when it ends. */
 export interface VotingView {
   format: BallotFormat;

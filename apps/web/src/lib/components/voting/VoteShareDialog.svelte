@@ -1,9 +1,13 @@
 <script lang="ts">
-  import type { UpdateVotingRequest, VotingView } from "@draft/api";
+  import {
+    shortestWindowHours,
+    VOTING_WINDOW_HOURS,
+    type UpdateVotingRequest,
+    type VotingView,
+  } from "@draft/api";
   import Share2Icon from "@lucide/svelte/icons/share-2";
   import { errorMessage } from "#lib/errors.ts";
   import { AUDIENCE_CHOICES, AUDIENCE_HINTS } from "#lib/rooms/settings.ts";
-  import { shortestWindowHours } from "#lib/voting/ballot.ts";
   import { voteShareText } from "#lib/voting/share.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
   import NumberField from "../NumberField.svelte";
@@ -41,13 +45,12 @@
   let saving = $state<Audience | null>(null);
   const shown = $derived(saving ?? voting.audience);
 
-  async function choose(next: Audience) {
-    if (busy || next === voting.audience) return;
+  /** Saves one change at a time, showing what failed. */
+  async function save(patch: UpdateVotingRequest) {
     busy = true;
-    saving = next;
     failure = null;
     try {
-      onchange(await update({ audience: next }));
+      onchange(await update(patch));
     } catch (error) {
       failure = error;
     } finally {
@@ -56,26 +59,27 @@
     }
   }
 
+  function choose(next: Audience) {
+    if (busy || next === voting.audience) return;
+    saving = next;
+    void save({ audience: next });
+  }
+
   // The window is a number being typed, so it waits for Save rather than saving on every key.
   // svelte-ignore state_referenced_locally
   let windowHours = $state(voting.windowHours);
   // A window that has already run out can't be picked: ending voting is what End voting is for.
-  const minHours = $derived(shortestWindowHours(voting.draftCompletedAt, now));
-  const windowChanged = $derived(windowHours !== voting.windowHours);
-  const windowValid = $derived(windowHours >= minHours && windowHours <= 168);
+  const minHours = $derived(shortestWindowHours(Date.parse(voting.draftCompletedAt), now));
+  const canSaveWindow = $derived(
+    !busy &&
+      windowHours !== voting.windowHours &&
+      windowHours >= minHours &&
+      windowHours <= VOTING_WINDOW_HOURS.max,
+  );
 
-  async function saveWindow(event: SubmitEvent) {
+  function saveWindow(event: SubmitEvent) {
     event.preventDefault();
-    if (busy || !windowChanged || !windowValid) return;
-    busy = true;
-    failure = null;
-    try {
-      onchange(await update({ windowHours }));
-    } catch (error) {
-      failure = error;
-    } finally {
-      busy = false;
-    }
+    if (canSaveWindow) void save({ windowHours });
   }
 
   /** Opening the dialog starts from the current settings, with no old error. */
@@ -132,7 +136,7 @@
             label="Voting window"
             unit="hours"
             min={minHours}
-            max={168}
+            max={VOTING_WINDOW_HOURS.max}
             bind:value={windowHours}
           />
         </div>
@@ -140,7 +144,7 @@
           type="submit"
           variant="outline"
           class="h-10"
-          disabled={busy || !windowChanged || !windowValid}
+          disabled={!canSaveWindow}
           aria-label="Save voting window"
         >
           Save

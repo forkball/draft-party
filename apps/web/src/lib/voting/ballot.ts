@@ -76,28 +76,18 @@ export function scoreLabel(score: number, format: BallotFormat): string {
   return `${score} ${unit}${score === 1 ? "" : "s"}`;
 }
 
-/**
- * The shortest voting window, in whole hours, that hasn't already run out: it
- * counts from the end of the draft, and the API refuses one that has passed.
- */
-export function shortestWindowHours(draftCompletedAt: string, now: number): number {
-  return Math.max(1, Math.floor((now - Date.parse(draftCompletedAt)) / 3_600_000) + 1);
-}
-
-/** How long until `closesAt`, roughly: "3 hours left", "12 minutes left", "10 seconds left". */
+/** How long until `closesAt`, roughly: "3 hours", "12 minutes", "10 seconds". */
 export function timeLeft(closesAt: string, now: number): string {
   const ms = Date.parse(closesAt) - now;
-  if (ms <= 0) return "Voting has closed";
   const minutes = Math.floor(ms / 60_000);
   if (minutes < 1) {
-    const seconds = Math.ceil(ms / 1000);
-    return `${seconds} second${seconds === 1 ? "" : "s"} left`;
+    const seconds = Math.max(0, Math.ceil(ms / 1000));
+    return `${seconds} second${seconds === 1 ? "" : "s"}`;
   }
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} left`;
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"}`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 48) return `${hours} hour${hours === 1 ? "" : "s"} left`;
-  const days = Math.floor(hours / 24);
-  return `${days} days left`;
+  if (hours < 48) return `${hours} hour${hours === 1 ? "" : "s"}`;
+  return `${Math.floor(hours / 24)} days`;
 }
 
 /**

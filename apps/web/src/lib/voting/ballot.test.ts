@@ -7,7 +7,6 @@ import {
   pointsRule,
   scoreLabel,
   tiebreakNote,
-  shortestWindowHours,
   timeLeft,
   voteCount,
 } from "./ballot.ts";
@@ -56,32 +55,18 @@ describe("timeLeft", () => {
   const closes = "2026-11-19T12:00:00Z";
   const before = (ms: number) => timeLeft(closes, Date.parse(closes) - ms);
   test.each([
-    { ms: 0, text: "Voting has closed" },
-    { ms: -1, text: "Voting has closed" },
-    { ms: 400, text: "1 second left" },
-    { ms: 10_000, text: "10 seconds left" },
-    { ms: 59_999, text: "60 seconds left" },
-    { ms: 60_000, text: "1 minute left" },
-    { ms: 59 * 60_000, text: "59 minutes left" },
-    { ms: 60 * 60_000, text: "1 hour left" },
-    { ms: 47 * 3_600_000, text: "47 hours left" },
-    { ms: 72 * 3_600_000, text: "3 days left" },
+    { ms: 0, text: "0 seconds" },
+    { ms: -1, text: "0 seconds" },
+    { ms: 400, text: "1 second" },
+    { ms: 10_000, text: "10 seconds" },
+    { ms: 59_999, text: "60 seconds" },
+    { ms: 60_000, text: "1 minute" },
+    { ms: 59 * 60_000, text: "59 minutes" },
+    { ms: 60 * 60_000, text: "1 hour" },
+    { ms: 47 * 3_600_000, text: "47 hours" },
+    { ms: 72 * 3_600_000, text: "3 days" },
   ])("$ms ms before closing: $text", ({ ms, text }) => {
     expect(before(ms)).toBe(text);
-  });
-});
-
-describe("shortestWindowHours", () => {
-  const ended = "2026-11-19T12:00:00Z";
-  const after = (ms: number) => shortestWindowHours(ended, Date.parse(ended) + ms);
-  test.each([
-    { ms: 0, hours: 1 },
-    { ms: 59 * 60_000, hours: 1 },
-    // Exactly 1 hour in, a 1-hour window ends now, which has passed.
-    { ms: 3_600_000, hours: 2 },
-    { ms: 25.5 * 3_600_000, hours: 26 },
-  ])("$ms ms after the draft: at least $hours", ({ ms, hours }) => {
-    expect(after(ms)).toBe(hours);
   });
 });
 

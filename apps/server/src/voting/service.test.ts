@@ -621,6 +621,18 @@ describeWithDatabase("voting service", () => {
       expect(await closesAt(code)).toBe(new Date(now + 10_000).toISOString());
     });
 
+    test("head-to-head: one ballot concedes, so it ends the vote too", async () => {
+      const { code, ana, ben } = await voted(2);
+      value(await voting.submitBallot(code, ana, [ben]));
+      expect(await closesAt(code)).toBe(new Date(now + 10_000).toISOString());
+    });
+
+    test("head-to-head: one abstention leaves the other player to vote", async () => {
+      const { code, ana } = await voted(2);
+      value(await voting.abstain(code, ana));
+      expect(await closesAt(code)).toBe(new Date(DONE + 24 * HOUR).toISOString());
+    });
+
     test("a vote open to outsiders keeps its window", async () => {
       const { code, ana, ben } = await voted(2, { votingAudience: "link" });
       value(await voting.submitBallot(code, ana, [ben]));

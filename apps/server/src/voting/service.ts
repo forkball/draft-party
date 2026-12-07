@@ -1,5 +1,7 @@
 import {
   ALL_VOTED_GRACE_SEC,
+  HOUR_MS,
+  shortestWindowHours,
   type PlayerColor,
   type Ballot,
   type BallotResponse,
@@ -23,6 +25,7 @@ import {
   type Json,
   closeVoting,
   countBallots,
+  countPlayersDone,
   findAbstention,
   findBallot,
   insertAbstention,
@@ -38,8 +41,6 @@ import { fail, ok, type Result } from "../shared/result.ts";
 import { anonymize } from "./anonymous.ts";
 import type { VotingError } from "./errors.ts";
 import { isVotingClosed } from "./window.ts";
-
-const HOUR_MS = 3_600_000;
 
 /** How far back, and how many, finished rooms `GET /api/me/results` lists: the home page's recent results. */
 export const FINISHED_ROOMS_DAYS = 7;
@@ -176,7 +177,9 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
   /**
    * In a players-only vote, once every player has voted (or has nothing left
    * to vote on), nobody else is coming, so the remaining time drops to a few
-   * seconds. It never extends a window that's already shorter.
+   * seconds. It never extends a window that's already shorter. Only players
+   * vote here, so their ballots and abstentions say who's done; head-to-head,
+   * one ballot is a concession, which leaves nothing for either player.
    */
   async function shortenIfAllVoted(
     client: PoolClient,
@@ -187,13 +190,10 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     if (room.settings.votingAudience !== "players") return;
     const deadline = now + ALL_VOTED_GRACE_SEC * 1000;
     if (room.closesAt.getTime() <= deadline) return;
-    for (const { playerId } of lineups) {
-      const done =
-        (await ballotOf(client, room.row.id, playerId)) !== null ||
-        (await abstainedIn(client, room.row.id, playerId)) ||
-        (await opponentConceded(client, room.row.id, lineups, playerId));
-      if (!done) return;
-    }
+    const [counts] = await countPlayersDone.run({ room_id: room.row.id }, client);
+    const { ballots, abstentions } = counts!;
+    const conceded = ballotFormat(lineups.length) === "head_to_head" && ballots > 0;
+    if (!conceded && ballots + abstentions < lineups.length) return;
     await updateVoting.run(
       { id: room.row.id, settings: room.settings, voting_closes_at: new Date(deadline) },
       client,
@@ -399,12 +399,14 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
           ...(patch.audience !== undefined && { votingAudience: patch.audience }),
           ...(patch.windowHours !== undefined && { votingWindowHours: patch.windowHours }),
         };
-        const closesAt = new Date(
-          room.draftCompletedAt.getTime() + settings.votingWindowHours * HOUR_MS,
-        );
-        if (patch.windowHours !== undefined && closesAt.getTime() <= now) {
+        const draftEnd = room.draftCompletedAt.getTime();
+        if (
+          patch.windowHours !== undefined &&
+          patch.windowHours < shortestWindowHours(draftEnd, now)
+        ) {
           return fail("window_passed");
         }
+        const closesAt = new Date(draftEnd + settings.votingWindowHours * HOUR_MS);
         const [ended] = await updateVoting.run(
           { id: room.row.id, settings, voting_closes_at: closesAt },
           client,

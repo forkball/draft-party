@@ -4,6 +4,7 @@
     GENRES,
     MAX_PLAYERS,
     MIN_PLAYERS,
+    VOTING_WINDOW_HOURS,
     type Decade,
     type FilterArtist,
     type Genre,
@@ -257,8 +258,8 @@
       <NumberField
         label="Voting window"
         unit="hours"
-        min={1}
-        max={168}
+        min={VOTING_WINDOW_HOURS.min}
+        max={VOTING_WINDOW_HOURS.max}
         bind:value={settings.votingWindowHours}
       />
     </div>

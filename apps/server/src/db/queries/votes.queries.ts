@@ -233,6 +233,36 @@ const countBallotsIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"
 export const countBallots = new PreparedQuery<ICountBallotsParams,ICountBallotsResult>(countBallotsIR);
 
 
+/** 'CountPlayersDone' parameters type */
+export interface ICountPlayersDoneParams {
+  room_id: string;
+}
+
+/** 'CountPlayersDone' return type */
+export interface ICountPlayersDoneResult {
+  abstentions: number;
+  ballots: number;
+}
+
+/** 'CountPlayersDone' query type */
+export interface ICountPlayersDoneQuery {
+  params: ICountPlayersDoneParams;
+  result: ICountPlayersDoneResult;
+}
+
+const countPlayersDoneIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":55,"b":63},{"a":159,"b":167}]}],"statement":"SELECT\n  (SELECT count(*) FROM ballots WHERE room_id = :room_id! AND voter_kind = 'player') AS \"ballots!\",\n  (SELECT count(*) FROM abstentions WHERE room_id = :room_id!) AS \"abstentions!\""};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * SELECT
+ *   (SELECT count(*) FROM ballots WHERE room_id = :room_id! AND voter_kind = 'player') AS "ballots!",
+ *   (SELECT count(*) FROM abstentions WHERE room_id = :room_id!) AS "abstentions!"
+ * ```
+ */
+export const countPlayersDone = new PreparedQuery<ICountPlayersDoneParams,ICountPlayersDoneResult>(countPlayersDoneIR);
+
+
 /** 'UpdateVoting' parameters type */
 export interface IUpdateVotingParams {
   id: string;
