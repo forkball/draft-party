@@ -206,6 +206,8 @@ Everything before the draft starts is plain HTTP, and so are the artist catalog 
 | `email_taken`          | 409    | Signing up with an email that already has an account                                              |
 | `rate_limited`         | 429    | Too many requests from one IP or player                                                           |
 
+Room and voting routes are rate limited per minute. Writes count per player and per IP, since friends often share one: 10 per player for joining, leaving and deleting, 60 for settings and ready/color changes, and 30 for the voting controls (ballots are in [Voting](#voting-api)). Reads count per IP only, loosely enough for polling: 600 for a room (the page polls it every 3 seconds until its live connection is up), 240 for ballots, votes and results, and 120 for a player's room lists. The limits are in the route files.
+
 Codes are case-insensitive in URLs. Joins and leaves lock the room's row, so two people can't both take the last seat. In `apps/server`, routes (`src/http/routes/`) validate requests and call the room service (`src/rooms/service.ts`), which applies the lobby rules and runs the queries. Its errors are in `src/rooms/errors.ts`. After each join, leave, ready or settings change, the service emits `roomChanged` on `services.roomEvents`, and the room server pushes the new room to its sockets.
 
 ## Results API

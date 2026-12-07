@@ -26,6 +26,14 @@ export async function votingRoutes(
 ) {
   const { voting, results } = services;
 
+  // Polled every 15 seconds at most (4 a minute a tab); the per-IP limit leaves room for a crowd.
+  const readLimit = rateLimit.perIp(240, "1 minute");
+  // The owner's controls: a few taps, and a table of friends shares an IP.
+  const controlLimit = rateLimit.all(
+    rateLimit.perIp(120, "1 minute"),
+    rateLimit.perPlayer(30, "1 minute"),
+  );
+
   /** The room code from the URL, normalized. Unknown formats are just rooms that don't exist. */
   function codeFrom(params: CodeParams): string | null {
     const result = RoomCodeSchema.safeParse(params.code);
@@ -34,13 +42,13 @@ export async function votingRoutes(
 
   app.get<{ Reply: FinishedRoomSummary[] }>(
     "/api/me/results",
-    { preHandler: auth },
+    { preHandler: auth, config: { rateLimit: readLimit } },
     async (request) => voting.listFinishedRoomsForPlayer(requirePlayer(request)),
   );
 
   app.get<{ Params: CodeParams; Reply: ResultsResponse }>(
     "/api/rooms/:code/results",
-    { preHandler: optionalAuth },
+    { preHandler: optionalAuth, config: { rateLimit: readLimit } },
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendError(reply, "room_not_found");
@@ -51,7 +59,7 @@ export async function votingRoutes(
 
   app.get<{ Params: CodeParams; Reply: BallotResponse }>(
     "/api/rooms/:code/ballot",
-    { preHandler: optionalAuth },
+    { preHandler: optionalAuth, config: { rateLimit: readLimit } },
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendError(reply, "room_not_found");
@@ -85,7 +93,7 @@ export async function votingRoutes(
 
   app.post<{ Params: CodeParams }>(
     "/api/rooms/:code/abstention",
-    { preHandler: auth },
+    { preHandler: [auth, controlLimit] },
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendError(reply, "room_not_found");
@@ -96,7 +104,7 @@ export async function votingRoutes(
 
   app.get<{ Params: CodeParams; Reply: VotesResponse }>(
     "/api/rooms/:code/votes",
-    { preHandler: optionalAuth },
+    { preHandler: optionalAuth, config: { rateLimit: readLimit } },
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendError(reply, "room_not_found");
@@ -107,7 +115,7 @@ export async function votingRoutes(
 
   app.patch<{ Params: CodeParams; Reply: VotingView }>(
     "/api/rooms/:code/voting",
-    { preHandler: auth },
+    { preHandler: [auth, controlLimit] },
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendError(reply, "room_not_found");
@@ -119,7 +127,7 @@ export async function votingRoutes(
 
   app.post<{ Params: CodeParams; Reply: VotingView }>(
     "/api/rooms/:code/voting/close",
-    { preHandler: auth },
+    { preHandler: [auth, controlLimit] },
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendError(reply, "room_not_found");
