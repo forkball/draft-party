@@ -420,4 +420,32 @@ describeWithDatabase("voting routes", () => {
       expect(response.statusCode).toBe(404);
     });
   });
+  describe("rate limits", () => {
+    test.each([
+      ["POST", "abstention", undefined],
+      ["PATCH", "voting", { windowHours: 12 }],
+      ["POST", "voting/close", undefined],
+    ] as const)("limits %s /api/rooms/:code/%s per player", async (method, path, body) => {
+      const guest = await newGuest(app);
+      const statuses: number[] = [];
+      for (let i = 0; i < 31; i++)
+        statuses.push(
+          (await call(app, guest, method, `/api/rooms/ZZZZZZ/${path}`, body)).statusCode,
+        );
+      expect(statuses.slice(0, 30)).toEqual(Array(30).fill(404));
+      expect(statuses[30]).toBe(429);
+    });
+
+    test.each(["/api/rooms/ZZZZZZ/results", "/api/rooms/ZZZZZZ/ballot", "/api/rooms/ZZZZZZ/votes"])(
+      "limits GET %s per IP, loosely enough for polling",
+      async (url) => {
+        const guest = await newGuest(app);
+        const statuses: number[] = [];
+        for (let i = 0; i < 241; i++)
+          statuses.push((await call(app, guest, "GET", url)).statusCode);
+        expect(statuses.slice(0, 240)).not.toContain(429);
+        expect(statuses[240]).toBe(429);
+      },
+    );
+  });
 });

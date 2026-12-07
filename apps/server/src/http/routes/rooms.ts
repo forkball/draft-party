@@ -29,6 +29,20 @@ export async function roomRoutes(
 ) {
   const { rooms, liveRooms } = services;
 
+  // A table of friends shares one IP, so the per-IP limits are several times the per-player ones.
+  // Joining and leaving are rare. Settings and ready/color are toggled quickly, so they get room.
+  const joinLimit = rateLimit.all(
+    rateLimit.perIp(60, "1 minute"),
+    rateLimit.perPlayer(10, "1 minute"),
+  );
+  const editLimit = rateLimit.all(
+    rateLimit.perIp(240, "1 minute"),
+    rateLimit.perPlayer(60, "1 minute"),
+  );
+  // The room page polls every 3 seconds (20 a minute a tab) until its live connection is up.
+  const pollLimit = rateLimit.perIp(600, "1 minute");
+  const readLimit = rateLimit.perIp(120, "1 minute");
+
   /** The room code from the URL, normalized. Unknown formats are just rooms that don't exist. */
   function codeFrom(params: CodeParams): string | null {
     const result = RoomCodeSchema.safeParse(params.code);
@@ -53,7 +67,7 @@ export async function roomRoutes(
 
   app.get<{ Params: CodeParams }>(
     "/api/rooms/:code",
-    { preHandler: optionalAuth },
+    { preHandler: optionalAuth, config: { rateLimit: pollLimit } },
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendError(reply, "room_not_found");
@@ -62,8 +76,10 @@ export async function roomRoutes(
     },
   );
 
-  app.get<{ Reply: RoomSummary[] }>("/api/me/rooms", { preHandler: auth }, async (request) =>
-    rooms.listRoomsForPlayer(requirePlayer(request)),
+  app.get<{ Reply: RoomSummary[] }>(
+    "/api/me/rooms",
+    { preHandler: auth, config: { rateLimit: readLimit } },
+    async (request) => rooms.listRoomsForPlayer(requirePlayer(request)),
   );
 
   app.get<{ Reply: RoomSummary[] }>(
@@ -74,7 +90,7 @@ export async function roomRoutes(
 
   app.post<{ Params: CodeParams }>(
     "/api/rooms/:code/players",
-    { preHandler: auth },
+    { preHandler: [auth, joinLimit] },
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendError(reply, "room_not_found");
@@ -87,7 +103,7 @@ export async function roomRoutes(
 
   app.delete<{ Params: CodeParams }>(
     "/api/rooms/:code/players/me",
-    { preHandler: auth },
+    { preHandler: [auth, joinLimit] },
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendError(reply, "room_not_found");
@@ -98,7 +114,7 @@ export async function roomRoutes(
 
   app.patch<{ Params: CodeParams }>(
     "/api/rooms/:code/players/me",
-    { preHandler: auth },
+    { preHandler: [auth, editLimit] },
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendError(reply, "room_not_found");
@@ -110,7 +126,7 @@ export async function roomRoutes(
 
   app.delete<{ Params: CodeParams }>(
     "/api/rooms/:code",
-    { preHandler: auth },
+    { preHandler: [auth, joinLimit] },
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendError(reply, "room_not_found");
@@ -121,7 +137,7 @@ export async function roomRoutes(
 
   app.patch<{ Params: CodeParams }>(
     "/api/rooms/:code/settings",
-    { preHandler: auth },
+    { preHandler: [auth, editLimit] },
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendError(reply, "room_not_found");

@@ -351,6 +351,114 @@ describeWithDatabase("room routes", () => {
     });
   });
 
+  describe("rate limits", () => {
+    /** Calls `n` times as `guest` and returns the statuses. */
+    async function burst(
+      guest: TestGuest,
+      n: number,
+      method: "PATCH" | "POST" | "DELETE",
+      url: string,
+      body?: object,
+    ) {
+      const statuses: number[] = [];
+      for (let i = 0; i < n; i++)
+        statuses.push((await call(app, guest, method, url, body)).statusCode);
+      return statuses;
+    }
+
+    test("limits one player's joins, and leaves other players alone", async () => {
+      const owner = await newGuest(app);
+      const { code } = await createRoom(app, owner);
+      const guest = await newGuest(app);
+      const statuses = await burst(guest, 11, "POST", `/api/rooms/${code}/players`, {
+        displayName: "Ben",
+      });
+      expect(statuses.slice(0, 10)).not.toContain(429);
+      expect(statuses[10]).toBe(429);
+      const other = await newGuest(app);
+      expect(
+        (await call(app, other, "POST", `/api/rooms/${code}/players`, { displayName: "Cy" }))
+          .statusCode,
+      ).toBe(200);
+    });
+
+    test("limits one player's leaves", async () => {
+      const guest = await newGuest(app);
+      const statuses = await burst(guest, 11, "DELETE", "/api/rooms/ZZZZZZ/players/me");
+      expect(statuses.slice(0, 10)).toEqual(Array(10).fill(404));
+      expect(statuses[10]).toBe(429);
+    });
+
+    test("limits one player's deletes", async () => {
+      const guest = await newGuest(app);
+      const statuses = await burst(guest, 11, "DELETE", "/api/rooms/ZZZZZZ");
+      expect(statuses[10]).toBe(429);
+    });
+
+    test("lets an owner toggle settings quickly, then limits them", async () => {
+      const owner = await newGuest(app);
+      const { code } = await createRoom(app, owner);
+      const statuses = await burst(owner, 61, "PATCH", `/api/rooms/${code}/settings`, {
+        budget: 40,
+      });
+      expect(statuses.slice(0, 60)).toEqual(Array(60).fill(200));
+      expect(statuses[60]).toBe(429);
+    });
+
+    test("limits ready and color changes per player", async () => {
+      const owner = await newGuest(app);
+      const { code } = await createRoom(app, owner);
+      const statuses = await burst(owner, 61, "PATCH", `/api/rooms/${code}/players/me`, {
+        ready: true,
+      });
+      expect(statuses.slice(0, 60)).toEqual(Array(60).fill(200));
+      expect(statuses[60]).toBe(429);
+    });
+
+    test("limits writes per IP, across players", async () => {
+      const statuses: number[] = [];
+      for (let i = 0; i < 241; i++) {
+        const guest = await newGuest(app);
+        const response = await app.inject({
+          method: "PATCH",
+          url: "/api/rooms/ZZZZZZ/settings",
+          remoteAddress: "10.9.9.10",
+          headers: { authorization: `Bearer ${guest.token}` },
+          payload: { budget: 40 },
+        });
+        statuses.push(response.statusCode);
+      }
+      expect(statuses.slice(0, 240)).not.toContain(429);
+      expect(statuses[240]).toBe(429);
+    });
+
+    test("limits reads per IP, loosely enough for a room's polling", async () => {
+      const guest = await newGuest(app);
+      const poll = async (url: string, n: number) => {
+        const statuses: number[] = [];
+        for (let i = 0; i < n; i++) {
+          statuses.push(
+            (
+              await app.inject({
+                method: "GET",
+                url,
+                remoteAddress: guest.ip,
+                headers: { authorization: `Bearer ${guest.token}` },
+              })
+            ).statusCode,
+          );
+        }
+        return statuses;
+      };
+      const room = await poll("/api/rooms/ZZZZZZ", 601);
+      expect(room.slice(0, 600)).toEqual(Array(600).fill(404));
+      expect(room[600]).toBe(429);
+      const mine = await poll("/api/me/rooms", 121);
+      expect(mine.slice(0, 120)).toEqual(Array(120).fill(200));
+      expect(mine[120]).toBe(429);
+    });
+  });
+
   describe("errors", () => {
     /** A room with an owner, a second player, and `extra` more players. */
     async function setup(extra = 0) {
