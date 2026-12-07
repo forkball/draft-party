@@ -196,6 +196,11 @@ export function splitTiers(pool: readonly PoolArtist[]): string[][] {
   return tiers;
 }
 
+/** Each artist's tier, 1 for the headliners, as `splitTiers` splits the pool. */
+export function tierById(pool: readonly PoolArtist[]): Map<string, number> {
+  return new Map(splitTiers(pool).flatMap((ids, i) => ids.map((id) => [id, i + 1] as const)));
+}
+
 function skipRejection(state: DraftState, playerId: PlayerId): RejectionReason | undefined {
   const reason = auction.skipRejection(state, playerId);
   if (reason) return reason;

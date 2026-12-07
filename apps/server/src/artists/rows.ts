@@ -1,9 +1,17 @@
-import type { AdminDeezerCheck } from "@draft/api";
+import { isGenre, type AdminDeezerCheck } from "@draft/api";
+import type { Artist } from "@draft/catalog";
 import { DECADES, isInDecade, type Decade, type DeezerCheck } from "@draft/festival";
+import { splitTiers } from "@draft/game";
 import type { IListArtistRowsResult } from "../db/queries/artists.queries.ts";
 
 /** An artist as the `artists` table has them: the import's fields and the admins'. */
 export type ArtistRow = IListArtistRowsResult;
+
+/** An artist drafts start from, with the decades an admin put them in, if any. */
+export interface CatalogArtist extends Artist {
+  /** An admin's decades, over the ones their `years` give. */
+  decades?: Decade[];
+}
 
 /**
  * Whether an artist is in the catalog: the latest import has them or an admin added them,
@@ -48,4 +56,51 @@ export function decadesOf(row: Pick<ArtistRow, "decades" | "import_years">): Dec
 export function displayName(row: Pick<ArtistRow, "name" | "lastfm_name">): string {
   // The table checks that one of them is set.
   return row.name ?? row.lastfm_name!;
+}
+
+/**
+ * The catalog from the table's rows: the listed artists, with admins' names, genres and
+ * decades over the import's, most popular first.
+ *
+ * Tiers come from popularity, so an artist pinned to a tier gets the popularity of the
+ * artist in the middle of it. That keeps them there as imports move the numbers, and keeps
+ * game code reading tiers from popularity alone.
+ */
+export function catalogFromRows(rows: readonly ArtistRow[]): CatalogArtist[] {
+  const listed = rows.filter(isListed);
+  const artist = (row: ArtistRow, popularity: number): CatalogArtist => {
+    const deezer = deezerIdOf(row);
+    return {
+      id: row.id,
+      name: displayName(row),
+      popularity,
+      // A genre dropped from the list since is left out.
+      genres: (row.genres ?? row.lastfm_genres).filter(isGenre),
+      ...(deezer !== null && { deezer }),
+      ...(row.import_years.length > 0 && { years: row.import_years }),
+      ...(row.decades !== null && { decades: decadesOf(row) }),
+    };
+  };
+
+  // An added artist always has a tier, so the 1 is only for rows edited by hand.
+  const rest = listed
+    .filter((row) => row.tier === null)
+    .map((row) => artist(row, row.listeners ?? 1));
+  const popularity = new Map(rest.map((a) => [a.id, a.popularity]));
+  const tiers = splitTiers(rest);
+  const middleOf = (tier: number): number => {
+    // Searching up from an empty tier only happens in catalogs too small to draft from.
+    for (let t = tier; t >= 1; t--) {
+      const ids = tiers[t - 1]!;
+      if (ids.length > 0) return popularity.get(ids[Math.floor(ids.length / 2)]!)!;
+    }
+    return 1;
+  };
+  const pinned = listed
+    .filter((row) => row.tier !== null)
+    .map((row) => artist(row, middleOf(row.tier!)));
+
+  return [...rest, ...pinned].sort(
+    (a, b) => b.popularity - a.popularity || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
 }

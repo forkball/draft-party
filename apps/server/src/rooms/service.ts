@@ -2,6 +2,7 @@ import {
   DEFAULT_ROOM_SETTINGS,
   MIN_PLAYERS,
   PLAYER_COLORS,
+  poolFor,
   RoomSettingsSchema,
   type PlayerColor,
   type RoomPlayer,
@@ -14,6 +15,7 @@ import {
 } from "@draft/api";
 import type { CatalogSource } from "@draft/catalog";
 import {
+  isDeepEnough,
   LOT_BREAK_MS,
   splitTiers,
   startDraft,
@@ -51,7 +53,6 @@ import {
 } from "../db/queries/rooms.queries.ts";
 import { readSettings, withLockedRoom, type RoomRow } from "../db/rooms.ts";
 import { isUniqueViolation, withTransaction } from "../db/transaction.ts";
-import { isDeepEnough, poolFor } from "../artists/catalog.ts";
 import { fail, ok, type Result } from "../shared/result.ts";
 import { anonymize } from "../voting/anonymous.ts";
 import { roomStatus } from "../voting/window.ts";

@@ -4,13 +4,13 @@ import {
   DEFAULT_MAX_PLAYERS,
   LOT_BREAK_MS,
   MAX_PLAYERS,
+  MIN_TIER_SIZE,
   TIER_COUNT,
   type DraftState,
 } from "@draft/game";
 import type { Artist } from "@draft/catalog";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { testCatalog } from "../test/catalog.ts";
-import { MIN_TIER_SIZE } from "../artists/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
 import type { RoomError, StartDraftError } from "./errors.ts";
 import { RoomEvents } from "./events.ts";

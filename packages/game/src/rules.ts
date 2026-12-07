@@ -45,6 +45,19 @@ export function maxPlayersForPoolSize(size: number): number {
   return Math.min(MAX_PLAYERS, Math.floor(smallestTier / POOL_DEPTH_PER_PLAYER));
 }
 
+/** How many artists each tier needs, for a full room to start a draft. */
+export const MIN_TIER_SIZE = POOL_DEPTH_PER_PLAYER * MAX_PLAYERS;
+
+/** The most players a pool has enough artists for, up to `MAX_PLAYERS`. */
+export function maxPlayersFor(pool: readonly unknown[]): number {
+  return maxPlayersForPoolSize(pool.length);
+}
+
+/** Whether every tier of a pool has enough artists for a full room, or for `players` if given. */
+export function isDeepEnough(pool: readonly unknown[], players = MAX_PLAYERS): boolean {
+  return maxPlayersFor(pool) >= players;
+}
+
 /** The break between a lot being won and the next lot starting. */
 export const LOT_BREAK_MS = 5_000;
 

@@ -6,7 +6,9 @@ import type {
   ArtistField,
   EditArtistRequest,
 } from "@draft/api";
+import { isGenre } from "@draft/api";
 import { GENRES } from "@draft/festival";
+import { isDeepEnough, tierById } from "@draft/game";
 import type { PoolClient } from "pg";
 import type { Pool } from "../db/pool.ts";
 import { listArtistEdits, listArtistRows } from "../db/queries/artists.queries.ts";
@@ -19,11 +21,8 @@ import {
   deezerCheckOf,
   deezerIdOf,
   displayName,
-  isDeepEnough,
-  isGenre,
   isListed,
   lockCatalog,
-  tierById,
   trackDecadesOf,
   type ArtistRow,
   type Catalog,

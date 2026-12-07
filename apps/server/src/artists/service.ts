@@ -8,9 +8,10 @@ import type {
   FilterArtist,
   SuggestionEffect,
 } from "@draft/api";
+import { filterArtist } from "@draft/api";
 import type { Artist } from "@draft/catalog";
 import type { Genre } from "@draft/festival";
-import { splitTiers } from "@draft/game";
+import { isDeepEnough, splitTiers, tierById } from "@draft/game";
 import type { Pool } from "../db/pool.ts";
 import {
   activeSuggestionEdits,
@@ -24,14 +25,7 @@ import {
 import { withTransaction } from "../db/transaction.ts";
 import { noLookup, type ArtistLookup, type LookUpArtist } from "./lookup.ts";
 import { fail, ok, type Result } from "../shared/result.ts";
-import {
-  catalogFromRows,
-  isDeepEnough,
-  lockCatalog,
-  filterArtist,
-  tierById,
-  type Catalog,
-} from "./catalog.ts";
+import { catalogFromRows, lockCatalog, type Catalog } from "./catalog.ts";
 import {
   makePlannedEdit,
   parseChanges,
