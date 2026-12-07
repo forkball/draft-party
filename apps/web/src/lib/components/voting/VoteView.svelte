@@ -334,7 +334,7 @@
             </p>
           </div>
           {#if voting.endingEarly}
-            <Badge>Everyone has voted</Badge>
+            <Badge class="h-auto px-1.5 py-px text-[0.6875rem]">Everyone has voted</Badge>
           {/if}
         </div>
       {/if}

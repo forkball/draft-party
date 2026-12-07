@@ -2,7 +2,7 @@
   import type { BallotFormat, Pick, PlayerColor } from "@draft/api";
   import { colorMarkStyle } from "#lib/players/colors.ts";
   import { cn } from "#lib/utils.ts";
-  import { ordinal, tiebreakNote, voteCount } from "#lib/voting/ballot.ts";
+  import { ordinal, tiebreakNote } from "#lib/voting/ballot.ts";
   import WinnerTrophy from "./WinnerTrophy.svelte";
 
   // The standings, with how many ballots put each lineup in each place on a
@@ -123,8 +123,7 @@
     </table>
   </div>
   <div class="flex flex-col items-start gap-2 text-sm text-muted-foreground">
-    <!-- Final: no vote count, since every ballot puts one lineup 1st, or picks one, so the table adds up to it. -->
-    {#if live}<p>{voteCount(pick.ballots)} so far</p>{/if}
+    <!-- No vote count: every ballot puts one lineup 1st, or picks one, so the table adds up to it. -->
     {#if yours.length > 0}
       <!-- Screen readers hear "including your vote" in the cells, so the key is for sighted readers. -->
       <p class="flex items-center gap-1.5 rounded-lg border px-2.5 py-1" aria-hidden="true">
