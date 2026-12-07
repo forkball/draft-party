@@ -13,6 +13,7 @@ export {
   openerAfterSkip,
   splitTiers,
   startDraft,
+  tierById,
 } from "./draft.ts";
 export * from "./reasons.ts";
 export * from "./rules.ts";

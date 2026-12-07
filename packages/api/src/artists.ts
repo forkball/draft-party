@@ -1,4 +1,11 @@
-import { DECADES, GENRES, type Decade, type DeezerCheck, type Genre } from "@draft/festival";
+import {
+  DECADES,
+  GENRES,
+  isInDecade,
+  type Decade,
+  type DeezerCheck,
+  type Genre,
+} from "@draft/festival";
 import { TIER_COUNT } from "@draft/game";
 import { z } from "zod";
 
@@ -24,6 +31,49 @@ export interface FilterArtist {
  */
 export interface FiltersResponse {
   artists: FilterArtist[];
+}
+
+/** What a room's pool is drawn from. Empty lists mean any genre, or any decade. */
+export interface PoolFilter {
+  genres: readonly Genre[];
+  decades: readonly Decade[];
+}
+
+/** Whether a genre is on the list. One can drop off it after an import or an edit used it. */
+export const isGenre = (genre: string): genre is Genre =>
+  (GENRES as readonly string[]).includes(genre);
+
+/** An artist in the server's catalog, with what a room filters them by. */
+export interface FilterableArtist {
+  genres: Genre[];
+  /** The years their top tracks first came out. */
+  years?: number[];
+  /** An admin's decades, over the ones their `years` give. */
+  decades?: Decade[];
+}
+
+/**
+ * An artist as a room filters them: their genres, and the decades an admin put them in, or
+ * else those their top tracks are from.
+ */
+export function filterArtist(artist: FilterableArtist): FilterArtist {
+  return {
+    genres: artist.genres,
+    decades: artist.decades ?? DECADES.filter((decade) => isInDecade(artist.years, decade)),
+  };
+}
+
+/**
+ * The artists a room drafts from: those with any of its genres and a top track from any of its
+ * decades, so 1980s and rock is 80s rock. Tiers are split within this pool, so a jazz room's
+ * headliners are the biggest jazz acts, not whichever jazz acts make the whole catalog's top
+ * fifth. The room settings count pools the same way, with `inPool`, from `filterArtist`.
+ */
+export function poolFor<A extends FilterableArtist>(
+  catalog: readonly A[],
+  filter: PoolFilter,
+): A[] {
+  return catalog.filter((artist) => inPool(filterArtist(artist), filter));
 }
 
 /** Whether an artist is in the pool of a room with these genres and decades. Empty means any. */
