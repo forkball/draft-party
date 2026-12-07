@@ -19,7 +19,7 @@ export const MUSICBRAINZ_URL = "https://musicbrainz.org/ws/2";
 const USER_AGENT = "draft-party-catalog/1.0 (https://github.com/forkball/draft-party)";
 
 /** Both services now and then hang; giving up lets the caller retry. */
-const TIMEOUT_MS = 15_000;
+const DEFAULT_TIMEOUT_MS = 15_000;
 
 /** MusicBrainz's search score (0–100) below which a result isn't the artist we asked for. */
 const MIN_SCORE = 90;
@@ -35,6 +35,10 @@ const DEEZER_NOT_FOUND = 800;
 /** Deezer's error for too many requests. */
 const DEEZER_QUOTA = 4;
 
+/**
+ * Deezer or MusicBrainz failed: one couldn't be reached, answered with an error, or answered
+ * something unexpected.
+ */
 export class LookupError extends Error {
   override name = "LookupError";
   /** Worth trying again: a rate limit or a server error, not a bad answer. */
@@ -42,8 +46,8 @@ export class LookupError extends Error {
   /** The HTTP status, when the service answered with an error status. */
   readonly status: number | undefined;
 
-  constructor(message: string, retry: boolean, status?: number) {
-    super(message);
+  constructor(message: string, retry: boolean, status?: number, options?: ErrorOptions) {
+    super(message, options);
     this.retry = retry;
     this.status = status;
   }
@@ -51,10 +55,19 @@ export class LookupError extends Error {
 
 export type Fetch = typeof fetch;
 
-export async function getJson(fetchFn: Fetch, url: string): Promise<unknown> {
+export interface RequestOptions {
+  /** How long to wait for an answer. A player waiting on one gives up sooner than a script. */
+  timeoutMs?: number;
+}
+
+export async function getJson(
+  fetchFn: Fetch,
+  url: string,
+  { timeoutMs = DEFAULT_TIMEOUT_MS }: RequestOptions = {},
+): Promise<unknown> {
   const response = await fetchFn(url, {
     headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) {
     const retry = response.status === 429 || response.status >= 500;
@@ -70,8 +83,9 @@ export async function deezer<T extends z.ZodType>(
   fetchFn: Fetch,
   path: string,
   schema: T,
+  options?: RequestOptions,
 ): Promise<z.infer<T> | null> {
-  const body = await getJson(fetchFn, `${DEEZER_URL}${path}`);
+  const body = await getJson(fetchFn, `${DEEZER_URL}${path}`, options);
   const error = DeezerErrorSchema.safeParse(body);
   if (error.success) {
     const { code, message } = error.data.error;

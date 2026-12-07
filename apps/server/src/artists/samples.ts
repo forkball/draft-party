@@ -1,4 +1,5 @@
 import type { ArtistSample } from "@draft/api";
+import { deezer, LookupError } from "@draft/catalog/deezer";
 import { z } from "zod";
 import type { Pool } from "../db/pool.ts";
 import { getArtistDeezerIds } from "../db/queries/artists.queries.ts";
@@ -8,14 +9,9 @@ import { deezerIdOf } from "./rows.ts";
 
 export type SampleError = "artist_not_found" | "no_sample";
 
-/** Deezer didn't answer, or not as expected. Thrown, so the route logs why. */
-export class DeezerError extends Error {
-  override name = "DeezerError";
-}
-
 /** Samples of artists: the previews of their top tracks on Deezer. */
 export interface SampleService {
-  /** Throws a `DeezerError` when Deezer fails. */
+  /** Throws a `LookupError` when Deezer fails, so the route logs why. */
   sample(artistId: string): Promise<Result<ArtistSample, SampleError>>;
 }
 
@@ -95,23 +91,12 @@ export function createSampleService({
   const cache = new Map<number, Promise<Cached>>();
 
   async function fetchSample(deezerId: number): Promise<Cached> {
-    const response = await fetchFn(
-      `https://api.deezer.com/artist/${deezerId}/top?limit=${CANDIDATES}`,
-      {
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      },
-    );
-    if (!response.ok) throw new Error(`Deezer: HTTP ${response.status}`);
-    const body: unknown = await response.json();
-    // Deezer answers errors with 200 and an `error` object, such as for a deleted page.
-    const top = TopSchema.safeParse(body);
-    if (!top.success) {
-      if (typeof body === "object" && body !== null && "error" in body) {
-        return { sample: null, until: clock() + DEFAULT_TTL_MS };
-      }
-      throw new Error("Deezer: unexpected answer");
-    }
-    const tracks = top.data.data
+    const top = await deezer(fetchFn, `/artist/${deezerId}/top?limit=${CANDIDATES}`, TopSchema, {
+      timeoutMs: TIMEOUT_MS,
+    });
+    // Deezer has no page for the ID, as when it was deleted.
+    if (!top) return { sample: null, until: clock() + DEFAULT_TTL_MS };
+    const tracks = top.data
       .flatMap((t) =>
         t.preview && t.artist?.id === deezerId && !isChristmasSong(t.title, t.album?.title)
           ? [{ previewUrl: t.preview, track: t.title, trackUrl: t.link }]
@@ -156,9 +141,15 @@ export function createSampleService({
           entry = await cached(deezerId);
         }
       } catch (cause) {
-        throw new DeezerError(`Deezer failed for artist ${artistId} (Deezer ID ${deezerId})`, {
-          cause,
-        });
+        // Timeouts and unexpected answers too, so every failure reaches the route as Deezer's.
+        const retry = !(cause instanceof LookupError) || cause.retry;
+        const status = cause instanceof LookupError ? cause.status : undefined;
+        throw new LookupError(
+          `Deezer failed for artist ${artistId} (Deezer ID ${deezerId})`,
+          retry,
+          status,
+          { cause },
+        );
       }
       return entry.sample ? { ok: true, value: entry.sample } : { ok: false, error: "no_sample" };
     },
