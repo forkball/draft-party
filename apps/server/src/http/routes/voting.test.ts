@@ -75,7 +75,9 @@ describeWithDatabase("voting routes", () => {
         voting: {
           format: "head_to_head",
           audience: "players",
+          visibility: "private",
           windowHours: 24,
+          draftCompletedAt: new Date(DONE).toISOString(),
           closesAt: new Date(DONE + 24 * HOUR).toISOString(),
           closed: false,
         },
@@ -301,7 +303,9 @@ describeWithDatabase("voting routes", () => {
       expect(response.json<VotingView>()).toEqual({
         format: "head_to_head",
         audience: "public",
+        visibility: "private",
         windowHours: 48,
+        draftCompletedAt: new Date(DONE).toISOString(),
         closesAt: new Date(DONE + 48 * HOUR).toISOString(),
         closed: false,
       });

@@ -1,12 +1,15 @@
-import type {
-  PlayerColor,
-  Ballot,
-  BallotResponse,
-  FinishedRoomSummary,
-  RoomSettings,
-  UpdateVotingRequest,
-  VotesResponse,
-  VotingView,
+import {
+  ALL_VOTED_GRACE_SEC,
+  HOUR_MS,
+  shortestWindowHours,
+  type PlayerColor,
+  type Ballot,
+  type BallotResponse,
+  type FinishedRoomSummary,
+  type RoomSettings,
+  type UpdateVotingRequest,
+  type VotesResponse,
+  type VotingView,
 } from "@draft/api";
 import {
   ballotCandidates,
@@ -22,6 +25,7 @@ import {
   type Json,
   closeVoting,
   countBallots,
+  countPlayersDone,
   findAbstention,
   findBallot,
   insertAbstention,
@@ -37,8 +41,6 @@ import { fail, ok, type Result } from "../shared/result.ts";
 import { anonymize } from "./anonymous.ts";
 import type { VotingError } from "./errors.ts";
 import { isVotingClosed } from "./window.ts";
-
-const HOUR_MS = 3_600_000;
 
 /** How far back, and how many, finished rooms `GET /api/me/results` lists: the home page's recent results. */
 export const FINISHED_ROOMS_DAYS = 7;
@@ -96,7 +98,9 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     return {
       format: ballotFormat(lineups.length),
       audience: room.settings.votingAudience,
+      visibility: room.settings.visibility,
       windowHours: room.settings.votingWindowHours,
+      draftCompletedAt: room.draftCompletedAt.toISOString(),
       closesAt: room.closesAt.toISOString(),
       closed: isClosed(room, now),
     };
@@ -170,6 +174,32 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     return (await ballotOf(client, roomId, opponent.playerId)) !== null;
   }
 
+  /**
+   * In a players-only vote, once every player has voted (or has nothing left
+   * to vote on), nobody else is coming, so the remaining time drops to a few
+   * seconds. It never extends a window that's already shorter. Only players
+   * vote here, so their ballots and abstentions say who's done; head-to-head,
+   * one ballot is a concession, which leaves nothing for either player.
+   */
+  async function shortenIfAllVoted(
+    client: PoolClient,
+    room: VotingRoom,
+    lineups: Lineup[],
+    now: number,
+  ) {
+    if (room.settings.votingAudience !== "players") return;
+    const deadline = now + ALL_VOTED_GRACE_SEC * 1000;
+    if (room.closesAt.getTime() <= deadline) return;
+    const [counts] = await countPlayersDone.run({ room_id: room.row.id }, client);
+    const { ballots, abstentions } = counts!;
+    const conceded = ballotFormat(lineups.length) === "head_to_head" && ballots > 0;
+    if (!conceded && ballots + abstentions < lineups.length) return;
+    await updateVoting.run(
+      { id: room.row.id, settings: room.settings, voting_closes_at: new Date(deadline) },
+      client,
+    );
+  }
+
   /** Runs `fn` with the room's row locked, so ballots, changes and closing happen one at a time. */
   async function withVotingRoom<T>(
     code: string,
@@ -186,13 +216,18 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
   async function ownerChange(
     code: string,
     playerId: string,
-    change: (client: PoolClient, room: VotingRoom, now: number) => Promise<VotingRoom>,
+    change: (
+      client: PoolClient,
+      room: VotingRoom,
+      now: number,
+    ) => Promise<Result<VotingRoom, VotingError>>,
   ): Promise<Result<VotingView, VotingError>> {
     const result = await withVotingRoom(code, async (client, room, now) => {
       if (room.row.owner_player_id !== playerId) return fail("not_owner");
       if (isClosed(room, now)) return fail("voting_closed");
       const changed = await change(client, room, now);
-      return ok(votingView(changed, await lineupsOf(client, room.row.id), now));
+      if (!changed.ok) return changed;
+      return ok(votingView(changed.value, await lineupsOf(client, room.row.id), now));
     });
     // The room's settings or status changed: the room server pushes it to players.
     if (result.ok) {
@@ -288,6 +323,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
         );
         // The room's row is locked, so this only happens if that lock is ever dropped.
         if (!inserted) return fail("already_voted");
+        await shortenIfAllVoted(client, room, lineups, now);
         return ok(toBallot(inserted));
       });
       return announcingVotes(code, result);
@@ -311,6 +347,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
           { room_id: room.row.id, player_id: playerId, created_at: new Date(now) },
           client,
         );
+        await shortenIfAllVoted(client, room, lineups, now);
         return ok(undefined);
       });
       return announcingVotes(code, result);
@@ -348,27 +385,33 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
 
     /**
      * Changes who can vote, or the window. Owner only, while voting is open. The
-     * window counts from the end of the draft, so a shorter one can end voting at once.
+     * window counts from the end of the draft, so one that has already run out
+     * fails with `window_passed`: ending voting is what closing it early is for.
      */
     async updateVoting(
       code: string,
       playerId: string,
       patch: UpdateVotingRequest,
     ): Promise<Result<VotingView, VotingError>> {
-      return ownerChange(code, playerId, async (client, room) => {
+      return ownerChange(code, playerId, async (client, room, now) => {
         const settings: RoomSettings = {
           ...room.settings,
           ...(patch.audience !== undefined && { votingAudience: patch.audience }),
           ...(patch.windowHours !== undefined && { votingWindowHours: patch.windowHours }),
         };
-        const closesAt = new Date(
-          room.draftCompletedAt.getTime() + settings.votingWindowHours * HOUR_MS,
-        );
+        const draftEnd = room.draftCompletedAt.getTime();
+        if (
+          patch.windowHours !== undefined &&
+          patch.windowHours < shortestWindowHours(draftEnd, now)
+        ) {
+          return fail("window_passed");
+        }
+        const closesAt = new Date(draftEnd + settings.votingWindowHours * HOUR_MS);
         const [ended] = await updateVoting.run(
           { id: room.row.id, settings, voting_closes_at: closesAt },
           client,
         );
-        return { ...room, row: { ...room.row, ...ended }, settings, closesAt };
+        return ok({ ...room, row: { ...room.row, ...ended }, settings, closesAt });
       });
     },
 
@@ -380,7 +423,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
           { id: room.row.id, voting_closed_at: closedAt },
           client,
         );
-        return { ...room, row: { ...room.row, ...ended, status: "closed" } };
+        return ok({ ...room, row: { ...room.row, ...ended, status: "closed" } });
       });
     },
 

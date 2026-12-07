@@ -42,7 +42,7 @@ async function vote(page: Page) {
   await page.getByRole("button", { name: "Vote", exact: true }).click();
   await expect(page.getByText("Votes are final.")).toBeVisible();
   await page.getByRole("button", { name: "Confirm vote" }).click();
-  await expect(page.getByRole("list", { name: "Your ballot" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Live standings" })).toBeVisible();
 }
 
 /** What a lineup holds, to tell which label is whose. */
@@ -78,7 +78,10 @@ test("three players and an outsider vote, the owner closes voting, and the resul
   expect(await rowNames(benPage)).toEqual(["Cal", "Ana"]);
   await vote(benPage);
   // Ana's page shows Ben's ballot as it comes in, sooner than a poll would.
-  await expect(anaPage.getByText(/^2 votes so far/)).toBeVisible({ timeout: 5_000 });
+  // Cal: 3 from Ana and 3 from Ben.
+  await expect(
+    anaPage.getByRole("table", { name: "Standings" }).getByRole("row", { name: /^Cal/ }),
+  ).toHaveText(/6\s*$/, { timeout: 5_000 });
 
   // Cal ranks Ana over Ben. Ana: 3, Ben: 2.
   const calPage = await browserFor(browser, cal);
@@ -104,9 +107,8 @@ test("three players and an outsider vote, the owner closes voting, and the resul
   await vote(fan);
   // Having voted, the outsider sees the standings so far, still by label.
   await expect(fan.getByRole("heading", { name: "Live standings" })).toBeVisible();
-  await expect(fan.getByText("4 votes so far", { exact: true })).toBeVisible();
   await expect(
-    fan.getByRole("list", { name: "Standings" }).getByText(labelOf["Ana"]!),
+    fan.getByRole("table", { name: "Standings" }).getByText(labelOf["Ana"]!),
   ).toBeVisible();
 
   // Ana, the owner, closes voting early.

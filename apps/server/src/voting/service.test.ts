@@ -83,7 +83,9 @@ describeWithDatabase("voting service", () => {
         voting: {
           format: "head_to_head",
           audience: "players",
+          visibility: "private",
           windowHours: 24,
+          draftCompletedAt: new Date(DONE).toISOString(),
           closesAt: new Date(DONE + 24 * HOUR).toISOString(),
           closed: false,
         },
@@ -568,11 +570,25 @@ describeWithDatabase("voting service", () => {
       expect(value(await rooms.getRoom(code)).settings.votingWindowHours).toBe(72);
     });
 
-    test("a window that has already run out ends voting", async () => {
+    test("refuses a window that has already run out, and leaves voting open", async () => {
       const { code, ana, ben } = await voted(2);
       now = DONE + 3 * HOUR;
-      expect(value(await voting.updateVoting(code, ana, { windowHours: 2 })).closed).toBe(true);
-      expect(await voting.submitBallot(code, ben, [ana])).toEqual(failure("voting_closed"));
+      expect(await voting.updateVoting(code, ana, { windowHours: 2 })).toEqual(
+        failure("window_passed"),
+      );
+      // Ending exactly now has passed too.
+      expect(await voting.updateVoting(code, ana, { windowHours: 3 })).toEqual(
+        failure("window_passed"),
+      );
+      expect(value(await voting.updateVoting(code, ana, { windowHours: 4 })).closed).toBe(false);
+      expect((await voting.submitBallot(code, ben, [ana])).ok).toBe(true);
+    });
+
+    test("changing who can vote isn't refused for the window", async () => {
+      const { code, ana } = await voted(2, { votingWindowHours: 1 });
+      now = DONE + 30 * 60_000;
+      const view = value(await voting.updateVoting(code, ana, { audience: "link" }));
+      expect(view).toMatchObject({ audience: "link", closed: false });
     });
 
     test("only the owner can change it", async () => {
@@ -589,6 +605,38 @@ describeWithDatabase("voting service", () => {
       expect(await voting.updateVoting(code, ana, { windowHours: 48 })).toEqual(
         failure("voting_closed"),
       );
+    });
+  });
+
+  describe("when every player has voted", () => {
+    const closesAt = async (code: string) =>
+      value(await voting.getBallot(code, null)).voting.closesAt;
+
+    test("a players-only vote ends 10 seconds later", async () => {
+      const { code, ana, ben, cal } = await voted(3);
+      value(await voting.submitBallot(code, ana, [ben, cal]));
+      value(await voting.abstain(code, cal));
+      expect(await closesAt(code)).toBe(new Date(DONE + 24 * HOUR).toISOString());
+      value(await voting.submitBallot(code, ben, [ana, cal]));
+      expect(await closesAt(code)).toBe(new Date(now + 10_000).toISOString());
+    });
+
+    test("head-to-head: one ballot concedes, so it ends the vote too", async () => {
+      const { code, ana, ben } = await voted(2);
+      value(await voting.submitBallot(code, ana, [ben]));
+      expect(await closesAt(code)).toBe(new Date(now + 10_000).toISOString());
+    });
+
+    test("head-to-head: one abstention leaves the other player to vote", async () => {
+      const { code, ana } = await voted(2);
+      value(await voting.abstain(code, ana));
+      expect(await closesAt(code)).toBe(new Date(DONE + 24 * HOUR).toISOString());
+    });
+
+    test("a vote open to outsiders keeps its window", async () => {
+      const { code, ana, ben } = await voted(2, { votingAudience: "link" });
+      value(await voting.submitBallot(code, ana, [ben]));
+      expect(await closesAt(code)).toBe(new Date(DONE + 24 * HOUR).toISOString());
     });
   });
 
@@ -632,7 +680,8 @@ describeWithDatabase("voting service", () => {
 
   describe("listFinishedRoomsForPlayer", () => {
     test("lists a room once its window runs out, with the players' pick winner", async () => {
-      const { code, ana, ben } = await voted(2);
+      // Open to outsiders, so the window runs its course rather than ending once both players are done.
+      const { code, ana, ben } = await voted(2, { votingAudience: "link" });
       value(await voting.submitBallot(code, ana, [ben]));
       expect(await voting.listFinishedRoomsForPlayer(ana)).toEqual([]);
       now = DONE + 24 * HOUR;

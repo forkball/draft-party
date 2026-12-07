@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { MAX_PLAYERS, SubmitBallotRequestSchema, UpdateVotingRequestSchema } from "./index.ts";
+import {
+  HOUR_MS,
+  MAX_PLAYERS,
+  shortestWindowHours,
+  SubmitBallotRequestSchema,
+  UpdateVotingRequestSchema,
+} from "./index.ts";
 
 const id = (n: number) => `0190a8f2-3c4d-7e5f-8a9b-${String(n).padStart(12, "0")}`;
 
@@ -45,5 +51,18 @@ describe("UpdateVotingRequestSchema", () => {
     const result = UpdateVotingRequestSchema.safeParse(body);
     expect(result.success).toBe(false);
     if (field) expect(result.error?.issues.map((issue) => issue.path)).toEqual([[field]]);
+  });
+});
+
+describe("shortestWindowHours", () => {
+  const ended = Date.parse("2026-11-19T12:00:00Z");
+  test.each([
+    { ms: 0, hours: 1 },
+    { ms: 59 * 60_000, hours: 1 },
+    // Exactly 1 hour in, a 1-hour window ends now, which has passed.
+    { ms: HOUR_MS, hours: 2 },
+    { ms: 25.5 * HOUR_MS, hours: 26 },
+  ])("$ms ms after the draft: at least $hours", ({ ms, hours }) => {
+    expect(shortestWindowHours(ended, ended + ms)).toBe(hours);
   });
 });

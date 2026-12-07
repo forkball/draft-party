@@ -2,7 +2,6 @@ import type { Pick } from "@draft/api";
 import { render, screen } from "@testing-library/svelte";
 import { expect, test } from "vitest";
 import PlaceBreakdown from "./PlaceBreakdown.svelte";
-import Standings from "./Standings.svelte";
 
 const pick: Pick = {
   ballots: 3,
@@ -15,11 +14,8 @@ const pick: Pick = {
 };
 const nameOf = (id: string) => ({ ana: "Ana", ben: "Ben" })[id] ?? "";
 
-test.each([
-  ["standings", Standings],
-  ["place breakdown", PlaceBreakdown],
-] as const)("the %s fill the winner's trophy with their color", (_, component) => {
-  render(component, { pick, format: "ranked", nameOf, colorOf: () => "teal" });
+test("the winner's trophy is filled with their color", () => {
+  render(PlaceBreakdown, { pick, format: "ranked", nameOf, colorOf: () => "teal" });
   const trophies = screen.getAllByLabelText("Winner");
   expect(trophies).toHaveLength(1);
   expect(trophies[0]?.getAttribute("data-color")).toBe("teal");
@@ -28,7 +24,7 @@ test.each([
 });
 
 test("without a color, as while names are hidden, the trophy keeps the accent", () => {
-  render(Standings, { pick, format: "ranked", nameOf, colorOf: () => null });
+  render(PlaceBreakdown, { pick, format: "ranked", nameOf, colorOf: () => null });
   const trophy = screen.getByLabelText("Winner");
   expect(trophy.hasAttribute("data-color")).toBe(false);
   expect(trophy.getAttribute("class")).toMatch(/text-primary/);

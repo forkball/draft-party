@@ -5,8 +5,10 @@
   import { ordinal, tiebreakNote } from "#lib/voting/ballot.ts";
   import WinnerTrophy from "./WinnerTrophy.svelte";
 
-  // The final result: the standings, with how many ballots put each lineup in
-  // each place on a ranked vote, or its votes on a head-to-head one.
+  // The standings, with how many ballots put each lineup in each place on a
+  // ranked vote, or its votes on a head-to-head one. While voting is open
+  // (`live`) it's the order so far, with no winner, tiebreak or spend: spend
+  // only matters to break a tie in the final result.
   let {
     pick,
     format,
@@ -14,6 +16,7 @@
     colorOf = () => null,
     yours = [],
     yourColor = null,
+    live = false,
   }: {
     pick: Pick;
     format: BallotFormat;
@@ -24,15 +27,17 @@
     yours?: readonly string[];
     /** Your color, for the circles that mark your vote. The accent without one, as for the crowd. */
     yourColor?: PlayerColor | null;
+    /** Voting is still open. */
+    live?: boolean;
   } = $props();
 
   // A head-to-head ballot is one pick, not a ranking: its score is the votes, with no places.
   const ranked = $derived(format === "ranked");
   const places = $derived(ranked ? pick.standings.length : 0);
-  const note = $derived(tiebreakNote(pick));
+  const note = $derived(live ? null : tiebreakNote(pick));
   /** On a tie at the top, what the tied lineups spent decides it, so they show it. */
   const topScore = $derived(pick.standings[0]?.score);
-  const showsSpend = (score: number) => pick.tiebreak !== "none" && score === topScore;
+  const showsSpend = (score: number) => !live && pick.tiebreak !== "none" && score === topScore;
   /** The circles marking your vote, and their key: in your color, or the accent. */
   const yourMark = $derived(
     yourColor
@@ -85,7 +90,7 @@
       </thead>
       <tbody class="divide-y">
         {#each pick.standings as standing (standing.playerId)}
-          {@const winner = pick.winners.includes(standing.playerId)}
+          {@const winner = !live && pick.winners.includes(standing.playerId)}
           {@const mine = yours.indexOf(standing.playerId)}
           <tr>
             <th scope="row" class="sticky left-0 z-10 bg-card py-2 pr-2 text-left font-normal">

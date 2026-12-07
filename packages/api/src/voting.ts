@@ -22,11 +22,33 @@ export type UpdateVotingRequest = z.input<typeof UpdateVotingRequestSchema>;
 
 // --- Responses ---
 
+/**
+ * In a players-only vote, how long voting stays open once every player has
+ * voted: nobody else can vote, so there's nothing to wait for. Shared so the
+ * owner's settings can say so.
+ */
+export const ALL_VOTED_GRACE_SEC = 10;
+
+export const HOUR_MS = 3_600_000;
+
+/**
+ * The shortest voting window, in whole hours, that hasn't already run out: it
+ * counts from the end of the draft, so one ending now or earlier has passed.
+ * The API refuses a shorter one, and the share dialog won't offer it.
+ */
+export function shortestWindowHours(draftCompletedAt: number, now: number): number {
+  return Math.max(1, Math.floor((now - draftCompletedAt) / HOUR_MS) + 1);
+}
+
 /** A room's vote: its format, who can vote, and when it ends. */
 export interface VotingView {
   format: BallotFormat;
   audience: z.infer<typeof RoomSettingsSchema.shape.votingAudience>;
+  /** Whether the room is listed on the home page (`public`) or reachable only by link or code. */
+  visibility: z.infer<typeof RoomSettingsSchema.shape.visibility>;
   windowHours: number;
+  /** ISO 8601. When the draft ended, which the window counts from. */
+  draftCompletedAt: string;
   /** ISO 8601. When the window runs out, or ran out. */
   closesAt: string;
   /** The window ran out, or the owner closed voting early. Ballots are no longer taken. */

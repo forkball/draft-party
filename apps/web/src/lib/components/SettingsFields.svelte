@@ -4,6 +4,7 @@
     GENRES,
     MAX_PLAYERS,
     MIN_PLAYERS,
+    VOTING_WINDOW_HOURS,
     type Decade,
     type FilterArtist,
     type Genre,
@@ -12,6 +13,7 @@
   import { AUCTION_SETTINGS } from "@draft/game";
   import {
     AUDIENCE_OPTIONS,
+    PLAYERS_ONLY_EARLY_END,
     GENRE_LABELS,
     VISIBILITY_LABELS,
     decadeLabel,
@@ -256,10 +258,13 @@
       <NumberField
         label="Voting window"
         unit="hours"
-        min={1}
-        max={168}
+        min={VOTING_WINDOW_HOURS.min}
+        max={VOTING_WINDOW_HOURS.max}
         bind:value={settings.votingWindowHours}
       />
     </div>
+    {#if settings.votingAudience === "players"}
+      <p class="mt-2 text-sm text-muted-foreground">{PLAYERS_ONLY_EARLY_END}</p>
+    {/if}
   </fieldset>
 </fieldset>

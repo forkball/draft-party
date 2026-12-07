@@ -6,6 +6,7 @@ export type VotingError = Extract<
   | "room_not_found"
   | "voting_not_open"
   | "voting_closed"
+  | "window_passed"
   | "not_eligible"
   | "already_voted"
   | "already_abstained"

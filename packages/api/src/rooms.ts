@@ -15,6 +15,9 @@ export { DEFAULT_MAX_PLAYERS, MAX_PLAYERS, MIN_PLAYERS } from "@draft/game";
 
 const { budget, openTimeoutSec, bidTimeoutSec, skipsPerPlayer } = AUCTION_SETTINGS;
 
+/** How long voting stays open, in hours: from an hour to a week. */
+export const VOTING_WINDOW_HOURS = { min: 1, max: 168, default: 24 } as const;
+
 /** Room codes use characters that can't be mistaken for each other: no 0/O or 1/I/L. */
 export const ROOM_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 export const ROOM_CODE_LENGTH = 6;
@@ -71,7 +74,7 @@ export const RoomSettingsSchema = z.object({
   /** Who can vote on the lineups. */
   votingAudience: z.enum(["players", "link", "public"]),
   /** How long voting stays open. */
-  votingWindowHours: z.int().min(1).max(168),
+  votingWindowHours: z.int().min(VOTING_WINDOW_HOURS.min).max(VOTING_WINDOW_HOURS.max),
   /** Public rooms are listed on the home page while they're in the lobby. */
   visibility: z.enum(["private", "public"]),
   /**
@@ -96,7 +99,7 @@ export const DEFAULT_ROOM_SETTINGS: Readonly<RoomSettings> = Object.freeze({
   bidTimeoutSec: bidTimeoutSec.default,
   skipsPerPlayer: skipsPerPlayer.default,
   votingAudience: "players",
-  votingWindowHours: 24,
+  votingWindowHours: VOTING_WINDOW_HOURS.default,
   visibility: "private",
   genres: [],
   decades: [],

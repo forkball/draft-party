@@ -45,6 +45,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   already_abstained: "You've abstained, and that's final",
   opponent_conceded: "Your opponent conceded, so there's nothing left to vote on",
   voting_closed: "Voting has closed",
+  window_passed: "That window has already run out",
   rate_limited: "Too many requests. Try again shortly.",
   internal_error: "Something went wrong",
   sample_unavailable: "Deezer didn't answer, so there's no sample right now",

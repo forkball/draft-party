@@ -50,6 +50,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   already_abstained: "You've abstained, and that's final.",
   opponent_conceded: "Your opponent conceded, so there's nothing left to vote on.",
   voting_closed: "Voting has closed.",
+  window_passed: "That window has already run out. Pick a longer one, or end voting instead.",
   not_a_player: "Only the players in this room can see that.",
   draft_not_finished: "The lineups are ready once the draft ends.",
   draft_finished: "The draft has already finished, so the room can't be deleted.",

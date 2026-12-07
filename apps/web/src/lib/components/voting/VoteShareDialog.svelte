@@ -1,12 +1,18 @@
 <script lang="ts">
-  import type { UpdateVotingRequest, VotingView } from "@draft/api";
+  import {
+    shortestWindowHours,
+    VOTING_WINDOW_HOURS,
+    type UpdateVotingRequest,
+    type VotingView,
+  } from "@draft/api";
   import Share2Icon from "@lucide/svelte/icons/share-2";
   import { errorMessage } from "#lib/errors.ts";
   import { AUDIENCE_CHOICES, AUDIENCE_HINTS } from "#lib/rooms/settings.ts";
   import { voteShareText } from "#lib/voting/share.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
+  import NumberField from "../NumberField.svelte";
   import ShareButton from "../ShareButton.svelte";
-  import { buttonVariants } from "../ui/button/index.ts";
+  import { Button, buttonVariants } from "../ui/button/index.ts";
   import * as Dialog from "../ui/dialog/index.ts";
   import { Input } from "../ui/input/index.ts";
   import { Label } from "../ui/label/index.ts";
@@ -18,10 +24,13 @@
     shareUrl,
     update,
     onchange,
+    now,
   }: {
     code: string;
     voting: VotingView;
     shareUrl: string;
+    /** Epoch milliseconds, from the vote page's clock. */
+    now: number;
     update: (patch: UpdateVotingRequest) => Promise<VotingView>;
     onchange: (voting: VotingView) => void;
   } = $props();
@@ -36,13 +45,12 @@
   let saving = $state<Audience | null>(null);
   const shown = $derived(saving ?? voting.audience);
 
-  async function choose(next: Audience) {
-    if (busy || next === voting.audience) return;
+  /** Saves one change at a time, showing what failed. */
+  async function save(patch: UpdateVotingRequest) {
     busy = true;
-    saving = next;
     failure = null;
     try {
-      onchange(await update({ audience: next }));
+      onchange(await update(patch));
     } catch (error) {
       failure = error;
     } finally {
@@ -51,8 +59,34 @@
     }
   }
 
+  function choose(next: Audience) {
+    if (busy || next === voting.audience) return;
+    saving = next;
+    void save({ audience: next });
+  }
+
+  // The window is a number being typed, so it waits for Save rather than saving on every key.
+  // svelte-ignore state_referenced_locally
+  let windowHours = $state(voting.windowHours);
+  // A window that has already run out can't be picked: ending voting is what End voting is for.
+  const minHours = $derived(shortestWindowHours(Date.parse(voting.draftCompletedAt), now));
+  const canSaveWindow = $derived(
+    !busy &&
+      windowHours !== voting.windowHours &&
+      windowHours >= minHours &&
+      windowHours <= VOTING_WINDOW_HOURS.max,
+  );
+
+  function saveWindow(event: SubmitEvent) {
+    event.preventDefault();
+    if (canSaveWindow) void save({ windowHours });
+  }
+
+  /** Opening the dialog starts from the current settings, with no old error. */
   function opened(value: boolean) {
-    if (value) failure = null;
+    if (!value) return;
+    failure = null;
+    windowHours = voting.windowHours;
   }
 </script>
 
@@ -65,7 +99,8 @@
     <Dialog.Header>
       <Dialog.Title>Share the vote</Dialog.Title>
       <Dialog.Description>
-        Choose who can vote, then send the link. You can change this until voting ends.
+        Choose who can vote and for how long, then send the link. You can change these until voting
+        ends.
       </Dialog.Description>
     </Dialog.Header>
 
@@ -93,6 +128,32 @@
         {/each}
       </RadioGroup.Root>
     </div>
+
+    <form class="flex flex-col gap-1.5" onsubmit={saveWindow}>
+      <div class="flex items-end gap-2">
+        <div class="min-w-0 flex-1">
+          <NumberField
+            label="Voting window"
+            unit="hours"
+            min={minHours}
+            max={VOTING_WINDOW_HOURS.max}
+            bind:value={windowHours}
+          />
+        </div>
+        <Button
+          type="submit"
+          variant="outline"
+          class="h-10"
+          disabled={!canSaveWindow}
+          aria-label="Save voting window"
+        >
+          Save
+        </Button>
+      </div>
+      <p class="text-sm text-muted-foreground">
+        Counts from the end of the draft{minHours > 1 ? `, so at least ${minHours} hours` : ""}.
+      </p>
+    </form>
     <span class="sr-only" role="status">{busy ? "Saving…" : ""}</span>
     {#if failure}<ErrorAlert message={errorMessage(failure)} />{/if}
 

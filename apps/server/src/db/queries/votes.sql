@@ -43,6 +43,11 @@ SELECT
 FROM ballots
 WHERE room_id = :room_id!;
 
+/* @name CountPlayersDone */
+SELECT
+  (SELECT count(*) FROM ballots WHERE room_id = :room_id! AND voter_kind = 'player') AS "ballots!",
+  (SELECT count(*) FROM abstentions WHERE room_id = :room_id!) AS "abstentions!";
+
 /* @name UpdateVoting */
 UPDATE rooms
 SET settings = :settings!, voting_closes_at = :voting_closes_at!

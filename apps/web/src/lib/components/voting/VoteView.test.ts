@@ -25,7 +25,10 @@ function votingView(overrides: Partial<VotingView> = {}): VotingView {
   return {
     format: "ranked",
     audience: "link",
+    visibility: "private",
     windowHours: 24,
+    // The draft ended 21 hours ago, so a 24-hour window has 3 hours left.
+    draftCompletedAt: new Date(NOW - 21 * 3_600_000).toISOString(),
     closesAt: new Date(NOW + 3 * 3_600_000).toISOString(),
     closed: false,
     ...overrides,
@@ -140,11 +143,14 @@ test("head-to-head: a player concedes, confirms, and then sees the live standing
 
   expect(api.submit).toHaveBeenCalledWith(["ben"]);
   expect(await screen.findByRole("heading", { name: "Live standings" })).toBeTruthy();
-  expect(within(screen.getByRole("list", { name: "Your ballot" })).getByText("Ben")).toBeTruthy();
   // Read-only: nothing to vote with any more.
   expect(screen.queryByRole("button", { name: /Concede|Confirm vote|^Vote$/ })).toBeNull();
-  const standings = screen.getByRole("list", { name: "Standings" });
-  expect(standings.textContent).toMatch(/Ben.*1 vote/);
+  const standings = screen.getByRole("table", { name: "Standings" });
+  expect(standings.textContent).toMatch(/Ben.*1/);
+  // Your pick is circled in the table, rather than listed above it.
+  const benRow = within(standings).getByRole("rowheader", { name: "Ben" }).closest("tr")!;
+  expect(within(benRow).getByText(/including your vote/)).toBeTruthy();
+  expect(screen.getByText("Your vote", { selector: "p" })).toBeTruthy();
 });
 
 test("head-to-head: once the opponent concedes, the other player has nothing to vote on", async () => {
@@ -167,8 +173,8 @@ test("head-to-head: once the opponent concedes, the other player has nothing to 
   expect(screen.queryByRole("button", { name: /Concede|Vote/ })).toBeNull();
   expect(screen.queryByRole("button", { name: "Abstain" })).toBeNull();
   expect(screen.getByRole("heading", { name: "Live standings" })).toBeTruthy();
-  const standings = screen.getByRole("list", { name: "Standings" });
-  expect(standings.textContent).toMatch(/Ben.*1 vote/);
+  const standings = screen.getByRole("table", { name: "Standings" });
+  expect(standings.textContent).toMatch(/Ben.*1/);
 });
 
 const headToHead = (you: Partial<BallotResponse["you"]>) =>
@@ -228,11 +234,11 @@ describe("live updates", () => {
     });
     show(api, 3_600_000);
 
-    expect(await screen.findByText("1 vote so far.", { exact: false })).toBeTruthy();
+    expect(await screen.findByText("1 vote so far", { exact: false })).toBeTruthy();
     live(true);
     ballots = 2;
     changed();
-    expect(await screen.findByText("2 votes so far.", { exact: false })).toBeTruthy();
+    expect(await screen.findByText("2 votes so far", { exact: false })).toBeTruthy();
   });
 
   test("the owner closing voting shows the results at once", async () => {
@@ -484,8 +490,8 @@ test("once a ranked vote closes, shows how often each lineup was placed where, a
     ["Ana", "0", "1", "1", "2"],
   ]);
   expect(screen.queryByText(/votes/)).toBeNull();
-  // One table: no separate list of standings.
-  expect(screen.queryByRole("list", { name: "Standings" })).toBeNull();
+  // One table, not a second one for the standings.
+  expect(screen.getAllByRole("table", { name: "Standings" })).toHaveLength(1);
 });
 
 test("once a head-to-head vote closes, shows the votes in the same table, and your pick", async () => {
@@ -525,18 +531,24 @@ test("once a head-to-head vote closes, shows the votes in the same table, and yo
   expect(within(table).getAllByLabelText("Winner")).toHaveLength(1);
   expect(screen.getByText("Tied at the top, so the lineup that spent less wins.")).toBeTruthy();
   expect(screen.queryByText(/4 votes/)).toBeNull();
-  expect(screen.queryByRole("list", { name: "Standings" })).toBeNull();
+  expect(screen.getAllByRole("table", { name: "Standings" })).toHaveLength(1);
 });
 
 test("shows the time left and who can vote while voting is open", async () => {
   show(fakeApi());
-  expect(await screen.findByText("3 hours left")).toBeTruthy();
+  expect(await screen.findByText("3 hours")).toBeTruthy();
   expect(screen.getByText(/Anyone with the link/)).toBeTruthy();
+});
+
+test("counts down in seconds in the last minute", async () => {
+  const closesAt = new Date(NOW + 10_000).toISOString();
+  show(fakeApi({ ballot: vi.fn(async () => ballotResponse({}, { closesAt })) }));
+  expect(await screen.findByText("10 seconds")).toBeTruthy();
 });
 
 test("the owner's controls appear only for the owner", async () => {
   show(fakeApi());
-  await screen.findByText("3 hours left");
+  await screen.findByText("3 hours");
   expect(screen.queryByRole("region", { name: "Owner controls" })).toBeNull();
 });
 
@@ -573,9 +585,11 @@ test("the owner changes the voting window, and an API error is shown clearly", a
   const api = fakeApi({ room: async () => owner, update });
   show(api);
 
-  await user.click(await screen.findByRole("button", { name: "Settings" }));
-  const dialog = await screen.findByRole("dialog", { name: "Voting settings" });
-  const save = within(dialog).getByRole("button", { name: "Save voting settings" });
+  // In the share dialog, next to who can vote: there's no separate settings dialog.
+  expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
+  await user.click(await screen.findByRole("button", { name: "Share" }));
+  const dialog = await screen.findByRole("dialog", { name: "Share the vote" });
+  const save = within(dialog).getByRole("button", { name: "Save voting window" });
   expect(save.hasAttribute("disabled")).toBe(true);
   const window = within(dialog).getByLabelText("Voting window");
   await user.clear(window);
@@ -586,8 +600,9 @@ test("the owner changes the voting window, and an API error is shown clearly", a
 
   await user.click(save);
   expect(update).toHaveBeenCalledTimes(2);
-  // Saved: the dialog closes.
-  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  // Saved: the dialog stays open for the link, with nothing left to save.
+  await vi.waitFor(() => expect(save.hasAttribute("disabled")).toBe(true));
+  expect(within(dialog).queryByRole("alert")).toBeNull();
 });
 
 test("the owner opens the vote to anyone with the link from the share dialog, next to the link", async () => {
@@ -638,9 +653,38 @@ test("the owner opens the vote to anyone with the link from the share dialog, ne
   // The card says who can vote now.
   await user.keyboard("{Escape}");
   await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(screen.getByText(/3 hours left/).parentElement?.textContent).toMatch(
-    /Anyone with the link/,
-  );
+  expect(screen.getByText(/Anyone with the link/)).toBeTruthy();
+});
+
+test("the owner can't pick a voting window that has already run out", async () => {
+  const user = userEvent.setup();
+  const update = vi.fn<VoteApi["update"]>();
+  show(fakeApi({ room: async () => owner, update }));
+
+  await user.click(await screen.findByRole("button", { name: "Share" }));
+  const dialog = await screen.findByRole("dialog", { name: "Share the vote" });
+  // The draft ended 21 hours ago.
+  expect(within(dialog).getByText(/so at least 22 hours/)).toBeTruthy();
+  const window = within(dialog).getByLabelText("Voting window", { exact: true });
+  expect(window.getAttribute("min")).toBe("22");
+  await user.clear(window);
+  await user.type(window, "21");
+  const save = within(dialog).getByRole("button", { name: "Save voting window" });
+  expect(save.hasAttribute("disabled")).toBe(true);
+  await user.click(save);
+  expect(update).not.toHaveBeenCalled();
+});
+
+test("only the owner hears that a players-only vote ends once every player is done", async () => {
+  const user = userEvent.setup();
+  const ballot = async () => ballotResponse({}, { audience: "players" });
+  show(fakeApi({ room: async () => owner, ballot }));
+  // Not on the page itself: to the players it's just the time left.
+  await screen.findByText("3 hours");
+  expect(screen.queryByText(/voting ends 10 seconds later/)).toBeNull();
+  await user.click(await screen.findByRole("button", { name: "Share" }));
+  const dialog = await screen.findByRole("dialog", { name: "Share the vote" });
+  expect(within(dialog).getByText(/voting ends 10 seconds later/)).toBeTruthy();
 });
 
 test("anyone can pass the link on once outside voters are allowed", async () => {
@@ -650,7 +694,7 @@ test("anyone can pass the link on once outside voters are allowed", async () => 
 
 test("a players-only vote has no share button for players", async () => {
   show(fakeApi({ ballot: async () => ballotResponse({}, { audience: "players" }) }));
-  await screen.findByText("3 hours left");
+  await screen.findByText("3 hours");
   expect(screen.queryByRole("button", { name: "Share the vote" })).toBeNull();
 });
 
@@ -679,8 +723,8 @@ test("live standings show the order so far, with no winner, tiebreak or spend", 
   });
   show(api);
 
-  const standings = await screen.findByRole("list", { name: "Standings" });
-  expect(standings.textContent).toMatch(/Ben.*3 points.*Ana.*3 points/);
+  const standings = await screen.findByRole("table", { name: "Standings" });
+  expect(standings.textContent).toMatch(/Ben.*3.*Ana.*3/);
   expect(standings.textContent).not.toMatch(/spent/);
   expect(screen.queryByLabelText("Winner")).toBeNull();
   expect(screen.queryByText(/Tied at the top/)).toBeNull();
@@ -703,7 +747,7 @@ test("with no ballots yet, says so, instead of crowning a winner on spend", asyn
   show(api);
 
   expect(await screen.findByText("No votes yet.")).toBeTruthy();
-  expect(screen.queryByRole("list", { name: "Standings" })).toBeNull();
+  expect(screen.queryByRole("table", { name: "Standings" })).toBeNull();
   expect(screen.queryByText(/Tied at the top/)).toBeNull();
 });
 
@@ -961,13 +1005,13 @@ describe("offers a guest an account to save the draft", () => {
   test("not to the crowd, who have no draft to save", async () => {
     const ballot = async () => ballotResponse({ voterKind: "crowd", ...voted });
     show(fakeApi({ ballot }), undefined, true);
-    await screen.findByRole("list", { name: "Your ballot" });
+    await screen.findByText("Votes in");
     expect(prompt()).toBeNull();
   });
 
   test("not once they're signed in", async () => {
     show(fakeApi({ ballot: async () => ballotResponse(voted) }));
-    await screen.findByRole("list", { name: "Your ballot" });
+    await screen.findByText("Votes in");
     expect(prompt()).toBeNull();
   });
 });

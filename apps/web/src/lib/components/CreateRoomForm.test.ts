@@ -71,3 +71,8 @@ test("says why a player who's already in an open room can't create another", asy
 
   expect((await screen.findByRole("alert")).textContent).toMatch(/already in an open room/);
 });
+
+test("tells the owner that a players-only vote ends once every player is done", () => {
+  render(CreateRoomForm, { create: vi.fn(), oncreated: vi.fn() });
+  expect(screen.getByText(/voting ends 10 seconds later/)).toBeTruthy();
+});

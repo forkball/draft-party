@@ -13,7 +13,7 @@
   import { ApiError } from "#lib/api/client.ts";
   import { errorMessage } from "#lib/errors.ts";
   import { authPage } from "#lib/session/return-room.ts";
-  import { AUDIENCE_LABELS } from "#lib/rooms/settings.ts";
+  import { AUDIENCE_LABELS, VISIBILITY_LABELS } from "#lib/rooms/settings.ts";
   import { timeLeft, voteCount, type VoteApi } from "#lib/voting/ballot.ts";
   import { voteShareText } from "#lib/voting/share.ts";
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
@@ -21,10 +21,10 @@
   import DraftSettings from "../DraftSettings.svelte";
   import Lineups from "../Lineups.svelte";
   import ShareButton from "../ShareButton.svelte";
+  import { Badge } from "../ui/badge/index.ts";
   import * as Card from "../ui/card/index.ts";
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";
   import PlaceBreakdown from "./PlaceBreakdown.svelte";
-  import Standings from "./Standings.svelte";
   import VoteBallot from "./VoteBallot.svelte";
 
   let {
@@ -66,7 +66,14 @@
   // names from everyone while voting is open, players included.
   const results = $derived(loadedResults ?? serverResults);
   const voting = $derived(ballot?.voting);
-  const closed = $derived(!!voting && (voting.closed || Date.parse(voting.closesAt) <= now));
+  /** A number, so the clock only re-arms when the time changes, not on every poll. */
+  const closesAt = $derived(voting ? Date.parse(voting.closesAt) : Infinity);
+  const closed = $derived(!!voting && (voting.closed || closesAt <= now));
+
+  // The boxes at the top of the card reach out by their padding, so their text
+  // lines up with the card's and the table's.
+  const box = "-mx-4 rounded-lg border bg-muted/40 px-4 py-3";
+  const boxLabel = "text-xs font-semibold tracking-wide text-muted-foreground uppercase";
   const you = $derived(ballot?.you);
   /** Nothing is left for you to do on the ballot: you voted or abstained, or there's nothing to vote on. */
   const settled = $derived(
@@ -123,10 +130,12 @@
     return () => (current = false);
   });
 
-  // The time left ticks down, and the results load once the window runs out.
+  // The time left ticks down, and the results load once the window runs out:
+  // every second in the last minute, which counts down in seconds.
   $effect(() => {
-    const timer = setInterval(() => (now = clock()), 30_000);
-    return () => clearInterval(timer);
+    if (closed) return;
+    const timer = setTimeout(() => (now = clock()), closesAt - now < 60_000 ? 1_000 : 30_000);
+    return () => clearTimeout(timer);
   });
   let refreshedOnClose = false;
   $effect(() => {
@@ -251,14 +260,19 @@
 </script>
 
 {#snippet standings(tally: Pick, format: BallotFormat)}
-  <Standings
-    empty={closed ? undefined : "No votes yet."}
-    live={!closed}
-    pick={tally}
-    {format}
-    {nameOf}
-    {colorOf}
-  />
+  {#if !closed && tally.ballots === 0}
+    <p class="text-sm text-muted-foreground">No votes yet.</p>
+  {:else}
+    <PlaceBreakdown
+      pick={tally}
+      {format}
+      {nameOf}
+      {colorOf}
+      yours={you?.ballot?.ranking}
+      {yourColor}
+      live={!closed}
+    />
+  {/if}
 {/snippet}
 
 {#snippet lineups()}
@@ -297,15 +311,26 @@
         </h2>
       </Card.Title>
       <Card.Description>
-        {#if closed}
-          Voting has closed.
-        {:else}
-          <span class="font-medium text-foreground">{timeLeft(voting.closesAt, now)}</span> ·
-          {AUDIENCE_LABELS[voting.audience]}
-        {/if}
+        <span class="flex flex-wrap items-center gap-2">
+          <Badge variant={voting.visibility === "public" ? "secondary" : "outline"}>
+            {VISIBILITY_LABELS[voting.visibility]} room
+          </Badge>
+          {#if closed}
+            Voting has closed.
+          {:else}
+            {AUDIENCE_LABELS[voting.audience]}
+          {/if}
+        </span>
       </Card.Description>
     </Card.Header>
     <Card.Content class="flex flex-col gap-5">
+      {#if !closed}
+        <!-- Its own section, so the clock isn't buried in a sentence. -->
+        <div class={box}>
+          <p class={boxLabel}>Time left</p>
+          <p class="text-xl font-semibold tabular-nums">{timeLeft(voting.closesAt, now)}</p>
+        </div>
+      {/if}
       {#if ranking && you.voterKind}
         <!-- Next to the ranking, where the lineups get judged. -->
         <DraftSettings
@@ -332,46 +357,30 @@
       {:else if !settled}
         <p>Only the players in this room can vote.</p>
       {:else}
-        {#if !closed}
-          <div class="flex min-h-8 items-center gap-2 text-sm text-muted-foreground">
-            {#if you.ballot}
-              <span>You voted</span>
-              <ol class="contents" aria-label="Your ballot">
-                {#each you.ballot.ranking as playerId, index (playerId)}
-                  <li class="font-medium text-foreground">
-                    {#if you.ballot.ranking.length > 1}<span class="tabular-nums">{index + 1}.</span
-                      >{/if}
-                    {nameOf(playerId)}
-                  </li>
-                {/each}
-              </ol>
-            {:else if you.opponentConceded}
-              <span>
+        <!-- A ballot shows as circles in the standings, so only what has no circle to show gets a card. -->
+        {#if !closed && !you.ballot && (you.opponentConceded || you.abstained)}
+          <div class={box}>
+            <p class={boxLabel}>Your vote</p>
+            {#if you.opponentConceded}
+              <p class="text-sm">
                 {nameOf(you.candidates[0] ?? "")} conceded to you, so there's nothing left for you to
                 vote on.
-              </span>
-            {:else if you.abstained}
-              <span>You abstained.</span>
+              </p>
+            {:else}
+              <p class="text-xl font-semibold">You abstained.</p>
             {/if}
           </div>
         {/if}
-        {#if votes.tally && closed && votes.tally.ballots > 0}
-          <PlaceBreakdown
-            pick={votes.tally}
-            format={voting.format}
-            {nameOf}
-            {colorOf}
-            yours={you.ballot?.ranking}
-            {yourColor}
-          />
-        {:else if votes.tally}
+        {#if votes.tally}
           {@render standings(votes.tally, voting.format)}
         {:else if closed}
           <p role="status" class="text-muted-foreground">Loading the results…</p>
         {:else}
-          <p>
-            {voteCount(ballotCount)} so far. The results show here when voting closes.
-          </p>
+          <div class={box}>
+            <p class={boxLabel}>Votes in</p>
+            <p class="text-xl font-semibold">{voteCount(ballotCount)} so far</p>
+            <p class="text-sm text-muted-foreground">The results show here when voting closes.</p>
+          </div>
         {/if}
       {/if}
     </Card.Content>
@@ -391,6 +400,7 @@
       update={api.update}
       close={api.close}
       onchange={votingChanged}
+      {now}
     />
   {:else if !closed && voting.audience !== "players"}
     <!-- Anyone with the link can vote, so anyone here can pass it on. -->
