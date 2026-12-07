@@ -5,8 +5,9 @@
   import { AUDIENCE_CHOICES, AUDIENCE_HINTS } from "#lib/rooms/settings.ts";
   import { voteShareText } from "#lib/voting/share.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
+  import NumberField from "../NumberField.svelte";
   import ShareButton from "../ShareButton.svelte";
-  import { buttonVariants } from "../ui/button/index.ts";
+  import { Button, buttonVariants } from "../ui/button/index.ts";
   import * as Dialog from "../ui/dialog/index.ts";
   import { Input } from "../ui/input/index.ts";
   import { Label } from "../ui/label/index.ts";
@@ -51,8 +52,30 @@
     }
   }
 
+  // The window is a number being typed, so it waits for Save rather than saving on every key.
+  // svelte-ignore state_referenced_locally
+  let windowHours = $state(voting.windowHours);
+  const windowChanged = $derived(windowHours !== voting.windowHours);
+
+  async function saveWindow(event: SubmitEvent) {
+    event.preventDefault();
+    if (busy || !windowChanged) return;
+    busy = true;
+    failure = null;
+    try {
+      onchange(await update({ windowHours }));
+    } catch (error) {
+      failure = error;
+    } finally {
+      busy = false;
+    }
+  }
+
+  /** Opening the dialog starts from the current settings, with no old error. */
   function opened(value: boolean) {
-    if (value) failure = null;
+    if (!value) return;
+    failure = null;
+    windowHours = voting.windowHours;
   }
 </script>
 
@@ -65,7 +88,8 @@
     <Dialog.Header>
       <Dialog.Title>Share the vote</Dialog.Title>
       <Dialog.Description>
-        Choose who can vote, then send the link. You can change this until voting ends.
+        Choose who can vote and for how long, then send the link. You can change these until voting
+        ends.
       </Dialog.Description>
     </Dialog.Header>
 
@@ -93,6 +117,32 @@
         {/each}
       </RadioGroup.Root>
     </div>
+
+    <form class="flex flex-col gap-1.5" onsubmit={saveWindow}>
+      <div class="flex items-end gap-2">
+        <div class="min-w-0 flex-1">
+          <NumberField
+            label="Voting window"
+            unit="hours"
+            min={1}
+            max={168}
+            bind:value={windowHours}
+          />
+        </div>
+        <Button
+          type="submit"
+          variant="outline"
+          class="h-10"
+          disabled={busy || !windowChanged}
+          aria-label="Save voting window"
+        >
+          Save
+        </Button>
+      </div>
+      <p class="text-sm text-muted-foreground">
+        Counts from the end of the draft. A shorter one that has already passed ends voting at once.
+      </p>
+    </form>
     <span class="sr-only" role="status">{busy ? "Saving…" : ""}</span>
     {#if failure}<ErrorAlert message={errorMessage(failure)} />{/if}
 

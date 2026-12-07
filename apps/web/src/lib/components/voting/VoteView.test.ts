@@ -583,9 +583,11 @@ test("the owner changes the voting window, and an API error is shown clearly", a
   const api = fakeApi({ room: async () => owner, update });
   show(api);
 
-  await user.click(await screen.findByRole("button", { name: "Settings" }));
-  const dialog = await screen.findByRole("dialog", { name: "Voting settings" });
-  const save = within(dialog).getByRole("button", { name: "Save voting settings" });
+  // In the share dialog, next to who can vote: there's no separate settings dialog.
+  expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
+  await user.click(await screen.findByRole("button", { name: "Share" }));
+  const dialog = await screen.findByRole("dialog", { name: "Share the vote" });
+  const save = within(dialog).getByRole("button", { name: "Save voting window" });
   expect(save.hasAttribute("disabled")).toBe(true);
   const window = within(dialog).getByLabelText("Voting window");
   await user.clear(window);
@@ -596,8 +598,9 @@ test("the owner changes the voting window, and an API error is shown clearly", a
 
   await user.click(save);
   expect(update).toHaveBeenCalledTimes(2);
-  // Saved: the dialog closes.
-  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  // Saved: the dialog stays open for the link, with nothing left to save.
+  await vi.waitFor(() => expect(save.hasAttribute("disabled")).toBe(true));
+  expect(within(dialog).queryByRole("alert")).toBeNull();
 });
 
 test("the owner opens the vote to anyone with the link from the share dialog, next to the link", async () => {
@@ -658,8 +661,8 @@ test("only the owner hears that a players-only vote ends once every player is do
   // Not on the page itself: to the players it's just the time left.
   await screen.findByText("3 hours");
   expect(screen.queryByText(/voting ends 10 seconds later/)).toBeNull();
-  await user.click(await screen.findByRole("button", { name: "Settings" }));
-  const dialog = await screen.findByRole("dialog", { name: "Voting settings" });
+  await user.click(await screen.findByRole("button", { name: "Share" }));
+  const dialog = await screen.findByRole("dialog", { name: "Share the vote" });
   expect(within(dialog).getByText(/voting ends 10 seconds later/)).toBeTruthy();
 });
 
