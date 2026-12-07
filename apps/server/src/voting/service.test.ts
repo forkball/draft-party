@@ -85,6 +85,7 @@ describeWithDatabase("voting service", () => {
           audience: "players",
           visibility: "private",
           windowHours: 24,
+          draftCompletedAt: new Date(DONE).toISOString(),
           closesAt: new Date(DONE + 24 * HOUR).toISOString(),
           closed: false,
         },
@@ -569,11 +570,25 @@ describeWithDatabase("voting service", () => {
       expect(value(await rooms.getRoom(code)).settings.votingWindowHours).toBe(72);
     });
 
-    test("a window that has already run out ends voting", async () => {
+    test("refuses a window that has already run out, and leaves voting open", async () => {
       const { code, ana, ben } = await voted(2);
       now = DONE + 3 * HOUR;
-      expect(value(await voting.updateVoting(code, ana, { windowHours: 2 })).closed).toBe(true);
-      expect(await voting.submitBallot(code, ben, [ana])).toEqual(failure("voting_closed"));
+      expect(await voting.updateVoting(code, ana, { windowHours: 2 })).toEqual(
+        failure("window_passed"),
+      );
+      // Ending exactly now has passed too.
+      expect(await voting.updateVoting(code, ana, { windowHours: 3 })).toEqual(
+        failure("window_passed"),
+      );
+      expect(value(await voting.updateVoting(code, ana, { windowHours: 4 })).closed).toBe(false);
+      expect((await voting.submitBallot(code, ben, [ana])).ok).toBe(true);
+    });
+
+    test("changing who can vote isn't refused for the window", async () => {
+      const { code, ana } = await voted(2, { votingWindowHours: 1 });
+      now = DONE + 30 * 60_000;
+      const view = value(await voting.updateVoting(code, ana, { audience: "link" }));
+      expect(view).toMatchObject({ audience: "link", closed: false });
     });
 
     test("only the owner can change it", async () => {

@@ -409,6 +409,7 @@
       update={api.update}
       close={api.close}
       onchange={votingChanged}
+      {now}
     />
   {:else if !closed && voting.audience !== "players"}
     <!-- Anyone with the link can vote, so anyone here can pass it on. -->

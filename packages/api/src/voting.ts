@@ -36,6 +36,8 @@ export interface VotingView {
   /** Whether the room is listed on the home page (`public`) or reachable only by link or code. */
   visibility: z.infer<typeof RoomSettingsSchema.shape.visibility>;
   windowHours: number;
+  /** ISO 8601. When the draft ended, which the window counts from. */
+  draftCompletedAt: string;
   /** ISO 8601. When the window runs out, or ran out. */
   closesAt: string;
   /** The window ran out, or the owner closed voting early. Ballots are no longer taken. */

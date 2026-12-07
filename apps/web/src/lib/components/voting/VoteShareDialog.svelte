@@ -3,6 +3,7 @@
   import Share2Icon from "@lucide/svelte/icons/share-2";
   import { errorMessage } from "#lib/errors.ts";
   import { AUDIENCE_CHOICES, AUDIENCE_HINTS } from "#lib/rooms/settings.ts";
+  import { shortestWindowHours } from "#lib/voting/ballot.ts";
   import { voteShareText } from "#lib/voting/share.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
   import NumberField from "../NumberField.svelte";
@@ -19,10 +20,13 @@
     shareUrl,
     update,
     onchange,
+    now,
   }: {
     code: string;
     voting: VotingView;
     shareUrl: string;
+    /** Epoch milliseconds, from the vote page's clock. */
+    now: number;
     update: (patch: UpdateVotingRequest) => Promise<VotingView>;
     onchange: (voting: VotingView) => void;
   } = $props();
@@ -55,11 +59,14 @@
   // The window is a number being typed, so it waits for Save rather than saving on every key.
   // svelte-ignore state_referenced_locally
   let windowHours = $state(voting.windowHours);
+  // A window that has already run out can't be picked: ending voting is what End voting is for.
+  const minHours = $derived(shortestWindowHours(voting.draftCompletedAt, now));
   const windowChanged = $derived(windowHours !== voting.windowHours);
+  const windowValid = $derived(windowHours >= minHours && windowHours <= 168);
 
   async function saveWindow(event: SubmitEvent) {
     event.preventDefault();
-    if (busy || !windowChanged) return;
+    if (busy || !windowChanged || !windowValid) return;
     busy = true;
     failure = null;
     try {
@@ -124,7 +131,7 @@
           <NumberField
             label="Voting window"
             unit="hours"
-            min={1}
+            min={minHours}
             max={168}
             bind:value={windowHours}
           />
@@ -133,14 +140,14 @@
           type="submit"
           variant="outline"
           class="h-10"
-          disabled={busy || !windowChanged}
+          disabled={busy || !windowChanged || !windowValid}
           aria-label="Save voting window"
         >
           Save
         </Button>
       </div>
       <p class="text-sm text-muted-foreground">
-        Counts from the end of the draft. A shorter one that has already passed ends voting at once.
+        Counts from the end of the draft{minHours > 1 ? `, so at least ${minHours} hours` : ""}.
       </p>
     </form>
     <span class="sr-only" role="status">{busy ? "Saving…" : ""}</span>

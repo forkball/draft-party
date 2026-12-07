@@ -7,6 +7,7 @@ import {
   pointsRule,
   scoreLabel,
   tiebreakNote,
+  shortestWindowHours,
   timeLeft,
   voteCount,
 } from "./ballot.ts";
@@ -67,6 +68,20 @@ describe("timeLeft", () => {
     { ms: 72 * 3_600_000, text: "3 days left" },
   ])("$ms ms before closing: $text", ({ ms, text }) => {
     expect(before(ms)).toBe(text);
+  });
+});
+
+describe("shortestWindowHours", () => {
+  const ended = "2026-11-19T12:00:00Z";
+  const after = (ms: number) => shortestWindowHours(ended, Date.parse(ended) + ms);
+  test.each([
+    { ms: 0, hours: 1 },
+    { ms: 59 * 60_000, hours: 1 },
+    // Exactly 1 hour in, a 1-hour window ends now, which has passed.
+    { ms: 3_600_000, hours: 2 },
+    { ms: 25.5 * 3_600_000, hours: 26 },
+  ])("$ms ms after the draft: at least $hours", ({ ms, hours }) => {
+    expect(after(ms)).toBe(hours);
   });
 });
 

@@ -27,6 +27,8 @@ function votingView(overrides: Partial<VotingView> = {}): VotingView {
     audience: "link",
     visibility: "private",
     windowHours: 24,
+    // The draft ended 21 hours ago, so a 24-hour window has 3 hours left.
+    draftCompletedAt: new Date(NOW - 21 * 3_600_000).toISOString(),
     closesAt: new Date(NOW + 3 * 3_600_000).toISOString(),
     closed: false,
     ...overrides,
@@ -652,6 +654,25 @@ test("the owner opens the vote to anyone with the link from the share dialog, ne
   await user.keyboard("{Escape}");
   await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(screen.getByText(/Anyone with the link/)).toBeTruthy();
+});
+
+test("the owner can't pick a voting window that has already run out", async () => {
+  const user = userEvent.setup();
+  const update = vi.fn<VoteApi["update"]>();
+  show(fakeApi({ room: async () => owner, update }));
+
+  await user.click(await screen.findByRole("button", { name: "Share" }));
+  const dialog = await screen.findByRole("dialog", { name: "Share the vote" });
+  // The draft ended 21 hours ago.
+  expect(within(dialog).getByText(/so at least 22 hours/)).toBeTruthy();
+  const window = within(dialog).getByLabelText("Voting window", { exact: true });
+  expect(window.getAttribute("min")).toBe("22");
+  await user.clear(window);
+  await user.type(window, "21");
+  const save = within(dialog).getByRole("button", { name: "Save voting window" });
+  expect(save.hasAttribute("disabled")).toBe(true);
+  await user.click(save);
+  expect(update).not.toHaveBeenCalled();
 });
 
 test("only the owner hears that a players-only vote ends once every player is done", async () => {
