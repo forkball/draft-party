@@ -32,13 +32,54 @@ export const RoomCodeSchema = z
 export const RoomStatusSchema = z.enum(["lobby", "drafting", "voting", "closed"]);
 export type RoomStatus = z.infer<typeof RoomStatusSchema>;
 
-/** A player's name in one room. Trimmed, 1–`DISPLAY_NAME_MAX` characters, no control characters. */
+// Invisible format characters (Unicode Cf) let a name look blank, look like someone
+// else's, or reverse the text around it. A few are part of real writing, so those are
+// allowed in exactly the places they do something visible:
+//  - ZWJ joins the parts of one emoji (👨‍👩‍👧‍👦, 🏳️‍🌈), so only between two emoji.
+//  - ZWNJ is part of Persian spelling, so only between two Arabic-script letters.
+//  - Tag characters spell the flag of England, Scotland and Wales (🏴 + tags + cancel tag).
+const ALLOWED_FORMAT_CHARACTERS = new RegExp(
+  [
+    String.raw`(?<=\p{Extended_Pictographic}[\u{FE0F}\p{Emoji_Modifier}]*)\u{200D}(?=\p{Extended_Pictographic})`,
+    String.raw`(?<=\p{Script=Arabic})\u{200C}(?=\p{Script=Arabic})`,
+    String.raw`(?<=\u{1F3F4})[\u{E0020}-\u{E007E}]+\u{E007F}`,
+  ].join("|"),
+  "gu",
+);
+
+const hasDisallowedFormatCharacters = (name: string) =>
+  /\p{Cf}/u.test(name.replace(ALLOWED_FORMAT_CHARACTERS, ""));
+
+/**
+ * Cleans up a name that was stored before the rules were as strict: drops control and
+ * disallowed format characters and trims. For showing a stored name again, such as filling
+ * in a form with it; new names go through `DisplayNameSchema`, which rejects them instead.
+ */
+export function sanitizeDisplayName(name: string): string {
+  // Tried in order at each position, so an allowed character is matched (and kept) before
+  // the catch-all for the ones to drop.
+  const keepOrDrop = new RegExp(`(${ALLOWED_FORMAT_CHARACTERS.source})|\\p{Cc}|\\p{Cf}`, "gu");
+  return name
+    .normalize("NFC")
+    .replace(keepOrDrop, (_, allowed: string | undefined) => allowed ?? "")
+    .trim();
+}
+
+/**
+ * A player's name in one room. NFC-normalized and trimmed, 1–`DISPLAY_NAME_MAX`
+ * characters, with no control characters and no invisible format characters (see above).
+ */
 export const DisplayNameSchema = z
   .string()
-  .trim()
-  .min(1, "can't be empty")
-  .max(DISPLAY_NAME_MAX, `must be at most ${DISPLAY_NAME_MAX} characters`)
-  .regex(/^[^\p{Cc}]*$/u, "can't contain control characters");
+  .transform((name) => name.normalize("NFC").trim())
+  .pipe(
+    z
+      .string()
+      .min(1, "can't be empty")
+      .max(DISPLAY_NAME_MAX, `must be at most ${DISPLAY_NAME_MAX} characters`)
+      .regex(/^[^\p{Cc}]*$/u, "can't contain control characters")
+      .refine((name) => !hasDisallowedFormatCharacters(name), "can't contain invisible characters"),
+  );
 
 /**
  * The colors a player can pick to stand for them, one for each seat in a full room, so a

@@ -96,6 +96,23 @@ describeWithDatabase("account service", () => {
   const roomCodesOf = async (playerId: string) =>
     (await rooms.listRoomsForPlayer(playerId)).map((room) => room.code).sort();
 
+  describe("names stored before invisible characters were refused", () => {
+    test("come back cleaned, and null when nothing visible is left", async () => {
+      const { login, playerId } = await newAccount();
+      const setName = (name: string) =>
+        db.pool.query("update accounts set display_name = $2 where player_id = $1", [
+          playerId,
+          name,
+        ]);
+
+      await setName("A\u200bna\u202e");
+      expect(value(await signIn(login, null)).displayName).toBe("Ana");
+
+      await setName("\u200b\u200b");
+      expect(value(await signIn(login, null)).displayName).toBeNull();
+    });
+  });
+
   describe("signIn with a guest", () => {
     test("moves a finished room the guest owns: seat, lineup, ballots and the draft", async () => {
       const { login, playerId } = await newAccount();

@@ -6,6 +6,7 @@ import type {
   SignUpRequest,
   UpdateMeRequest,
 } from "@draft/api";
+import { sanitizeDisplayName } from "@draft/api";
 import { v7 as uuidv7 } from "uuid";
 import type { Pool } from "../db/pool.ts";
 import {
@@ -76,7 +77,9 @@ const toAccount = (row: {
   playerId: row.player_id,
   username: row.username,
   email: row.email,
-  displayName: row.display_name,
+  // Names saved before invisible characters were refused are cleaned on the way out, so the
+  // forms they pre-fill and the profile update that sends them back still validate.
+  displayName: row.display_name === null ? null : sanitizeDisplayName(row.display_name) || null,
   color: row.color as PlayerColor | null,
   isAdmin: row.is_admin,
 });
