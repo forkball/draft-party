@@ -1,4 +1,10 @@
-import { DEFAULT_ROOM_SETTINGS, RoomSettingsSchema, type RoomSettings } from "@draft/api";
+import {
+  DECADES,
+  DEFAULT_ROOM_SETTINGS,
+  GENRES,
+  RoomSettingsSchema,
+  type RoomSettings,
+} from "@draft/api";
 import type { PoolClient } from "pg";
 import { fail, type Result } from "../shared/result.ts";
 import type { Pool } from "./pool.ts";
@@ -19,13 +25,57 @@ export interface RoomRow {
   voting_ended_at: Date | null;
 }
 
+/** Where a fallback is reported: the logger of whatever asked, when it has one. */
+export type SettingsWarn = (details: { setting: string; stored: unknown }, message: string) => void;
+
+const SETTING_KEYS = Object.keys(DEFAULT_ROOM_SETTINGS) as (keyof RoomSettings)[];
+
 /**
- * Settings as stored, with defaults for any that are missing, so rooms created
- * before a setting existed still read correctly.
+ * Settings as stored, read leniently. A stored room outlives the rules it was made under, so
+ * one setting that is no longer valid (a removed genre or decade, a range that narrowed, a
+ * renamed value) must not make the whole room unreadable. Setting by setting: a missing or
+ * invalid value falls back to its default, a list keeps only the values that are still valid
+ * and unknown keys are dropped. Requests stay strict (`RoomSettingsPatchSchema`).
  */
-export function readSettings(stored: unknown): RoomSettings {
-  const values = typeof stored === "object" && stored !== null ? stored : {};
-  return RoomSettingsSchema.parse({ ...DEFAULT_ROOM_SETTINGS, ...values });
+export function readSettings(stored: unknown, warn?: SettingsWarn): RoomSettings {
+  const values: Record<string, unknown> =
+    typeof stored === "object" && stored !== null && !Array.isArray(stored)
+      ? (stored as Record<string, unknown>)
+      : {};
+  const read: Record<string, unknown> = {};
+  for (const key of SETTING_KEYS) {
+    if (!(key in values)) {
+      // Created before the setting existed: not worth a warning.
+      read[key] = DEFAULT_ROOM_SETTINGS[key];
+      continue;
+    }
+    const original = values[key];
+    let value = original;
+    let filtered = false;
+    if (Array.isArray(value) && (key === "genres" || key === "decades")) {
+      const valid: readonly unknown[] = key === "genres" ? GENRES : DECADES;
+      const kept: unknown[] = value.filter((item) => valid.includes(item));
+      filtered = kept.length !== value.length;
+      value = kept;
+    }
+    const parsed = RoomSettingsSchema.shape[key].safeParse(value);
+    if (parsed.success) {
+      read[key] = parsed.data;
+      if (filtered) {
+        warn?.(
+          { setting: key, stored: original },
+          "dropped invalid values from a stored room setting",
+        );
+      }
+    } else {
+      read[key] = DEFAULT_ROOM_SETTINGS[key];
+      warn?.(
+        { setting: key, stored: original },
+        "fell back to the default for an invalid stored room setting",
+      );
+    }
+  }
+  return RoomSettingsSchema.parse(read);
 }
 
 /**
