@@ -1,12 +1,13 @@
-import type {
-  PlayerColor,
-  Ballot,
-  BallotResponse,
-  FinishedRoomSummary,
-  RoomSettings,
-  UpdateVotingRequest,
-  VotesResponse,
-  VotingView,
+import {
+  ALL_VOTED_GRACE_SEC,
+  type PlayerColor,
+  type Ballot,
+  type BallotResponse,
+  type FinishedRoomSummary,
+  type RoomSettings,
+  type UpdateVotingRequest,
+  type VotesResponse,
+  type VotingView,
 } from "@draft/api";
 import {
   ballotCandidates,
@@ -39,9 +40,6 @@ import type { VotingError } from "./errors.ts";
 import { isVotingClosed } from "./window.ts";
 
 const HOUR_MS = 3_600_000;
-
-/** In a players-only vote, how long voting stays open once every player has voted. */
-export const ALL_VOTED_GRACE_MS = 10_000;
 
 /** How far back, and how many, finished rooms `GET /api/me/results` lists: the home page's recent results. */
 export const FINISHED_ROOMS_DAYS = 7;
@@ -103,10 +101,6 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       windowHours: room.settings.votingWindowHours,
       closesAt: room.closesAt.toISOString(),
       closed: isClosed(room, now),
-      // The window is otherwise exactly the setting's hours from the draft's end.
-      endingEarly:
-        room.closesAt.getTime() <
-        room.draftCompletedAt.getTime() + room.settings.votingWindowHours * HOUR_MS,
     };
   }
 
@@ -190,7 +184,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     now: number,
   ) {
     if (room.settings.votingAudience !== "players") return;
-    const deadline = now + ALL_VOTED_GRACE_MS;
+    const deadline = now + ALL_VOTED_GRACE_SEC * 1000;
     if (room.closesAt.getTime() <= deadline) return;
     for (const { playerId } of lineups) {
       const done =

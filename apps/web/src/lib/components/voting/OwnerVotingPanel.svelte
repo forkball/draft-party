@@ -3,6 +3,7 @@
   import CircleStopIcon from "@lucide/svelte/icons/circle-stop";
   import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal";
   import { errorMessage } from "#lib/errors.ts";
+  import { PLAYERS_ONLY_EARLY_END } from "#lib/rooms/settings.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
   import NumberField from "../NumberField.svelte";
   import { Button, buttonVariants } from "../ui/button/index.ts";
@@ -88,6 +89,7 @@
             <Dialog.Description>
               The window counts from the end of the draft. A shorter one that has already passed
               ends voting at once.
+              {#if voting.audience === "players"}{PLAYERS_ONLY_EARLY_END}{/if}
             </Dialog.Description>
           </Dialog.Header>
           <fieldset disabled={busy}>

@@ -1,4 +1,5 @@
 import {
+  ALL_VOTED_GRACE_SEC,
   inPool,
   type Decade,
   type FilterArtist,
@@ -48,10 +49,16 @@ export const AUDIENCE_CHOICES: Record<RoomSettings["votingAudience"], string> = 
   public: "Public",
 };
 
+/**
+ * What happens in a players-only vote once every player is done, for the room
+ * owner where they choose who votes. Only owners are told: players just see the
+ * time left.
+ */
+export const PLAYERS_ONLY_EARLY_END = `Once every player has voted or abstained, voting ends ${ALL_VOTED_GRACE_SEC} seconds later.`;
+
 /** What each choice means for the share link, where the owner opens voting up. */
 export const AUDIENCE_HINTS: Record<RoomSettings["votingAudience"], string> = {
-  players:
-    "Only the people who drafted. Anyone else who opens the link can't vote or see the lineups.",
+  players: `Only the people who drafted. Anyone else who opens the link can't vote or see the lineups. ${PLAYERS_ONLY_EARLY_END}`,
   link: "Anyone you send the link to. They see the lineups without names until voting ends.",
   public:
     "Anyone at all: the page can show up in search results. They see the lineups without names until voting ends.",

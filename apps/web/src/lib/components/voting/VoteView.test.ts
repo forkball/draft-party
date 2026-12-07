@@ -29,7 +29,6 @@ function votingView(overrides: Partial<VotingView> = {}): VotingView {
     windowHours: 24,
     closesAt: new Date(NOW + 3 * 3_600_000).toISOString(),
     closed: false,
-    endingEarly: false,
     ...overrides,
   };
 }
@@ -539,16 +538,10 @@ test("shows the time left and who can vote while voting is open", async () => {
   expect(screen.getByText(/Anyone with the link/)).toBeTruthy();
 });
 
-test("says so when everyone has voted and voting is ending early", async () => {
-  show(
-    fakeApi({
-      ballot: vi.fn(async () =>
-        ballotResponse({}, { endingEarly: true, closesAt: new Date(NOW + 10_000).toISOString() }),
-      ),
-    }),
-  );
+test("counts down in seconds in the last minute", async () => {
+  const closesAt = new Date(NOW + 10_000).toISOString();
+  show(fakeApi({ ballot: vi.fn(async () => ballotResponse({}, { closesAt })) }));
   expect(await screen.findByText("10 seconds")).toBeTruthy();
-  expect(screen.getByText(/Everyone has voted/)).toBeTruthy();
 });
 
 test("the owner's controls appear only for the owner", async () => {
@@ -656,6 +649,18 @@ test("the owner opens the vote to anyone with the link from the share dialog, ne
   await user.keyboard("{Escape}");
   await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(screen.getByText(/Anyone with the link/)).toBeTruthy();
+});
+
+test("only the owner hears that a players-only vote ends once every player is done", async () => {
+  const user = userEvent.setup();
+  const ballot = async () => ballotResponse({}, { audience: "players" });
+  show(fakeApi({ room: async () => owner, ballot }));
+  // Not on the page itself: to the players it's just the time left.
+  await screen.findByText("3 hours");
+  expect(screen.queryByText(/voting ends 10 seconds later/)).toBeNull();
+  await user.click(await screen.findByRole("button", { name: "Settings" }));
+  const dialog = await screen.findByRole("dialog", { name: "Voting settings" });
+  expect(within(dialog).getByText(/voting ends 10 seconds later/)).toBeTruthy();
 });
 
 test("anyone can pass the link on once outside voters are allowed", async () => {

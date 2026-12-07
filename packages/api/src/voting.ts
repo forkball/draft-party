@@ -22,6 +22,13 @@ export type UpdateVotingRequest = z.input<typeof UpdateVotingRequestSchema>;
 
 // --- Responses ---
 
+/**
+ * In a players-only vote, how long voting stays open once every player has
+ * voted: nobody else can vote, so there's nothing to wait for. Shared so the
+ * owner's settings can say so.
+ */
+export const ALL_VOTED_GRACE_SEC = 10;
+
 /** A room's vote: its format, who can vote, and when it ends. */
 export interface VotingView {
   format: BallotFormat;
@@ -33,8 +40,6 @@ export interface VotingView {
   closesAt: string;
   /** The window ran out, or the owner closed voting early. Ballots are no longer taken. */
   closed: boolean;
-  /** Every player has voted in a players-only vote, so voting ends seconds after the last one. */
-  endingEarly: boolean;
 }
 
 /** A lineup on the ballot. */

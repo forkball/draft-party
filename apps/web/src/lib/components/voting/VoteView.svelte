@@ -320,22 +320,11 @@
       {#if !closed}
         <!-- Its own section, so the clock isn't buried in a sentence. Its boxes (this and the two
              below) reach out by their padding, so their text lines up with the table's. -->
-        <div
-          class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 -mx-4 rounded-lg border px-4 py-3 {voting.endingEarly
-            ? 'border-primary/40 bg-primary/5'
-            : 'bg-muted/40'}"
-        >
-          <div>
-            <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              Time left
-            </p>
-            <p class="text-xl font-semibold whitespace-nowrap tabular-nums first-letter:uppercase">
-              {timeLeft(voting.closesAt, now).replace(/ left$/, "")}
-            </p>
-          </div>
-          {#if voting.endingEarly}
-            <Badge class="h-auto px-1.5 py-px text-[0.6875rem]">Everyone has voted</Badge>
-          {/if}
+        <div class="-mx-4 rounded-lg border bg-muted/40 px-4 py-3">
+          <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Time left</p>
+          <p class="text-xl font-semibold tabular-nums first-letter:uppercase">
+            {timeLeft(voting.closesAt, now).replace(/ left$/, "")}
+          </p>
         </div>
       {/if}
       {#if ranking && you.voterKind}

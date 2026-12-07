@@ -12,6 +12,7 @@
   import { AUCTION_SETTINGS } from "@draft/game";
   import {
     AUDIENCE_OPTIONS,
+    PLAYERS_ONLY_EARLY_END,
     GENRE_LABELS,
     VISIBILITY_LABELS,
     decadeLabel,
@@ -261,5 +262,8 @@
         bind:value={settings.votingWindowHours}
       />
     </div>
+    {#if settings.votingAudience === "players"}
+      <p class="mt-2 text-sm text-muted-foreground">{PLAYERS_ONLY_EARLY_END}</p>
+    {/if}
   </fieldset>
 </fieldset>

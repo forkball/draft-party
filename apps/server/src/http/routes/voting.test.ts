@@ -79,7 +79,6 @@ describeWithDatabase("voting routes", () => {
           windowHours: 24,
           closesAt: new Date(DONE + 24 * HOUR).toISOString(),
           closed: false,
-          endingEarly: false,
         },
         anonymous: false,
         lineups: expect.arrayContaining([
@@ -307,7 +306,6 @@ describeWithDatabase("voting routes", () => {
         windowHours: 48,
         closesAt: new Date(DONE + 48 * HOUR).toISOString(),
         closed: false,
-        endingEarly: false,
       });
     });
 
