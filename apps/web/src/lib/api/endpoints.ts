@@ -74,7 +74,7 @@ export function apiClient(fetch?: typeof globalThis.fetch): ApiClient {
     baseUrl: PUBLIC_API_URL,
     fetch,
     getToken: () => guest().getToken(),
-    renewToken: () => guest().renewToken(),
+    renewToken: (rejected) => guest().renewToken(rejected),
   });
 }
 

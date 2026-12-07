@@ -15,8 +15,14 @@ export interface GuestSessionOptions {
 export interface GuestSession {
   /** The stored token, or a new one from the API on the first visit. */
   getToken(): Promise<string>;
-  /** Forgets the current token and gets a new guest one: the API rejected it, or the player signed out. */
-  renewToken(): Promise<string>;
+  /**
+   * Gets a new guest token: the API rejected the current one, or the player
+   * signed out. Pass the token that was rejected: if the current one is a
+   * different token, a request that was sent before an earlier renewal
+   * finished is only now hearing back, and the current token is returned
+   * instead of discarding the one that just replaced it.
+   */
+  renewToken(rejected?: string | null): Promise<string>;
   /** Replaces the token with an account's, after signing in. */
   setToken(token: string): void;
 }
@@ -63,11 +69,19 @@ export function createGuestSession({ storage, issueToken }: GuestSessionOptions)
 
   return {
     getToken: () => getToken(),
-    async renewToken() {
-      const previous = token ?? read();
+    async renewToken(rejected) {
+      // Storage first: another tab may have renewed since this one last looked.
+      const current = read() ?? token;
+      if (rejected) {
+        if (issuing) return issuing;
+        if (current && current !== rejected) {
+          token = current;
+          return current;
+        }
+      }
       token = null;
       write(null);
-      return getToken(previous);
+      return getToken(rejected ?? current);
     },
     setToken(value) {
       token = value;

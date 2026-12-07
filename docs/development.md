@@ -121,7 +121,7 @@ Supabase serves the `public` schema over a REST API to the `anon` and `authentic
 
 ## Guest identity and accounts
 
-Everyone starts as a guest. The first time a browser calls the API, it gets a **guest token** from `POST /api/guests`: a JWT signed with `GUEST_TOKEN_SECRET`, whose `sub` is a new **player ID**, valid for a year. The web app keeps it in `localStorage` (`apps/web/src/lib/api/guest.ts`) and sends it as `Authorization: Bearer <token>`. When the API rejects it with a 401, the web app gets a new one and retries once.
+Everyone starts as a guest. The first time a browser calls the API, it gets a **guest token** from `POST /api/guests`: a JWT signed with `GUEST_TOKEN_SECRET`, whose `sub` is a new **player ID**, valid for a year. The web app keeps it in `localStorage` (`apps/web/src/lib/api/guest.ts`) and sends it as `Authorization: Bearer <token>`. When the API rejects it with a 401, the web app gets a new one and retries once. The retry says which token was rejected, so a late 401 for a token that has already been replaced (by this tab or another one) reuses the newer token instead of minting a second guest.
 
 On the API, a route that needs a player adds `preHandler: auth` (see `apps/server/src/http/routes/accounts.ts`), and reads the player with `requirePlayer(request)`. `request.signedIn` says whether the token is an account's. Tokens aren't stored anywhere, and they're never logged.
 

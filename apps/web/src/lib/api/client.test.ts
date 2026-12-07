@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { ApiError, createApiClient } from "./client.ts";
+import { createGuestSession, GUEST_TOKEN_KEY } from "./guest.ts";
 
 function fakeFetch(response: Response | Error) {
   return vi.fn<typeof fetch>(async () => {
@@ -113,6 +114,42 @@ describe("createApiClient", () => {
       await expect(api.get("/api/me")).rejects.toMatchObject({ status: 401 });
       expect(fetch).toHaveBeenCalledTimes(2);
       expect(renewToken).toHaveBeenCalledOnce();
+    });
+
+    test("a late 401 doesn't replace a token that was just renewed", async () => {
+      // Two requests go out with the same expired token. The first one's 401
+      // renews it. The second one's 401 arrives after that.
+      let issued = 0;
+      const guest = createGuestSession({
+        storage: () => localStorage,
+        issueToken: async () => `fresh-${++issued}`,
+      });
+      localStorage.setItem(GUEST_TOKEN_KEY, "expired");
+      let answerLate: (response: Response) => void = () => {};
+      const late = new Promise<Response>((resolve) => (answerLate = resolve));
+      let sentExpired = 0;
+      const fetch = vi.fn<typeof globalThis.fetch>(async (_url, init) => {
+        if (new Headers(init?.headers).get("authorization") !== "Bearer expired") {
+          return json({ playerId: "g" });
+        }
+        return ++sentExpired === 1 ? apiError("unauthorized", 401) : late;
+      });
+      const api = createApiClient({
+        baseUrl: "https://api.example.com",
+        fetch,
+        getToken: () => guest.getToken(),
+        renewToken: (rejected) => guest.renewToken(rejected),
+      });
+
+      const a = api.get("/api/me");
+      const b = api.get("/api/rooms");
+      await expect(a).resolves.toEqual({ playerId: "g" });
+      expect(localStorage.getItem(GUEST_TOKEN_KEY)).toBe("fresh-1");
+
+      answerLate(apiError("unauthorized", 401));
+      await expect(b).resolves.toEqual({ playerId: "g" });
+      expect(localStorage.getItem(GUEST_TOKEN_KEY)).toBe("fresh-1");
+      expect(issued).toBe(1);
     });
 
     test("doesn't retry a request that had no token", async () => {

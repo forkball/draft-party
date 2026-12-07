@@ -80,4 +80,44 @@ describe("createGuestSession", () => {
     await guest.renewToken();
     expect(issueToken).toHaveBeenLastCalledWith("account");
   });
+
+  describe("renewing a token the API rejected", () => {
+    test("a late rejection of an old token keeps the token that replaced it", async () => {
+      localStorage.setItem(GUEST_TOKEN_KEY, "expired");
+      const { guest, issueToken } = session();
+      await expect(guest.renewToken("expired")).resolves.toBe("token-1");
+
+      // A second request that was sent with the same expired token gets its 401 afterwards.
+      await expect(guest.renewToken("expired")).resolves.toBe("token-1");
+      expect(issueToken).toHaveBeenCalledOnce();
+      expect(localStorage.getItem(GUEST_TOKEN_KEY)).toBe("token-1");
+    });
+
+    test("rejections that arrive while a new token is being issued share it", async () => {
+      localStorage.setItem(GUEST_TOKEN_KEY, "expired");
+      const { guest, issueToken } = session();
+      const tokens = await Promise.all([guest.renewToken("expired"), guest.renewToken("expired")]);
+      expect(tokens).toEqual(["token-1", "token-1"]);
+      expect(issueToken).toHaveBeenCalledOnce();
+    });
+
+    test("uses a token another tab stored since this one last looked", async () => {
+      localStorage.setItem(GUEST_TOKEN_KEY, "expired");
+      const { guest, issueToken } = session();
+      await guest.getToken();
+
+      localStorage.setItem(GUEST_TOKEN_KEY, "from-another-tab");
+      await expect(guest.renewToken("expired")).resolves.toBe("from-another-tab");
+      await expect(guest.getToken()).resolves.toBe("from-another-tab");
+      expect(issueToken).not.toHaveBeenCalled();
+    });
+
+    test("still replaces the token when it is the one that was rejected", async () => {
+      localStorage.setItem(GUEST_TOKEN_KEY, "expired");
+      const { guest, issueToken } = session();
+      await expect(guest.renewToken("expired")).resolves.toBe("token-1");
+      await expect(guest.renewToken("token-1")).resolves.toBe("token-2");
+      expect(issueToken).toHaveBeenLastCalledWith("token-1");
+    });
+  });
 });

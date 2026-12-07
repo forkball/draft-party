@@ -27,10 +27,11 @@ export interface ApiClientOptions {
   /** Returns the guest token to send as a bearer token, if there is one. */
   getToken?: () => MaybePromise<string | null | undefined>;
   /**
-   * Called when the API rejects the token that was sent (401). Returns a new
-   * token, and the request is retried once with it.
+   * Called when the API rejects the token that was sent (401), with that token.
+   * Returns a new token, and the request is retried once with it. It's the
+   * current token when that one has already been replaced.
    */
-  renewToken?: () => MaybePromise<string | null | undefined>;
+  renewToken?: (rejected: string) => MaybePromise<string | null | undefined>;
 }
 
 type MaybePromise<T> = T | Promise<T>;
@@ -84,7 +85,7 @@ export function createApiClient({
     // A stored token can go bad (corrupted, expired, or signed with an old
     // secret). Get a new one and try once more.
     if (response.status === 401 && token && renewToken) {
-      const renewed = await renewToken();
+      const renewed = await renewToken(token);
       if (renewed) response = await send(method, url, body, renewed);
     }
 
