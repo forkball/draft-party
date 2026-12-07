@@ -11,7 +11,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { isMap, parseDocument } from "yaml";
 import { checkOf, LookupError, matchDeezer, type DeezerMatch } from "../src/deezer.ts";
-import { deezerArtistUrl } from "../src/deezer-links.ts";
+import { deezerArtistUrl } from "@draft/festival";
 import { parseCatalog } from "../src/schema.ts";
 import { DEFAULT_CATALOG_PATH } from "../src/yaml-source.ts";
 import { DEEZER_GAP_MS, MUSICBRAINZ_GAP_MS, spaced } from "./spaced.ts";

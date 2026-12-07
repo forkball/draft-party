@@ -5,7 +5,7 @@ import type {
   AuthResponse,
   CatalogArtist,
 } from "@draft/api";
-import { GENRES } from "@draft/catalog";
+import { GENRES } from "@draft/festival";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { ArtistLookup } from "../../artists/lookup.ts";

@@ -1,4 +1,4 @@
-// Deezer artist IDs and links. Runs in the browser too, so it imports nothing.
+// Deezer artist IDs and links, which the admin page reads and the catalog's backfill writes.
 
 /**
  * Why the backfill wasn't sure of an artist's Deezer page, for an admin to check:

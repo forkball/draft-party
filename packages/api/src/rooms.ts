@@ -1,5 +1,4 @@
-import { DECADES } from "@draft/catalog/decades";
-import { GENRES } from "@draft/catalog/genres";
+import { DECADES, GENRES } from "@draft/festival";
 import {
   AUCTION_SETTINGS,
   DEFAULT_MAX_PLAYERS,
@@ -9,8 +8,7 @@ import {
 } from "@draft/game";
 import { z } from "zod";
 
-export { DECADES, type Decade } from "@draft/catalog/decades";
-export { GENRES, type Genre } from "@draft/catalog/genres";
+export { DECADES, GENRES, type Decade, type Genre } from "@draft/festival";
 export { DEFAULT_MAX_PLAYERS, MAX_PLAYERS, MIN_PLAYERS } from "@draft/game";
 
 const { budget, openTimeoutSec, bidTimeoutSec, skipsPerPlayer } = AUCTION_SETTINGS;

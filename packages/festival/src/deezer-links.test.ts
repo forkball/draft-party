@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { deezerArtistUrl, parseDeezerId } from "../src/deezer-links.ts";
+import { deezerArtistUrl, parseDeezerId } from "./deezer-links.ts";
 
 test("reads an ID, or an artist's link", () => {
   for (const text of [

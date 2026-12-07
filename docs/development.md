@@ -20,12 +20,21 @@ pnpm --filter web dev      # web app at http://localhost:5173
 
 ## Project layout
 
-| Folder      | What goes there                                                               |
-| ----------- | ----------------------------------------------------------------------------- |
-| `apps/`     | Things that run or get deployed: `server`, `web`                              |
-| `packages/` | Libraries the apps import, named `@draft/<name>`: `api`, `catalog` and `game` |
+| Folder      | What goes there                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------- |
+| `apps/`     | Things that run or get deployed: `server`, `web`                                          |
+| `packages/` | Libraries the apps import, named `@draft/<name>`: `api`, `catalog`, `festival` and `game` |
 
 Apps may import packages, and packages may import each other. Packages never import apps, and apps never import each other.
+
+| Package           | What it holds                                                                                                                                       | Runs in                |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `@draft/api`      | The HTTP and room-server contract: Zod schemas and the types both apps share                                                                        | The browser and server |
+| `@draft/game`     | The draft and vote rules, with no I/O                                                                                                               | The browser and server |
+| `@draft/festival` | The music festival theme's vocabulary that players see: its genres and decades, and Deezer artist links. `@draft/api` builds room settings from it  | The browser and server |
+| `@draft/catalog`  | The festival's artist catalog: `artists.yml`, the YAML source, the Last.fm, Deezer and MusicBrainz clients the server calls, and the import scripts | The server only        |
+
+`@draft/api` depends on `@draft/game` and `@draft/festival`, never on `@draft/catalog`, so the web app doesn't bundle the catalog's tooling.
 
 **Shared packages have no build step.** Their `exports` point at `src/index.ts`, and each app's tooling compiles them. A new package needs:
 
@@ -34,7 +43,7 @@ Apps may import packages, and packages may import each other. Packages never imp
 - a `vitest.config.ts` using `defineProject`, if it has tests
 - to be added to apps as a **dev dependency** (`"@draft/<name>": "workspace:*"`). The app's build bundles it, so it shouldn't be installed in the production image.
 
-**`@draft/api` and `@draft/game` run in the browser and on the server**, so their source can't use Node or DOM APIs. Their `tsconfig.json` covers only `src`, without the tests, and has no Node types (`"types": []`) and no DOM lib, so `process`, `Buffer` or `document` fail the typecheck. ESLint blocks Node imports in their `src`. The tests and `vitest.config.ts` have their own `tsconfig.test.json`, because Vitest's types bring in Node's, and types are global to a TypeScript program. The `typecheck` script runs both. `@draft/catalog` is server-only and keeps Node types.
+**`@draft/api`, `@draft/festival` and `@draft/game` run in the browser and on the server**, so their source can't use Node or DOM APIs. Their `tsconfig.json` covers only `src`, without the tests, and has no Node types (`"types": []`) and no DOM lib, so `process`, `Buffer` or `document` fail the typecheck. ESLint blocks Node imports in their `src`. The tests and `vitest.config.ts` have their own `tsconfig.test.json`, because Vitest's types bring in Node's, and types are global to a TypeScript program. The `typecheck` script runs both. `@draft/catalog` is server-only and keeps Node types.
 
 **Inside `apps/server/src`**, the API is split by whether code knows about HTTP:
 

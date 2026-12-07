@@ -1,4 +1,5 @@
-import { slugify, type Decade, type Genre } from "@draft/catalog";
+import { slugify } from "@draft/catalog";
+import { type Decade, type Genre } from "@draft/festival";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import {

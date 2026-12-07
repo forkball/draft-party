@@ -1,4 +1,5 @@
-import type { Artist, Decade, Genre } from "@draft/catalog";
+import type { Artist } from "@draft/catalog";
+import type { Decade, Genre } from "@draft/festival";
 import { MAX_PLAYERS, splitTiers, TIER_COUNT } from "@draft/game";
 import { describe, expect, test } from "vitest";
 import { testCatalog } from "../test/catalog.ts";

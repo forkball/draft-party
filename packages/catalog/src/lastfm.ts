@@ -1,6 +1,6 @@
 import { Document, isPair, visit } from "yaml";
 import { z } from "zod";
-import { GENRES, type Genre } from "./genres.ts";
+import { GENRES, type Genre } from "@draft/festival";
 import type { Artist } from "./schema.ts";
 import { slugify } from "./slug.ts";
 

@@ -10,7 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@draft/catalog": "workspace:*",
+    "@draft/festival": "workspace:*",
     "@draft/game": "workspace:*",
     "zod": "catalog:"
   },

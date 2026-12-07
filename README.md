@@ -23,14 +23,15 @@ The full rules, with every edge case and a worked example, are in [How a game wo
 
 A TypeScript monorepo, managed with pnpm.
 
-| Part           | Code               | Built with                           | Runs on                                        |
-| -------------- | ------------------ | ------------------------------------ | ---------------------------------------------- |
-| API            | `apps/server`      | Fastify, Socket.IO for live play     | Fly.io: one always-on machine in `iad`         |
-| Database       | `apps/server/db`   | Postgres 17, node-pg-migrate         | Supabase in `us-east-1`, with the Data API off |
-| Web app        | `apps/web`         | SvelteKit, Tailwind, shadcn-svelte   | Vercel: functions in `iad1`, next to the API   |
-| API contract   | `packages/api`     | Zod schemas shared by both apps      | Bundled into the apps                          |
-| Game rules     | `packages/game`    | Plain TypeScript, no I/O             | Bundled into the apps                          |
-| Artist catalog | `packages/catalog` | `artists.yml`, imported from Last.fm | The database: the API applies the file on boot |
+| Part           | Code                | Built with                           | Runs on                                        |
+| -------------- | ------------------- | ------------------------------------ | ---------------------------------------------- |
+| API            | `apps/server`       | Fastify, Socket.IO for live play     | Fly.io: one always-on machine in `iad`         |
+| Database       | `apps/server/db`    | Postgres 17, node-pg-migrate         | Supabase in `us-east-1`, with the Data API off |
+| Web app        | `apps/web`          | SvelteKit, Tailwind, shadcn-svelte   | Vercel: functions in `iad1`, next to the API   |
+| API contract   | `packages/api`      | Zod schemas shared by both apps      | Bundled into the apps                          |
+| Game rules     | `packages/game`     | Plain TypeScript, no I/O             | Bundled into the apps                          |
+| Festival terms | `packages/festival` | Plain TypeScript: genres, decades    | Bundled into the apps                          |
+| Artist catalog | `packages/catalog`  | `artists.yml`, imported from Last.fm | The database: the API applies the file on boot |
 
 Rooms and draft timers live in memory on the API, which is why it runs on exactly one machine.
 

@@ -257,6 +257,9 @@ importers:
       '@draft/catalog':
         specifier: workspace:*
         version: link:../../packages/catalog
+      '@draft/festival':
+        specifier: workspace:*
+        version: link:../../packages/festival
       '@draft/game':
         specifier: workspace:*
         version: link:../../packages/game
@@ -375,9 +378,9 @@ importers:
 
   packages/api:
     dependencies:
-      '@draft/catalog':
+      '@draft/festival':
         specifier: workspace:*
-        version: link:../catalog
+        version: link:../festival
       '@draft/game':
         specifier: workspace:*
         version: link:../game
@@ -394,6 +397,9 @@ importers:
 
   packages/catalog:
     dependencies:
+      '@draft/festival':
+        specifier: workspace:*
+        version: link:../festival
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -407,6 +413,15 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@26.6.6)(jsdom@31.0.0)(vite@8.3.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/festival:
+    devDependencies:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

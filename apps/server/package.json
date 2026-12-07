@@ -34,6 +34,7 @@
   "devDependencies": {
     "@draft/api": "workspace:*",
     "@draft/catalog": "workspace:*",
+    "@draft/festival": "workspace:*",
     "@draft/game": "workspace:*",
     "@pgtyped/cli": "^2.4.3",
     "@types/node": "catalog:",
