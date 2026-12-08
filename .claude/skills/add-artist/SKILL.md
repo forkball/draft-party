@@ -7,13 +7,13 @@ description: Add an artist to the festival catalog (packages/catalog/artists.yml
 
 The catalog lives in `packages/catalog/artists.yml`. When the change is merged, the deploy restarts the server and it copies the file into the `artists` table. You never write to the database yourself. The full reference is `docs/festival.md` ("Artist data").
 
-**Before you start, tell the user:** the next Last.fm import (`import:lastfm`) rewrites this file, and drops anyone the import doesn't find. To keep an artist for good, an admin can add them on `/admin/artists` in production instead. That is the durable route, and needs no code change: leaving the tier on "By listeners" looks them up on Last.fm, so their tier, genres and Deezer page fill themselves in.
+**Before you start, tell the user:** an admin can add them on `/admin/artists` in production instead, with no code change: leaving the tier on "By popularity" looks them up on Last.fm, so their tier, genres and Deezer page fill themselves in. An artist added to the file stays through later Last.fm imports (`import:lastfm`), which look up their popularity and genres again.
 
 ## Steps
 
 1. **Check they're not already in.** Make the id: the name lowercased, accents stripped, `&` → `and`, everything else that isn't a letter or digit → `-` (`slugify` in `packages/catalog/src/slug.ts`; `Björk` → `bjork`). Search the file for the id and the name, ignoring case. If either exists, stop and tell the user.
 
-2. **Get their popularity:** their Last.fm listener count (the "Listeners" number on `last.fm/music/<name>`). If you can't fetch it, ask the user for it. Only the order matters, since it sets the tier.
+2. **Get their popularity:** the square root of their Last.fm listeners times their scrobbles (both on `last.fm/music/<name>`), rounded, as `popularityOf` in `packages/catalog/src/lastfm.ts` works it out. If you can't fetch them, ask the user for them. Only the order matters, since it sets the tier.
 
 3. **Pick 1–3 genres**, most fitting first, only from `packages/festival/src/genres.ts`: pop, rock, indie, hip-hop, rnb, electronic, folk, jazz. Metal and punk count as rock, country as folk.
 

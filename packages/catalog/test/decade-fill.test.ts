@@ -168,4 +168,18 @@ describe("fillDecades", () => {
     expect(picks).toEqual([]);
     expect(lookup).toHaveBeenCalledTimes(3);
   });
+
+  it("skips artists under minListeners", async () => {
+    const lookup = vi.fn(async (name: string): Promise<DecadeCandidateInfo> => ({
+      listeners: name === "Big" ? 2000 : 500,
+      genres: ["rock"],
+    }));
+    const picks = await fillDecades(fullExcept1960(), {
+      target: 10,
+      minListeners: 1000,
+      candidates: async () => ["Small", "Big"],
+      lookup,
+    });
+    expect(picks.map((p) => p.name)).toEqual(["Big"]);
+  });
 });

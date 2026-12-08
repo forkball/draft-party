@@ -11,8 +11,8 @@ describe("isExcluded", () => {
 
   it("is applied when building the catalog", () => {
     const { artists, skipped } = buildCatalog([
-      { name: "Over the Garden Wall", listeners: 300 },
-      { name: "Radiohead", listeners: 100 },
+      { name: "Over the Garden Wall", popularity: 300 },
+      { name: "Radiohead", popularity: 100 },
     ]);
     expect(artists.map((a) => a.name)).toEqual(["Radiohead"]);
     expect(skipped).toEqual(["Over the Garden Wall: excluded"]);

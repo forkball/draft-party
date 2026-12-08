@@ -68,7 +68,7 @@ test("shows the artist as drafts use them now, and their history", async () => {
   expect(screen.getByLabelText<HTMLInputElement>("Deezer").value).toBe("77");
 
   const changes = await screen.findByRole("list", { name: "Changes" });
-  expect(changes.textContent).toMatch(/Tier: set by listeners → 1\. Headliner/);
+  expect(changes.textContent).toMatch(/Tier: set by popularity → 1\. Headliner/);
   expect(changes.textContent).toMatch(/Removed by an admin: no → yes/);
   expect(changes.textContent).toMatch(/by ana · edited directly/);
 });

@@ -34,7 +34,7 @@
   // means the suggested one.
   let tierChoice = $state<Record<string, string>>({});
   const tiers = Array.from({ length: TIER_COUNT }, (_, i) => i + 1);
-  // An addition can leave its tier to the artist's listeners, which the API looks up.
+  // An addition can leave its tier to the artist's popularity, which the API looks up.
   const BY_LISTENERS = "listeners";
 
   const placesArtist = (item: ArtistSuggestionView) => item.kind === "tier" || item.kind === "add";
@@ -43,7 +43,7 @@
     if (chosen === BY_LISTENERS) return undefined;
     return chosen ? Number(chosen) : (item.suggestedTier ?? undefined);
   };
-  // A tier change needs a tier; an addition without one goes in by listeners.
+  // A tier change needs a tier; an addition without one goes in by popularity.
   const needsTier = (item: ArtistSuggestionView) => item.kind === "tier" && !chosenTier(item);
 
   $effect(() => {
@@ -183,7 +183,7 @@
                     }
                   >
                     {#if item.kind === "add"}
-                      <option value={BY_LISTENERS}>By listeners</option>
+                      <option value={BY_LISTENERS}>By popularity</option>
                     {:else if !tier}
                       <option value="" disabled>Pick a tier</option>
                     {/if}

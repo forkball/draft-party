@@ -118,7 +118,7 @@ test("adds an artist in a tier, and links to them", async () => {
   expect(load).toHaveBeenCalledTimes(2);
 });
 
-test("adds an artist by their listeners, without a tier, and says where they landed", async () => {
+test("adds an artist by their popularity, without a tier, and says where they landed", async () => {
   const { add } = setup(vi.fn(async () => adminArtist("cameron-winter", { tier: 5 })));
   await openAddDialog();
   expect(screen.getByLabelText<HTMLSelectElement>("Tier").value).toBe("");

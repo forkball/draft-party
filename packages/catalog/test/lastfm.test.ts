@@ -1,18 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   fetchLibrary,
-  fetchListeners,
+  fetchStats,
   fetchTagArtists,
-  fetchTopArtists,
   fetchTopTags,
+  popularityOf,
   type LibraryArtist,
 } from "../src/lastfm.ts";
-
-function chartPage(names: string[]) {
-  return Response.json({
-    artists: { artist: names.map((name, i) => ({ name, listeners: String(1000 - i) })) },
-  });
-}
 
 describe("fetchTagArtists", () => {
   it("pages through a tag's artists until it has enough", async () => {
@@ -36,66 +30,57 @@ describe("fetchTagArtists", () => {
   });
 });
 
-describe("fetchTopArtists", () => {
-  it("pages through the chart until it has enough", async () => {
-    const fetchFn = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(chartPage(["A", "B"]))
-      .mockResolvedValueOnce(chartPage(["C", "D"]));
-    const artists = await fetchTopArtists("key", 3, fetchFn);
+describe("fetchStats", () => {
+  const info = (listeners: string, playcount: string) =>
+    Response.json({ artist: { stats: { listeners, playcount } } });
 
-    expect(artists).toEqual([
-      { name: "A", listeners: 1000 },
-      { name: "B", listeners: 999 },
-      { name: "C", listeners: 1000 },
-    ]);
-    const urls = fetchFn.mock.calls.map(([url]) => new URL(String(url)));
-    expect(urls.map((u) => u.searchParams.get("page"))).toEqual(["1", "2"]);
-    expect(urls[0]!.searchParams.get("api_key")).toBe("key");
+  it("reads the artist's listeners and scrobbles", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(info("4200000", "300000000"));
+    expect(await fetchStats("key", "JAY-Z", fetchFn)).toEqual({
+      listeners: 4200000,
+      scrobbles: 300000000,
+    });
+    const url = new URL(String(fetchFn.mock.calls[0]![0]));
+    expect(url.searchParams.get("method")).toBe("artist.getinfo");
+    expect(url.searchParams.get("artist")).toBe("JAY-Z");
+    expect(url.searchParams.get("api_key")).toBe("key");
   });
 
-  it("stops when the chart runs out", async () => {
-    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(chartPage([]));
-    expect(await fetchTopArtists("key", 10, fetchFn)).toEqual([]);
+  it("encodes a plus twice, or Last.fm reads it as a space", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(info("4022397", "1"));
+    await fetchStats("key", "Florence + the Machine", fetchFn);
+    const url = new URL(String(fetchFn.mock.calls[0]![0]));
+    expect(url.search).toContain("artist=Florence+%252B+the+Machine");
+  });
+
+  it("is zeros for an artist Last.fm doesn't know", async () => {
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        Response.json({ error: 6, message: "The artist you supplied could not be found" }),
+      );
+    expect(await fetchStats("key", "Nobody", fetchFn)).toEqual({ listeners: 0, scrobbles: 0 });
   });
 
   it("reports Last.fm's error message", async () => {
     const fetchFn = vi
       .fn<typeof fetch>()
       .mockResolvedValue(Response.json({ error: 10, message: "Invalid API key" }, { status: 403 }));
-    await expect(fetchTopArtists("bad", 10, fetchFn)).rejects.toThrow(
+    await expect(fetchStats("bad", "Anyone", fetchFn)).rejects.toThrow(
       "Last.fm error 10: Invalid API key",
     );
   });
 });
 
-describe("fetchListeners", () => {
-  it("reads the artist's listener count", async () => {
-    const fetchFn = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(Response.json({ artist: { stats: { listeners: "4200000" } } }));
-    expect(await fetchListeners("key", "JAY-Z", fetchFn)).toBe(4200000);
-    const url = new URL(String(fetchFn.mock.calls[0]![0]));
-    expect(url.searchParams.get("method")).toBe("artist.getinfo");
-    expect(url.searchParams.get("artist")).toBe("JAY-Z");
+describe("popularityOf", () => {
+  it("weighs listeners and scrobbles equally", () => {
+    // Fewer listeners who play them four times as much come out level.
+    expect(popularityOf({ listeners: 1000, scrobbles: 10_000 })).toBe(3162);
+    expect(popularityOf({ listeners: 500, scrobbles: 20_000 })).toBe(3162);
   });
 
-  it("encodes a plus twice, or Last.fm reads it as a space", async () => {
-    const fetchFn = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(Response.json({ artist: { stats: { listeners: "4022397" } } }));
-    await fetchListeners("key", "Florence + the Machine", fetchFn);
-    const url = new URL(String(fetchFn.mock.calls[0]![0]));
-    expect(url.search).toContain("artist=Florence+%252B+the+Machine");
-  });
-
-  it("is 0 for an artist Last.fm doesn't know", async () => {
-    const fetchFn = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(
-        Response.json({ error: 6, message: "The artist you supplied could not be found" }),
-      );
-    expect(await fetchListeners("key", "Nobody", fetchFn)).toBe(0);
+  it("is 0 for an artist Last.fm doesn't know", () => {
+    expect(popularityOf({ listeners: 0, scrobbles: 0 })).toBe(0);
   });
 });
 
