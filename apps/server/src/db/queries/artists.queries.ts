@@ -258,7 +258,7 @@ export interface IUpsertImportedArtistsQuery {
   result: IUpsertImportedArtistsResult;
 }
 
-const upsertImportedArtistsIR: any = {"usedParamSet":{"artists":true},"params":[{"name":"artists","required":true,"transform":{"type":"scalar"},"locs":[{"a":241,"b":249}]}],"statement":"INSERT INTO artists\n  (id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check,\n    import_years, imported)\nSELECT a.id, a.name, a.listeners, a.genres, a.deezer, a.deezer_check, a.years, true\nFROM jsonb_to_recordset(:artists!)\n  AS a (id text, name text, listeners bigint, genres text[], deezer bigint, deezer_check text,\n    years int[])\nON CONFLICT (id) DO UPDATE SET\n  lastfm_name = excluded.lastfm_name,\n  listeners = excluded.listeners,\n  lastfm_genres = excluded.lastfm_genres,\n  import_deezer_id = excluded.import_deezer_id,\n  import_deezer_check = excluded.import_deezer_check,\n  import_years = excluded.import_years,\n  imported = true"};
+const upsertImportedArtistsIR: any = {"usedParamSet":{"artists":true},"params":[{"name":"artists","required":true,"transform":{"type":"scalar"},"locs":[{"a":241,"b":249}]}],"statement":"INSERT INTO artists\n  (id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check,\n    import_years, imported)\nSELECT a.id, a.name, a.listeners, a.genres, a.deezer, a.deezer_check, a.years, true\nFROM jsonb_to_recordset(:artists!)\n  AS a (id text, name text, listeners bigint, genres text[], deezer bigint, deezer_check text,\n    years int[])\nON CONFLICT (id) DO UPDATE SET\n  lastfm_name = excluded.lastfm_name,\n  listeners = excluded.listeners,\n  lastfm_genres = excluded.lastfm_genres,\n  import_deezer_id = excluded.import_deezer_id,\n  import_deezer_check = excluded.import_deezer_check,\n  import_years = excluded.import_years,\n  imported = true,\n  listeners_stale = false"};
 
 /**
  * Query generated from SQL:
@@ -277,7 +277,8 @@ const upsertImportedArtistsIR: any = {"usedParamSet":{"artists":true},"params":[
  *   import_deezer_id = excluded.import_deezer_id,
  *   import_deezer_check = excluded.import_deezer_check,
  *   import_years = excluded.import_years,
- *   imported = true
+ *   imported = true,
+ *   listeners_stale = false
  * ```
  */
 export const upsertImportedArtists = new PreparedQuery<IUpsertImportedArtistsParams,IUpsertImportedArtistsResult>(upsertImportedArtistsIR);
@@ -613,18 +614,101 @@ export interface ISetLookedUpArtistQuery {
   result: ISetLookedUpArtistResult;
 }
 
-const setLookedUpArtistIR: any = {"usedParamSet":{"listeners":true,"genres":true,"deezer":true,"deezer_check":true,"id":true},"params":[{"name":"listeners","required":true,"transform":{"type":"scalar"},"locs":[{"a":31,"b":41}]},{"name":"genres","required":true,"transform":{"type":"scalar"},"locs":[{"a":60,"b":67}]},{"name":"deezer","required":false,"transform":{"type":"scalar"},"locs":[{"a":89,"b":95}]},{"name":"deezer_check","required":false,"transform":{"type":"scalar"},"locs":[{"a":122,"b":134}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":147,"b":150}]}],"statement":"UPDATE artists\nSET listeners = :listeners!, lastfm_genres = :genres!, import_deezer_id = :deezer,\n  import_deezer_check = :deezer_check\nWHERE id = :id!"};
+const setLookedUpArtistIR: any = {"usedParamSet":{"listeners":true,"genres":true,"deezer":true,"deezer_check":true,"id":true},"params":[{"name":"listeners","required":true,"transform":{"type":"scalar"},"locs":[{"a":31,"b":41}]},{"name":"genres","required":true,"transform":{"type":"scalar"},"locs":[{"a":60,"b":67}]},{"name":"deezer","required":false,"transform":{"type":"scalar"},"locs":[{"a":89,"b":95}]},{"name":"deezer_check","required":false,"transform":{"type":"scalar"},"locs":[{"a":122,"b":134}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":172,"b":175}]}],"statement":"UPDATE artists\nSET listeners = :listeners!, lastfm_genres = :genres!, import_deezer_id = :deezer,\n  import_deezer_check = :deezer_check, listeners_stale = false\nWHERE id = :id!"};
 
 /**
  * Query generated from SQL:
  * ```
  * UPDATE artists
  * SET listeners = :listeners!, lastfm_genres = :genres!, import_deezer_id = :deezer,
- *   import_deezer_check = :deezer_check
+ *   import_deezer_check = :deezer_check, listeners_stale = false
  * WHERE id = :id!
  * ```
  */
 export const setLookedUpArtist = new PreparedQuery<ISetLookedUpArtistParams,ISetLookedUpArtistResult>(setLookedUpArtistIR);
+
+
+/** 'ListStaleListeners' parameters type */
+export type IListStaleListenersParams = void;
+
+/** 'ListStaleListeners' return type */
+export interface IListStaleListenersResult {
+  id: string;
+  lastfm_name: string | null;
+  name: string | null;
+}
+
+/** 'ListStaleListeners' query type */
+export interface IListStaleListenersQuery {
+  params: IListStaleListenersParams;
+  result: IListStaleListenersResult;
+}
+
+const listStaleListenersIR: any = {"usedParamSet":{},"params":[],"statement":"-- Artists whose `listeners` still holds a plain listener count, from before popularity counted\n-- scrobbles too.\nSELECT id, lastfm_name, name FROM artists WHERE listeners_stale ORDER BY id"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- Artists whose `listeners` still holds a plain listener count, from before popularity counted
+ * -- scrobbles too.
+ * SELECT id, lastfm_name, name FROM artists WHERE listeners_stale ORDER BY id
+ * ```
+ */
+export const listStaleListeners = new PreparedQuery<IListStaleListenersParams,IListStaleListenersResult>(listStaleListenersIR);
+
+
+/** 'SetRescoredListeners' parameters type */
+export interface ISetRescoredListenersParams {
+  id: string;
+  listeners: number;
+}
+
+/** 'SetRescoredListeners' return type */
+export type ISetRescoredListenersResult = void;
+
+/** 'SetRescoredListeners' query type */
+export interface ISetRescoredListenersQuery {
+  params: ISetRescoredListenersParams;
+  result: ISetRescoredListenersResult;
+}
+
+const setRescoredListenersIR: any = {"usedParamSet":{"listeners":true,"id":true},"params":[{"name":"listeners","required":true,"transform":{"type":"scalar"},"locs":[{"a":109,"b":119}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":157,"b":160}]}],"statement":"-- Only while still marked: an import or a lookup since has the newer number.\nUPDATE artists SET listeners = :listeners!, listeners_stale = false\nWHERE id = :id! AND listeners_stale"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- Only while still marked: an import or a lookup since has the newer number.
+ * UPDATE artists SET listeners = :listeners!, listeners_stale = false
+ * WHERE id = :id! AND listeners_stale
+ * ```
+ */
+export const setRescoredListeners = new PreparedQuery<ISetRescoredListenersParams,ISetRescoredListenersResult>(setRescoredListenersIR);
+
+
+/** 'KeepStaleListeners' parameters type */
+export interface IKeepStaleListenersParams {
+  id: string;
+}
+
+/** 'KeepStaleListeners' return type */
+export type IKeepStaleListenersResult = void;
+
+/** 'KeepStaleListeners' query type */
+export interface IKeepStaleListenersQuery {
+  params: IKeepStaleListenersParams;
+  result: IKeepStaleListenersResult;
+}
+
+const keepStaleListenersIR: any = {"usedParamSet":{"id":true},"params":[{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":137,"b":140}]}],"statement":"-- Last.fm doesn't know them under that name: stop asking, and keep what they had.\nUPDATE artists SET listeners_stale = false WHERE id = :id!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- Last.fm doesn't know them under that name: stop asking, and keep what they had.
+ * UPDATE artists SET listeners_stale = false WHERE id = :id!
+ * ```
+ */
+export const keepStaleListeners = new PreparedQuery<IKeepStaleListenersParams,IKeepStaleListenersResult>(keepStaleListenersIR);
 
 
 /** 'GetArtistSuggestion' parameters type */
