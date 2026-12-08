@@ -3,8 +3,9 @@ import { setTimeout as sleep } from "node:timers/promises";
 /**
  * MusicBrainz allows one request a second from each IP address. Behind a shared address, as
  * in a cloud session, a pace near that limit gets refused on a good share of requests, so the
- * default is half of it. On a connection of your own, `MUSICBRAINZ_GAP_MS=1100` goes nearly
- * twice as fast.
+ * default is half of it. `MUSICBRAINZ_GAP_MS` sets another gap, at least 1000. A shorter one
+ * isn't always faster: each refusal makes the gap grow, and at 1100 on a home connection one
+ * run came out slower than at 2000.
  */
 export const MUSICBRAINZ_GAP_MS = musicbrainzGap(process.env.MUSICBRAINZ_GAP_MS);
 
