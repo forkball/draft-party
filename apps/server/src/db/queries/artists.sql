@@ -55,7 +55,8 @@ ON CONFLICT (id) DO UPDATE SET
   import_deezer_id = excluded.import_deezer_id,
   import_deezer_check = excluded.import_deezer_check,
   import_years = excluded.import_years,
-  imported = true;
+  imported = true,
+  listeners_stale = false;
 
 /* @name UnlistArtistsNotIn */
 UPDATE artists SET imported = false
@@ -113,8 +114,22 @@ SELECT deezer_id, import_deezer_id FROM artists WHERE id = :id!;
 /* @name SetLookedUpArtist */
 UPDATE artists
 SET listeners = :listeners!, lastfm_genres = :genres!, import_deezer_id = :deezer,
-  import_deezer_check = :deezer_check
+  import_deezer_check = :deezer_check, listeners_stale = false
 WHERE id = :id!;
+
+/* @name ListStaleListeners */
+-- Artists whose `listeners` still holds a plain listener count, from before popularity counted
+-- scrobbles too.
+SELECT id, lastfm_name, name FROM artists WHERE listeners_stale ORDER BY id;
+
+/* @name SetRescoredListeners */
+-- Only while still marked: an import or a lookup since has the newer number.
+UPDATE artists SET listeners = :listeners!, listeners_stale = false
+WHERE id = :id! AND listeners_stale;
+
+/* @name KeepStaleListeners */
+-- Last.fm doesn't know them under that name: stop asking, and keep what they had.
+UPDATE artists SET listeners_stale = false WHERE id = :id!;
 
 /* @name GetArtistSuggestion */
 SELECT kind, artist_name, status FROM artist_suggestions WHERE id = :id!;

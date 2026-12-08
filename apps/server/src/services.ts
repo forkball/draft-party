@@ -1,7 +1,13 @@
 import { createAccountService, type AccountService } from "./accounts/service.ts";
 import { createArtistAdminService, type ArtistAdminService } from "./artists/admin.ts";
 import { createCatalog, type Catalog } from "./artists/catalog.ts";
-import { createArtistLookup, type LookUpArtist } from "./artists/lookup.ts";
+import {
+  createArtistLookup,
+  createPopularityLookup,
+  type LookUpArtist,
+  type LookUpPopularity,
+} from "./artists/lookup.ts";
+import { createListenerRescore, type ListenerRescore } from "./artists/rescore.ts";
 import { spaced } from "./artists/musicbrainz.ts";
 import {
   createArtistYears,
@@ -50,6 +56,8 @@ export interface Services {
   artistAdmin: ArtistAdminService;
   /** Looks up the years of artists admins add, in the background. */
   artistYears: ArtistYears;
+  /** Brings the popularity of artists from before scrobbles counted up to date. */
+  listenerRescore: ListenerRescore;
   /** Samples of artists, from Deezer. */
   samples: SampleService;
   rooms: RoomService;
@@ -80,6 +88,8 @@ export interface ServiceOptions {
   lookUpArtist?: LookUpArtist;
   /** Looks up their years, on Deezer and MusicBrainz. Tests pass a fake one. */
   lookUpYears?: LookUpYears;
+  /** Looks up artists' popularity on Last.fm, or null without a key. Tests pass a fake one. */
+  lookUpPopularity?: LookUpPopularity | null;
 }
 
 /** MusicBrainz requests from every lookup, spaced under its limit together. */
@@ -94,6 +104,7 @@ export function createServices(
     deezerFetch = fetch,
     lookUpArtist = createArtistLookup({ apiKey: config.lastfmApiKey, musicbrainz }),
     lookUpYears = createYearsLookup({ musicbrainz }),
+    lookUpPopularity = createPopularityLookup({ apiKey: config.lastfmApiKey }),
   }: ServiceOptions = {},
 ): Services {
   // The pool connects lazily, so the API starts even while the database is down.
@@ -101,6 +112,7 @@ export function createServices(
   const catalog = createCatalog({ source, db });
   const roomEvents = new RoomEvents();
   const artistYears = createArtistYears({ db, catalog, lookUp: lookUpYears });
+  const listenerRescore = createListenerRescore({ db, catalog, lookUp: lookUpPopularity });
   return {
     config,
     clock,
@@ -113,6 +125,7 @@ export function createServices(
     artists: createArtistService({ db, catalog, lookUp: lookUpArtist }),
     artistAdmin: createArtistAdminService({ db, catalog, lookUp: lookUpArtist }),
     artistYears,
+    listenerRescore,
     samples: createSampleService({ db, catalog, clock, fetchFn: deezerFetch }),
     rooms: createRoomService({
       db,
@@ -128,7 +141,7 @@ export function createServices(
     liveRooms: new Map(),
     draftStore: createDraftStore(db),
     async close() {
-      await artistYears.stop();
+      await Promise.all([artistYears.stop(), listenerRescore.stop()]);
       await db.end();
     },
   };

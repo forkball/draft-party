@@ -63,3 +63,18 @@ export function createArtistLookup({
     }
   };
 }
+
+/** An artist's popularity by name, from Last.fm's stats: 0 when Last.fm doesn't know them. */
+export type LookUpPopularity = (name: string) => Promise<number>;
+
+/** Null without a Last.fm key: nobody can be looked up. */
+export function createPopularityLookup({
+  apiKey,
+  fetchFn = fetch,
+}: {
+  apiKey: string | undefined;
+  fetchFn?: typeof fetch;
+}): LookUpPopularity | null {
+  if (!apiKey) return null;
+  return async (name) => popularityOf(await fetchStats(apiKey, name, fetchFn));
+}
