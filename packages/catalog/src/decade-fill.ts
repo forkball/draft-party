@@ -68,6 +68,8 @@ export interface DecadeFillOptions {
   target?: number;
   /** Give up on a decade after looking up this many candidates. */
   maxLookups?: number;
+  /** Skip artists with fewer Last.fm listeners than this. Default 1. */
+  minListeners?: number;
 }
 
 interface PassedOver {
@@ -106,7 +108,13 @@ export function decadeCounts(
  */
 export async function fillDecades(
   artists: readonly DecadeArtist[],
-  { candidates, lookup, target = DECADE_TARGET, maxLookups = 300 }: DecadeFillOptions,
+  {
+    candidates,
+    lookup,
+    target = DECADE_TARGET,
+    maxLookups = 300,
+    minListeners = 1,
+  }: DecadeFillOptions,
 ): Promise<DecadePick[]> {
   const counts = decadeCounts(artists);
   const taken = new Set(artists.map((a) => slugify(a.name)));
@@ -127,7 +135,7 @@ export async function fillDecades(
       if (!slug || taken.has(slug)) continue;
       lookups++;
       const info = await lookup(name);
-      if (!(info.listeners > 0)) continue;
+      if (!(info.listeners >= minListeners)) continue;
       const fitting = info.genres.filter((g) => genres.includes(g));
       if (fitting.length === 0) continue;
       const short = shortGenres();

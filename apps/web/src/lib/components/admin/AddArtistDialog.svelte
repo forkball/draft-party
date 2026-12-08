@@ -66,7 +66,7 @@
     <Dialog.Header>
       <Dialog.Title>Add an artist</Dialog.Title>
       <Dialog.Description>
-        By listeners looks them up on Last.fm, with their genres and Deezer page. Pick a tier for
+        By popularity looks them up on Last.fm, with their genres and Deezer page. Pick a tier for
         someone Last.fm doesn't know.
       </Dialog.Description>
     </Dialog.Header>
@@ -98,7 +98,7 @@
           bind:value={tier}
           disabled={adding}
         >
-          <option value="">By listeners</option>
+          <option value="">By popularity</option>
           {#each tiers as t (t)}
             <option value={String(t)}>{t}. {tierLabel(t)}</option>
           {/each}

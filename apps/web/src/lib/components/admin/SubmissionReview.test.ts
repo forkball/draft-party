@@ -134,7 +134,7 @@ test("accepted changes say whether they still stand, and where the artist is now
   expect(items[3]!.textContent).not.toMatch(/effect/);
 });
 
-test("an addition without a tier is accepted by listeners", async () => {
+test("an addition without a tier is accepted by popularity", async () => {
   const { setStatus } = setup({ open: [{ ...add, suggestedTier: null }] });
   expect((await screen.findByLabelText<HTMLSelectElement>("Tier")).value).toBe("listeners");
   const accept = screen.getByRole<HTMLButtonElement>("button", { name: "Accept" });
@@ -150,9 +150,9 @@ test("an addition without a tier can go in a tier the admin picks", async () => 
   expect(setStatus).toHaveBeenCalledWith("s2", "accepted", 2);
 });
 
-test("an addition suggested in a tier can go in by listeners instead", async () => {
+test("an addition suggested in a tier can go in by popularity instead", async () => {
   const { setStatus } = setup({ open: [add] });
-  await userEvent.selectOptions(await screen.findByLabelText("Tier"), "By listeners");
+  await userEvent.selectOptions(await screen.findByLabelText("Tier"), "By popularity");
   await userEvent.click(screen.getByRole("button", { name: "Accept" }));
   expect(setStatus).toHaveBeenCalledWith("s2", "accepted", undefined);
 });

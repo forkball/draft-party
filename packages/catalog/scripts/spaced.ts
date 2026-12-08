@@ -2,9 +2,23 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 /**
  * MusicBrainz allows one request a second from each IP address. Behind a shared address, as
- * in a cloud session, a pace near that limit gets refused on a good share of requests.
+ * in a cloud session, a pace near that limit gets refused on a good share of requests, so the
+ * default is half of it. `MUSICBRAINZ_GAP_MS` sets another gap, at least 1000. A shorter one
+ * isn't always faster: each refusal makes the gap grow, and at 1100 on a home connection one
+ * run came out slower than at 2000.
  */
-export const MUSICBRAINZ_GAP_MS = 2000;
+export const MUSICBRAINZ_GAP_MS = musicbrainzGap(process.env.MUSICBRAINZ_GAP_MS);
+
+function musicbrainzGap(value: string | undefined): number {
+  if (value === undefined || value === "") return 2000;
+  const gap = Number(value);
+  if (!Number.isInteger(gap) || gap < 1000) {
+    throw new Error(
+      `MUSICBRAINZ_GAP_MS must be whole milliseconds, at least 1000 (MusicBrainz allows one request a second), not ${value}.`,
+    );
+  }
+  return gap;
+}
 /** Deezer allows 50 requests every 5 seconds. */
 export const DEEZER_GAP_MS = 120;
 /** Both services now and then hang; giving up lets the caller retry. */

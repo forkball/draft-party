@@ -280,7 +280,7 @@ export interface ArtistDecisions {
   genres: string[] | null;
   /** Their decades, when they aren't the ones their top tracks' years give. */
   decades: number[] | null;
-  /** The tier they're pinned to, whatever their listeners say. */
+  /** The tier they're pinned to, whatever their popularity says. */
   tier: number | null;
   /** Their Deezer artist ID, when the import's is wrong or missing, or to confirm it. */
   deezerId: number | null;
@@ -303,7 +303,10 @@ export interface AdminArtist {
   deezerId: number | null;
   /** Why an admin should check their Deezer page, or null when there's nothing to check. */
   deezerCheck: AdminDeezerCheck | null;
-  /** Their Last.fm listeners, which rank them into a tier unless one is pinned. Null when unknown. */
+  /**
+   * Their popularity on Last.fm, the square root of listeners times scrobbles, which ranks them
+   * into a tier unless one is pinned. Null when unknown.
+   */
   listeners: number | null;
   /** The decades rooms that draft by decade find them in: an admin's, or else `trackDecades`. */
   decades: Decade[];
@@ -379,7 +382,7 @@ export const DeezerIdSchema = z.int().positive();
 /**
  * `PATCH /api/admin/artists/:id`: what to change, leaving out what stays. Null puts back the
  * import's name, genres or Deezer ID, lets their top tracks decide their decades, or lets
- * their listeners decide their tier.
+ * their popularity decides their tier.
  */
 export const EditArtistRequestSchema = z
   .strictObject({
@@ -404,7 +407,7 @@ export type EditArtistRequest = z.input<typeof EditArtistRequestSchema>;
 export const AddArtistRequestSchema = z.strictObject({
   /** Their name, or a link to their page on Last.fm. */
   name: ArtistNameOrLinkSchema,
-  /** Leave it out to have their Last.fm listeners set it, when Last.fm knows them. */
+  /** Leave it out to have their popularity on Last.fm set it, when Last.fm knows them. */
   tier: TierSchema.optional(),
 });
 export type AddArtistRequest = z.input<typeof AddArtistRequestSchema>;

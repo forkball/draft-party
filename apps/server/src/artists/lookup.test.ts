@@ -15,7 +15,7 @@ function services(routes: Record<string, unknown>) {
 }
 
 const KNOWN = {
-  "artist.getinfo": { artist: { stats: { listeners: "459480" } } },
+  "artist.getinfo": { artist: { stats: { listeners: "459480", playcount: "18379200" } } },
   "artist.gettoptags": {
     toptags: {
       tag: [
@@ -31,11 +31,12 @@ const KNOWN = {
 };
 
 describe("createArtistLookup", () => {
-  test("gets listeners and genres from Last.fm, and their Deezer page", async () => {
+  test("gets popularity and genres from Last.fm, and their Deezer page", async () => {
     const fetchFn = services(KNOWN);
     const lookUp = createArtistLookup({ apiKey: "key", fetchFn });
     expect(await lookUp("Cameron Winter")).toEqual({
-      listeners: 459480,
+      // √(459,480 listeners × 18,379,200 scrobbles)
+      listeners: 2906007,
       genres: ["folk", "indie"],
       deezer: 1182,
       deezerCheck: null,
@@ -71,7 +72,7 @@ describe("createArtistLookup", () => {
       fetchFn: services({ ...KNOWN, "/search/artist": new Error("Deezer is down") }),
     });
     expect(await lookUp("Cameron Winter", onError)).toEqual({
-      listeners: 459480,
+      listeners: 2906007,
       genres: ["folk", "indie"],
       deezer: null,
       deezerCheck: null,

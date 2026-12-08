@@ -1,58 +1,53 @@
-// Regenerates artists.yml from Last.fm, with genres from each artist's top tags.
+// Updates artists.yml from Last.fm, with genres from each artist's top tags.
 //
-//   pnpm --filter @draft/catalog import:lastfm [count] [--chart]
+//   pnpm --filter @draft/catalog import:lastfm
 //
-// By default the catalog is what the users in USERS listen to, all time: the top `count` of
-// their combined libraries, then more for any genre that's short. --chart takes the top
-// `count` of Last.fm's global chart instead.
+// Everyone already in the file stays. It adds every artist one of the users in USERS has played
+// at least MIN_PLAYS times, all time, who has at least MIN_LISTENERS listeners, then more for
+// any decade that's short. Everyone's popularity and genres are looked up again.
 //
-// It reads LASTFM_API_KEY from the environment or the repo's .env.
-//
-// count defaults to 200. Review the diff before committing: libraries and the chart move.
+// It reads LASTFM_API_KEY from the environment or the repo's .env. Review the diff before
+// committing: libraries and Last.fm's numbers move.
 import { readFile, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
-import { parseArgs } from "node:util";
-import type { Artist } from "../src/schema.ts";
 import { parse } from "yaml";
 import { z } from "zod";
-import { DEEZER_CHECKS } from "@draft/festival";
+import { DEEZER_CHECKS, GENRES, type Genre } from "@draft/festival";
 import { DEFAULT_CATALOG_PATH } from "../src/yaml-source.ts";
-import {
-  aggregateLibraries,
-  buildCatalog,
-  catalogToYaml,
-  pickFromLibraries,
-} from "../src/catalog-build.ts";
+import { aggregateLibraries, buildCatalog, catalogToYaml } from "../src/catalog-build.ts";
 import {
   fetchLibrary,
-  fetchListeners,
+  fetchStats,
   fetchTagArtists,
-  fetchTopArtists,
   fetchTopTags,
+  popularityOf,
 } from "../src/lastfm.ts";
-import { FIXED_NAMES, isExcluded } from "../src/names.ts";
+import { isExcluded } from "../src/names.ts";
 import { genresFromTags } from "../src/tag-genres.ts";
 import { slugify } from "../src/slug.ts";
 import { DECADE_TAGS, DECADE_TARGET, fillDecades } from "../src/decade-fill.ts";
-import { GENRES, type Genre } from "@draft/festival";
 
-/** The Last.fm users whose libraries make the catalog. Each counts equally. */
+/** The Last.fm users whose libraries make the catalog. */
 const USERS = ["tmwyw8ing4", "le-michael", "mayakschultz", "Amontanooo"];
 
+/** A new artist needs this many plays from one of the users: someone in the group knows them. */
+const MIN_PLAYS = 50;
+
 /**
- * Artists each genre should have. A genre filter needs 40 for a 4-player room (5 tiers x 2 x
- * 4 players); the rest is so consecutive games in one genre differ.
+ * A new artist needs at least this many Last.fm listeners. Tiers are percentiles, so the bottom
+ * fifth are always openers: the floor keeps new ones to acts most players would know, not the
+ * long tail of the group's libraries. Artists already in the catalog stay whatever their count.
+ */
+const MIN_LISTENERS = 500_000;
+
+/**
+ * A genre filter needs 40 artists for a 4-player room (5 tiers x 2 x 4 players). The import
+ * warns below this, so consecutive games in one genre still differ.
  */
 const PER_GENRE = 60;
 
 /** How far down each decade tag's artists to look for a decade that's short. */
 const DECADE_CANDIDATES = 500;
-
-/** How far down the combined ranking to look for artists in short genres. */
-const MAX_LOOKUPS = 1500;
-
-/** How many lookups run at once, so waiting for answers doesn't slow the requests down. */
-const READ_AHEAD = 8;
 
 // Last.fm's terms ask for no more than 5 requests a second; stay under it by starting one
 // every 250ms, however many are waiting for an answer.
@@ -92,24 +87,15 @@ if (!apiKey) {
   process.exit(1);
 }
 
-const { values, positionals } = parseArgs({
-  options: { chart: { type: "boolean", default: false } },
-  allowPositionals: true,
-});
-
-const count = Number(positionals[0] ?? 200);
-if (!Number.isInteger(count) || count < 60) {
-  console.error("count must be a whole number of at least 60.");
-  process.exit(1);
-}
-
-// Only ids, names, Deezer IDs and years, unvalidated: the import has to run on a file that no longer
-// passes, as after a genre is dropped from the list.
+// Unvalidated, beyond what the import reads: it has to run on a file that no longer passes, as
+// after a genre is dropped from the list.
 const existing = z
   .array(
     z.object({
       id: z.string(),
       name: z.string(),
+      popularity: z.number(),
+      genres: z.array(z.string()).default([]),
       deezer: z.number().optional(),
       deezer_check: z.enum(DEEZER_CHECKS).optional(),
       years: z.array(z.number()).optional(),
@@ -118,13 +104,32 @@ const existing = z
   .parse(parse(await readFile(DEFAULT_CATALOG_PATH, "utf8")));
 const unmapped = new Map<string, number>();
 
-/** An artist's listener count and genres. */
-async function lookUp(name: string) {
-  const [listeners, genres] = await Promise.all([
-    call(() => fetchListeners(apiKey!, name)),
-    genresOf(name),
-  ]);
-  return { listeners, genres };
+interface Info {
+  listeners: number;
+  popularity: number;
+  genres: Genre[];
+}
+
+/** Every lookup, by name, so the decade fill doesn't repeat one. */
+const looked = new Map<string, Promise<Info>>();
+let lookups = 0;
+
+/**
+ * An artist's listeners, popularity and genres. Tags are only asked for when `wanted` says the
+ * stats are worth it, which saves a request for each candidate under the floor.
+ */
+function lookUp(name: string, wanted: (listeners: number) => boolean = () => true) {
+  let info = looked.get(name);
+  if (!info) {
+    info = (async () => {
+      const stats = await call(() => fetchStats(apiKey!, name));
+      const genres = stats.listeners > 0 && wanted(stats.listeners) ? await genresOf(name) : [];
+      process.stderr.write(`\rLooked up ${++lookups} artists`);
+      return { listeners: stats.listeners, popularity: popularityOf(stats), genres };
+    })();
+    looked.set(name, info);
+  }
+  return info;
 }
 
 async function genresOf(name: string): Promise<Genre[]> {
@@ -133,75 +138,42 @@ async function genresOf(name: string): Promise<Genre[]> {
   return mapping.genres;
 }
 
-async function fromLibraries(): Promise<{ artists: Artist[]; skipped: string[] }> {
-  const libraries = [];
-  for (const user of USERS) {
-    const library = await call(() => fetchLibrary(apiKey!, user, fetch, slot));
-    console.log(`${user}: ${library.length} artists`);
-    libraries.push(library);
-  }
-  // Left out before picking, so they don't count toward a genre's artists.
-  const candidates = aggregateLibraries(libraries).filter((c) => !isExcluded(c.name));
-
-  let lookups = 0;
-  const { picks, perGenre } = await pickFromLibraries(candidates, {
-    count,
-    perGenre: PER_GENRE,
-    maxLookups: MAX_LOOKUPS,
-    readAhead: READ_AHEAD,
-    async lookup(name) {
-      const info = await lookUp(name);
-      process.stderr.write(`\rLooked up ${++lookups} of ${candidates.length} artists`);
-      return info;
-    },
-  });
-  process.stderr.write("\n");
-
-  console.log(
-    `Artists per genre:\n  ${GENRES.map((g) => `${g}: ${perGenre.get(g)}`).join("\n  ")}`,
-  );
-  const short = GENRES.filter((g) => perGenre.get(g)! < PER_GENRE);
-  if (short.length > 0) {
-    console.log(`Short of ${PER_GENRE} after ${lookups} lookups: ${short.join(", ")}`);
-  }
-
-  const genres = new Map(picks.map((p) => [slugify(p.name), p.genres]));
-  const { artists, skipped } = buildCatalog(
-    picks.map(({ name, listeners }) => ({ name, listeners })),
-    existing,
-  );
-  for (const artist of artists) artist.genres = genres.get(slugify(artist.name)) ?? [];
-  return { artists, skipped };
+const libraries = [];
+for (const user of USERS) {
+  const library = await call(() => fetchLibrary(apiKey!, user, fetch, slot));
+  console.log(`${user}: ${library.length} artists`);
+  libraries.push(library);
 }
+const inCatalog = new Set(existing.map((a) => slugify(a.name)));
+const candidates = aggregateLibraries(libraries).filter(
+  (c) => c.plays >= MIN_PLAYS && !inCatalog.has(slugify(c.name)) && !isExcluded(c.name),
+);
+console.log(
+  `${existing.length} artists in the catalog, ${candidates.length} more played ${MIN_PLAYS}+ times by one user`,
+);
 
-async function fromChart(): Promise<{ artists: Artist[]; skipped: string[] }> {
-  // Fetch a few extra, so skipped entries don't leave the catalog short.
-  const chart = await call(() => fetchTopArtists(apiKey!, count + 20));
-  const build = buildCatalog(chart, existing);
-  const artists = build.artists.slice(0, count);
+const [current, found] = await Promise.all([
+  Promise.all(existing.map((a) => lookUp(a.name))),
+  Promise.all(candidates.map((c) => lookUp(c.name, (listeners) => listeners >= MIN_LISTENERS))),
+]);
+process.stderr.write("\n");
 
-  // The chart counted a misspelling's listeners; the corrected name can have more.
-  for (const artist of artists) {
-    if (!FIXED_NAMES.has(artist.name)) continue;
-    const listeners = await call(() => fetchListeners(apiKey!, artist.name));
-    console.log(
-      `${artist.name}: ${artist.popularity} listeners on the chart, ${listeners} by name`,
-    );
-    artist.popularity = Math.max(artist.popularity, listeners);
-  }
+// An artist Last.fm no longer knows by their name keeps what the file had, to fix by hand.
+const unknown: string[] = [];
+const staying = existing.map((a, i) => {
+  const info = current[i]!;
+  if (info.popularity > 0) return { name: a.name, ...info };
+  unknown.push(a.name);
+  const genres = a.genres.filter((g): g is Genre => (GENRES as readonly string[]).includes(g));
+  return { name: a.name, listeners: 0, popularity: a.popularity, genres };
+});
+const newcomers = candidates
+  .map((c, i) => ({ name: c.name, ...found[i]! }))
+  .filter((c) => c.listeners >= MIN_LISTENERS);
 
-  let tagged = 0;
-  await Promise.all(
-    artists.map(async (artist) => {
-      artist.genres = await genresOf(artist.name);
-      process.stderr.write(`\rTags: ${++tagged}/${artists.length}`);
-    }),
-  );
-  process.stderr.write("\n");
-  return { artists, skipped: build.skipped };
-}
-
-const { artists, skipped } = values.chart ? await fromChart() : await fromLibraries();
+const genresBySlug = new Map([...staying, ...newcomers].map((a) => [slugify(a.name), a.genres]));
+const { artists, skipped } = buildCatalog([...staying, ...newcomers], existing);
+for (const artist of artists) artist.genres = genresBySlug.get(slugify(artist.name)) ?? [];
 
 // Artists who stay keep their Deezer ID, whether it needs a check, and their years; the
 // backfills look up the new ones.
@@ -214,22 +186,22 @@ for (const artist of artists) {
 
 // Each decade gets enough artists for a room, spread across its genres, from Last.fm's decade
 // tags. Their years come from the years backfill, which decides the decades they end up in.
-let decadeLookups = 0;
+const before = lookups;
 const decadePicks = await fillDecades(artists, {
   candidates: async (decade) =>
     (await call(() => fetchTagArtists(apiKey!, DECADE_TAGS[decade], DECADE_CANDIDATES))).filter(
       (name) => !isExcluded(name),
     ),
-  async lookup(name) {
-    process.stderr.write(`\rDecades: looked up ${++decadeLookups} artists`);
-    return lookUp(name);
-  },
+  lookup: (name) => lookUp(name),
+  minListeners: MIN_LISTENERS,
 });
-if (decadeLookups > 0) process.stderr.write("\n");
+if (lookups > before) process.stderr.write("\n");
 const usedIds = new Set(artists.map((a) => a.id));
 const decadeGenres = new Map(decadePicks.map((p) => [slugify(p.name), p.genres]));
 const added = buildCatalog(
-  decadePicks.map(({ name, listeners }) => ({ name, listeners })),
+  await Promise.all(
+    decadePicks.map(async ({ name }) => ({ name, popularity: (await lookUp(name)).popularity })),
+  ),
   existing,
 ).artists;
 for (const artist of added) {
@@ -245,13 +217,27 @@ for (const artist of added) {
 
 await writeFile(
   DEFAULT_CATALOG_PATH,
-  catalogToYaml(artists, new Date().toISOString().slice(0, 10), values.chart ? [] : USERS),
+  catalogToYaml(artists, new Date().toISOString().slice(0, 10), USERS),
 );
 
 const keptIds = new Set(artists.map((a) => a.id));
 const dropped = existing.filter((a) => !keptIds.has(a.id)).map((a) => a.name);
 const noGenres = artists.filter((a) => a.genres.length === 0).map((a) => a.name);
 console.log(`Wrote ${artists.length} artists to ${DEFAULT_CATALOG_PATH}`);
+console.log(
+  `New (${newcomers.length}), played ${MIN_PLAYS}+ times with ${MIN_LISTENERS.toLocaleString()}+ listeners:\n  ${newcomers.map((a) => a.name).join("\n  ")}`,
+);
+const perGenre = GENRES.map(
+  (g) => [g, artists.filter((a) => a.genres.includes(g)).length] as const,
+);
+console.log(`Artists per genre:\n  ${perGenre.map(([g, n]) => `${g}: ${n}`).join("\n  ")}`);
+const short = perGenre.filter(([, n]) => n < PER_GENRE).map(([g]) => g);
+if (short.length > 0) console.log(`Short of ${PER_GENRE}: ${short.join(", ")}`);
+if (unknown.length > 0) {
+  console.log(
+    `Last.fm doesn't know these names any more, so they kept their old popularity:\n  ${unknown.join("\n  ")}`,
+  );
+}
 if (skipped.length > 0) console.log(`Skipped:\n  ${skipped.join("\n  ")}`);
 if (dropped.length > 0) console.log(`No longer in the catalog:\n  ${dropped.join("\n  ")}`);
 if (noGenres.length > 0) console.log(`No genres found:\n  ${noGenres.join("\n  ")}`);

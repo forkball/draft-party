@@ -1,13 +1,13 @@
 import { z } from "zod";
 
 /**
- * Last.fm's API: charts, users' libraries, and artists' listener counts and tags. Only the
- * import and admins' additions use it: the game itself never calls Last.fm.
+ * Last.fm's API: users' libraries, and artists' listeners, scrobbles and tags. Only the import
+ * and admins' additions use it: the game itself never calls Last.fm.
  */
 
 const API_URL = "https://ws.audioscrobbler.com/2.0/";
 
-/** Last.fm caps a chart page at this many artists. */
+/** Last.fm caps a page of artists at this many. */
 const PAGE_SIZE = 500;
 
 /**
@@ -59,47 +59,6 @@ async function request(
     throw new LastfmError(`Last.fm responded ${response.status}`, { status: response.status });
   }
   return body;
-}
-
-const ChartPageSchema = z.object({
-  artists: z.object({
-    artist: z.array(
-      z.object({
-        name: z.string(),
-        // Last.fm sends numbers as strings.
-        listeners: z.coerce.number(),
-      }),
-    ),
-  }),
-});
-
-export interface ChartArtist {
-  name: string;
-  listeners: number;
-}
-
-/** Fetches the top `count` artists of the chart, most listeners first. */
-export async function fetchTopArtists(
-  apiKey: string,
-  count: number,
-  fetchFn: typeof fetch = fetch,
-): Promise<ChartArtist[]> {
-  const artists: ChartArtist[] = [];
-  for (let page = 1; artists.length < count; page++) {
-    const body = await request(
-      apiKey,
-      {
-        method: "chart.gettopartists",
-        page: String(page),
-        limit: String(Math.min(PAGE_SIZE, count)),
-      },
-      fetchFn,
-    );
-    const batch = ChartPageSchema.parse(body).artists.artist;
-    if (batch.length === 0) break;
-    artists.push(...batch);
-  }
-  return artists.slice(0, count);
 }
 
 const LibraryPageSchema = z.object({
@@ -177,23 +136,44 @@ export async function fetchTagArtists(
 }
 
 const ArtistInfoSchema = z.object({
-  artist: z.object({ stats: z.object({ listeners: z.coerce.number() }) }),
+  artist: z.object({
+    stats: z.object({ listeners: z.coerce.number(), playcount: z.coerce.number() }),
+  }),
 });
 
-/** An artist's listener count under exactly this name, or 0 if Last.fm doesn't know it. */
-export async function fetchListeners(
+export interface ArtistStats {
+  /** Everyone who has ever played them on Last.fm. */
+  listeners: number;
+  /** All their plays on Last.fm, by everyone. */
+  scrobbles: number;
+}
+
+/** An artist's stats under exactly this name, or zeros if Last.fm doesn't know it. */
+export async function fetchStats(
   apiKey: string,
   artist: string,
   fetchFn: typeof fetch = fetch,
-): Promise<number> {
+): Promise<ArtistStats> {
   try {
     // No autocorrect: it could send the name back to the spelling being fixed.
     const body = await request(apiKey, { method: "artist.getinfo", artist }, fetchFn);
-    return ArtistInfoSchema.parse(body).artist.stats.listeners;
+    const { listeners, playcount } = ArtistInfoSchema.parse(body).artist.stats;
+    return { listeners, scrobbles: playcount };
   } catch (error) {
-    if (error instanceof LastfmError && error.code === ARTIST_NOT_FOUND) return 0;
+    if (error instanceof LastfmError && error.code === ARTIST_NOT_FOUND) {
+      return { listeners: 0, scrobbles: 0 };
+    }
     throw error;
   }
+}
+
+/**
+ * How popular an artist is, which ranks them into tiers: the geometric mean of their listeners
+ * and scrobbles, so reach and replay count equally. Listeners alone would put an act everyone
+ * has heard once above one people play all the time. 0 when Last.fm doesn't know them.
+ */
+export function popularityOf({ listeners, scrobbles }: ArtistStats): number {
+  return Math.round(Math.sqrt(listeners * scrobbles));
 }
 
 const TopTagsSchema = z.object({

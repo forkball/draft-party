@@ -1,15 +1,16 @@
 import { checkOf, matchDeezer } from "@draft/catalog/deezer";
 import type { DeezerCheck, Genre } from "@draft/festival";
-import { fetchListeners, fetchTopTags } from "@draft/catalog/lastfm";
+import { fetchStats, fetchTopTags, popularityOf } from "@draft/catalog/lastfm";
 import { genresFromTags } from "@draft/catalog/tag-genres";
 import { spaced } from "./musicbrainz.ts";
 
 /**
  * What Last.fm and Deezer say about an artist an admin adds, the same as the import would: their
- * listeners, so their tier comes from popularity like everyone else's, their genres, and their
- * page on Deezer for samples.
+ * popularity, so their tier comes from it like everyone else's, their genres, and their page on
+ * Deezer for samples.
  */
 export interface ArtistLookup {
+  /** `popularityOf` their Last.fm stats, in the `listeners` column like the import's. */
   listeners: number;
   genres: Genre[];
   deezer: number | null;
@@ -45,7 +46,7 @@ export function createArtistLookup({
     let listeners: number;
     let genres: Genre[];
     try {
-      listeners = await fetchListeners(apiKey, name, fetchFn);
+      listeners = popularityOf(await fetchStats(apiKey, name, fetchFn));
       if (!(listeners > 0)) return null;
       genres = genresFromTags(await fetchTopTags(apiKey, name, fetchFn)).genres;
     } catch (error) {

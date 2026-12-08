@@ -161,7 +161,7 @@
 
   const genreLabel = (genre: string) => GENRE_LABELS[genre as Genre] ?? genre;
   // An API older than the web app (a preview against production) sends neither of these.
-  const listeners = (n: number | null | undefined) => (n == null ? "unknown" : n.toLocaleString());
+  const popularity = (n: number | null | undefined) => (n == null ? "unknown" : n.toLocaleString());
   const decades = $derived(artist?.decades ?? []);
 </script>
 
@@ -203,9 +203,9 @@
         <ExternalLink href={deezerArtistUrl(artist.deezerId)}>{artist.deezerId}</ExternalLink>
       {/if}
     </dd>
-    <dt class="text-muted-foreground">Listeners</dt>
+    <dt class="text-muted-foreground">Popularity</dt>
     <dd>
-      {listeners(artist.listeners)}{artist.decisions.tier === null ? "" : ", but pinned to a tier"}
+      {popularity(artist.listeners)}{artist.decisions.tier === null ? "" : ", but pinned to a tier"}
     </dd>
     <dt class="text-muted-foreground">Changed</dt>
     <dd>{adminChanges(artist).join(", ") || "Nothing"}</dd>
@@ -295,7 +295,7 @@
             bind:value={tier}
             disabled={busy}
           >
-            <option value="">By listeners</option>
+            <option value="">By popularity</option>
             {#each tiers as t (t)}
               <option value={String(t)}>{t}. {tierLabel(t)}</option>
             {/each}
