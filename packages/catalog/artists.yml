@@ -568,31 +568,37 @@
   popularity: 25946093
   genres: [rock, rnb, indie]
   deezer: 2483
+  years: [2011, 2011, 2010, 2010, 2011]
 - id: 2pac
   name: 2Pac
   popularity: 25889957
   genres: [hip-hop]
   deezer: 167095
+  years: [1996, 1996, 1998, 1996, 1995]
 - id: gracie-abrams
   name: Gracie Abrams
   popularity: 25099165
   genres: [pop, indie, folk]
   deezer: 64874492
+  years: [2024, 2026, 2024, 2026, 2020]
 - id: the-kooks
   name: The Kooks
   popularity: 24989115
   genres: [indie, rock]
   deezer: 4337
+  years: [2005, 2005, 2006, 2014, 2014]
 - id: alex-g
   name: Alex G
   popularity: 24975613
   genres: [indie, rock, folk]
   deezer: 12115760
+  years: [2012, 2012, 2014, 2010, 2010]
 - id: jimi-hendrix
   name: Jimi Hendrix
   popularity: 24329806
   genres: [rock, rnb]
   deezer: 849
+  years: [1971, 1971, 1973, 1970, 1970]
 - id: billy-joel
   name: Billy Joel
   popularity: 24110107
@@ -610,11 +616,13 @@
   popularity: 23973608
   genres: [indie, rock]
   deezer: 964
+  years: [2009, 2022, 2009, 2003, 2009]
 - id: the-national
   name: The National
   popularity: 23887708
   genres: [indie, rock]
   deezer: 1578
+  years: [2011, 2004, 2007, 2019, 2017]
 - id: sade
   name: Sade
   popularity: 23882262
@@ -626,6 +634,7 @@
   popularity: 23638838
   genres: [hip-hop]
   deezer: 6853403
+  years: [2024, 2017, 2024, 2026, 2020]
 - id: brent-faiyaz
   name: Brent Faiyaz
   popularity: 23600615
@@ -643,21 +652,25 @@
   popularity: 23279910
   genres: [indie, rock]
   deezer: 214810
+  years: [2013, 2008, 2013, 2015, 2015]
 - id: m83
   name: M83
   popularity: 22950601
   genres: [electronic, indie, rock]
   deezer: 678
+  years: [2011, 2008, 2011, 2016, 2016]
 - id: portishead
   name: Portishead
   popularity: 22633125
   genres: [electronic]
   deezer: 1069
+  years: [1994, 1994, 1994, 1994, 1994]
 - id: talking-heads
   name: Talking Heads
   popularity: 22495682
   genres: [rock]
   deezer: 181
+  years: [1976, 1980, 1983, 1983, 1985]
 - id: stevie-wonder
   name: Stevie Wonder
   popularity: 22235963
@@ -675,6 +688,7 @@
   popularity: 21910822
   genres: [rock]
   deezer: 817
+  years: [1971, 1971, 1971, 1971, 1982]
 - id: cocteau-twins
   name: Cocteau Twins
   popularity: 21829862
@@ -692,31 +706,37 @@
   popularity: 21781467
   genres: []
   deezer: 719
+  years: [1979, 1977, 1977, 1977, 1979]
 - id: baby-keem
   name: Baby Keem
   popularity: 21580024
   genres: [hip-hop]
   deezer: 48947681
+  years: [2021, 2019, 2021, 2021, 2019]
 - id: the-velvet-underground
   name: The Velvet Underground
   popularity: 21021689
   genres: [rock]
   deezer: 1559
+  years: [1972, 1969, 1966, 1966, 1970]
 - id: rosalia
   name: ROSALÍA
   popularity: 20738891
   genres: [pop]
   deezer: 554792
+  years: [2022, 2025, 2022, 2025, 2025]
 - id: young-thug
   name: Young Thug
   popularity: 20497374
   genres: [hip-hop]
   deezer: 1590752
+  years: [2016, 2019, 2019, 2019, 2015]
 - id: partynextdoor
   name: PARTYNEXTDOOR
   popularity: 20291443
   genres: [rnb, hip-hop]
   deezer: 4925172
+  years: [2025, 2013, 2024, 2013, 2015]
 - id: the-shins
   name: The Shins
   popularity: 20287228
