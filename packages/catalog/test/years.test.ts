@@ -102,17 +102,23 @@ describe("reissueOf", () => {
   });
 });
 
-/** Answers MusicBrainz's artist search, recording search and ISRC lookups from the lists given. */
+/**
+ * Answers MusicBrainz's artist search, recording search and ISRC lookups from the lists given.
+ * A recording search returns the first `page` of the song's recordings, in the order given,
+ * that were out in the query's `firstreleasedate` range.
+ */
 function musicBrainz({
   artist = "The Smiths",
   artists = [],
   songs = {},
   isrcs = {},
+  page = 100,
 }: {
   artist?: string;
   artists?: { name: string; type?: string; begin?: string; score?: number }[];
   songs?: Record<string, { date: string; title?: string; artist?: string; score?: number }[]>;
   isrcs?: Record<string, string[]>;
+  page?: number;
 }) {
   return vi.fn(async (input: string | URL | Request) => {
     const url = new URL(String(input));
@@ -127,9 +133,16 @@ function musicBrainz({
       });
     }
     if (url.pathname === "/ws/2/recording") {
-      const song = /^recording:"(.*?)" AND/.exec(url.searchParams.get("query") ?? "")?.[1] ?? "";
+      const query = url.searchParams.get("query") ?? "";
+      const song = /^recording:"(.*?)" AND/.exec(query)?.[1] ?? "";
+      // Dates compare as strings, as MusicBrainz compares them.
+      const range = /firstreleasedate:(?:\{\*|\[(\d+)) TO (\d+)\}/.exec(query);
+      const matching = (songs[song] ?? []).filter(
+        (r) => !range || ((range[1] === undefined || r.date >= range[1]) && r.date < range[2]!),
+      );
       return Response.json({
-        recordings: (songs[song] ?? []).map((r) => ({
+        count: matching.length,
+        recordings: matching.slice(0, page).map((r) => ({
           score: r.score ?? 100,
           title: r.title ?? song,
           "first-release-date": r.date,
@@ -143,6 +156,13 @@ function musicBrainz({
     return musicBrainzNotFound();
   });
 }
+
+/** The queries of the recording searches made of `musicbrainz`, in order. */
+const recordingSearches = (musicbrainz: ReturnType<typeof musicBrainz>) =>
+  musicbrainz.mock.calls
+    .map(([url]) => new URL(String(url)))
+    .filter((url) => url.pathname === "/ws/2/recording")
+    .map((url) => url.searchParams.get("query"));
 
 const smiths = { id: SMITHS, name: "The Smiths" };
 
@@ -267,6 +287,79 @@ describe("topTrackYears", () => {
       { title: "Hey Jude (Remastered 2015)", year: 1968 },
       { title: "Let It Be (Remastered 2009)", year: null },
       { title: "Come Together (Remaster)", year: 1969 },
+    ]);
+  });
+
+  test("searches again for recordings before the earliest a page of them found", async () => {
+    const zeppelin = { id: SMITHS, name: "Led Zeppelin" };
+    const fetchFn = service({
+      [`/artist/${SMITHS}/top`]: {
+        data: [
+          { id: 1, title: "Stairway to Heaven (Remaster)", artist: zeppelin },
+          { id: 2, title: "Kashmir", artist: zeppelin },
+        ],
+      },
+      "/track/1": { release_date: "2012-01-01" },
+      "/track/2": { release_date: "1975-02-24" },
+    });
+    const musicbrainz = musicBrainz({
+      artist: "Led Zeppelin",
+      artists: [{ name: "Led Zeppelin", begin: "1968" }],
+      page: 3,
+      songs: {
+        // More recordings than a page, and the first page misses the original.
+        "Stairway to Heaven": [
+          { date: "1990" },
+          { date: "1976-10-20" },
+          { date: "2007" },
+          { date: "1975" },
+          { date: "1974" },
+          { date: "1972" },
+          // A wrong date before the band existed doesn't stop the search at it.
+          { date: "1950" },
+          { date: "1971-11-08" },
+          { date: "1980" },
+        ],
+        // A page holds them all: no more searches.
+        Kashmir: [{ date: "1975-02-24" }, { date: "2003" }],
+      },
+    });
+    expect(await topTrackYears(SMITHS, { fetchFn, musicbrainz })).toEqual([
+      { title: "Stairway to Heaven (Remaster)", year: 1971 },
+      { title: "Kashmir", year: 1975 },
+    ]);
+    expect(recordingSearches(musicbrainz)).toEqual([
+      'recording:"Stairway to Heaven" AND artist:"Led Zeppelin"',
+      'recording:"Stairway to Heaven" AND artist:"Led Zeppelin" AND firstreleasedate:[1968 TO 1976}',
+      'recording:"Stairway to Heaven" AND artist:"Led Zeppelin" AND firstreleasedate:[1968 TO 1972}',
+      'recording:"Kashmir" AND artist:"Led Zeppelin"',
+    ]);
+  });
+
+  test("searches for earlier recordings from any year when the career start isn't known", async () => {
+    const sinatra = { id: SMITHS, name: "Frank Sinatra" };
+    const fetchFn = service({
+      [`/artist/${SMITHS}/top`]: {
+        data: [{ id: 1, title: "Fly Me To The Moon", artist: sinatra }],
+      },
+      "/track/1": { release_date: "2008-01-01" },
+    });
+    const musicbrainz = musicBrainz({
+      artist: "Frank Sinatra",
+      page: 1,
+      songs: {
+        "Fly Me To The Moon": [
+          { date: "1977" },
+          { date: "1964-06-09", title: "Fly Me to the Moon (In Other Words)" },
+        ],
+      },
+    });
+    expect(await topTrackYears(SMITHS, { fetchFn, musicbrainz })).toEqual([
+      { title: "Fly Me To The Moon", year: 1964 },
+    ]);
+    expect(recordingSearches(musicbrainz)).toEqual([
+      'recording:"Fly Me To The Moon" AND artist:"Frank Sinatra"',
+      'recording:"Fly Me To The Moon" AND artist:"Frank Sinatra" AND firstreleasedate:{* TO 1977}',
     ]);
   });
 
