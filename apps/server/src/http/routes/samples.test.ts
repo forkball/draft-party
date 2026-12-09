@@ -1,7 +1,8 @@
 import type { ArtistSample } from "@draft/api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { isChristmasSong, previewExpiry } from "../../artists/samples.ts";
+import { isChristmasSong } from "@draft/catalog/deezer";
+import { previewExpiry } from "../../artists/samples.ts";
 import { testCatalog } from "../../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
 import { buildTestApp, call } from "../../test/http.ts";
