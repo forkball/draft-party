@@ -214,7 +214,7 @@
   popularity: 47775508
   genres: [rnb, electronic]
   deezer: 5531258
-  years: [2022, 2022, 2024, 2020, 2017]
+  years: [2022, 2022, 2024, 2020, 2024]
 - id: playboi-carti
   name: Playboi Carti
   popularity: 46900687
@@ -340,13 +340,13 @@
   popularity: 36055420
   genres: [folk, indie, rock]
   deezer: 1999
-  years: [2017, 2005, 2015, 2015, 2026]
+  years: [2017, 2015, 2017, 2015, 2005]
 - id: jay-z
   name: JAY-Z
   popularity: 35892727
   genres: [hip-hop]
   deezer: 1309
-  years: [2009, 2011, 2009, 1998, 1999]
+  years: [2012, 2011, 2004, 2002, 2012]
 - id: bad-bunny
   name: Bad Bunny
   popularity: 35193823
@@ -538,7 +538,7 @@
   popularity: 26973969
   genres: [rock]
   deezer: 1125
-  years: [1993, 1972, 1969, 1957, 1957]
+  years: [1969, 1972, 1972, 1968, 1970]
 - id: daniel-caesar
   name: Daniel Caesar
   popularity: 26796778
@@ -556,7 +556,7 @@
   popularity: 26649044
   genres: [folk, rock]
   deezer: 896
-  years: [2001, 2006, 2004, 2000, 2025]
+  years: [2004, 2006, 2004, 2005, 2000]
 - id: newjeans
   name: NewJeans
   popularity: 26504473
@@ -1740,7 +1740,7 @@
   popularity: 8963406
   genres: [rnb, jazz]
   deezer: 620
-  years: [2008, 1960, 1960, 1962, 1960]
+  years: [1960, 1967, 1960, 1962, 1960]
 - id: wale
   name: Wale
   popularity: 8929216
@@ -1908,7 +1908,7 @@
   popularity: 7683231
   genres: [pop, rnb]
   deezer: 2334
-  years: [1963, 1964, 1963, 2015, 1989]
+  years: [1963, 1963, 1964, 1964, 1964]
 - id: kids-see-ghosts
   name: KIDS SEE GHOSTS
   popularity: 7667925
@@ -2088,7 +2088,7 @@
   popularity: 6781121
   genres: [rnb, pop, folk]
   deezer: 1444
-  years: [1994, 1990, 2017, 2008, 2017]
+  years: [1994, 1990, 2003, 1996, 1994]
 - id: skepta
   name: Skepta
   popularity: 6694319
@@ -2124,7 +2124,7 @@
   popularity: 6626896
   genres: [folk, rock]
   deezer: 6301
-  years: [1958, 1964, 1961, 2012, 2019]
+  years: [1961, 1962, 1962, 1962, 1959]
 - id: donna-summer
   name: Donna Summer
   popularity: 6618996
@@ -2335,7 +2335,7 @@
   popularity: 5821322
   genres: [folk, indie]
   deezer: 393596
-  years: [2019, 2014, 2009, 2010, 2017]
+  years: [2019, 2014, 2010, 2018, 2014]
 - id: geese
   name: Geese
   popularity: 5789182
@@ -2654,7 +2654,7 @@
   popularity: 4653929
   genres: [indie, folk]
   deezer: 61583
-  years: [2024, 2008, 2018, 2008, 2017]
+  years: [2012, 2012, 2012, 2012, 2012]
 - id: joan-baez
   name: Joan Baez
   popularity: 4651099
@@ -2733,7 +2733,7 @@
   popularity: 4460448
   genres: [rnb, pop]
   deezer: 799
-  years: [1992, 1994, 1994, 2002, 1993]
+  years: [1992, 1994, 1994, 1991, 1997]
 - id: tom-misch
   name: Tom Misch
   popularity: 4455758
@@ -2811,7 +2811,7 @@
   popularity: 4206658
   genres: [hip-hop]
   deezer: 2528
-  years: [2008, 1996, 1996, 1996, 2024]
+  years: [1996, 1996, 1997, 2000, 2000]
 - id: george-benson
   name: George Benson
   popularity: 4203222
@@ -3045,7 +3045,7 @@
   popularity: 3619066
   genres: [rnb, jazz]
   deezer: 4613
-  years: [1991, 1971, 2008, 1971, 2007]
+  years: [1971, 1972, 1970, 1973, 1973]
 - id: danger-mouse
   name: Danger Mouse
   popularity: 3604997
@@ -3851,7 +3851,7 @@
   popularity: 2041139
   genres: [indie, rock]
   deezer: 11176080
-  years: [2016, 2018, 2016, 2016, 2020]
+  years: [2016, 2018, 2017, 2016, 2016]
 - id: sosocamo
   name: SOSOCAMO
   popularity: 2032635
@@ -3917,7 +3917,7 @@
   popularity: 1849218
   genres: [jazz]
   deezer: 64449
-  years: [1961, 1961, 1961, 2013, 1968]
+  years: [1961, 1961, 1968, 1966, 1969]
 - id: love-spells
   name: Love Spells
   popularity: 1847381
@@ -3941,7 +3941,7 @@
   popularity: 1798010
   genres: [pop, rnb]
   deezer: 2342
-  years: [1963, 1963, 1963, 1963, 2006]
+  years: [1963, 1963, 1962, 1963, 1962]
 - id: khamari
   name: Khamari
   popularity: 1794286
@@ -4295,7 +4295,7 @@
   popularity: 772564
   genres: [rock, indie, pop]
   deezer: 2979
-  years: [1988, 1988, 2012, 2010, 1988]
+  years: [1988, 1988, 1988, 1988, 1989]
 - id: hard-life
   name: Hard Life
   popularity: 746288

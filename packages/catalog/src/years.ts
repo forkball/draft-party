@@ -1,5 +1,13 @@
 import { z } from "zod";
-import { deezer, getJson, LookupError, matchKey, MUSICBRAINZ_URL, type Fetch } from "./deezer.ts";
+import {
+  deezer,
+  getJson,
+  isChristmasSong,
+  LookupError,
+  matchKey,
+  MUSICBRAINZ_URL,
+  type Fetch,
+} from "./deezer.ts";
 
 /**
  * When an artist's best-known songs came out: the years of their top tracks on Deezer, for
@@ -35,6 +43,7 @@ const TopSchema = z.object({
     z.object({
       id: z.number(),
       title: z.string(),
+      album: z.object({ title: z.string() }).optional(),
       // The track's main artist, not those featured on it.
       artist: z.object({ id: z.number(), name: z.string().optional() }).optional(),
     }),
@@ -82,7 +91,7 @@ const CAREER_AGE = 10;
  * The parts of a title after the song's name, where Deezer says what version it is: "Hey Jude
  * (Remastered 2015)", "Dreams - 2004 Remaster", "Song [Live]".
  */
-const VERSION_PART = /\s*(?:\([^)]*\)|\[[^\]]*\]|\s-\s.*$)/g;
+const VERSION_PART = /(?<=\S)\s*(?:\([^)]*\)|\[[^\]]*\]|\s-\s.*$)/g;
 /** A featured artist after the song's name: "No Diggity feat. Dr. Dre". */
 const FEATURING = /\s+(?:feat\.?|ft\.|featuring)\s.*$/i;
 
@@ -215,7 +224,10 @@ export async function topTrackYears(
 ): Promise<TopTrack[] | null> {
   const top = await deezer(fetchFn, `/artist/${deezerId}/top?limit=${CANDIDATES}`, TopSchema);
   if (!top) return null;
-  const own = top.data.filter((t) => t.artist?.id === deezerId).slice(0, TOP_TRACKS);
+  // Christmas songs top the charts every December, and samples skip them too.
+  const own = top.data
+    .filter((t) => t.artist?.id === deezerId && !isChristmasSong(t.title, t.album?.title))
+    .slice(0, TOP_TRACKS);
   const name = own.find((t) => t.artist?.name)?.artist?.name;
   const start = name ? await careerStart(musicbrainz, name) : null;
   const tracks: TopTrack[] = [];

@@ -149,6 +149,9 @@ const smiths = { id: SMITHS, name: "The Smiths" };
 describe("songName", () => {
   test("leaves out version notes and featured artists", () => {
     expect(songName("Smalltown Boy (feat. Perfume Genius)")).toBe("Smalltown Boy");
+    // Brackets before the name are part of it.
+    expect(songName("(The Best Part Of) Breakin' Up")).toBe("(The Best Part Of) Breakin' Up");
+    expect(songName("(I Can't Get No) Satisfaction (Mono)")).toBe("(I Can't Get No) Satisfaction");
     expect(songName("No Diggity feat. Dr. Dre")).toBe("No Diggity");
     expect(songName("Dracula (with JENNIE)")).toBe("Dracula");
     expect(songName("Hey Jude - Remastered 2015")).toBe("Hey Jude");
@@ -192,6 +195,8 @@ describe("topTrackYears", () => {
           { id: 1, title: "There Is a Light That Never Goes Out", artist: smiths },
           // Only featured on it.
           { id: 2, title: "Someone Else's Song", artist: { id: 99, name: "Someone" } },
+          // A Christmas song, as samples skip.
+          { id: 6, title: "Snowflake", artist: smiths, album: { title: "A Christmas Gift" } },
           { id: 3, title: "How Soon Is Now?", artist: smiths },
           { id: 4, title: "Panic (feat. Someone New)", artist: smiths },
           { id: 5, title: "Unknown", artist: smiths },
@@ -224,10 +229,9 @@ describe("topTrackYears", () => {
       { title: "Panic (feat. Someone New)", year: 1986 },
       { title: "Unknown", year: null },
     ]);
-    expect(fetchFn).not.toHaveBeenCalledWith(
-      expect.stringContaining("/track/2"),
-      expect.anything(),
-    );
+    for (const skipped of ["/track/2", "/track/6"]) {
+      expect(fetchFn).not.toHaveBeenCalledWith(expect.stringContaining(skipped), expect.anything());
+    }
     // Only the track the search found nothing for, and that has one, has its ISRC looked up.
     const isrcLookups = musicbrainz.mock.calls.filter(([url]) => String(url).includes("/isrc/"));
     expect(isrcLookups.map(([url]) => String(url))).toEqual([

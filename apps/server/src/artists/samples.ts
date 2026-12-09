@@ -1,5 +1,5 @@
 import type { ArtistSample } from "@draft/api";
-import { deezer, LookupError } from "@draft/catalog/deezer";
+import { deezer, isChristmasSong, LookupError } from "@draft/catalog/deezer";
 import { z } from "zod";
 import type { Pool } from "../db/pool.ts";
 import { getArtistDeezerIds } from "../db/queries/artists.queries.ts";
@@ -48,19 +48,6 @@ const TopSchema = z.object({
     }),
   ),
 });
-
-/**
- * Words that mark a Christmas song, in its title or its album's: a Christmas album's covers,
- * such as "Let It Snow", don't always say so themselves. Only phrases that rarely mean
- * anything else, so "Santa Monica" and Three Dog Night's "Joy to the World" still play.
- */
-const CHRISTMAS =
-  /christmas|\bx-?mas\b|\bsanta (claus|baby|tell me)|\bdear santa|jingle bell|\bsleigh|mistletoe|\brudolph|\breindeer|\bsnowman|silent night|holy night|navidad|\bno[eë]l\b|let it snow|winter wonderland|little drummer boy|deck the hall|holly jolly|happy holidays|mele kalikimaka|fairytale of new york/iu;
-
-/** Whether a track is a Christmas song, from its title and its album's. */
-export function isChristmasSong(title: string, album = ""): boolean {
-  return CHRISTMAS.test(title) || CHRISTMAS.test(album);
-}
 
 /** When a preview link stops working, from its `exp` (epoch seconds), if it says. */
 export function previewExpiry(url: string): number | undefined {
