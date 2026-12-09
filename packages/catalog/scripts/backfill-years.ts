@@ -1,10 +1,12 @@
 // Fills in when each artist's top tracks on Deezer first came out, as `years` in artists.yml,
 // without touching anything else.
 //
-//   pnpm --filter @draft/catalog backfill:years [--all]
+//   pnpm --filter @draft/catalog backfill:years [--all | --artist <id>... | --before <year>]
 //
 // Only artists with a Deezer ID and no years yet are looked up, so it's safe to stop and run
-// again: it saves as it goes. --all looks everyone up again. No key is needed. It prints each
+// again: it saves as it goes. --all looks everyone up again. --artist (repeatable) looks up
+// the artists named, and --before those with a year before the one given, as after a fix
+// that finds earlier recordings; the two can be combined. No key is needed. It prints each
 // artist's tracks and years to check by eye, then how many artists each decade has. Review the
 // diff before committing.
 import { readFile, writeFile } from "node:fs/promises";
@@ -13,7 +15,7 @@ import { parseArgs } from "node:util";
 import { isMap, parseDocument } from "yaml";
 import { LookupError } from "../src/deezer.ts";
 import { parseCatalog } from "../src/schema.ts";
-import { decadesOf, topTrackYears, type TopTrack } from "../src/years.ts";
+import { backfillTargets, decadesOf, topTrackYears, type TopTrack } from "../src/years.ts";
 import { DEFAULT_CATALOG_PATH } from "../src/yaml-source.ts";
 import { DEEZER_GAP_MS, MUSICBRAINZ_GAP_MS, spaced } from "./spaced.ts";
 
@@ -36,7 +38,20 @@ async function lookUp(deezerId: number): Promise<TopTrack[] | null> {
   }
 }
 
-const { values } = parseArgs({ options: { all: { type: "boolean", default: false } } });
+const { values } = parseArgs({
+  options: {
+    all: { type: "boolean", default: false },
+    artist: { type: "string", multiple: true, default: [] },
+    before: { type: "string" },
+  },
+});
+const before = values.before === undefined ? undefined : Number(values.before);
+if (before !== undefined && !Number.isInteger(before)) {
+  throw new Error(`--before takes a year, not ${values.before}.`);
+}
+if (values.all && (values.artist.length > 0 || before !== undefined)) {
+  throw new Error("--all looks everyone up: leave out --artist and --before with it.");
+}
 
 // Edited in place, so the file keeps its comments and layout: only the years lines change.
 const doc = parseDocument(await readFile(DEFAULT_CATALOG_PATH, "utf8"));
@@ -46,8 +61,8 @@ const entry = (i: number) => {
   if (!isMap(node)) throw new Error(`entry ${i + 1} isn't an artist`);
   return node;
 };
-const todo = [...artists.entries()].filter(
-  ([, a]) => a.deezer !== undefined && (values.all || a.years === undefined),
+const todo = backfillTargets(artists, { all: values.all, ids: values.artist, before }).map(
+  (i) => [i, artists[i]!] as const,
 );
 console.log(`Looking up ${todo.length} of ${artists.length} artists.`);
 
