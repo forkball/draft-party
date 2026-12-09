@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { LookupError } from "../src/deezer.ts";
 import {
+  backfillTargets,
   careerStart,
   decadesOf,
   earliestYear,
@@ -414,5 +415,31 @@ describe("topTrackYears", () => {
     const error = await topTrackYears(SMITHS, { fetchFn, musicbrainz }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(LookupError);
     expect(error).toMatchObject({ retry: true, status: 503 });
+  });
+});
+
+describe("backfillTargets", () => {
+  const artists = [
+    { id: "old", name: "Old", popularity: 1, genres: [], deezer: 1, years: [1971, 2005] },
+    { id: "new", name: "New", popularity: 1, genres: [], deezer: 2, years: [2010] },
+    { id: "none", name: "None", popularity: 1, genres: [], deezer: 3 },
+    { id: "no-page", name: "No Page", popularity: 1, genres: [], years: [1960] },
+  ];
+
+  test("is the artists with a Deezer ID and no years, or with all, everyone", () => {
+    expect(backfillTargets(artists)).toEqual([2]);
+    expect(backfillTargets(artists, { all: true })).toEqual([0, 1, 2]);
+  });
+
+  test("is the artists named or with a year before the one given", () => {
+    expect(backfillTargets(artists, { ids: ["new"] })).toEqual([1]);
+    expect(backfillTargets(artists, { before: 2000 })).toEqual([0]);
+    expect(backfillTargets(artists, { before: 2000, ids: ["none"] })).toEqual([0, 2]);
+  });
+
+  test("fails on an artist the catalog doesn't have with a Deezer ID", () => {
+    expect(() => backfillTargets(artists, { ids: ["no-page", "nobody"] })).toThrow(
+      "Not in the catalog with a Deezer ID: no-page, nobody",
+    );
   });
 });

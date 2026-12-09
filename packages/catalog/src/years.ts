@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Artist } from "./schema.ts";
 import {
   deezer,
   getJson,
@@ -285,4 +286,39 @@ export async function topTrackYears(
 /** The decades `years` fall in, as their first year (1980 for the 1980s), earliest first. */
 export function decadesOf(years: readonly number[]): number[] {
   return [...new Set(years.map((year) => year - (year % 10)))].sort((a, b) => a - b);
+}
+
+/** Which artists the years backfill looks up, beyond those with no years yet. */
+export interface BackfillTargets {
+  /** Everyone. */
+  all?: boolean;
+  /** These artists, by id. */
+  ids?: readonly string[];
+  /** Artists with a year before this one, as a fix to the lookup can make earlier. */
+  before?: number;
+}
+
+/**
+ * The indexes of the artists the years backfill looks up: those with a Deezer ID that are
+ * named or have a year before `before`, or with neither given, everyone with `all` or else
+ * those with no years. Throws on an id the catalog doesn't have, or one without a Deezer ID.
+ */
+export function backfillTargets(
+  artists: readonly Artist[],
+  { all = false, ids = [], before }: BackfillTargets = {},
+): number[] {
+  const known = new Map(artists.map((a) => [a.id, a]));
+  const unknown = ids.filter((id) => known.get(id)?.deezer === undefined);
+  if (unknown.length > 0) {
+    throw new Error(`Not in the catalog with a Deezer ID: ${unknown.join(", ")}`);
+  }
+  const named = new Set(ids);
+  const targeted = ids.length > 0 || before !== undefined;
+  return artists.flatMap((a, i) => {
+    if (a.deezer === undefined) return [];
+    const wanted = targeted
+      ? named.has(a.id) || (before !== undefined && (a.years ?? []).some((y) => y < before))
+      : all || a.years === undefined;
+    return wanted ? [i] : [];
+  });
 }
