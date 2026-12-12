@@ -8,7 +8,7 @@ import {
   setArtistYears,
 } from "../db/queries/artists.queries.ts";
 import type { Catalog } from "./catalog.ts";
-import { spaced } from "./musicbrainz.ts";
+import { MUSICBRAINZ_GAP_MS, spaced } from "@draft/catalog/spaced";
 import { deezerIdOf } from "./rows.ts";
 
 /** Where a lookup reports what happened: the logger of whatever asked for it. */
@@ -26,7 +26,7 @@ export type LookUpYears = (deezerId: number) => Promise<number[] | null>;
 
 export function createYearsLookup({
   fetchFn = fetch,
-  musicbrainz = spaced(fetchFn),
+  musicbrainz = spaced(MUSICBRAINZ_GAP_MS, { fetchFn }),
 }: {
   fetchFn?: typeof fetch;
   /** Spaced under MusicBrainz's limit, and shared with the server's other lookups. */
