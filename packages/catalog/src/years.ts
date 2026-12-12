@@ -100,7 +100,6 @@ const RecordingSearchSchema = z.object({
               .default([]),
             "release-group": z
               .object({
-                id: z.string().optional(),
                 "primary-type": z.string().nullish(),
                 "secondary-types": z.array(z.string()).default([]),
               })
@@ -126,26 +125,6 @@ const ORIGINAL_SECONDARY_TYPES = new Set(["Soundtrack"]);
 const MIN_SCORE = 90;
 /** The most recordings MusicBrainz returns for a search. */
 const SEARCH_LIMIT = 100;
-/**
- * A popular song is on many original releases, and one of them dated wrong would win as the
- * earliest: a Hong Kong EP dated 1964 has "Paint It, Black", from 1966. So when a song is on at
- * least this many, the earliest is dropped when it's the only one from its year and the next
- * is `LONE_GAP` years or more later. A real first release rarely stands alone: it comes out in
- * several countries, or the album follows. Releases are counted by release group, each at its
- * earliest, since an album's reissues share the original's group: "Pink Moon" came out once,
- * in 1972, and on CD in 1990 and many times since, which would make the 1972 one look lone.
- */
-const LONE_FROM = 5;
-const LONE_GAP = 2;
-
-/** The dates without a lone early one, as `LONE_FROM` describes. */
-export function withoutLoneEarliest(dates: readonly string[]): string[] {
-  if (dates.length < LONE_FROM) return [...dates];
-  const years = dates.map(yearOf).sort((a, b) => a - b);
-  const [first, next] = years;
-  return next! - first! >= LONE_GAP ? dates.filter((date) => yearOf(date) !== first) : [...dates];
-}
-
 /**
  * A song with more recordings on the artist's releases than a search returns is searched again
  * for recordings out before the earliest found. Each search finds an earlier year, so this
@@ -322,7 +301,7 @@ async function songReleaseDates(
       await getJson(musicbrainz, `${MUSICBRAINZ_URL}/recording?${query}`),
     );
     // The query only says a recording is on some such release, so each release is checked.
-    const releases = found.recordings
+    const dates = found.recordings
       .filter((r) => matchKey(songName(r.title)) === matchKey(song))
       .flatMap((r) => r.releases)
       .flatMap((release) => {
@@ -332,29 +311,20 @@ async function songReleaseDates(
           ORIGINAL_TYPES.has(group?.["primary-type"] ?? "") &&
           group?.["secondary-types"].every((t) => ORIGINAL_SECONDARY_TYPES.has(t)) === true &&
           release["artist-credit"].some((c) => ids.includes(c.artist.id));
-        return original && release.date ? [{ group: group?.id, date: release.date }] : [];
+        return original && release.date ? [release.date] : [];
       });
-    return { releases, all: (found.count ?? 0) <= found.recordings.length };
+    return { dates, all: (found.count ?? 0) <= found.recordings.length };
   };
   let found = await search();
-  const releases = [...found.releases];
+  const dates = [...found.dates];
   for (let i = 0; i < EARLIER_SEARCHES && !found.all; i++) {
-    const earliest = earliestYear(
-      releases.map((r) => r.date).filter((date) => start === null || yearOf(date) >= start),
-    );
+    const earliest = earliestYear(dates.filter((date) => start === null || yearOf(date) >= start));
     if (earliest === null) break;
     found = await search(earliest);
-    if (found.releases.length === 0) break;
-    releases.push(...found.releases);
+    if (found.dates.length === 0) break;
+    dates.push(...found.dates);
   }
-  const groups = new Map<string, string>();
-  releases.forEach(({ group, date }, i) => {
-    if (yearOf(date) < Math.max(start ?? FIRST_YEAR, FIRST_YEAR)) return;
-    const key = group ?? `release ${i}`;
-    const earliest = groups.get(key);
-    if (earliest === undefined || date < earliest) groups.set(key, date);
-  });
-  return withoutLoneEarliest([...groups.values()]);
+  return dates.filter((date) => yearOf(date) >= Math.max(start ?? FIRST_YEAR, FIRST_YEAR));
 }
 
 /**

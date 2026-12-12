@@ -3,7 +3,6 @@ import { LookupError } from "../src/deezer.ts";
 import {
   backfillTargets,
   findArtist,
-  withoutLoneEarliest,
   decadesOf,
   earliestYear,
   reissueOf,
@@ -116,8 +115,6 @@ interface Recording {
   status?: string;
   type?: string;
   secondary?: string[];
-  /** Its release group, which an album's reissues share. Its own by default. */
-  group?: string;
 }
 
 /**
@@ -191,7 +188,7 @@ function musicBrainz({
       );
       return Response.json({
         count: matching.length,
-        recordings: matching.slice(0, page).map((r, i) => ({
+        recordings: matching.slice(0, page).map((r) => ({
           title: r.title ?? song,
           releases: [
             {
@@ -199,7 +196,6 @@ function musicBrainz({
               date: r.date,
               "artist-credit": [{ artist: { id: mbid(r.artist ?? artist) } }],
               "release-group": {
-                id: r.group ?? `${song} ${r.date} ${i}`,
                 "primary-type": r.type ?? "Album",
                 "secondary-types": r.secondary ?? [],
               },
@@ -239,22 +235,6 @@ describe("songName", () => {
     expect(songName("Dracula (with JENNIE)")).toBe("Dracula");
     expect(songName("Hey Jude - Remastered 2015")).toBe("Hey Jude");
     expect(songName("Dancing with Myself")).toBe("Dancing with Myself");
-  });
-});
-
-describe("withoutLoneEarliest", () => {
-  test("drops a lone early date among many", () => {
-    const paintItBlack = ["1964", "1966-05-07", "1966", "1966-06", "1967"];
-    expect(withoutLoneEarliest(paintItBlack)).toEqual(["1966-05-07", "1966", "1966-06", "1967"]);
-  });
-
-  test("keeps the earliest when others share its year, it's close to the next, or there are few", () => {
-    const shared = ["1964", "1964-03", "1966", "1966", "1967"];
-    expect(withoutLoneEarliest(shared)).toEqual(shared);
-    const close = ["1965", "1966", "1966", "1966", "1967"];
-    expect(withoutLoneEarliest(close)).toEqual(close);
-    const few = ["1964", "1966", "1966", "1967"];
-    expect(withoutLoneEarliest(few)).toEqual(few);
   });
 });
 
@@ -526,39 +506,6 @@ describe("topTrackYears", () => {
       { title: "Song", year: 1985 },
     ]);
     expect(recordingSearches(musicbrainz)).toEqual([]);
-  });
-
-  test("drops a lone early release, counting an album's reissues as one", async () => {
-    const drake = { id: SMITHS, name: "Nick Drake" };
-    const fetchFn = service({
-      [`/artist/${SMITHS}/top`]: {
-        data: [
-          { id: 1, title: "Pink Moon", artist: drake },
-          { id: 2, title: "Misdated", artist: drake },
-        ],
-      },
-      "/track/1": { release_date: "2000-01-01" },
-      "/track/2": { release_date: "2000-01-01" },
-    });
-    const reissues = ["1990", "1994", "2000", "2003", "2010"];
-    const musicbrainz = musicBrainz({
-      artist: "Nick Drake",
-      songs: {
-        "Pink Moon": [
-          { date: "1972-02-25", group: "pink-moon" },
-          ...reissues.map((date) => ({ date, group: "pink-moon" })),
-          { date: "1995", type: "Single" },
-        ],
-        Misdated: [
-          { date: "1964", type: "EP" },
-          ...["1966", "1966-05", "1966-06", "1967"].map((date) => ({ date, type: "Single" })),
-        ],
-      },
-    });
-    expect(await topTrackYears(SMITHS, { fetchFn, musicbrainz })).toEqual([
-      { title: "Pink Moon", year: 1972 },
-      { title: "Misdated", year: 1966 },
-    ]);
   });
 
   test("drops years before the artist's career began", async () => {
