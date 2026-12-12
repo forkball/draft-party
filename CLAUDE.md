@@ -35,5 +35,6 @@ Run what CI runs: `pnpm lint && pnpm typecheck && pnpm test`. `pnpm format` fixe
 - **Imports:** the `#lib/*` alias needs the file extension, as in `#lib/api/endpoints.ts`.
 - **One API machine:** rooms and timers live in memory, so the API runs on exactly one Fly machine. Deploys by hand need `--ha=false`.
 - **shadcn-svelte CLI in cloud sessions:** on Node 26 it fails to fetch through the session's proxy ("invalid onError method"). Run it with Node 22 first on `PATH` (`PATH=/opt/node22/bin:$PATH pnpm --filter web ui:add …`), and it needs a terminal for its prompts.
+- **No long MusicBrainz runs from cloud sessions:** the shared IP gets most requests refused or timed out, so the years backfill crawls (about 100 seconds an artist) and background jobs stop after 2 hours. Test the lookup on a few artists here, and leave full backfills to the owner's machine.
 - **No Fly access from cloud sessions:** deploys go through CI, so there's no need to run `fly` yourself.
 - **Secrets:** never put secrets in the repo or in chat. The owner sets Fly secrets and Vercel variables.

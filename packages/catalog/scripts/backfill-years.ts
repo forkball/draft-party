@@ -3,13 +3,15 @@
 //
 //   pnpm --filter @draft/catalog backfill:years [--all | --artist <id>... | --before <year>]
 //
-// Only artists with a Deezer ID and no years yet are looked up, so it's safe to stop and run
-// again: it saves as it goes. --all looks everyone up again. --artist (repeatable) looks up
-// the artists named, and --before those with a year before the one given, as after a fix
-// that finds earlier recordings; the two can be combined. No key is needed. It prints each
-// artist's tracks and years to check by eye, then how many artists each decade has. Review the
-// diff before committing.
-import { readFile, writeFile } from "node:fs/promises";
+// Only artists with a Deezer ID and no years yet are looked up. --all looks everyone up again.
+// --artist (repeatable) looks up the artists named, and --before those with a year before the
+// one given, as after a fix that finds earlier recordings; the two can be combined. No key is
+// needed. It prints each artist's tracks and years to check by eye, then how many artists each
+// decade has. Review the diff before committing.
+//
+// It saves after each artist, so it's safe to stop: run the same command again to pick up where
+// it left off, which also retries the artists whose lookup failed. PROGRESS_PATH keeps track.
+import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { isMap, parseDocument } from "yaml";
@@ -19,8 +21,11 @@ import { backfillTargets, decadesOf, topTrackYears, type TopTrack } from "../src
 import { DEFAULT_CATALOG_PATH } from "../src/yaml-source.ts";
 import { DEEZER_GAP_MS, MUSICBRAINZ_GAP_MS, spaced } from "./spaced.ts";
 
-/** How many artists to look up between saves. */
-const SAVE_EVERY = 20;
+/**
+ * The run's arguments, then the id of each artist it has looked up, so running the same
+ * command again skips them. Removed once every artist is done.
+ */
+const PROGRESS_PATH = new URL("../.backfill-years-progress", import.meta.url);
 
 const musicbrainz = spaced(MUSICBRAINZ_GAP_MS);
 const deezer = spaced(DEEZER_GAP_MS);
@@ -61,16 +66,31 @@ const entry = (i: number) => {
   if (!isMap(node)) throw new Error(`entry ${i + 1} isn't an artist`);
   return node;
 };
-const todo = backfillTargets(artists, { all: values.all, ids: values.artist, before }).map(
-  (i) => [i, artists[i]!] as const,
-);
-console.log(`Looking up ${todo.length} of ${artists.length} artists.`);
 
-const save = () =>
-  writeFile(DEFAULT_CATALOG_PATH, doc.toString({ lineWidth: 0, flowCollectionPadding: false }));
+// A run with other arguments starts over.
+const run = JSON.stringify(values);
+const [lastRun, ...lookedUp] = (await readFile(PROGRESS_PATH, "utf8").catch(() => "")).split("\n");
+const done = new Set(lastRun === run ? lookedUp : []);
+if (lastRun !== run) await writeFile(PROGRESS_PATH, `${run}\n`);
+const targets = backfillTargets(artists, { all: values.all, ids: values.artist, before });
+const todo = targets.filter((i) => !done.has(artists[i]!.id));
+console.log(`Looking up ${todo.length} of ${targets.length} artists.`);
+
 const noPage: string[] = [];
-for (const [done, [i, artist]] of todo.entries()) {
-  const tracks = await lookUp(artist.deezer!);
+let failed = 0;
+for (const [n, i] of todo.entries()) {
+  const artist = artists[i]!;
+  process.stderr.write(`\r${n + 1}/${todo.length} `);
+  let tracks: TopTrack[] | null;
+  try {
+    tracks = await lookUp(artist.deezer!);
+  } catch (error) {
+    // As when a service stops answering for minutes: the artist keeps their years, and the
+    // next run tries again.
+    failed++;
+    console.log(`${artist.name}: failed, ${String(error)}`);
+    continue;
+  }
   const node = entry(i);
   if (tracks === null) {
     noPage.push(artist.name);
@@ -83,12 +103,19 @@ for (const [done, [i, artist]] of todo.entries()) {
     const list = tracks.map((t) => `${t.title} (${t.year ?? "?"})`).join("; ");
     console.log(`${artist.name}: ${list || "no tracks"}`);
   }
-  process.stderr.write(`\r${done + 1}/${todo.length}`);
-  if ((done + 1) % SAVE_EVERY === 0) await save();
+  await writeFile(
+    DEFAULT_CATALOG_PATH,
+    doc.toString({ lineWidth: 0, flowCollectionPadding: false }),
+  );
+  await appendFile(PROGRESS_PATH, `${artist.id}\n`);
 }
 process.stderr.write("\n");
-await save();
-console.log(`Wrote ${DEFAULT_CATALOG_PATH}.`);
+if (failed > 0) {
+  console.log(`The lookup failed for ${failed}. Run the same command again to retry them.`);
+} else {
+  await rm(PROGRESS_PATH, { force: true });
+  console.log("Done.");
+}
 if (noPage.length > 0) {
   console.log(`Their Deezer page is gone, so no years:\n  ${noPage.join("\n  ")}`);
 }
