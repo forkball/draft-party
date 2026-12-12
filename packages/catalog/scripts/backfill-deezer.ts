@@ -14,13 +14,16 @@ import { checkOf, LookupError, matchDeezer, type DeezerMatch } from "../src/deez
 import { deezerArtistUrl } from "@draft/festival";
 import { parseCatalog } from "../src/schema.ts";
 import { DEFAULT_CATALOG_PATH } from "../src/yaml-source.ts";
-import { DEEZER_GAP_MS, MUSICBRAINZ_GAP_MS, spaced } from "./spaced.ts";
+import { DEEZER_GAP_MS, parseMusicBrainzGap, spaced } from "../src/spaced.ts";
 
 /** How many artists to look up between saves. */
 const SAVE_EVERY = 20;
 
-const musicbrainz = spaced(MUSICBRAINZ_GAP_MS);
-const deezer = spaced(DEEZER_GAP_MS);
+// A backfill keeps trying through a rate limit rather than skipping the artist.
+const musicbrainz = spaced(parseMusicBrainzGap(process.env.MUSICBRAINZ_GAP_MS), {
+  retries: Infinity,
+});
+const deezer = spaced(DEEZER_GAP_MS, { retries: Infinity });
 
 /** Retries what's worth retrying (rate limits, timeouts, dropped connections), waiting longer each time. */
 async function lookUp(name: string): Promise<DeezerMatch> {

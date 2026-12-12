@@ -2,7 +2,7 @@ import { checkOf, matchDeezer } from "@draft/catalog/deezer";
 import type { DeezerCheck, Genre } from "@draft/festival";
 import { fetchStats, fetchTopTags, popularityOf } from "@draft/catalog/lastfm";
 import { genresFromTags } from "@draft/catalog/tag-genres";
-import { spaced } from "./musicbrainz.ts";
+import { MUSICBRAINZ_GAP_MS, spaced } from "@draft/catalog/spaced";
 
 /**
  * What Last.fm and Deezer say about an artist an admin adds, the same as the import would: their
@@ -33,7 +33,7 @@ export const noLookup: LookUpArtist = async () => null;
 export function createArtistLookup({
   apiKey,
   fetchFn = fetch,
-  musicbrainz = spaced(fetchFn),
+  musicbrainz = spaced(MUSICBRAINZ_GAP_MS, { fetchFn }),
 }: {
   /** Without one, nobody is looked up. */
   apiKey: string | undefined;

@@ -8,7 +8,7 @@ import {
   type LookUpPopularity,
 } from "./artists/lookup.ts";
 import { createListenerRescore, type ListenerRescore } from "./artists/rescore.ts";
-import { spaced } from "./artists/musicbrainz.ts";
+import { MUSICBRAINZ_GAP_MS, spaced } from "@draft/catalog/spaced";
 import {
   createArtistYears,
   createYearsLookup,
@@ -93,7 +93,7 @@ export interface ServiceOptions {
 }
 
 /** MusicBrainz requests from every lookup, spaced under its limit together. */
-const musicbrainz = spaced(fetch);
+const musicbrainz = spaced(MUSICBRAINZ_GAP_MS);
 
 export function createServices(
   config: Config,
