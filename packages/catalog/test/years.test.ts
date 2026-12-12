@@ -120,7 +120,8 @@ interface Recording {
 
 /**
  * Answers MusicBrainz's artist search, recording search and ISRC lookups from the lists given.
- * The artist search finds `artists`, or else `artist`. A recording search returns the first
+ * The artist search finds `artists`, or else `artist`, and an artist's relations are the bands
+ * they were in. A recording search returns the first
  * `page` of the song's recordings, in the order given, that were out in the query's
  * `firstreleasedate` range and are on a release credited to an artist it names by ID.
  */
@@ -132,7 +133,15 @@ function musicBrainz({
   page = 100,
 }: {
   artist?: string;
-  artists?: { name: string; id?: string; type?: string; begin?: string; score?: number }[];
+  artists?: {
+    name: string;
+    id?: string;
+    type?: string;
+    begin?: string;
+    score?: number;
+    /** The bands they were members of, by name. */
+    bands?: string[];
+  }[];
   songs?: Record<string, Recording[]>;
   isrcs?: Record<string, string[]>;
   page?: number;
@@ -148,6 +157,23 @@ function musicBrainz({
           type: a.type ?? "Group",
           "life-span": { begin: a.begin },
         })),
+      });
+    }
+    const lookup = /^\/ws\/2\/artist\/(.+)$/.exec(url.pathname);
+    if (lookup) {
+      const found = artists.find((a) => (a.id ?? mbid(a.name)) === lookup[1]);
+      if (!found) return musicBrainzNotFound();
+      return Response.json({
+        relations: [
+          ...(found.bands ?? []).map((band) => ({
+            type: "member of band",
+            direction: "forward",
+            artist: { id: mbid(band) },
+          })),
+          // A band's member is related backward, and isn't one of its bands.
+          { type: "member of band", direction: "backward", artist: { id: mbid("A Member") } },
+          { type: "parent", direction: "backward", artist: { id: mbid("A Parent") } },
+        ],
       });
     }
     if (url.pathname === "/ws/2/recording") {
@@ -255,6 +281,16 @@ describe("findArtist", () => {
     expect(await findArtist(found, "Black")).toEqual({ ids: ["b1", "b2", "b4"], start: 1981 });
   });
 
+  test("includes the bands they were members of", async () => {
+    const found = musicBrainz({
+      artists: [{ name: "Jimi Hendrix", type: "Person", bands: ["The Jimi Hendrix Experience"] }],
+    });
+    expect((await findArtist(found, "Jimi Hendrix")).ids).toEqual([
+      mbid("Jimi Hendrix"),
+      mbid("The Jimi Hendrix Experience"),
+    ]);
+  });
+
   test("has no start when MusicBrainz doesn't say, and no IDs when it has no such artist", async () => {
     const found = musicBrainz({ artists: [{ name: "Q" }] });
     expect(await findArtist(found, "Q")).toEqual({ ids: [mbid("Q")], start: null });
@@ -297,6 +333,7 @@ describe("topTrackYears", () => {
           { date: "1978", secondary: ["Compilation"] },
           { date: "1977", secondary: ["Live"] },
           { date: "1976", type: "Other" },
+          { date: "1976", secondary: ["Soundtrack", "Compilation"] },
           { date: "1975", status: "Bootleg" },
         ],
         Panic: [{ date: "1986-07-21" }],
@@ -439,6 +476,41 @@ describe("topTrackYears", () => {
     expect(recordingSearches(musicbrainz)).toEqual([
       expect.stringContaining("AND (arid:b1 OR arid:b2) AND"),
     ]);
+  });
+
+  test("counts the releases of the artist's bands, and their own soundtracks", async () => {
+    const hendrix = { id: SMITHS, name: "Jimi Hendrix" };
+    const fetchFn = service({
+      [`/artist/${SMITHS}/top`]: {
+        data: [
+          { id: 1, title: "Purple Haze", artist: hendrix },
+          { id: 2, title: "Film Song", artist: hendrix },
+        ],
+      },
+      "/track/1": { release_date: "1997-04-22" },
+      "/track/2": { release_date: "2000-01-01" },
+    });
+    const musicbrainz = musicBrainz({
+      artist: "Jimi Hendrix",
+      artists: [{ name: "Jimi Hendrix", bands: ["The Jimi Hendrix Experience"] }],
+      songs: {
+        "Purple Haze": [
+          { date: "1988", secondary: ["Compilation"] },
+          { date: "1967-03-17", type: "Single", artist: "The Jimi Hendrix Experience" },
+        ],
+        "Film Song": [
+          { date: "1977", secondary: ["Soundtrack"], artist: "Various Artists" },
+          { date: "1978", type: "Single", secondary: ["Soundtrack"] },
+        ],
+      },
+    });
+    expect(await topTrackYears(SMITHS, { fetchFn, musicbrainz })).toEqual([
+      { title: "Purple Haze", year: 1967 },
+      { title: "Film Song", year: 1978 },
+    ]);
+    expect(recordingSearches(musicbrainz)[0]).toContain(
+      `(arid:${mbid("Jimi Hendrix")} OR arid:${mbid("The Jimi Hendrix Experience")})`,
+    );
   });
 
   test("looks up the ISRC instead when MusicBrainz doesn't have the artist", async () => {

@@ -18,11 +18,11 @@ import {
  * or a compilation: The Smiths' hits come back as 2008. And a top track can be a later version
  * of the song, such as a new recording with a featured artist. So MusicBrainz is searched for
  * the song itself, by its name without version notes or featured artists, on the artist's own
- * original releases: official albums, singles and EPs credited to them, which MusicBrainz tells
- * apart from compilations, live albums, remixes and soundtracks. The earliest of those wins.
- * The artist is found by their MusicBrainz ID rather than their name, and a release's own date
- * counts rather than a recording's "first release", which one misdated bootleg can set. When
- * the search finds nothing, the track's ISRC is looked up instead.
+ * original releases: official albums, singles and EPs credited to them or to a band they were
+ * in, which MusicBrainz tells apart from compilations, live albums and remixes. The earliest of
+ * those wins. The artist is found by their MusicBrainz ID rather than their name, and a
+ * release's own date counts rather than a recording's "first release", which one misdated
+ * bootleg can set. When the search finds nothing, the track's ISRC is looked up instead.
  *
  * A reissue's date never counts: a remaster, a live recording, a remix, a re-recording, or a
  * deluxe, expanded or anniversary edition. When the title says it's one, Deezer's date is
@@ -72,6 +72,17 @@ const ArtistSearchSchema = z.object({
     }),
   ),
 });
+const ArtistRelationsSchema = z.object({
+  relations: z
+    .array(
+      z.object({
+        type: z.string(),
+        direction: z.string(),
+        artist: z.object({ id: z.string() }).optional(),
+      }),
+    )
+    .default([]),
+});
 const RecordingSearchSchema = z.object({
   // How many recordings match in all, of which a page holds at most `SEARCH_LIMIT`.
   count: z.number().optional(),
@@ -100,11 +111,15 @@ const RecordingSearchSchema = z.object({
   ),
 });
 
-/**
- * The kinds of release a song first comes out on. A release group with a secondary type, such
- * as a compilation, a live album, a remix album or a soundtrack, is never the original.
- */
+/** The kinds of release a song first comes out on. */
 const ORIGINAL_TYPES = new Set(["Album", "Single", "EP"]);
+/**
+ * The only secondary type an original release can have. A soundtrack credited to the artist is
+ * theirs, as "Saturday Night Fever" and "Purple Rain" are, while one credited to various
+ * artists is left out by its credit. Any other, such as a compilation, a live album or a
+ * remix album, is never the original.
+ */
+const ORIGINAL_SECONDARY_TYPES = new Set(["Soundtrack"]);
 
 /** MusicBrainz's search score (0–100) below which an artist isn't the one asked for. */
 const MIN_SCORE = 90;
@@ -223,7 +238,11 @@ async function firstReleaseDates(musicbrainz: Fetch, isrc: string): Promise<stri
 const quote = (text: string) => `"${text.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 
 export interface MusicBrainzArtist {
-  /** The MusicBrainz IDs of the artists with the name: usually one. */
+  /**
+   * The MusicBrainz IDs of the artists with the name, usually one, and of the bands they were
+   * members of: Jimi Hendrix's hits are credited to the Jimi Hendrix Experience, and Paul
+   * McCartney's "Let 'Em In" to Wings.
+   */
   ids: string[];
   /**
    * The first year the artist could have released anything: when MusicBrainz says a group
@@ -234,7 +253,8 @@ export interface MusicBrainzArtist {
 
 /**
  * The artist on MusicBrainz. When several artists have the name, all of them, and the
- * earliest start, so a namesake can't drop real years: their songs rarely share a name.
+ * earliest start, so a namesake can't drop real years: their songs rarely share a name. Each
+ * one's bands take a request more, to look up their relations.
  */
 export async function findArtist(musicbrainz: Fetch, artist: string): Promise<MusicBrainzArtist> {
   const query = new URLSearchParams({ query: `artist:${quote(artist)}`, limit: "10", fmt: "json" });
@@ -249,8 +269,20 @@ export async function findArtist(musicbrainz: Fetch, artist: string): Promise<Mu
     if (begin === null) return [];
     return [a.type === "Person" ? begin + CAREER_AGE : begin];
   });
+  const bands: string[] = [];
+  for (const { id } of named) {
+    const found = ArtistRelationsSchema.parse(
+      await getJson(musicbrainz, `${MUSICBRAINZ_URL}/artist/${id}?inc=artist-rels&fmt=json`),
+    );
+    // Forward from a person to a band; backward would be a band's members.
+    for (const r of found.relations) {
+      if (r.type === "member of band" && r.direction === "forward" && r.artist) {
+        bands.push(r.artist.id);
+      }
+    }
+  }
   return {
-    ids: named.map((a) => a.id),
+    ids: [...new Set([...named.map((a) => a.id), ...bands])],
     start: starts.length > 0 ? Math.min(...starts) : null,
   };
 }
@@ -295,7 +327,7 @@ async function songReleaseDates(
         const original =
           release.status === "Official" &&
           ORIGINAL_TYPES.has(group?.["primary-type"] ?? "") &&
-          group?.["secondary-types"].length === 0 &&
+          group?.["secondary-types"].every((t) => ORIGINAL_SECONDARY_TYPES.has(t)) === true &&
           release["artist-credit"].some((c) => ids.includes(c.artist.id));
         return original && release.date ? [release.date] : [];
       });
