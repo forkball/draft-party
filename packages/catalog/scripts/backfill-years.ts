@@ -68,11 +68,26 @@ console.log(`Looking up ${todo.length} of ${artists.length} artists.`);
 
 const save = () =>
   writeFile(DEFAULT_CATALOG_PATH, doc.toString({ lineWidth: 0, flowCollectionPadding: false }));
+// Stopped partway, as a session's time limit stops it, it keeps what it has looked up.
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => {
+    void save().then(() => process.exit(1));
+  });
+}
 const noPage: string[] = [];
+// Those the lookup gave up on, when a service stops answering for minutes, to try again later
+// rather than lose the run.
+const failed: string[] = [];
 for (const [done, [i, artist]] of todo.entries()) {
-  const tracks = await lookUp(artist.deezer!);
+  const tracks = await lookUp(artist.deezer!).catch((error: unknown) => {
+    failed.push(artist.id);
+    console.log(`${artist.name}: failed, ${String(error)}`);
+    return undefined;
+  });
   const node = entry(i);
-  if (tracks === null) {
+  if (tracks === undefined) {
+    // Keeps the years it had.
+  } else if (tracks === null) {
     noPage.push(artist.name);
     node.delete("years");
   } else {
@@ -89,6 +104,11 @@ for (const [done, [i, artist]] of todo.entries()) {
 process.stderr.write("\n");
 await save();
 console.log(`Wrote ${DEFAULT_CATALOG_PATH}.`);
+if (failed.length > 0) {
+  console.log(
+    `The lookup failed for these, so they keep their years. To try again:\n  ${failed.map((id) => `--artist ${id}`).join(" ")}`,
+  );
+}
 if (noPage.length > 0) {
   console.log(`Their Deezer page is gone, so no years:\n  ${noPage.join("\n  ")}`);
 }
