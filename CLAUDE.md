@@ -29,6 +29,42 @@ Run what CI runs: `pnpm lint && pnpm typecheck && pnpm test`. `pnpm format` fixe
 - Music festivals are the first theme, not the whole product. Keep theme-specific detail in its own doc, like `docs/festival.md`.
 - Comments explain why, not what.
 
+## Conventions
+
+Each rule has one home. Reuse it rather than writing a second copy, and if it's missing something, extend it there.
+
+**Packages**
+
+- `@draft/api`, `@draft/game` and `@draft/festival` run in the browser, so they can't use Node APIs. `@draft/api` never depends on `@draft/catalog`, so the web app doesn't bundle the catalog's tooling.
+- Game rules that don't need a database, such as pool sizing, tiers and filters, go in `@draft/game`, with tests that need none. Server code keeps only the database work.
+- The theme's vocabulary (genres, decades, Deezer links) lives in `@draft/festival`.
+- Calls to Deezer, Last.fm and MusicBrainz go through `@draft/catalog`'s clients, with requests spaced by `@draft/catalog/spaced`. Don't call `fetch` on them directly.
+
+**Server**
+
+- `services.ts` builds every service once, and the HTTP app and room server share them. Fastify stays in `http/`, which a lint rule enforces.
+- Cross-domain helpers go in `shared/` (`Result`, `ok`, `fail`) or `db/` (`withTransaction`, `withLockedRoom`, `RoomRow`, `readSettings`). A domain doesn't import them from another domain.
+- Routes validate with `parse` from `http/validate.ts` and answer errors with `sendError` or `errorSender` from `http/errors.ts`.
+- Every route players write through has a rate limit from `http/rate-limit.ts`. Admin routes, behind `requireAdmin`, are the exception.
+- Error codes live in one list, `ERROR_STATUS` in `@draft/api`, shared by HTTP and the socket.
+- When voting ends is decided by the database's `voting_ended_at(rooms)`. Read it through a query and `voting/window.ts`; don't recompute it.
+- Stored room settings are read with `readSettings`, which falls back to defaults setting by setting. Requests are validated strictly.
+- Whether to trust Fly's proxy comes from `BEHIND_FLY_PROXY`, never from `NODE_ENV`.
+- Test rules at the service level. Route tests cover only what HTTP adds.
+
+**Web**
+
+- Player-facing error text lives in one table, `codeMessage` in `lib/errors.ts`, typed so a new error code without text fails typecheck.
+- Names go through `DisplayNameSchema`, which rejects control and invisible format characters.
+- The guest token is only read and written through the guest session in `lib/api/guest.ts`. Pass `renewToken` the token the API rejected, so a late 401 can't replace a token that was just renewed.
+- Pages render. Merging server and socket state belongs in a store, like `lib/rooms/room.svelte.ts`, with unit tests.
+- Code in `lib/` is grouped by concern (`api/`, `session/`, `rooms/`, `voting/` and so on), not added flat.
+
+**Tests and CI**
+
+- End-to-end tests set up guests, rooms and drafts with `e2e/helpers.ts` over the API and socket. They only click through what the test is about.
+- CI builds and boots the production image. If a change affects what the image needs (a new package, file or setting), check the `image` job, not just the tests.
+
 ## Gotchas
 
 - **SvelteKit 3:** its config lives in `apps/web/vite.config.ts`. Environment variables are declared in `apps/web/src/env.ts` and imported from `$app/env/public`, because `$env/dynamic/public` no longer exists. Internal links go through `resolve()` from `$app/paths`, which a lint rule enforces.
