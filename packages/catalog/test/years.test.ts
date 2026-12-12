@@ -3,6 +3,7 @@ import { LookupError } from "../src/deezer.ts";
 import {
   backfillTargets,
   findArtist,
+  withoutLoneEarliest,
   decadesOf,
   earliestYear,
   reissueOf,
@@ -209,6 +210,22 @@ describe("songName", () => {
     expect(songName("Dracula (with JENNIE)")).toBe("Dracula");
     expect(songName("Hey Jude - Remastered 2015")).toBe("Hey Jude");
     expect(songName("Dancing with Myself")).toBe("Dancing with Myself");
+  });
+});
+
+describe("withoutLoneEarliest", () => {
+  test("drops a lone early date among many", () => {
+    const paintItBlack = ["1964", "1966-05-07", "1966", "1966-06", "1967"];
+    expect(withoutLoneEarliest(paintItBlack)).toEqual(["1966-05-07", "1966", "1966-06", "1967"]);
+  });
+
+  test("keeps the earliest when others share its year, it's close to the next, or there are few", () => {
+    const shared = ["1964", "1964-03", "1966", "1966", "1967"];
+    expect(withoutLoneEarliest(shared)).toEqual(shared);
+    const close = ["1965", "1966", "1966", "1966", "1967"];
+    expect(withoutLoneEarliest(close)).toEqual(close);
+    const few = ["1964", "1966", "1966", "1967"];
+    expect(withoutLoneEarliest(few)).toEqual(few);
   });
 });
 

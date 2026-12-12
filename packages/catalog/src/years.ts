@@ -111,6 +111,24 @@ const MIN_SCORE = 90;
 /** The most recordings MusicBrainz returns for a search. */
 const SEARCH_LIMIT = 100;
 /**
+ * A popular song is on many original releases, and one of them dated wrong would win as the
+ * earliest: a Hong Kong EP dated 1964 has "Paint It, Black", from 1966. So when a song is on at
+ * least this many, the earliest is dropped when it's the only one from its year and the next
+ * is `LONE_GAP` years or more later. A real first release rarely stands alone: it comes out in
+ * several countries, or the album follows.
+ */
+const LONE_FROM = 5;
+const LONE_GAP = 2;
+
+/** The dates without a lone early one, as `LONE_FROM` describes. */
+export function withoutLoneEarliest(dates: readonly string[]): string[] {
+  if (dates.length < LONE_FROM) return [...dates];
+  const years = dates.map(yearOf).sort((a, b) => a - b);
+  const [first, next] = years;
+  return next! - first! >= LONE_GAP ? dates.filter((date) => yearOf(date) !== first) : [...dates];
+}
+
+/**
  * A song with more recordings on the artist's releases than a search returns is searched again
  * for recordings out before the earliest found. Each search finds an earlier year, so this
  * caps them in case MusicBrainz's dates keep going back.
@@ -292,7 +310,9 @@ async function songReleaseDates(
     if (found.dates.length === 0) break;
     dates.push(...found.dates);
   }
-  return dates;
+  return withoutLoneEarliest(
+    dates.filter((date) => yearOf(date) >= Math.max(start ?? FIRST_YEAR, FIRST_YEAR)),
+  );
 }
 
 /**
