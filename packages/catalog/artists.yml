@@ -448,13 +448,13 @@
   popularity: 31177004
   genres: [jazz]
   deezer: 617
-  years: [2013, 1954, 1950, 1969, 1964]
+  years: [1964, 1969, 1967, 1966, 1980]
 - id: bjork
   name: Björk
   popularity: 31147307
   genres: [electronic, rock]
   deezer: 630
-  years: [1993, 1994, 1996, 1993, 1993]
+  years: [2007, 1995, 1997, 2001, 1993]
 - id: beach-house
   name: Beach House
   popularity: 31059724
@@ -466,19 +466,19 @@
   popularity: 30716709
   genres: [pop]
   deezer: 180
-  years: [1979, 1980, 1980, 1979, 1980]
+  years: [1979, 1980, 1980, 1980, 1976]
 - id: elton-john
   name: Elton John
   popularity: 30491968
   genres: [pop, rock, folk]
   deezer: 413
-  years: [1973, 1983, 1973, 1989, 1973]
+  years: [1983, 1972, 1971, 1973, 1973]
 - id: elliott-smith
   name: Elliott Smith
   popularity: 30282399
   genres: [folk, indie]
   deezer: 1023
-  years: [1995, 1997, 1997, 1997, 1998]
+  years: [1995, 1997, 2000, 1997, 1996]
 - id: bon-iver
   name: Bon Iver
   popularity: 29847658
@@ -526,7 +526,7 @@
   popularity: 27085890
   genres: [rock, pop]
   deezer: 2179
-  years: [1963, 1966, 1964, 1998, 1965]
+  years: [1988, 1966, 1963, 1966, 1964]
 - id: arcade-fire
   name: Arcade Fire
   popularity: 27001795
@@ -538,7 +538,7 @@
   popularity: 26973969
   genres: [rock]
   deezer: 1125
-  years: [1969, 1972, 1972, 1968, 1970]
+  years: [1972, 1969, 1968, 1968, 1972]
 - id: daniel-caesar
   name: Daniel Caesar
   popularity: 26796778
@@ -574,7 +574,7 @@
   popularity: 25889957
   genres: [hip-hop]
   deezer: 167095
-  years: [1996, 1996, 1998, 1996, 1995]
+  years: [1996, 1995, 1998, 1996, 1996]
 - id: gracie-abrams
   name: Gracie Abrams
   popularity: 25099165
@@ -598,7 +598,7 @@
   popularity: 24329806
   genres: [rock, rnb]
   deezer: 849
-  years: [1971, 1971, 1973, 1970, 1970]
+  years: [1968, 1967, 1966, 1968, 1967]
 - id: billy-joel
   name: Billy Joel
   popularity: 24110107
@@ -670,13 +670,13 @@
   popularity: 22495682
   genres: [rock]
   deezer: 181
-  years: [1976, 1980, 1983, 1983, 1985]
+  years: [1980, 1977, 1983, 1983, 1992]
 - id: stevie-wonder
   name: Stevie Wonder
   popularity: 22235963
   genres: [rnb, pop]
   deezer: 166
-  years: [1967, 1972, 1967, 1970, 1976]
+  years: [1972, 1984, 1970, 1985, 1976]
 - id: dominic-fike
   name: Dominic Fike
   popularity: 22196609
@@ -688,19 +688,19 @@
   popularity: 21910822
   genres: [rock]
   deezer: 817
-  years: [1971, 1971, 1971, 1971, 1982]
+  years: [1971, 1969, 1982, 1971, 1971]
 - id: cocteau-twins
   name: Cocteau Twins
   popularity: 21829862
   genres: [indie, rock]
   deezer: 1041
-  years: [1990, 1990, 1990, 1986, 1988]
+  years: [1990, 1988, 1990, 1990, 1990]
 - id: air
   name: Air
   popularity: 21822461
   genres: [electronic]
   deezer: 369
-  years: [1998, 2000, 1998, 1998, 1998]
+  years: [1997, 1998, 2000, 1998, 2004]
 - id: bob-marley-and-the-wailers
   name: Bob Marley & The Wailers
   popularity: 21781467
@@ -772,7 +772,7 @@
   popularity: 20062252
   genres: [rnb, pop, rock]
   deezer: 1878
-  years: [1984, 1984, 1986, 1979, 1985]
+  years: [1984, 1984, 1986, 1985, 1979]
 - id: noah-kahan
   name: Noah Kahan
   popularity: 19960376
@@ -844,7 +844,7 @@
   popularity: 18460261
   genres: [rock]
   deezer: 210
-  years: [1976, 1978, 1972, 1975, 1976]
+  years: [1976, 1972, 1975, 1979, 1976]
 - id: lykke-li
   name: Lykke Li
   popularity: 18379686
@@ -862,13 +862,13 @@
   popularity: 18271621
   genres: [rock, folk]
   deezer: 1379
-  years: [1992, 1971, 1971, 1989, 1970]
+  years: [1992, 1972, 1972, 1989, 1979]
 - id: the-notorious-b-i-g
   name: The Notorious B.I.G.
   popularity: 18192924
   genres: [hip-hop]
   deezer: 2519
-  years: [1996, 1994, 1994, 1996, 1997]
+  years: [1997, 1994, 1994, 1997, 1995]
 - id: lil-tecca
   name: Lil Tecca
   popularity: 18099464
@@ -880,7 +880,7 @@
   popularity: 17860372
   genres: [rock, folk]
   deezer: 1446
-  years: [1979, 1973, 1983, 1973, 1976]
+  years: [1973, 1983, 1971, 1970, 1976]
 - id: the-kinks
   name: The Kinks
   popularity: 17819426
@@ -977,7 +977,7 @@
   popularity: 16702127
   genres: [rock, pop, electronic]
   deezer: 596
-  years: [1993, 1982, 1993, 1982, 1982]
+  years: [1982, 1993, 1982, 1982, 1993]
 - id: empire-of-the-sun
   name: Empire of the Sun
   popularity: 16680234
@@ -989,7 +989,7 @@
   popularity: 16319844
   genres: [pop, rock]
   deezer: 1450
-  years: [1977, 1977, 1977, 1977, 1967]
+  years: [1977, 1977, 1977, 1977, 1976]
 - id: iron-and-wine
   name: Iron & Wine
   popularity: 16266765
@@ -1019,7 +1019,7 @@
   popularity: 16090923
   genres: [rock]
   deezer: 207
-  years: [1977, 1979, 1979, 2001, 1977]
+  years: [1977, 1979, 1975, 1979, 1977]
 - id: miguel
   name: Miguel
   popularity: 16019258
