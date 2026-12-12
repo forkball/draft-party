@@ -17,10 +17,12 @@ import {
  * Deezer dates a track by the release it's on, which for older artists is usually a remaster
  * or a compilation: The Smiths' hits come back as 2008. And a top track can be a later version
  * of the song, such as a new recording with a featured artist. So MusicBrainz is searched for
- * the song itself, by its name without version notes or featured artists, and the earliest
- * recording of it wins: a popular song has more recordings than a search returns, so it's searched
- * again for any out before the earliest found. When the search finds nothing, the track's ISRC
- * is looked up instead.
+ * the song itself, by its name without version notes or featured artists, on the artist's own
+ * original releases: official albums, singles and EPs credited to them, which MusicBrainz tells
+ * apart from compilations, live albums, remixes and soundtracks. The earliest of those wins.
+ * The artist is found by their MusicBrainz ID rather than their name, and a release's own date
+ * counts rather than a recording's "first release", which one misdated bootleg can set. When
+ * the search finds nothing, the track's ISRC is looked up instead.
  *
  * A reissue's date never counts: a remaster, a live recording, a remix, a re-recording, or a
  * deluxe, expanded or anniversary edition. When the title says it's one, Deezer's date is
@@ -62,6 +64,7 @@ const IsrcSchema = z.object({
 const ArtistSearchSchema = z.object({
   artists: z.array(
     z.object({
+      id: z.string(),
       score: z.number(),
       name: z.string(),
       type: z.string().nullish(),
@@ -74,23 +77,43 @@ const RecordingSearchSchema = z.object({
   count: z.number().optional(),
   recordings: z.array(
     z.object({
-      score: z.number(),
       title: z.string(),
-      "first-release-date": z.string().optional(),
-      "artist-credit": z.array(z.object({ name: z.string() })).default([]),
+      // The releases the recording is on.
+      releases: z
+        .array(
+          z.object({
+            status: z.string().nullish(),
+            date: z.string().nullish(),
+            "artist-credit": z
+              .array(z.object({ artist: z.object({ id: z.string() }) }))
+              .default([]),
+            "release-group": z
+              .object({
+                "primary-type": z.string().nullish(),
+                "secondary-types": z.array(z.string()).default([]),
+              })
+              .optional(),
+          }),
+        )
+        .default([]),
     }),
   ),
 });
 
-/** MusicBrainz's search score (0–100) below which a recording isn't the song asked for. */
+/**
+ * The kinds of release a song first comes out on. A release group with a secondary type, such
+ * as a compilation, a live album, a remix album or a soundtrack, is never the original.
+ */
+const ORIGINAL_TYPES = new Set(["Album", "Single", "EP"]);
+
+/** MusicBrainz's search score (0–100) below which an artist isn't the one asked for. */
 const MIN_SCORE = 90;
 /** The most recordings MusicBrainz returns for a search. */
 const SEARCH_LIMIT = 100;
 /**
- * A popular song has hundreds of recordings (live, covers, compilations), and a search's page
- * of them can miss the first. So the song is searched again for recordings out before the
- * earliest found, which takes one more request for most songs. Each search finds an earlier
- * year, so this caps them in case MusicBrainz's dates keep going back.
+ * A song with more recordings on the artist's releases than a search returns is searched again
+ * for recordings out before the earliest found. Each search finds an earlier year, so this
+ * caps them in case MusicBrainz's dates keep going back.
  */
 const EARLIER_SEARCHES = 4;
 /**
@@ -181,57 +204,83 @@ async function firstReleaseDates(musicbrainz: Fetch, isrc: string): Promise<stri
 /** A search term MusicBrainz reads as an exact phrase. */
 const quote = (text: string) => `"${text.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 
+export interface MusicBrainzArtist {
+  /** The MusicBrainz IDs of the artists with the name: usually one. */
+  ids: string[];
+  /**
+   * The first year the artist could have released anything: when MusicBrainz says a group
+   * formed, or a person turned `CAREER_AGE`. Null when MusicBrainz doesn't say.
+   */
+  start: number | null;
+}
+
 /**
- * The first year the artist could have released anything: when MusicBrainz says a group
- * formed, or a person turned `CAREER_AGE`. When several artists have the name, the earliest,
- * so a namesake can't drop real years. Null when MusicBrainz doesn't say.
+ * The artist on MusicBrainz. When several artists have the name, all of them, and the
+ * earliest start, so a namesake can't drop real years: their songs rarely share a name.
  */
-export async function careerStart(musicbrainz: Fetch, artist: string): Promise<number | null> {
+export async function findArtist(musicbrainz: Fetch, artist: string): Promise<MusicBrainzArtist> {
   const query = new URLSearchParams({ query: `artist:${quote(artist)}`, limit: "10", fmt: "json" });
   const found = ArtistSearchSchema.parse(
     await getJson(musicbrainz, `${MUSICBRAINZ_URL}/artist?${query}`),
   );
-  const starts = found.artists.flatMap((a) => {
-    if (a.score < MIN_SCORE || matchKey(a.name) !== matchKey(artist)) return [];
+  const named = found.artists.filter(
+    (a) => a.score >= MIN_SCORE && matchKey(a.name) === matchKey(artist),
+  );
+  const starts = named.flatMap((a) => {
     const begin = earliestYear([a["life-span"]?.begin ?? undefined]);
     if (begin === null) return [];
     return [a.type === "Person" ? begin + CAREER_AGE : begin];
   });
-  return starts.length > 0 ? Math.min(...starts) : null;
+  return {
+    ids: named.map((a) => a.id),
+    start: starts.length > 0 ? Math.min(...starts) : null,
+  };
 }
 
 /**
- * When MusicBrainz says recordings of the song by the artist first came out. Years before
- * `start`, the artist's career start, don't count when looking for earlier recordings.
+ * When the song first came out on one of the artist's original releases, by MusicBrainz:
+ * the dates of those releases. Years before the artist's start don't count when searching
+ * for earlier recordings.
  */
 async function songReleaseDates(
   musicbrainz: Fetch,
   title: string,
-  artist: string,
-  start: number | null,
+  { ids, start }: MusicBrainzArtist,
 ): Promise<string[]> {
+  if (ids.length === 0) return [];
   const song = songName(title);
+  const by = ids.map((id) => `arid:${id}`).join(" OR ");
   const search = async (before?: number) => {
     // A date is a string to MusicBrainz, so "1971-11-08" is before "1972" and after "1971".
+    // A recording's first release is its earliest, so one out before a year has its first
+    // release before it too.
     const released =
       before === undefined
         ? ""
         : ` AND firstreleasedate:${start === null ? "{*" : `[${start}`} TO ${before}}`;
     const query = new URLSearchParams({
-      query: `recording:${quote(song)} AND artist:${quote(artist)}${released}`,
+      query:
+        `recording:${quote(song)} AND (${by}) AND status:official` +
+        ` AND (primarytype:album OR primarytype:single OR primarytype:ep)${released}`,
       limit: String(SEARCH_LIMIT),
       fmt: "json",
     });
     const found = RecordingSearchSchema.parse(
       await getJson(musicbrainz, `${MUSICBRAINZ_URL}/recording?${query}`),
     );
-    const dates = found.recordings.flatMap((r) =>
-      r.score >= MIN_SCORE &&
-      matchKey(songName(r.title)) === matchKey(song) &&
-      r["artist-credit"].some((c) => matchKey(c.name) === matchKey(artist))
-        ? (r["first-release-date"] ?? [])
-        : [],
-    );
+    // The query only says a recording is on some such release, so each release is checked.
+    const dates = found.recordings
+      .filter((r) => matchKey(songName(r.title)) === matchKey(song))
+      .flatMap((r) => r.releases)
+      .flatMap((release) => {
+        const group = release["release-group"];
+        const original =
+          release.status === "Official" &&
+          ORIGINAL_TYPES.has(group?.["primary-type"] ?? "") &&
+          group?.["secondary-types"].length === 0 &&
+          release["artist-credit"].some((c) => ids.includes(c.artist.id));
+        return original && release.date ? [release.date] : [];
+      });
     return { dates, all: (found.count ?? 0) <= found.recordings.length };
   };
   let found = await search();
@@ -263,13 +312,14 @@ export async function topTrackYears(
     .filter((t) => t.artist?.id === deezerId && !isChristmasSong(t.title, t.album?.title))
     .slice(0, TOP_TRACKS);
   const name = own.find((t) => t.artist?.name)?.artist?.name;
-  const start = name ? await careerStart(musicbrainz, name) : null;
+  const artist = name ? await findArtist(musicbrainz, name) : { ids: [], start: null };
+  const { start } = artist;
   const tracks: TopTrack[] = [];
   for (const { id, title } of own) {
     const track = await deezer(fetchFn, `/track/${id}`, TrackSchema);
     const reissue = reissueOf(title);
     const dates = reissue ? [] : [track?.release_date];
-    const songDates = name ? await songReleaseDates(musicbrainz, title, name, start) : [];
+    const songDates = await songReleaseDates(musicbrainz, title, artist);
     dates.push(...songDates);
     // The ISRC finds this recording when the search can't find the song, as for a title
     // spelled differently on MusicBrainz.

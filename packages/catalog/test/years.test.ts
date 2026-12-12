@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { LookupError } from "../src/deezer.ts";
 import {
   backfillTargets,
-  careerStart,
+  findArtist,
   decadesOf,
   earliestYear,
   reissueOf,
@@ -103,21 +103,36 @@ describe("reissueOf", () => {
   });
 });
 
+/** A MusicBrainz ID for the artist with the name. */
+const mbid = (name: string) => `id-${name.toLowerCase().replaceAll(" ", "-")}`;
+
+/** A recording of a song on one release, by default an official album credited to the artist. */
+interface Recording {
+  date: string;
+  title?: string;
+  /** Who the release is credited to, by name. */
+  artist?: string;
+  status?: string;
+  type?: string;
+  secondary?: string[];
+}
+
 /**
  * Answers MusicBrainz's artist search, recording search and ISRC lookups from the lists given.
- * A recording search returns the first `page` of the song's recordings, in the order given,
- * that were out in the query's `firstreleasedate` range.
+ * The artist search finds `artists`, or else `artist`. A recording search returns the first
+ * `page` of the song's recordings, in the order given, that were out in the query's
+ * `firstreleasedate` range and are on a release credited to an artist it names by ID.
  */
 function musicBrainz({
   artist = "The Smiths",
-  artists = [],
+  artists = [{ name: artist }],
   songs = {},
   isrcs = {},
   page = 100,
 }: {
   artist?: string;
-  artists?: { name: string; type?: string; begin?: string; score?: number }[];
-  songs?: Record<string, { date: string; title?: string; artist?: string; score?: number }[]>;
+  artists?: { name: string; id?: string; type?: string; begin?: string; score?: number }[];
+  songs?: Record<string, Recording[]>;
   isrcs?: Record<string, string[]>;
   page?: number;
 }) {
@@ -126,6 +141,7 @@ function musicBrainz({
     if (url.pathname === "/ws/2/artist") {
       return Response.json({
         artists: artists.map((a) => ({
+          id: a.id ?? mbid(a.name),
           score: a.score ?? 100,
           name: a.name,
           type: a.type ?? "Group",
@@ -136,18 +152,29 @@ function musicBrainz({
     if (url.pathname === "/ws/2/recording") {
       const query = url.searchParams.get("query") ?? "";
       const song = /^recording:"(.*?)" AND/.exec(query)?.[1] ?? "";
+      const ids = [...query.matchAll(/arid:(\S+?)[ )]/g)].map((m) => m[1]);
       // Dates compare as strings, as MusicBrainz compares them.
       const range = /firstreleasedate:(?:\{\*|\[(\d+)) TO (\d+)\}/.exec(query);
       const matching = (songs[song] ?? []).filter(
-        (r) => !range || ((range[1] === undefined || r.date >= range[1]) && r.date < range[2]!),
+        (r) =>
+          ids.includes(mbid(r.artist ?? artist)) &&
+          (!range || ((range[1] === undefined || r.date >= range[1]) && r.date < range[2]!)),
       );
       return Response.json({
         count: matching.length,
         recordings: matching.slice(0, page).map((r) => ({
-          score: r.score ?? 100,
           title: r.title ?? song,
-          "first-release-date": r.date,
-          "artist-credit": [{ name: r.artist ?? artist }],
+          releases: [
+            {
+              status: r.status ?? "Official",
+              date: r.date,
+              "artist-credit": [{ artist: { id: mbid(r.artist ?? artist) } }],
+              "release-group": {
+                "primary-type": r.type ?? "Album",
+                "secondary-types": r.secondary ?? [],
+              },
+            },
+          ],
         })),
       });
     }
@@ -157,6 +184,11 @@ function musicBrainz({
     return musicBrainzNotFound();
   });
 }
+
+/** The query of a recording search for the song by the artist on their original releases. */
+const search = (song: string, artist: string, more = "") =>
+  `recording:"${song}" AND (arid:${mbid(artist)}) AND status:official` +
+  ` AND (primarytype:album OR primarytype:single OR primarytype:ep)${more}`;
 
 /** The queries of the recording searches made of `musicbrainz`, in order. */
 const recordingSearches = (musicbrainz: ReturnType<typeof musicBrainz>) =>
@@ -180,36 +212,41 @@ describe("songName", () => {
   });
 });
 
-describe("careerStart", () => {
-  test("is when a group formed, or a person turned 10", async () => {
+describe("findArtist", () => {
+  test("starts when a group formed, or a person turned 10", async () => {
     const group = musicBrainz({ artists: [{ name: "Jamiroquai", begin: "1992" }] });
-    expect(await careerStart(group, "Jamiroquai")).toBe(1992);
+    expect(await findArtist(group, "Jamiroquai")).toEqual({
+      ids: [mbid("Jamiroquai")],
+      start: 1992,
+    });
     const person = musicBrainz({
       artists: [{ name: "Brenda Lee", type: "Person", begin: "1944-12-11" }],
     });
-    expect(await careerStart(person, "Brenda Lee")).toBe(1954);
+    expect((await findArtist(person, "Brenda Lee")).start).toBe(1954);
   });
 
-  test("takes the earliest of artists with the name, ignoring other names and weak matches", async () => {
+  test("is every artist with the name, from the earliest start, ignoring weak matches", async () => {
     const found = musicBrainz({
       artists: [
-        { name: "Black", begin: "1981" },
-        { name: "Black", begin: "1995" },
+        { name: "Black", id: "b1", begin: "1981" },
+        { name: "Black", id: "b2", begin: "1995" },
         { name: "Black Sabbath", begin: "1968" },
-        { name: "Black", begin: "1950", score: 50 },
-        { name: "Black" },
+        { name: "Black", id: "b3", begin: "1950", score: 50 },
+        { name: "Black", id: "b4" },
       ],
     });
-    expect(await careerStart(found, "Black")).toBe(1981);
+    expect(await findArtist(found, "Black")).toEqual({ ids: ["b1", "b2", "b4"], start: 1981 });
   });
 
-  test("is null when MusicBrainz doesn't say", async () => {
-    expect(await careerStart(musicBrainz({ artists: [{ name: "Q" }] }), "Q")).toBeNull();
+  test("has no start when MusicBrainz doesn't say, and no IDs when it has no such artist", async () => {
+    const found = musicBrainz({ artists: [{ name: "Q" }] });
+    expect(await findArtist(found, "Q")).toEqual({ ids: [mbid("Q")], start: null });
+    expect(await findArtist(musicBrainz({ artists: [] }), "Q")).toEqual({ ids: [], start: null });
   });
 });
 
 describe("topTrackYears", () => {
-  test("dates each of the artist's own top tracks by the song's first recording", async () => {
+  test("dates each of the artist's own top tracks by the song's first original release", async () => {
     const fetchFn = service({
       [`/artist/${SMITHS}/top`]: {
         data: [
@@ -239,7 +276,11 @@ describe("topTrackYears", () => {
           // Not the song, or not the artist.
           { date: "1980", title: "There Is a Light (Demo Mix)" },
           { date: "1979", artist: "A Cover Band" },
-          { date: "1978", score: 60 },
+          // Not an original release: whatever the titles say, MusicBrainz says what they are.
+          { date: "1978", secondary: ["Compilation"] },
+          { date: "1977", secondary: ["Live"] },
+          { date: "1976", type: "Other" },
+          { date: "1975", status: "Bootleg" },
         ],
         Panic: [{ date: "1986-07-21" }],
       },
@@ -330,10 +371,10 @@ describe("topTrackYears", () => {
       { title: "Kashmir", year: 1975 },
     ]);
     expect(recordingSearches(musicbrainz)).toEqual([
-      'recording:"Stairway to Heaven" AND artist:"Led Zeppelin"',
-      'recording:"Stairway to Heaven" AND artist:"Led Zeppelin" AND firstreleasedate:[1968 TO 1976}',
-      'recording:"Stairway to Heaven" AND artist:"Led Zeppelin" AND firstreleasedate:[1968 TO 1972}',
-      'recording:"Kashmir" AND artist:"Led Zeppelin"',
+      search("Stairway to Heaven", "Led Zeppelin"),
+      search("Stairway to Heaven", "Led Zeppelin", " AND firstreleasedate:[1968 TO 1976}"),
+      search("Stairway to Heaven", "Led Zeppelin", " AND firstreleasedate:[1968 TO 1972}"),
+      search("Kashmir", "Led Zeppelin"),
     ]);
   });
 
@@ -359,9 +400,40 @@ describe("topTrackYears", () => {
       { title: "Fly Me To The Moon", year: 1964 },
     ]);
     expect(recordingSearches(musicbrainz)).toEqual([
-      'recording:"Fly Me To The Moon" AND artist:"Frank Sinatra"',
-      'recording:"Fly Me To The Moon" AND artist:"Frank Sinatra" AND firstreleasedate:{* TO 1977}',
+      search("Fly Me To The Moon", "Frank Sinatra"),
+      search("Fly Me To The Moon", "Frank Sinatra", " AND firstreleasedate:{* TO 1977}"),
     ]);
+  });
+
+  test("searches the releases of every artist with the name", async () => {
+    const black = { id: SMITHS, name: "Black" };
+    const fetchFn = service({
+      [`/artist/${SMITHS}/top`]: { data: [{ id: 1, title: "Wonderful Life", artist: black }] },
+      "/track/1": { release_date: "2004-01-01" },
+    });
+    const musicbrainz = musicBrainz({
+      artist: "Black",
+      artists: [
+        { name: "Black", id: "b1", begin: "1981" },
+        { name: "Black", id: "b2", begin: "1995" },
+      ],
+    });
+    await topTrackYears(SMITHS, { fetchFn, musicbrainz });
+    expect(recordingSearches(musicbrainz)).toEqual([
+      expect.stringContaining("AND (arid:b1 OR arid:b2) AND"),
+    ]);
+  });
+
+  test("looks up the ISRC instead when MusicBrainz doesn't have the artist", async () => {
+    const fetchFn = service({
+      [`/artist/${SMITHS}/top`]: { data: [{ id: 1, title: "Song", artist: smiths }] },
+      "/track/1": { release_date: "2008-10-27", isrc: "GBAHT1100001" },
+    });
+    const musicbrainz = musicBrainz({ artists: [], isrcs: { GBAHT1100001: ["1985-02-11"] } });
+    expect(await topTrackYears(SMITHS, { fetchFn, musicbrainz })).toEqual([
+      { title: "Song", year: 1985 },
+    ]);
+    expect(recordingSearches(musicbrainz)).toEqual([]);
   });
 
   test("drops years before the artist's career began", async () => {
