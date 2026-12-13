@@ -2,18 +2,19 @@
 //
 //   pnpm --filter @draft/catalog import:lastfm
 //
-// Everyone already in the file stays. It adds every artist one of the users in USERS has played
-// at least MIN_PLAYS times, all time, who has at least MIN_LISTENERS listeners, then more for
-// any decade that's short. Everyone's popularity and genres are looked up again.
+// Everyone already in the file stays. It adds every artist one of the users in LASTFM_USERS has
+// played at least MIN_PLAYS times, all time, who has at least MIN_LISTENERS listeners, then more
+// for any decade that's short. Everyone's popularity and genres are looked up again.
 //
-// It reads LASTFM_API_KEY from the environment or the repo's .env. Review the diff before
-// committing: libraries and Last.fm's numbers move.
+// It reads LASTFM_API_KEY and LASTFM_USERS from the environment or the repo's .env. Review the
+// diff before committing: libraries and Last.fm's numbers move.
 import { readFile, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parse } from "yaml";
 import { z } from "zod";
 import { DEEZER_CHECKS, GENRES, type Genre } from "@draft/festival";
 import { DEFAULT_CATALOG_PATH } from "../src/yaml-source.ts";
+import type { Artist } from "../src/schema.ts";
 import { aggregateLibraries, buildCatalog, catalogToYaml } from "../src/catalog-build.ts";
 import {
   fetchLibrary,
@@ -26,9 +27,6 @@ import { isExcluded } from "../src/names.ts";
 import { genresFromTags } from "../src/tag-genres.ts";
 import { slugify } from "../src/slug.ts";
 import { DECADE_TAGS, DECADE_TARGET, fillDecades } from "../src/decade-fill.ts";
-
-/** The Last.fm users whose libraries make the catalog. */
-const USERS = ["tmwyw8ing4", "le-michael", "mayakschultz", "Amontanooo"];
 
 /** A new artist needs this many plays from one of the users: someone in the group knows them. */
 const MIN_PLAYS = 50;
@@ -86,6 +84,16 @@ if (!apiKey) {
   );
   process.exit(1);
 }
+// The Last.fm users whose libraries make the catalog. Kept out of the repo: they're people's
+// accounts.
+const users = (process.env.LASTFM_USERS ?? "")
+  .split(",")
+  .map((user) => user.trim())
+  .filter(Boolean);
+if (users.length === 0) {
+  console.error("Set LASTFM_USERS in .env or the environment: Last.fm usernames, comma-separated.");
+  process.exit(1);
+}
 
 // Unvalidated, beyond what the import reads: it has to run on a file that no longer passes, as
 // after a genre is dropped from the list.
@@ -99,6 +107,7 @@ const existing = z
       deezer: z.number().optional(),
       deezer_check: z.enum(DEEZER_CHECKS).optional(),
       years: z.array(z.number()).optional(),
+      musicbrainz: z.object({ ids: z.array(z.string()), start: z.number().optional() }).optional(),
     }),
   )
   .parse(parse(await readFile(DEFAULT_CATALOG_PATH, "utf8")));
@@ -139,7 +148,7 @@ async function genresOf(name: string): Promise<Genre[]> {
 }
 
 const libraries = [];
-for (const user of USERS) {
+for (const user of users) {
   const library = await call(() => fetchLibrary(apiKey!, user, fetch, slot));
   console.log(`${user}: ${library.length} artists`);
   libraries.push(library);
@@ -175,14 +184,17 @@ const genresBySlug = new Map([...staying, ...newcomers].map((a) => [slugify(a.na
 const { artists, skipped } = buildCatalog([...staying, ...newcomers], existing);
 for (const artist of artists) artist.genres = genresBySlug.get(slugify(artist.name)) ?? [];
 
-// Artists who stay keep their Deezer ID, whether it needs a check, and their years; the
-// backfills look up the new ones.
+// Artists who stay keep their Deezer ID, whether it needs a check, their years and who they
+// are on MusicBrainz; the backfills look up the new ones.
 const kept = new Map(existing.map((a) => [a.id, a]));
-for (const artist of artists) {
-  artist.deezer = kept.get(artist.id)?.deezer;
-  artist.deezer_check = kept.get(artist.id)?.deezer_check;
-  artist.years = kept.get(artist.id)?.years;
-}
+const keep = (artist: Artist) => {
+  const before = kept.get(artist.id);
+  artist.deezer = before?.deezer;
+  artist.deezer_check = before?.deezer_check;
+  artist.years = before?.years;
+  artist.musicbrainz = before?.musicbrainz;
+};
+for (const artist of artists) keep(artist);
 
 // Each decade gets enough artists for a room, spread across its genres, from Last.fm's decade
 // tags. Their years come from the years backfill, which decides the decades they end up in.
@@ -209,15 +221,13 @@ for (const artist of added) {
   for (let n = 2; usedIds.has(artist.id); n++) artist.id = `${slug}-${n}`;
   usedIds.add(artist.id);
   artist.genres = decadeGenres.get(slugify(artist.name)) ?? [];
-  artist.deezer = kept.get(artist.id)?.deezer;
-  artist.deezer_check = kept.get(artist.id)?.deezer_check;
-  artist.years = kept.get(artist.id)?.years;
+  keep(artist);
   artists.push(artist);
 }
 
 await writeFile(
   DEFAULT_CATALOG_PATH,
-  catalogToYaml(artists, new Date().toISOString().slice(0, 10), USERS),
+  catalogToYaml(artists, new Date().toISOString().slice(0, 10), users.length),
 );
 
 const keptIds = new Set(artists.map((a) => a.id));

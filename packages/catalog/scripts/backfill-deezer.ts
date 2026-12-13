@@ -10,7 +10,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { isMap, parseDocument } from "yaml";
-import { checkOf, LookupError, matchDeezer, type DeezerMatch } from "../src/deezer.ts";
+import { checkOf, isRetryable, matchDeezer, type DeezerMatch } from "../src/deezer.ts";
 import { deezerArtistUrl } from "@draft/festival";
 import { parseCatalog } from "../src/schema.ts";
 import { DEFAULT_CATALOG_PATH } from "../src/yaml-source.ts";
@@ -31,8 +31,7 @@ async function lookUp(name: string): Promise<DeezerMatch> {
     try {
       return await matchDeezer(name, { fetchFn: deezer, musicbrainz });
     } catch (error) {
-      const retry = !(error instanceof LookupError) || error.retry;
-      if (!retry || attempt === 5) throw error;
+      if (!isRetryable(error) || attempt === 5) throw error;
       await sleep(2 ** attempt * 1000);
     }
   }
@@ -58,8 +57,12 @@ for (const [done, [i, artist]] of todo.entries()) {
   const match = await lookUp(artist.name);
   const node = entry(i);
   const check = checkOf(match);
-  // Years from another Deezer page are another artist's: the years backfill looks them up again.
-  if ((match.id ?? undefined) !== artist.deezer) node.delete("years");
+  // Years from another Deezer page are another artist's, and so may be who they are on
+  // MusicBrainz, found by the page's name: the years backfill looks them up again.
+  if ((match.id ?? undefined) !== artist.deezer) {
+    node.delete("years");
+    node.delete("musicbrainz");
+  }
   if (match.id === null) node.delete("deezer");
   else node.set("deezer", match.id);
   if (check) node.set("deezer_check", check);

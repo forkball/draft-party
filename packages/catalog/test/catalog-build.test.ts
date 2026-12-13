@@ -134,15 +134,35 @@ describe("catalogToYaml", () => {
       { id: "fred-again", name: "Fred again..", popularity: 2, genres: ["electronic" as const] },
       { id: "bjork", name: "Björk", popularity: 1, genres: [] },
     ];
-    const yaml = catalogToYaml(artists, "2026-11-19", ["someone"]);
+    const yaml = catalogToYaml(artists, "2026-11-19", 1);
     expect(yaml).toContain("  genres: [electronic]");
     expect(parseCatalog(parse(yaml), "inline")).toEqual(artists);
   });
 
-  it("names the users whose libraries it came from", () => {
-    const yaml = catalogToYaml([], "2026-11-19", ["someone", "someone-else"]);
+  it("writes who an artist is on MusicBrainz as Prettier would", () => {
+    const artists = [
+      {
+        id: "jimi-hendrix",
+        name: "Jimi Hendrix",
+        popularity: 1,
+        genres: [],
+        musicbrainz: {
+          ids: ["06fb1c8b-566e-4cb2-985b-b467c90781d4", "c9fa0d09-bcb4-4adc-9e74-1d7a1b4db7cc"],
+          start: 1952,
+        },
+      },
+    ];
+    const yaml = catalogToYaml(artists, "2026-11-19", 1);
     expect(yaml).toContain(
-      "# Imported 2026-11-19 from the all-time libraries of these Last.fm users:\n# someone, someone-else.",
+      "  musicbrainz:\n    ids: [06fb1c8b-566e-4cb2-985b-b467c90781d4, c9fa0d09-bcb4-4adc-9e74-1d7a1b4db7cc]\n    start: 1952\n",
+    );
+    expect(parseCatalog(parse(yaml), "inline")).toEqual(artists);
+  });
+
+  it("says how many users' libraries it came from, not who", () => {
+    const yaml = catalogToYaml([], "2026-11-19", 2);
+    expect(yaml).toContain(
+      "# Imported 2026-11-19 from the all-time libraries of 2 Last.fm users.\n",
     );
   });
 
@@ -154,7 +174,7 @@ describe("catalogToYaml", () => {
         { id: "a-tie", name: "A Tie", popularity: 5, genres: [] },
       ],
       "2026-11-19",
-      ["someone"],
+      1,
     );
     const ids = parseCatalog(parse(yaml), "inline").map((a) => a.id);
     expect(ids).toEqual(["a-tie", "b-tie", "small"]);

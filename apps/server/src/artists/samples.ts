@@ -1,5 +1,5 @@
 import type { ArtistSample } from "@draft/api";
-import { deezer, isChristmasSong, LookupError } from "@draft/catalog/deezer";
+import { deezer, isChristmasSong, isRetryable, LookupError } from "@draft/catalog/deezer";
 import { z } from "zod";
 import type { Pool } from "../db/pool.ts";
 import { getArtistDeezerIds } from "../db/queries/artists.queries.ts";
@@ -129,7 +129,7 @@ export function createSampleService({
         }
       } catch (cause) {
         // Timeouts and unexpected answers too, so every failure reaches the route as Deezer's.
-        const retry = !(cause instanceof LookupError) || cause.retry;
+        const retry = isRetryable(cause);
         const status = cause instanceof LookupError ? cause.status : undefined;
         throw new LookupError(
           `Deezer failed for artist ${artistId} (Deezer ID ${deezerId})`,

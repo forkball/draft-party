@@ -32,6 +32,18 @@ export const ArtistSchema = z.strictObject({
     .array(z.int().min(1900, "must be a year").max(2100, "must be a year"))
     .max(TOP_TRACKS, `lists more than ${TOP_TRACKS} years`)
     .optional(),
+  /**
+   * Who they are on MusicBrainz, as the years backfill found them, so later runs needn't find
+   * them again: the IDs it searches releases by (theirs, a namesake's, and the bands they were
+   * members of) and the first year they could have released anything, when MusicBrainz says.
+   * Missing until the backfill has found them. Delete it to have them found again.
+   */
+  musicbrainz: z
+    .strictObject({
+      ids: z.array(z.uuid("must be a MusicBrainz ID")).min(1, "can't be empty"),
+      start: z.int().min(1000, "must be a year").max(2100, "must be a year").optional(),
+    })
+    .optional(),
 });
 
 export type Artist = z.infer<typeof ArtistSchema>;

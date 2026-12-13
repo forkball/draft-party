@@ -14,10 +14,16 @@
 import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { isMap, parseDocument } from "yaml";
-import { LookupError } from "../src/deezer.ts";
+import { isMap, parseDocument, visit } from "yaml";
+import { isRetryable } from "../src/deezer.ts";
 import { parseCatalog } from "../src/schema.ts";
-import { backfillTargets, decadesOf, topTrackYears, type TopTrack } from "../src/years.ts";
+import {
+  backfillTargets,
+  decadesOf,
+  topTrackYears,
+  type MusicBrainzArtist,
+  type TopTrackYears,
+} from "../src/years.ts";
 import { DEFAULT_CATALOG_PATH } from "../src/yaml-source.ts";
 import { DEEZER_GAP_MS, parseMusicBrainzGap, spaced } from "../src/spaced.ts";
 
@@ -34,13 +40,15 @@ const musicbrainz = spaced(parseMusicBrainzGap(process.env.MUSICBRAINZ_GAP_MS), 
 const deezer = spaced(DEEZER_GAP_MS, { retries: Infinity });
 
 /** Retries what's worth retrying (rate limits, timeouts, dropped connections), waiting longer each time. */
-async function lookUp(deezerId: number): Promise<TopTrack[] | null> {
+async function lookUp(
+  deezerId: number,
+  artist: MusicBrainzArtist | undefined,
+): Promise<TopTrackYears | null> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await topTrackYears(deezerId, { fetchFn: deezer, musicbrainz });
+      return await topTrackYears(deezerId, { fetchFn: deezer, musicbrainz, artist });
     } catch (error) {
-      const retry = !(error instanceof LookupError) || error.retry;
-      if (!retry || attempt === 5) throw error;
+      if (!isRetryable(error) || attempt === 5) throw error;
       await sleep(2 ** attempt * 1000);
     }
   }
@@ -84,9 +92,14 @@ let failed = 0;
 for (const [n, i] of todo.entries()) {
   const artist = artists[i]!;
   process.stderr.write(`\r${n + 1}/${todo.length} `);
-  let tracks: TopTrack[] | null;
+  // Who they are on MusicBrainz, when an earlier run found them, saves finding them again.
+  const known = artist.musicbrainz && {
+    ids: artist.musicbrainz.ids,
+    start: artist.musicbrainz.start ?? null,
+  };
+  let found: TopTrackYears | null;
   try {
-    tracks = await lookUp(artist.deezer!);
+    found = await lookUp(artist.deezer!, known);
   } catch (error) {
     // As when a service stops answering for minutes: the artist keeps their years, and the
     // next run tries again.
@@ -95,14 +108,23 @@ for (const [n, i] of todo.entries()) {
     continue;
   }
   const node = entry(i);
-  if (tracks === null) {
+  if (found === null) {
     noPage.push(artist.name);
     node.delete("years");
   } else {
-    const years = doc.createNode(tracks.flatMap((t) => t.year ?? []));
-    // `years: [1984, 1986]` on one line, like genres.
-    years.flow = true;
-    node.set("years", years);
+    const { tracks, artist: onMusicBrainz } = found;
+    // Lists on one line, like genres: `years: [1984, 1986]`.
+    const flow = (value: unknown) => {
+      const created = doc.createNode(value);
+      visit(created, { Seq: (_, seq) => void (seq.flow = true) });
+      return created;
+    };
+    node.set("years", flow(tracks.flatMap((t) => t.year ?? [])));
+    // Not when MusicBrainz doesn't have them, so the next run looks again.
+    if (onMusicBrainz.ids.length > 0) {
+      const { ids, start } = onMusicBrainz;
+      node.set("musicbrainz", flow(start === null ? { ids } : { ids, start }));
+    }
     const list = tracks.map((t) => `${t.title} (${t.year ?? "?"})`).join("; ");
     console.log(`${artist.name}: ${list || "no tracks"}`);
   }
