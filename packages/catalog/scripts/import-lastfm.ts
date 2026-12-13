@@ -2,12 +2,12 @@
 //
 //   pnpm --filter @draft/catalog import:lastfm
 //
-// Everyone already in the file stays. It adds every artist one of the users in USERS has played
-// at least MIN_PLAYS times, all time, who has at least MIN_LISTENERS listeners, then more for
-// any decade that's short. Everyone's popularity and genres are looked up again.
+// Everyone already in the file stays. It adds every artist one of the users in LASTFM_USERS has
+// played at least MIN_PLAYS times, all time, who has at least MIN_LISTENERS listeners, then more
+// for any decade that's short. Everyone's popularity and genres are looked up again.
 //
-// It reads LASTFM_API_KEY from the environment or the repo's .env. Review the diff before
-// committing: libraries and Last.fm's numbers move.
+// It reads LASTFM_API_KEY and LASTFM_USERS from the environment or the repo's .env. Review the
+// diff before committing: libraries and Last.fm's numbers move.
 import { readFile, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parse } from "yaml";
@@ -27,9 +27,6 @@ import { isExcluded } from "../src/names.ts";
 import { genresFromTags } from "../src/tag-genres.ts";
 import { slugify } from "../src/slug.ts";
 import { DECADE_TAGS, DECADE_TARGET, fillDecades } from "../src/decade-fill.ts";
-
-/** The Last.fm users whose libraries make the catalog. */
-const USERS = ["tmwyw8ing4", "le-michael", "mayakschultz", "Amontanooo"];
 
 /** A new artist needs this many plays from one of the users: someone in the group knows them. */
 const MIN_PLAYS = 50;
@@ -87,6 +84,16 @@ if (!apiKey) {
   );
   process.exit(1);
 }
+// The Last.fm users whose libraries make the catalog. Kept out of the repo: they're people's
+// accounts.
+const users = (process.env.LASTFM_USERS ?? "")
+  .split(",")
+  .map((user) => user.trim())
+  .filter(Boolean);
+if (users.length === 0) {
+  console.error("Set LASTFM_USERS in .env or the environment: Last.fm usernames, comma-separated.");
+  process.exit(1);
+}
 
 // Unvalidated, beyond what the import reads: it has to run on a file that no longer passes, as
 // after a genre is dropped from the list.
@@ -141,7 +148,7 @@ async function genresOf(name: string): Promise<Genre[]> {
 }
 
 const libraries = [];
-for (const user of USERS) {
+for (const user of users) {
   const library = await call(() => fetchLibrary(apiKey!, user, fetch, slot));
   console.log(`${user}: ${library.length} artists`);
   libraries.push(library);
@@ -220,7 +227,7 @@ for (const artist of added) {
 
 await writeFile(
   DEFAULT_CATALOG_PATH,
-  catalogToYaml(artists, new Date().toISOString().slice(0, 10), USERS),
+  catalogToYaml(artists, new Date().toISOString().slice(0, 10), users.length),
 );
 
 const keptIds = new Set(artists.map((a) => a.id));

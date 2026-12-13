@@ -14,8 +14,7 @@
 #
 # A full 8-player room needs at least 80 artists (5 tiers x 2 x 8 players); a test enforces it.
 #
-# Imported 2026-12-08 from the all-time libraries of these Last.fm users:
-# tmwyw8ing4, le-michael, mayakschultz, Amontanooo.
+# Imported 2026-12-08 from the all-time libraries of 4 Last.fm users.
 
 - id: taylor-swift
   name: Taylor Swift
