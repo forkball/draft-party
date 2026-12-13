@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
 import {
+  inPool,
   isDeepEnough,
   MAX_PLAYERS,
   maxPlayersFor,
   MIN_TIER_SIZE,
+  poolFor,
   splitTiers,
   TIER_COUNT,
   tierById,
@@ -61,5 +63,38 @@ describe("tierById", () => {
 
   test("is empty for an empty pool", () => {
     expect(tierById([]).size).toBe(0);
+  });
+});
+
+const rock80s = { genres: ["rock"], decades: [1980] };
+const untagged: { genres: string[]; decades: number[] } = { genres: [], decades: [] };
+
+describe("inPool", () => {
+  test("an empty filter allows anything", () => {
+    expect(inPool(rock80s, { genres: [], decades: [] })).toBe(true);
+    expect(inPool(untagged, { genres: [], decades: [] })).toBe(true);
+  });
+
+  test("needs one of the picked values in every facet the room picked from", () => {
+    expect(inPool(rock80s, { genres: ["jazz", "rock"], decades: [] })).toBe(true);
+    expect(inPool(rock80s, { genres: ["rock"], decades: [1990] })).toBe(false);
+    expect(inPool({ ...untagged, decades: [1980] }, { genres: ["rock"], decades: [] })).toBe(false);
+  });
+
+  test("ignores what the filter holds beyond the facets", () => {
+    const settings = { genres: ["rock"], decades: [], budget: 30 };
+    expect(inPool(rock80s, settings)).toBe(true);
+  });
+});
+
+describe("poolFor", () => {
+  test("keeps the items in the pool, by the facets it reads from each", () => {
+    const items = [
+      { id: "a", tags: ["rock"] },
+      { id: "b", tags: ["jazz"] },
+    ];
+    const pool = poolFor(items, { tags: ["jazz"] }, (item) => ({ tags: item.tags }));
+    expect(pool).toEqual([items[1]]);
+    expect(pool[0]).toBe(items[1]);
   });
 });

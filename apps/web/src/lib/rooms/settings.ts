@@ -1,6 +1,5 @@
 import {
   ALL_VOTED_GRACE_SEC,
-  inPool,
   type Decade,
   type FilterArtist,
   type Genre,
@@ -8,7 +7,7 @@ import {
   type RoomSettingsPatch,
 } from "@draft/api";
 import { decadeLabel, GENRE_LABELS } from "@draft/festival";
-import { maxPlayersForPoolSize } from "@draft/game";
+import { inPool, maxPlayersForPoolSize } from "@draft/game";
 
 /**
  * The most players a room with these genres and decades has enough artists for, counted the
