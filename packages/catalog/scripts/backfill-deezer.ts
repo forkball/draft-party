@@ -58,8 +58,12 @@ for (const [done, [i, artist]] of todo.entries()) {
   const match = await lookUp(artist.name);
   const node = entry(i);
   const check = checkOf(match);
-  // Years from another Deezer page are another artist's: the years backfill looks them up again.
-  if ((match.id ?? undefined) !== artist.deezer) node.delete("years");
+  // Years from another Deezer page are another artist's, and so may be who they are on
+  // MusicBrainz, found by the page's name: the years backfill looks them up again.
+  if ((match.id ?? undefined) !== artist.deezer) {
+    node.delete("years");
+    node.delete("musicbrainz");
+  }
   if (match.id === null) node.delete("deezer");
   else node.set("deezer", match.id);
   if (check) node.set("deezer_check", check);

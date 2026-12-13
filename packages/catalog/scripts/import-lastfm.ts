@@ -14,6 +14,7 @@ import { parse } from "yaml";
 import { z } from "zod";
 import { DEEZER_CHECKS, GENRES, type Genre } from "@draft/festival";
 import { DEFAULT_CATALOG_PATH } from "../src/yaml-source.ts";
+import type { Artist } from "../src/schema.ts";
 import { aggregateLibraries, buildCatalog, catalogToYaml } from "../src/catalog-build.ts";
 import {
   fetchLibrary,
@@ -106,6 +107,7 @@ const existing = z
       deezer: z.number().optional(),
       deezer_check: z.enum(DEEZER_CHECKS).optional(),
       years: z.array(z.number()).optional(),
+      musicbrainz: z.object({ ids: z.array(z.string()), start: z.number().optional() }).optional(),
     }),
   )
   .parse(parse(await readFile(DEFAULT_CATALOG_PATH, "utf8")));
@@ -182,14 +184,17 @@ const genresBySlug = new Map([...staying, ...newcomers].map((a) => [slugify(a.na
 const { artists, skipped } = buildCatalog([...staying, ...newcomers], existing);
 for (const artist of artists) artist.genres = genresBySlug.get(slugify(artist.name)) ?? [];
 
-// Artists who stay keep their Deezer ID, whether it needs a check, and their years; the
-// backfills look up the new ones.
+// Artists who stay keep their Deezer ID, whether it needs a check, their years and who they
+// are on MusicBrainz; the backfills look up the new ones.
 const kept = new Map(existing.map((a) => [a.id, a]));
-for (const artist of artists) {
-  artist.deezer = kept.get(artist.id)?.deezer;
-  artist.deezer_check = kept.get(artist.id)?.deezer_check;
-  artist.years = kept.get(artist.id)?.years;
-}
+const keep = (artist: Artist) => {
+  const before = kept.get(artist.id);
+  artist.deezer = before?.deezer;
+  artist.deezer_check = before?.deezer_check;
+  artist.years = before?.years;
+  artist.musicbrainz = before?.musicbrainz;
+};
+for (const artist of artists) keep(artist);
 
 // Each decade gets enough artists for a room, spread across its genres, from Last.fm's decade
 // tags. Their years come from the years backfill, which decides the decades they end up in.
@@ -216,9 +221,7 @@ for (const artist of added) {
   for (let n = 2; usedIds.has(artist.id); n++) artist.id = `${slug}-${n}`;
   usedIds.add(artist.id);
   artist.genres = decadeGenres.get(slugify(artist.name)) ?? [];
-  artist.deezer = kept.get(artist.id)?.deezer;
-  artist.deezer_check = kept.get(artist.id)?.deezer_check;
-  artist.years = kept.get(artist.id)?.years;
+  keep(artist);
   artists.push(artist);
 }
 

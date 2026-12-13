@@ -33,8 +33,8 @@ export function createYearsLookup({
   musicbrainz?: typeof fetch;
 } = {}): LookUpYears {
   return async (deezerId) => {
-    const tracks = await topTrackYears(deezerId, { fetchFn, musicbrainz });
-    return tracks && tracks.flatMap((track) => track.year ?? []);
+    const found = await topTrackYears(deezerId, { fetchFn, musicbrainz });
+    return found && found.tracks.flatMap((track) => track.year ?? []);
   };
 }
 
