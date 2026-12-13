@@ -21,7 +21,6 @@ export {
   isListed,
   trackDecadesOf,
   type ArtistRow,
-  type CatalogArtist,
 } from "./rows.ts";
 
 /** The artists drafts start from: the `artists` table, kept up to date with the import. */
@@ -113,7 +112,7 @@ export function createCatalog({ source, db }: { source: CatalogSource; db: Pool 
       if (!cached) {
         const loading = (async () => {
           await ready();
-          return catalogFromRows(await listArtistRows.run(undefined, db));
+          return catalogFromRows(await listArtistRows.run({ id: null }, db));
         })();
         loading.catch(() => {
           if (cached === loading) cached = undefined;

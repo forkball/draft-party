@@ -108,13 +108,19 @@ describeWithDatabase("history service", () => {
     expect((await history.getHistory(ana)).rooms[0]!.genres).toEqual(["rock", "folk"]);
   });
 
-  test("once voting closes, says where your lineup placed and counts 1st as a win", async () => {
+  /** Ana and Ben's finished draft, which anyone with the link can vote on. */
+  async function linkVote() {
     const ana = randomUUID();
     const ben = randomUUID();
     const code = await drafted(
       { Ana: { id: ana, spent: 20 }, Ben: { id: ben, spent: 20 } },
       { settings: { votingAudience: "link" } },
     );
+    return { ana, ben, code };
+  }
+
+  test("once voting closes, says where your lineup placed and counts 1st as a win", async () => {
+    const { ana, ben, code } = await linkVote();
     value(await voting.submitBallot(code, ana, [ben]));
     value(await voting.closeVoting(code, ana));
 
@@ -130,12 +136,7 @@ describeWithDatabase("history service", () => {
   });
 
   test("counts the crowd's ballots with the players'", async () => {
-    const ana = randomUUID();
-    const ben = randomUUID();
-    const code = await drafted(
-      { Ana: { id: ana, spent: 20 }, Ben: { id: ben, spent: 20 } },
-      { settings: { votingAudience: "link" } },
-    );
+    const { ana, ben, code } = await linkVote();
     value(await voting.submitBallot(code, ana, [ben]));
     value(await voting.submitBallot(code, randomUUID(), [ana]));
     value(await voting.submitBallot(code, randomUUID(), [ana]));

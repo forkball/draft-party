@@ -1,7 +1,10 @@
 import { DEFAULT_ROOM_SETTINGS } from "@draft/api";
 import type { Pool } from "../db/pool.ts";
 import { markRoomVoting } from "../db/queries/drafts.queries.ts";
-import type { RoomService } from "../rooms/service.ts";
+import { createRoomService, type RoomService } from "../rooms/service.ts";
+import { RoomEvents } from "../shared/room-events.ts";
+import { createVotingService } from "../voting/service.ts";
+import { testCatalog } from "./catalog.ts";
 
 /**
  * Finishes a room's draft without playing it: readies everyone, starts it, gives each player in
@@ -52,4 +55,12 @@ export async function finishDraft(
     },
     pool,
   );
+}
+
+/** The room and voting services over the test catalog, for tests of finished drafts. */
+export function votingServices(pool: Pool, clock: () => number, events = new RoomEvents()) {
+  return {
+    rooms: createRoomService({ db: pool, events, catalog: testCatalog(), clock }),
+    voting: createVotingService({ db: pool, events, clock }),
+  };
 }

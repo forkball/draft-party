@@ -35,7 +35,7 @@ import {
 } from "./edits.ts";
 
 /** Why a suggestion was turned away. */
-export type SuggestionError = Extract<
+type SuggestionError = Extract<
   ErrorCode,
   "artist_not_found" | "artist_exists" | "already_in_tier" | "same_genres"
 >;
@@ -253,7 +253,7 @@ export function createArtistService({
           if (!suggestion) return fail("suggestion_not_found");
           if (suggestion.status === status) return ok(undefined);
 
-          const rows = await listArtistRows.run(undefined, client);
+          const rows = await listArtistRows.run({ id: null }, client);
           const before = catalogFromRows(rows);
           const options = { playerId: adminId, suggestionId: id };
 
@@ -268,7 +268,7 @@ export function createArtistService({
           }
 
           // Only a change that shrinks the catalog can leave a tier short.
-          const after = catalogFromRows(await listArtistRows.run(undefined, client));
+          const after = catalogFromRows(await listArtistRows.run({ id: null }, client));
           if (after.length < before.length && !isDeepEnough(after)) {
             throw new TooSmall();
           }
@@ -294,7 +294,7 @@ export function createArtistService({
     await catalog.ready();
     const [edits, rows] = await Promise.all([
       activeSuggestionEdits.run({ suggestion_ids: ids }, db),
-      listArtistRows.run(undefined, db),
+      listArtistRows.run({ id: null }, db),
     ]);
     const byId = new Map(rows.map((row) => [row.id, row]));
     const tiers = tierById(catalogFromRows(rows));

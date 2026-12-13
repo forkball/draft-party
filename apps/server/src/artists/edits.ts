@@ -3,7 +3,8 @@ import { type Decade, type Genre } from "@draft/festival";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import {
-  getArtistRowForUpdate,
+  listArtistRows,
+  lockArtistRow,
   insertArtist,
   insertArtistEdit,
   setLookedUpArtist,
@@ -98,6 +99,13 @@ export interface EditOptions {
   undoes?: number;
 }
 
+/** An artist's row, locked until the transaction ends so no one else changes it meanwhile. */
+async function lockedRow(client: PoolClient, artistId: string) {
+  await lockArtistRow.run({ id: artistId }, client);
+  const [row] = await listArtistRows.run({ id: artistId }, client);
+  return row;
+}
+
 /**
  * Changes an artist's decisions and adds it to their history. Returns the edit's id, or null
  * when every value was already that. Run it in a transaction, after `lockCatalog`.
@@ -108,7 +116,7 @@ export async function editArtist(
   update: Partial<ArtistDecisions>,
   { playerId, suggestionId, undoes }: EditOptions,
 ): Promise<number | null> {
-  const [row] = await getArtistRowForUpdate.run({ id: artistId }, client);
+  const row = await lockedRow(client, artistId);
   if (!row) throw new Error(`there's no artist ${artistId}`);
   const before = decisionsOf(row);
   const after = { ...before, ...update };
@@ -144,7 +152,7 @@ export async function undoEdit(
   options: Omit<EditOptions, "undoes">,
 ): Promise<boolean> {
   const changes = parseChanges(edit.changes);
-  const [row] = await getArtistRowForUpdate.run({ id: edit.artist_id }, client);
+  const row = await lockedRow(client, edit.artist_id);
   if (!row || !stillStands(row, changes)) return false;
   const restore: Partial<ArtistDecisions> = {};
   for (const field of FIELDS) {

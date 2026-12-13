@@ -82,15 +82,16 @@ A lint rule keeps `fastify` imports inside `http/` (and test helpers). Route plu
 
 ## Commands
 
-| Command             | What it does                                        |
-| ------------------- | --------------------------------------------------- |
-| `pnpm dev`          | Runs every app in watch mode                        |
-| `pnpm test`         | Runs all tests (`pnpm test:watch` to rerun on save) |
-| `pnpm lint`         | ESLint, with type information                       |
-| `pnpm format`       | Fixes formatting (Prettier)                         |
-| `pnpm format:check` | Checks formatting without changing files            |
-| `pnpm typecheck`    | Type-checks every app and package                   |
-| `pnpm build`        | Builds every app                                    |
+| Command             | What it does                                           |
+| ------------------- | ------------------------------------------------------ |
+| `pnpm dev`          | Runs every app in watch mode                           |
+| `pnpm check`        | Everything CI's lint and test jobs run (see AGENTS.md) |
+| `pnpm test`         | Runs all tests (`pnpm test:watch` to rerun on save)    |
+| `pnpm lint`         | ESLint, with type information                          |
+| `pnpm format`       | Fixes formatting (Prettier)                            |
+| `pnpm format:check` | Checks formatting without changing files               |
+| `pnpm typecheck`    | Type-checks every app and package                      |
+| `pnpm build`        | Builds every app                                       |
 
 For one app or package, filter by name: `pnpm --filter server test`.
 
