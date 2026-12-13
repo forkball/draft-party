@@ -51,3 +51,24 @@ export function useTestDatabase({ migrated = true, perTest = false } = {}): Test
     },
   };
 }
+
+/**
+ * Runs `body` while every `on` to `table` fails, as if the database had gone down mid-write,
+ * then lets writes through again.
+ */
+export async function withFailingWrites<T>(
+  pool: Pool,
+  { table, on }: { table: string; on: "insert" | "update" },
+  body: () => Promise<T>,
+): Promise<T> {
+  await pool.query(`
+    create function fail_writes() returns trigger language plpgsql as
+      $$ begin raise exception 'the database is down'; end $$;
+    create trigger fail_writes before ${on} on ${table}
+      for each row execute function fail_writes();`);
+  try {
+    return await body();
+  } finally {
+    await pool.query(`drop trigger fail_writes on ${table}; drop function fail_writes();`);
+  }
+}
