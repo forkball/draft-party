@@ -18,3 +18,19 @@ export const GENRES = [
 ] as const;
 
 export type Genre = (typeof GENRES)[number];
+
+export const GENRE_LABELS: Readonly<Record<Genre, string>> = {
+  pop: "Pop",
+  rock: "Rock",
+  indie: "Indie",
+  "hip-hop": "Hip-hop",
+  rnb: "R&B",
+  electronic: "Electronic",
+  folk: "Folk",
+  jazz: "Jazz",
+};
+
+/** A genre for people to read. One dropped from the list since, as in an edit's history, shows as stored. */
+export function genreLabel(genre: string): string {
+  return Object.hasOwn(GENRE_LABELS, genre) ? GENRE_LABELS[genre as Genre] : genre;
+}

@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { decadeLabel } from "@draft/festival";
   import type { Decade, Genre } from "@draft/api";
-  import { decadeLabel } from "#lib/rooms/settings.ts";
   import GenreChips from "./GenreChips.svelte";
   import { badgeVariants } from "./ui/badge/index.ts";
 

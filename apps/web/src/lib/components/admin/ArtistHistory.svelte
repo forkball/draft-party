@@ -1,13 +1,6 @@
 <script lang="ts">
-  import type {
-    ArtistEditView,
-    ArtistFieldChange,
-    ArtistFieldValue,
-    Decade,
-    Genre,
-  } from "@draft/api";
-  import { tierLabel } from "#lib/draft/tiers.ts";
-  import { GENRE_LABELS, decadeLabel } from "#lib/rooms/settings.ts";
+  import { decadeLabel, genreLabel, tierLabel } from "@draft/festival";
+  import type { ArtistEditView, ArtistFieldChange, ArtistFieldValue, Decade } from "@draft/api";
 
   let { edits }: { edits: ArtistEditView[] } = $props();
 
@@ -27,9 +20,7 @@
       case "name":
         return v === null ? "automatic" : String(v);
       case "genres":
-        return v === null
-          ? "automatic"
-          : (v as string[]).map((g) => GENRE_LABELS[g as Genre] ?? g).join(", ") || "none";
+        return v === null ? "automatic" : (v as string[]).map(genreLabel).join(", ") || "none";
       case "decades":
         return v === null
           ? "from their top tracks"

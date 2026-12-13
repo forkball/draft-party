@@ -12,20 +12,17 @@
 // It saves after each artist, so it's safe to stop: run the same command again to pick up where
 // it left off, which also retries the artists whose lookup failed. PROGRESS_PATH keeps track.
 import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
-import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { isMap, parseDocument, visit } from "yaml";
-import { isRetryable } from "../src/deezer.ts";
-import { parseCatalog } from "../src/schema.ts";
+import { visit } from "yaml";
+import { decadeOf, decadesOf } from "@draft/festival";
+import { backfillFetches, openCatalogFile, retrying } from "../src/backfill.ts";
 import {
   backfillTargets,
-  decadesOf,
   topTrackYears,
   type MusicBrainzArtist,
   type TopTrackYears,
 } from "../src/years.ts";
 import { DEFAULT_CATALOG_PATH } from "../src/yaml-source.ts";
-import { DEEZER_GAP_MS, parseMusicBrainzGap, spaced } from "../src/spaced.ts";
 
 /**
  * The run's arguments, then the id of each artist it has looked up, so running the same
@@ -33,26 +30,9 @@ import { DEEZER_GAP_MS, parseMusicBrainzGap, spaced } from "../src/spaced.ts";
  */
 const PROGRESS_PATH = new URL("../.backfill-years-progress", import.meta.url);
 
-// A backfill keeps trying through a rate limit rather than skipping the artist.
-const musicbrainz = spaced(parseMusicBrainzGap(process.env.MUSICBRAINZ_GAP_MS), {
-  retries: Infinity,
-});
-const deezer = spaced(DEEZER_GAP_MS, { retries: Infinity });
-
-/** Retries what's worth retrying (rate limits, timeouts, dropped connections), waiting longer each time. */
-async function lookUp(
-  deezerId: number,
-  artist: MusicBrainzArtist | undefined,
-): Promise<TopTrackYears | null> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await topTrackYears(deezerId, { fetchFn: deezer, musicbrainz, artist });
-    } catch (error) {
-      if (!isRetryable(error) || attempt === 5) throw error;
-      await sleep(2 ** attempt * 1000);
-    }
-  }
-}
+const { musicbrainz, deezer } = backfillFetches();
+const lookUp = (deezerId: number, artist: MusicBrainzArtist | undefined) =>
+  retrying(() => topTrackYears(deezerId, { fetchFn: deezer, musicbrainz, artist }));
 
 const { values } = parseArgs({
   options: {
@@ -69,14 +49,8 @@ if (values.all && (values.artist.length > 0 || before !== undefined)) {
   throw new Error("--all looks everyone up: leave out --artist and --before with it.");
 }
 
-// Edited in place, so the file keeps its comments and layout: only the years lines change.
-const doc = parseDocument(await readFile(DEFAULT_CATALOG_PATH, "utf8"));
-const artists = parseCatalog(doc.toJS(), DEFAULT_CATALOG_PATH);
-const entry = (i: number) => {
-  const node = doc.get(i);
-  if (!isMap(node)) throw new Error(`entry ${i + 1} isn't an artist`);
-  return node;
-};
+// Only the years lines change.
+const { doc, artists, entry, save } = await openCatalogFile(DEFAULT_CATALOG_PATH);
 
 // A run with other arguments starts over.
 const run = JSON.stringify(values);
@@ -128,10 +102,7 @@ for (const [n, i] of todo.entries()) {
     const list = tracks.map((t) => `${t.title} (${t.year ?? "?"})`).join("; ");
     console.log(`${artist.name}: ${list || "no tracks"}`);
   }
-  await writeFile(
-    DEFAULT_CATALOG_PATH,
-    doc.toString({ lineWidth: 0, flowCollectionPadding: false }),
-  );
+  await save();
   await appendFile(PROGRESS_PATH, `${artist.id}\n`);
 }
 process.stderr.write("\n");
@@ -146,16 +117,13 @@ if (noPage.length > 0) {
 }
 
 // Read back, so the counts cover the whole catalog and not only this run.
-const all = parseCatalog(
-  parseDocument(await readFile(DEFAULT_CATALOG_PATH, "utf8")).toJS(),
-  DEFAULT_CATALOG_PATH,
-);
+const { artists: all } = await openCatalogFile(DEFAULT_CATALOG_PATH);
 const anyTrack = new Map<number, number>();
 const mostTracks = new Map<number, number>();
 for (const { years = [] } of all) {
   for (const decade of decadesOf(years)) anyTrack.set(decade, (anyTrack.get(decade) ?? 0) + 1);
   // The decade most of their top tracks are from, the earlier one on a tie.
-  const counts = years.map((y) => y - (y % 10));
+  const counts = years.map(decadeOf);
   const main = decadesOf(years).sort(
     (a, b) => counts.filter((d) => d === b).length - counts.filter((d) => d === a).length,
   )[0];

@@ -14,7 +14,7 @@ import { catalogFromRows, type CatalogArtist } from "./rows.ts";
 
 export {
   catalogFromRows,
-  decadesOf,
+  roomDecadesOf,
   deezerCheckOf,
   deezerIdOf,
   displayName,

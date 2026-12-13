@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { tierLabel } from "@draft/festival";
   import type { DraftArtist, DraftView, LotView } from "@draft/api";
   import type { Snippet } from "svelte";
-  import { tierLabel } from "#lib/draft/tiers.ts";
   import SampleButton from "../SampleButton.svelte";
   import SampleStatus from "../SampleStatus.svelte";
   import * as Card from "../ui/card/index.ts";

@@ -1,9 +1,9 @@
 <script lang="ts">
+  import { tierLabel } from "@draft/festival";
   import type { DraftArtists, DraftView } from "@draft/api";
   import { LINEUP_SIZE } from "@draft/game";
   import { flip } from "svelte/animate";
   import { fly } from "svelte/transition";
-  import { tierLabel } from "#lib/draft/tiers.ts";
   import { lineupOf } from "#lib/draft/view.ts";
   import * as Card from "../ui/card/index.ts";
 

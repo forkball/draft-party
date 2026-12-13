@@ -6,52 +6,26 @@
 // goes. --all looks everyone up again, replacing the IDs the file has. No key is needed.
 // Review the diff before committing. Artists it wasn't sure of get a `deezer_check`, and admins
 // confirm or fix them on /admin/artists.
-import { readFile, writeFile } from "node:fs/promises";
-import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { isMap, parseDocument } from "yaml";
-import { checkOf, isRetryable, matchDeezer, type DeezerMatch } from "../src/deezer.ts";
 import { deezerArtistUrl } from "@draft/festival";
-import { parseCatalog } from "../src/schema.ts";
+import { backfillFetches, openCatalogFile, retrying } from "../src/backfill.ts";
+import { checkOf, matchDeezer } from "../src/deezer.ts";
 import { DEFAULT_CATALOG_PATH } from "../src/yaml-source.ts";
-import { DEEZER_GAP_MS, parseMusicBrainzGap, spaced } from "../src/spaced.ts";
 
 /** How many artists to look up between saves. */
 const SAVE_EVERY = 20;
 
-// A backfill keeps trying through a rate limit rather than skipping the artist.
-const musicbrainz = spaced(parseMusicBrainzGap(process.env.MUSICBRAINZ_GAP_MS), {
-  retries: Infinity,
-});
-const deezer = spaced(DEEZER_GAP_MS, { retries: Infinity });
-
-/** Retries what's worth retrying (rate limits, timeouts, dropped connections), waiting longer each time. */
-async function lookUp(name: string): Promise<DeezerMatch> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await matchDeezer(name, { fetchFn: deezer, musicbrainz });
-    } catch (error) {
-      if (!isRetryable(error) || attempt === 5) throw error;
-      await sleep(2 ** attempt * 1000);
-    }
-  }
-}
+const { musicbrainz, deezer } = backfillFetches();
+const lookUp = (name: string) =>
+  retrying(() => matchDeezer(name, { fetchFn: deezer, musicbrainz }));
 
 const { values } = parseArgs({ options: { all: { type: "boolean", default: false } } });
 
-// Edited in place, so the file keeps its comments and layout: only the Deezer lines change.
-const doc = parseDocument(await readFile(DEFAULT_CATALOG_PATH, "utf8"));
-const artists = parseCatalog(doc.toJS(), DEFAULT_CATALOG_PATH);
-const entry = (i: number) => {
-  const node = doc.get(i);
-  if (!isMap(node)) throw new Error(`entry ${i + 1} isn't an artist`);
-  return node;
-};
+// Only the Deezer lines change.
+const { artists, entry, save } = await openCatalogFile(DEFAULT_CATALOG_PATH);
 const todo = [...artists.entries()].filter(([, a]) => values.all || a.deezer === undefined);
 console.log(`Looking up ${todo.length} of ${artists.length} artists.`);
 
-const save = () =>
-  writeFile(DEFAULT_CATALOG_PATH, doc.toString({ lineWidth: 0, flowCollectionPadding: false }));
 const toCheck: string[] = [];
 for (const [done, [i, artist]] of todo.entries()) {
   const match = await lookUp(artist.name);

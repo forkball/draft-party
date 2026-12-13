@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { deezerArtistUrl, parseDeezerId } from "./deezer-links.ts";
+import { deezerArtistUrl, parseDeezerId, spotifySearchUrl } from "./links.ts";
 
 test("reads an ID, or an artist's link", () => {
   for (const text of [
@@ -31,4 +31,10 @@ test("turns away what isn't an artist", () => {
 
 test("links to the artist's page", () => {
   expect(deezerArtistUrl(399)).toBe("https://www.deezer.com/artist/399");
+});
+
+test("searches Spotify for the name, encoded", () => {
+  expect(spotifySearchUrl("Simon & Garfunkel")).toBe(
+    "https://open.spotify.com/search/Simon%20%26%20Garfunkel",
+  );
 });

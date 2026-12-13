@@ -17,7 +17,7 @@ import { noLookup, type LookUpArtist } from "./lookup.ts";
 import type { Result } from "../shared/result.ts";
 import {
   catalogFromRows,
-  decadesOf,
+  roomDecadesOf,
   deezerCheckOf,
   deezerIdOf,
   displayName,
@@ -87,7 +87,7 @@ function view(row: ArtistRow, tiers: Map<string, number>): AdminArtist {
     deezerId: deezerIdOf(row),
     deezerCheck: deezerCheckOf(row),
     listeners: row.listeners,
-    decades: decadesOf(row),
+    decades: roomDecadesOf(row),
     trackDecades: trackDecadesOf(row),
     imported: row.imported,
     lastfm:
