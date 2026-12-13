@@ -68,7 +68,7 @@ Each rule has one home. Reuse it rather than writing a second copy, and if it's 
 - Routes validate with `parse` from `http/validate.ts` and answer errors with `sendError` or `errorSender` from `http/errors.ts`.
 - Every route players write through has a rate limit from `http/rate-limit.ts`. Admin routes, behind `requireAdmin`, are the exception.
 - Error codes live in one list, `ERROR_STATUS` in `@draft/api`, shared by HTTP and the socket.
-- When voting ends is decided by the database's `voting_ended_at(rooms)`. Read it through a query and `voting/window.ts`; don't recompute it.
+- When voting ends is decided by the database's `voting_ended_at(rooms)`. Read it through a query and `db/voting-window.ts`; don't recompute it.
 - Stored room settings are read with `readSettings`, which falls back to defaults setting by setting. Requests are validated strictly.
 - Whether to trust Fly's proxy comes from `BEHIND_FLY_PROXY`, never from `NODE_ENV`.
 - Test rules at the service level. Route tests cover only what HTTP adds.

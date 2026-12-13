@@ -1,19 +1,14 @@
 import { randomUUID } from "node:crypto";
 import type { Genre, RoomSettingsPatch } from "@draft/api";
 import { beforeAll, beforeEach, expect, test } from "vitest";
-import { RoomEvents } from "../rooms/events.ts";
+import { RoomEvents } from "../shared/room-events.ts";
 import { createRoomService, type RoomService } from "../rooms/service.ts";
-import type { Result } from "../shared/result.ts";
 import { testCatalog } from "../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
 import { finishDraft } from "../test/voting.ts";
 import { createVotingService, type VotingService } from "../voting/service.ts";
 import { createHistoryService, type HistoryService } from "./service.ts";
-
-function value<T, E extends string>(result: Result<T, E>): T {
-  if (!result.ok) throw new Error(`expected ok, got ${result.error}`);
-  return result.value;
-}
+import { value } from "../test/result.ts";
 
 const HOUR = 3_600_000;
 /** When the first draft in these tests finishes. */

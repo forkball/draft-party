@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { RoomSettingsPatch } from "@draft/api";
 import { apply } from "@draft/game";
 import { expect, test } from "vitest";
-import { RoomEvents } from "../rooms/events.ts";
+import { RoomEvents } from "../shared/room-events.ts";
 import { createRoomService, FIRST_DRAFT_VERSION } from "../rooms/service.ts";
 import { testCatalog } from "../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";

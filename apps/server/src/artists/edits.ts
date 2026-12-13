@@ -10,7 +10,7 @@ import {
   updateArtistFields,
   type Json,
 } from "../db/queries/artists.queries.ts";
-import type { Result } from "../shared/result.ts";
+import { fail, ok, type Result } from "../shared/result.ts";
 import type { ArtistLookup } from "./lookup.ts";
 import { displayName, isListed, type ArtistRow } from "./rows.ts";
 
@@ -198,47 +198,44 @@ export function planSuggestionEdit(
   const tier = tierOverride ?? suggestion.suggested_tier;
   switch (suggestion.kind) {
     case "tier":
-      if (!listed(suggestion.artist_id)) return { ok: false, error: "artist_not_found" };
-      return { ok: true, value: { artistId: suggestion.artist_id!, update: { tier } } };
+      if (!listed(suggestion.artist_id)) return fail("artist_not_found");
+      return ok({ artistId: suggestion.artist_id!, update: { tier } });
     case "add": {
       const name = suggestion.artist_name!;
       const artistId = slugify(name);
-      if (!artistId) return { ok: false, error: "unusable_name" };
+      if (!artistId) return fail("unusable_name");
       // Names with the same slug are the same artist, as in the Last.fm import.
       const taken = rows.some(
         (row) => isListed(row) && (row.id === artistId || slugify(displayName(row)) === artistId),
       );
-      if (taken) return { ok: false, error: "artist_exists" };
+      if (taken) return fail("artist_exists");
       // Someone the catalog had before, or an import still has but an admin removed, comes
       // back with the import's data: the lookup only fills in an artist without listeners.
       const row = byId.get(artistId);
       const fill = row?.listeners == null ? (lookup ?? undefined) : undefined;
       // Nothing to rank them by: an admin has to pick their tier.
       if (tier === null && row?.listeners == null && !fill) {
-        return { ok: false, error: "tier_required" };
+        return fail("tier_required");
       }
-      return {
-        ok: true,
-        value: {
-          artistId,
-          create: row ? undefined : name,
-          ...(fill && { lookup: fill }),
-          update: { added: true, removed: false, tier, ...(row && { name: nameOver(row, name) }) },
-        },
-      };
+      return ok({
+        artistId,
+        create: row ? undefined : name,
+        ...(fill && { lookup: fill }),
+        update: { added: true, removed: false, tier, ...(row && { name: nameOver(row, name) }) },
+      });
     }
     case "remove":
-      if (!listed(suggestion.artist_id)) return { ok: false, error: "artist_not_found" };
-      return { ok: true, value: { artistId: suggestion.artist_id!, update: { removed: true } } };
+      if (!listed(suggestion.artist_id)) return fail("artist_not_found");
+      return ok({ artistId: suggestion.artist_id!, update: { removed: true } });
     case "genres": {
-      if (!listed(suggestion.artist_id)) return { ok: false, error: "artist_not_found" };
+      if (!listed(suggestion.artist_id)) return fail("artist_not_found");
       // Kept as an admin's even when they're the import's now, so a later import can't change
       // them.
       const genres = suggestion.suggested_genres as Genre[];
-      return { ok: true, value: { artistId: suggestion.artist_id!, update: { genres } } };
+      return ok({ artistId: suggestion.artist_id!, update: { genres } });
     }
     default:
-      return { ok: true, value: undefined };
+      return ok(undefined);
   }
 }
 

@@ -13,17 +13,12 @@ import { beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { testCatalog } from "../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
 import type { RoomError, StartDraftError } from "./errors.ts";
-import { RoomEvents } from "./events.ts";
-import type { Result } from "../shared/result.ts";
+import { RoomEvents } from "../shared/room-events.ts";
 import { createRoomService, ROOM_LIST_LIMIT, type RoomService } from "./service.ts";
+import { fail } from "../shared/result.ts";
+import { value } from "../test/result.ts";
 
-/** The value of a Result that must have succeeded. */
-function value<T, E extends string>(result: Result<T, E>): T {
-  if (!result.ok) throw new Error(`expected ok, got ${result.error}`);
-  return result.value;
-}
-
-const failure = (error: RoomError | StartDraftError) => ({ ok: false, error });
+const failure = fail<RoomError | StartDraftError>;
 
 /** The service's clock in these tests. */
 const NOW = Date.parse("2026-11-18T12:00:00Z");
