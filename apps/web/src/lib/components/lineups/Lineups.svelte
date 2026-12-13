@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { spotifySearchUrl, tierLabel } from "@draft/festival";
+  import { spotifySearchUrl } from "@draft/festival";
   import type { PlayerResults } from "@draft/api";
   import { money } from "#lib/format.ts";
   import { samplePlayer } from "#lib/samples/player.svelte.ts";
@@ -8,6 +8,7 @@
   import SampleButton from "../samples/SampleButton.svelte";
   import SampleStatus from "../samples/SampleStatus.svelte";
   import * as Card from "../ui/card/index.ts";
+  import LineupEntry from "./LineupEntry.svelte";
 
   let { players }: { players: PlayerResults[] } = $props();
 
@@ -37,18 +38,14 @@
             {#each player.lineup as entry (entry.artistId)}
               <li class="flex flex-wrap items-center gap-x-3 py-2 first:pt-0 last:pb-0">
                 <SampleButton artistId={entry.artistId} name={entry.name} />
-                <!-- The role under the name rather than in a column of its own, so a long name
-                     gets the row's width instead of wrapping a few letters at a time. -->
-                <span class="flex min-w-0 flex-1 flex-col">
+                <LineupEntry tier={entry.tier} price={entry.price}>
                   <ExternalLink
                     href={spotifySearchUrl(entry.name)}
                     label="on Spotify (opens in a new tab)"
                     class="font-medium underline-offset-4 [overflow-wrap:anywhere] hover:underline"
                     >{entry.name}</ExternalLink
                   >
-                  <span class="text-xs text-muted-foreground">{tierLabel(entry.tier)}</span>
-                </span>
-                <span class="font-mono text-sm tabular-nums">{money(entry.price)}</span>
+                </LineupEntry>
                 <!-- Under the name, past the button (2rem) and the gap. -->
                 <SampleStatus artistId={entry.artistId} class="basis-full pl-11" />
               </li>

@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { tierLabel } from "@draft/festival";
   import type { DraftArtists, DraftView } from "@draft/api";
-  import { money } from "#lib/format.ts";
   import { LINEUP_SIZE } from "@draft/game";
   import { flip } from "svelte/animate";
   import { fly } from "svelte/transition";
   import { lineupOf } from "#lib/draft/view.ts";
   import * as Card from "../ui/card/index.ts";
+  import LineupEntry from "../lineups/LineupEntry.svelte";
 
   let {
     view,
@@ -34,11 +33,9 @@
           in:fly={{ y: -24, duration: 400 }}
           animate:flip={{ duration: 300 }}
         >
-          <span class="w-24 shrink-0 text-xs text-muted-foreground">{tierLabel(entry.tier)}</span>
-          <span class="flex-1 font-medium [overflow-wrap:anywhere]">
+          <LineupEntry compact tier={entry.tier} price={entry.price}>
             {artists[entry.artistId]?.name ?? "Unknown artist"}
-          </span>
-          <span class="font-mono text-sm tabular-nums">{money(entry.price)}</span>
+          </LineupEntry>
         </li>
       {/each}
       {#each { length: LINEUP_SIZE - lineup.length }, i (i)}

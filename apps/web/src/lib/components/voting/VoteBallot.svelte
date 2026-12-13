@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import type { Ballot, BallotFormat, BallotLineup, VoterKind } from "@draft/api";
   import { errorMessage } from "#lib/errors.ts";
   import { pointsRule } from "#lib/voting/ballot.ts";
@@ -71,6 +72,20 @@
   }
 </script>
 
+{#snippet confirmStep(label: string, title: string, body: Snippet, action: string)}
+  <div class="flex flex-col gap-2 rounded-lg bg-muted p-3" role="group" aria-label={label}>
+    <p class="font-semibold">{title}</p>
+    <p class="text-sm">{@render body()}</p>
+  </div>
+  {#if failure}<ErrorAlert message={errorMessage(failure)} />{/if}
+  <div class="grid grid-cols-2 gap-3">
+    <Button variant="secondary" size="lg" disabled={submitting} onclick={() => (step = "choose")}>
+      Go back
+    </Button>
+    <Button size="lg" disabled={submitting} onclick={confirm}>{action}</Button>
+  </div>
+{/snippet}
+
 <div class="flex flex-col gap-4">
   <p class="text-sm text-muted-foreground">
     {#if concession}
@@ -129,51 +144,31 @@
       </Button>
     {/if}
   {:else if step === "abstain"}
-    <div
-      class="flex flex-col gap-2 rounded-lg bg-muted p-3"
-      role="group"
-      aria-label="Confirm abstaining"
-    >
-      <p class="font-semibold">Abstaining is final.</p>
-      <p class="text-sm">
-        You won't vote in this room, and you can't change your mind. You'll see the live standings.
-      </p>
-    </div>
-    {#if failure}<ErrorAlert message={errorMessage(failure)} />{/if}
-    <div class="grid grid-cols-2 gap-3">
-      <Button variant="secondary" size="lg" disabled={submitting} onclick={() => (step = "choose")}>
-        Go back
-      </Button>
-      <Button size="lg" disabled={submitting} onclick={confirm}>
-        {submitting ? "Abstaining…" : "Confirm"}
-      </Button>
-    </div>
+    {#snippet abstainBody()}
+      You won't vote in this room, and you can't change your mind. You'll see the live standings.
+    {/snippet}
+    {@render confirmStep(
+      "Confirm abstaining",
+      "Abstaining is final.",
+      abstainBody,
+      submitting ? "Abstaining…" : "Confirm",
+    )}
   {:else}
-    <div
-      class="flex flex-col gap-2 rounded-lg bg-muted p-3"
-      role="group"
-      aria-label="Confirm your vote"
-    >
-      <p class="font-semibold">Votes are final.</p>
-      <p class="text-sm">
-        {#if format === "ranked"}
-          Your ranking: {chosen.map((id, i) => `${i + 1}. ${nameOf(id)}`).join(", ")}.
-        {:else if concession}
-          You're conceding to {concession.displayName}.
-        {:else}
-          You're voting for {nameOf(chosen[0]!)}.
-        {/if}
-        Once it's in, you can't change or take back your vote.
-      </p>
-    </div>
-    {#if failure}<ErrorAlert message={errorMessage(failure)} />{/if}
-    <div class="grid grid-cols-2 gap-3">
-      <Button variant="secondary" size="lg" disabled={submitting} onclick={() => (step = "choose")}>
-        Go back
-      </Button>
-      <Button size="lg" disabled={submitting} onclick={confirm}>
-        {submitting ? "Voting…" : "Confirm vote"}
-      </Button>
-    </div>
+    {#snippet voteBody()}
+      {#if format === "ranked"}
+        Your ranking: {chosen.map((id, i) => `${i + 1}. ${nameOf(id)}`).join(", ")}.
+      {:else if concession}
+        You're conceding to {concession.displayName}.
+      {:else}
+        You're voting for {nameOf(chosen[0]!)}.
+      {/if}
+      Once it's in, you can't change or take back your vote.
+    {/snippet}
+    {@render confirmStep(
+      "Confirm your vote",
+      "Votes are final.",
+      voteBody,
+      submitting ? "Voting…" : "Confirm vote",
+    )}
   {/if}
 </div>

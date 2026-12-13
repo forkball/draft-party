@@ -4,7 +4,7 @@
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import DraftSettings from "../rooms/DraftSettings.svelte";
-  import Lineups from "./Lineups.svelte";
+  import Lineups from "../lineups/Lineups.svelte";
   import PageHeading from "../ui/PageHeading.svelte";
   import Loading from "../ui/Loading.svelte";
 

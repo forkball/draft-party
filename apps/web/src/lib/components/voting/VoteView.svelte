@@ -19,7 +19,7 @@
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import DraftSettings from "../rooms/DraftSettings.svelte";
-  import Lineups from "../results/Lineups.svelte";
+  import Lineups from "../lineups/Lineups.svelte";
   import ShareButton from "../ui/ShareButton.svelte";
   import { Badge } from "../ui/badge/index.ts";
   import * as Card from "../ui/card/index.ts";
