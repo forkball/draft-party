@@ -3,7 +3,6 @@ import { LookupError } from "../src/deezer.ts";
 import {
   backfillTargets,
   findArtist,
-  decadesOf,
   earliestYear,
   reissueOf,
   songName,
@@ -29,13 +28,6 @@ describe("earliestYear", () => {
     expect(earliestYear(["2008-10-27", "1986-06-16", "1986"])).toBe(1986);
     expect(earliestYear(["0000-00-00", undefined, "2001-03-05"])).toBe(2001);
     expect(earliestYear(["0000-00-00", "", undefined])).toBeNull();
-  });
-});
-
-describe("decadesOf", () => {
-  test("gives each decade once, earliest first", () => {
-    expect(decadesOf([1986, 2008, 1984, 1990, 2000])).toEqual([1980, 1990, 2000]);
-    expect(decadesOf([])).toEqual([]);
   });
 });
 

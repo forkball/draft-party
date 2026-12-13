@@ -47,7 +47,7 @@ export function trackDecadesOf(row: Pick<ArtistRow, "import_years">): Decade[] {
  * The decades rooms find them in: an admin's, or else their top tracks'. A decade dropped from
  * the list since is left out.
  */
-export function decadesOf(row: Pick<ArtistRow, "decades" | "import_years">): Decade[] {
+export function roomDecadesOf(row: Pick<ArtistRow, "decades" | "import_years">): Decade[] {
   if (row.decades === null) return trackDecadesOf(row);
   return DECADES.filter((decade) => row.decades!.includes(decade));
 }
@@ -78,7 +78,7 @@ export function catalogFromRows(rows: readonly ArtistRow[]): CatalogArtist[] {
       genres: (row.genres ?? row.lastfm_genres).filter(isGenre),
       ...(deezer !== null && { deezer }),
       ...(row.import_years.length > 0 && { years: row.import_years }),
-      ...(row.decades !== null && { decades: decadesOf(row) }),
+      ...(row.decades !== null && { decades: roomDecadesOf(row) }),
     };
   };
 

@@ -1,11 +1,11 @@
 <script lang="ts">
+  import { tierLabel } from "@draft/festival";
   import type { CatalogArtist } from "@draft/api";
   import { TIER_COUNT } from "@draft/game";
   import { Combobox } from "bits-ui";
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import { nameMatches } from "#lib/artists/search.ts";
-  import { tierLabel } from "#lib/draft/tiers.ts";
 
   let {
     artists,

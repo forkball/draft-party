@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { GENRE_LABELS, tierLabel } from "@draft/festival";
   import {
     GENRES,
     type ArtistSuggestionKind,
@@ -8,9 +9,8 @@
   } from "@draft/api";
   import { TIER_COUNT } from "@draft/game";
   import { onMount } from "svelte";
-  import { tierLabel } from "#lib/draft/tiers.ts";
   import { errorMessage } from "#lib/errors.ts";
-  import { GENRE_LABELS, genresLabel } from "#lib/rooms/settings.ts";
+  import { genresLabel } from "#lib/rooms/settings.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
   import ArtistPicker from "./ArtistPicker.svelte";
   import { Button } from "../ui/button/index.ts";

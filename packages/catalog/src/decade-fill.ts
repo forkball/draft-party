@@ -1,7 +1,5 @@
-import { DECADES, type Decade } from "@draft/festival";
-import { GENRES, type Genre } from "@draft/festival";
+import { DECADES, decadesOf, GENRES, type Decade, type Genre } from "@draft/festival";
 import { slugify } from "./slug.ts";
-import { decadesOf } from "./years.ts";
 
 /**
  * Keeps each decade draftable: enough artists in it for a room, spread evenly across the

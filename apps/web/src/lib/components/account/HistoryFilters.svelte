@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { decadeLabel, GENRE_LABELS } from "@draft/festival";
   import type { Decade, Genre } from "@draft/api";
   import { tick } from "svelte";
-  import { GENRE_LABELS, decadeLabel, firstLabels } from "#lib/rooms/settings.ts";
+  import { firstLabels } from "#lib/rooms/settings.ts";
   import { badgeVariants } from "../ui/badge/index.ts";
 
   // A draft card's decades and genres as pills: up to two, and a count of the rest. A history

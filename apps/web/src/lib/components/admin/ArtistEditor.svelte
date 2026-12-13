@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { decadeLabel, genreLabel, tierLabel } from "@draft/festival";
   import {
     DECADES,
     deezerArtistUrl,
@@ -8,13 +9,11 @@
     type ArtistEditView,
     type Decade,
     type EditArtistRequest,
-    type Genre,
   } from "@draft/api";
   import { TIER_COUNT } from "@draft/game";
   import { adminChanges } from "#lib/artists/admin-changes.ts";
-  import { tierLabel } from "#lib/draft/tiers.ts";
   import { errorMessage } from "#lib/errors.ts";
-  import { GENRE_LABELS, decadeLabel, decadesLabel } from "#lib/rooms/settings.ts";
+  import { decadesLabel } from "#lib/rooms/settings.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
   import ExternalLink from "../ExternalLink.svelte";
   import { Button } from "../ui/button/index.ts";
@@ -159,7 +158,6 @@
     }
   }
 
-  const genreLabel = (genre: string) => GENRE_LABELS[genre as Genre] ?? genre;
   // An API older than the web app (a preview against production) sends neither of these.
   const popularity = (n: number | null | undefined) => (n == null ? "unknown" : n.toLocaleString());
   const decades = $derived(artist?.decades ?? []);

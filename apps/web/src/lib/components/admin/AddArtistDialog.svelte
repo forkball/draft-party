@@ -1,8 +1,8 @@
 <script lang="ts">
+  import { tierLabel } from "@draft/festival";
   import { lastfmArtistName, type AddArtistRequest, type AdminArtist } from "@draft/api";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import { TIER_COUNT } from "@draft/game";
-  import { tierLabel } from "#lib/draft/tiers.ts";
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
   import { Button, buttonVariants } from "../ui/button/index.ts";
