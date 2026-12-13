@@ -4,15 +4,15 @@ What each part is built with and where it runs is in the [README](../README.md#w
 
 ## Getting started
 
-You need **Node 26** (pinned in `.nvmrc`; installs fail on other major versions), **pnpm** (pinned in `package.json`, provided by Corepack) and **Docker**, for the local database.
+You need **Node** of the major version in `.nvmrc` (installs fail on others), **pnpm** (pinned in `package.json`, provided by Corepack) and **Docker**, for the local database.
 
 ```sh
-nvm install                # Node 26, from .nvmrc
+nvm install                # the Node version in .nvmrc
 npm install -g corepack    # Node 25 and later no longer bundle it
 corepack enable            # `pnpm` now runs the pinned version
-pnpm install
+pnpm install               # also installs the pre-commit hook (see AGENTS.md)
 cp .env.example .env       # DATABASE_URL for the API, PUBLIC_API_URL for the web app
-pnpm db:up                 # Postgres 17 in Docker, on port 55432
+pnpm db:up                 # Postgres in Docker (docker-compose.yml)
 pnpm db:migrate            # create the tables
 pnpm --filter server dev   # API at http://localhost:8080/health
 pnpm --filter web dev      # web app at http://localhost:5173
@@ -58,7 +58,7 @@ Apps may import packages, and packages may import each other. Packages never imp
 | `index.ts`                                                                                         | Creates the services, checks the catalog, builds the app, listens, and on shutdown closes the app before the services                                                                                                                   |
 | `test/`                                                                                            | Test helpers, such as `database.ts` (a database per test file), `http.ts` (`buildTestApp`), `time.ts` (a fake clock and scheduler) and `voting.ts` (`finishDraft`, which moves a room to voting without playing the draft)              |
 
-ESLint is type-aware (typescript-eslint's `projectService`) for `no-floating-promises`, `no-misused-promises` and `await-thenable`, so a promise nobody awaits or handles fails the lint. That makes `pnpm lint` take about 25 seconds instead of 6.
+ESLint is type-aware (typescript-eslint's `projectService` and its type-checked rules), so a promise nobody awaits or handles fails the lint, which makes `pnpm lint` several times slower than a syntax-only lint. Which rules are off, and why, is in `eslint.config.ts`.
 
 A lint rule keeps `fastify` imports inside `http/` (and test helpers). Route plugins get the services and the HTTP pieces as their options (`RouteDeps`). `buildApp` also attaches the room server to Fastify's HTTP server, so both share one port.
 
@@ -79,14 +79,15 @@ A lint rule keeps `fastify` imports inside `http/` (and test helpers). Route plu
 
 ## Commands
 
-| Command          | What it does                                        |
-| ---------------- | --------------------------------------------------- |
-| `pnpm dev`       | Runs every app in watch mode                        |
-| `pnpm test`      | Runs all tests (`pnpm test:watch` to rerun on save) |
-| `pnpm lint`      | ESLint, plus a Prettier formatting check            |
-| `pnpm format`    | Fixes formatting                                    |
-| `pnpm typecheck` | Type-checks every app and package                   |
-| `pnpm build`     | Builds every app                                    |
+| Command             | What it does                                        |
+| ------------------- | --------------------------------------------------- |
+| `pnpm dev`          | Runs every app in watch mode                        |
+| `pnpm test`         | Runs all tests (`pnpm test:watch` to rerun on save) |
+| `pnpm lint`         | ESLint, with type information                       |
+| `pnpm format`       | Fixes formatting (Prettier)                         |
+| `pnpm format:check` | Checks formatting without changing files            |
+| `pnpm typecheck`    | Type-checks every app and package                   |
+| `pnpm build`        | Builds every app                                    |
 
 For one app or package, filter by name: `pnpm --filter server test`.
 
@@ -465,7 +466,7 @@ It runs `shadcn-svelte add`, which downloads the component and adds its dependen
 ## Workflow
 
 1. Branch off `main`.
-2. Before pushing, run what CI runs: `pnpm lint && pnpm typecheck && pnpm test`.
+2. Before pushing, run what CI runs (the list is under **Commands** in [`AGENTS.md`](../AGENTS.md#commands)). A pre-commit hook lints and formats the files you stage.
 3. Open a pull request, filling in the template (`.github/pull_request_template.md`). CI runs the same checks, and Vercel comments with a preview URL when the web app changed.
 4. Merge. **`main` is production:** CI runs the checks again, then deploys the API, and Vercel deploys the web app.
 
