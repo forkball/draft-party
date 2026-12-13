@@ -80,7 +80,7 @@ export interface ArtistService {
 }
 
 /** How many suggestions a review page lists at once. */
-export const SUGGESTION_LIST_LIMIT = 200;
+const SUGGESTION_LIST_LIMIT = 200;
 
 /** The catalog as players browse it, tiered the way a draft would. */
 function tiered(artists: readonly Artist[]): CatalogArtist[] {

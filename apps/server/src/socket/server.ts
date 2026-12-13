@@ -60,7 +60,7 @@ export interface RoomServer {
  * How long shutdown waits for live rooms to save what they've queued. Stays well
  * under the process's own shutdown limit, which also covers closing the HTTP server.
  */
-export const DRAIN_TIMEOUT_MS = 10_000;
+const DRAIN_TIMEOUT_MS = 10_000;
 
 /** How long shutdown lets connections send what they've buffered before closing them. */
 const FLUSH_TIMEOUT_MS = 1_000;
@@ -69,13 +69,13 @@ const FLUSH_TIMEOUT_MS = 1_000;
 export const RECOVERY_RETRY_MS = 2_000;
 
 /** The Socket.IO room that a room's updates are sent to. */
-export const channel = (code: string) => `room:${code}`;
+const channel = (code: string) => `room:${code}`;
 
 /**
  * The Socket.IO room that a room's `voting:changed` goes to. Apart from the
  * room's own, since anyone with the link can watch the vote, not only players.
  */
-export const votingChannel = (code: string) => `voting:${code}`;
+const votingChannel = (code: string) => `voting:${code}`;
 
 type Event = keyof ClientToServerEvents;
 type AckOf<E extends Event> = Parameters<Parameters<ClientToServerEvents[E]>[1]>[0];
