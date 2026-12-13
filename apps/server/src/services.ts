@@ -20,7 +20,7 @@ import type { LiveRooms } from "./live/registry.ts";
 import { realScheduler, type Scheduler } from "./live/room.ts";
 import { createDraftStore, type DraftStore } from "./live/store.ts";
 import { createOriginCheck } from "./origins.ts";
-import { RoomEvents } from "./rooms/events.ts";
+import { RoomEvents } from "./shared/room-events.ts";
 import { createResultsService, type ResultsService } from "./results/service.ts";
 import { createRoomService, type RoomService } from "./rooms/service.ts";
 import { createVotingService, type VotingService } from "./voting/service.ts";

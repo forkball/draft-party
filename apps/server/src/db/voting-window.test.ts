@@ -8,7 +8,7 @@ import {
   updateVoting,
 } from "../db/queries/votes.queries.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
-import { isVotingClosed, roomStatus } from "./window.ts";
+import { isVotingClosed, roomStatus } from "./voting-window.ts";
 
 const NOW = Date.parse("2026-06-01T12:00:00Z");
 const at = (offsetMs: number) => new Date(NOW + offsetMs);

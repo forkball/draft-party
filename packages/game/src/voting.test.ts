@@ -3,6 +3,8 @@ import {
   ballotCandidates,
   ballotFormat,
   checkBallot,
+  hidesNames,
+  anonymize,
   anonymousLabel,
   anonymousOrder,
   tallyVotes,
@@ -246,5 +248,42 @@ describe("anonymousOrder", () => {
 
   test("labels lineups A, B, C", () => {
     expect([0, 1, 2].map(anonymousLabel)).toEqual(["Lineup A", "Lineup B", "Lineup C"]);
+  });
+});
+
+describe("anonymize", () => {
+  const lineups = [
+    { playerId: "p-ana", displayName: "Ana", color: "red", spent: 40 },
+    { playerId: "p-ben", displayName: "Ben", color: "blue", spent: 55 },
+  ];
+
+  test("labels each lineup in the room's anonymous order, without its color", () => {
+    const shown = anonymize("room-1", lineups);
+    expect(shown.map((lineup) => lineup.playerId)).toEqual(
+      anonymousOrder(
+        "room-1",
+        lineups.map((lineup) => lineup.playerId),
+      ),
+    );
+    expect(shown.map((lineup) => [lineup.displayName, lineup.color])).toEqual([
+      ["Lineup A", null],
+      ["Lineup B", null],
+    ]);
+  });
+
+  test("keeps everything else", () => {
+    const shown = anonymize("room-1", lineups);
+    expect(shown.find((lineup) => lineup.playerId === "p-ben")?.spent).toBe(55);
+  });
+});
+
+describe("hidesNames", () => {
+  test("hides who drafted which from everyone but the players while voting is open", () => {
+    expect(hidesNames({ votingOpen: true, isPlayer: false })).toBe(true);
+    expect(hidesNames({ votingOpen: true, isPlayer: true })).toBe(false);
+  });
+
+  test("shows them to everyone once voting is over", () => {
+    expect(hidesNames({ votingOpen: false, isPlayer: false })).toBe(false);
   });
 });

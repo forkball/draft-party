@@ -11,6 +11,7 @@ import {
   type RejectionReason,
 } from "@draft/game";
 import type { DraftStore } from "./store.ts";
+import type { Logger } from "../shared/logger.ts";
 import { toDraftArtists, toDraftView } from "./view.ts";
 
 /** `setTimeout` and `clearTimeout`, so tests can run the countdowns on fake time. */
@@ -23,11 +24,6 @@ export const realScheduler: Scheduler = {
   setTimeout: (callback, delayMs) => setTimeout(callback, delayMs),
   clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
 };
-
-/** The part of the Fastify (pino) logger a live room uses. */
-export interface Logger {
-  error(details: object, message: string): void;
-}
 
 /**
  * After a failed save, the timer waits at least this long before retrying a
@@ -47,7 +43,7 @@ export interface LiveRoomDeps {
   broadcast: (room: LiveRoom, events: GameEvent[], serverNow: number) => void;
   /** Called once, after the change that completes the draft is saved and broadcast. */
   onComplete: (room: LiveRoom) => void;
-  log: Logger;
+  log: Pick<Logger, "error">;
 }
 
 export type ActionResult =
