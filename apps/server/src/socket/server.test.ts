@@ -79,16 +79,14 @@ describe("room server without a database", () => {
     await expect(connect(url, token, { origin, transport: "polling" })).rejects.toThrow();
   });
 
-  test.each([undefined, null, "K7MPQ2", {}, { code: "nope" }, { code: "K7MPQ2", extra: true }])(
-    "a bad room:join payload %j gets validation_failed",
-    async (payload) => {
-      const socket = await connect(url, token);
-      expect(await send(socket, "room:join", payload)).toEqual({
-        ok: false,
-        code: "validation_failed",
-      });
-    },
-  );
+  // @draft/api's tests cover which payloads the schemas refuse; these check each event uses one.
+  test("a bad room:join payload gets validation_failed", async () => {
+    const socket = await connect(url, token);
+    expect(await send(socket, "room:join", { code: "nope" })).toEqual({
+      ok: false,
+      code: "validation_failed",
+    });
+  });
 
   test("a bad room:start payload gets validation_failed", async () => {
     const socket = await connect(url, token);
@@ -101,14 +99,10 @@ describe("room server without a database", () => {
       const socket = await connect(url, token);
       const sendAction = (payload: unknown) =>
         socket.timeout(ACK_TIMEOUT_MS).emitWithAck(event, payload as never);
-      for (const payload of [
-        {},
-        { amount: 1 },
-        { code: "K7MPQ2", amount: -1 },
-        { code: "K7MPQ2", amount: 1.5 },
-      ]) {
-        expect(await sendAction(payload)).toEqual({ ok: false, code: "validation_failed" });
-      }
+      expect(await sendAction({ code: "K7MPQ2", amount: -1 })).toEqual({
+        ok: false,
+        code: "validation_failed",
+      });
       // Without the database the drafts can't be picked back up, so whether
       // this one is running isn't known yet.
       expect(await sendAction({ code: "K7MPQ2", amount: 1 })).toEqual({

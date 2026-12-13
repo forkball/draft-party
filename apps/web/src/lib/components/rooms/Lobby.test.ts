@@ -308,7 +308,7 @@ test("other players see read-only settings, no Start button, and can leave", asy
   expect(props.onleft).toHaveBeenCalledOnce();
 });
 
-test("a player says they're ready, and can take it back", async () => {
+test("a player says they're ready", async () => {
   const room = withReady(
     roomView({ you: { playerId: "p2", joined: true, isOwner: false } }),
     "p2",

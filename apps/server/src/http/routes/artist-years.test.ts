@@ -1,18 +1,19 @@
-import type { AdminArtist, AuthResponse } from "@draft/api";
+import type { AdminArtist } from "@draft/api";
 import { LookupError } from "@draft/catalog/deezer";
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ArtistLookup } from "../../artists/lookup.ts";
 import { createArtistYears } from "../../artists/years.ts";
 import type { Services } from "../../services.ts";
 import { testCatalog } from "../../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
-import { call, newGuest, type TestGuest } from "../../test/http.ts";
+import { call, newAdmin, type TestGuest } from "../../test/http.ts";
 import { createTestServices } from "../../test/services.ts";
 import { buildApp } from "../app.ts";
 
 describeWithDatabase("artist years", () => {
-  const db = useTestDatabase();
+  // Tests change artists' Deezer pages and years: a new database and app for each.
+  const db = useTestDatabase({ perTest: true });
   let services: Services;
   let app: FastifyInstance;
   let admin: TestGuest;
@@ -27,7 +28,11 @@ describeWithDatabase("artist years", () => {
   });
   const log = { info: vi.fn(), warn: vi.fn() };
 
-  beforeAll(async () => {
+  beforeEach(async () => {
+    lastfm.clear();
+    years.clear();
+    lookUpYears.mockClear();
+    vi.mocked(log.warn).mockClear();
     services = createTestServices(
       db.url,
       {},
@@ -38,24 +43,13 @@ describeWithDatabase("artist years", () => {
       },
     );
     app = buildApp(services);
-    const guest = await newGuest(app);
-    const response = await call(app, guest, "POST", "/api/auth/sign-up", {
-      username: "years-admin",
-      email: "years-admin@example.com",
-      password: "a test password",
-    });
-    admin = { ...guest, token: response.json<AuthResponse>().token };
-    await db.pool.query("update accounts set is_admin = true where player_id = $1", [
-      guest.playerId,
-    ]);
+    admin = await newAdmin(app, db.pool, "years-admin");
+    // Reading the catalog applies it to the database, so the test catalog's rows are there.
+    await services.catalog.getArtists();
   });
-  afterAll(async () => {
+  afterEach(async () => {
     await app.close();
     await services.close();
-  });
-  beforeEach(() => {
-    lookUpYears.mockClear();
-    vi.mocked(log.warn).mockClear();
   });
 
   const yearsOf = async (id: string) =>

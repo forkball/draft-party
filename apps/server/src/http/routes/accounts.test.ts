@@ -1,8 +1,16 @@
 import type { AuthResponse, HistoryResponse, MeResponse, RoomView } from "@draft/api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
-import { buildTestApp, call, createRoom, join, newGuest, type TestGuest } from "../../test/http.ts";
+import { describeWithDatabase, useTestDatabase, withFailingWrites } from "../../test/database.ts";
+import {
+  buildTestApp,
+  call,
+  createRoom,
+  join,
+  newGuest,
+  signUp as signUpAs,
+  type TestGuest,
+} from "../../test/http.ts";
 
 describeWithDatabase("account routes", () => {
   const db = useTestDatabase();
@@ -22,11 +30,8 @@ describeWithDatabase("account routes", () => {
   const PASSWORD = "correct horse";
 
   /** Signs `guest` up, and returns the account token and `me`. */
-  async function signUp(guest: TestGuest, body: object = { ...fresh(), password: PASSWORD }) {
-    const response = await call(app, guest, "POST", "/api/auth/sign-up", body);
-    if (response.statusCode !== 201) throw new Error(`sign-up: ${response.body}`);
-    return response.json<AuthResponse>();
-  }
+  const signUp = (guest: TestGuest, body: object = { ...fresh(), password: PASSWORD }) =>
+    signUpAs(app, guest, body);
 
   /** Signs in from a new IP, so per-IP limits don't carry between tests. */
   let ip = 0;
@@ -197,20 +202,13 @@ describeWithDatabase("account routes", () => {
       const { me } = await signUp(await newGuest(app), { ...names, password: PASSWORD });
       const guest = await newGuest(app);
       const code = await finishedRoom(guest, await newGuest(app));
-      await db.pool.query(`
-        create function fail_move() returns trigger language plpgsql as
-          $$ begin raise exception 'move failed'; end $$;
-        create trigger fail_move before update on room_players
-          for each row execute function fail_move();`);
-      try {
+      await withFailingWrites(db.pool, { table: "room_players", on: "update" }, async () => {
         const response = await signIn(names.username, PASSWORD, guest.token);
         expect(response.statusCode).toBe(200);
         const body = response.json<AuthResponse>();
         expect(body.me).toEqual(me);
         expect(body.guestRoomsMoved).toBe(false);
-      } finally {
-        await db.pool.query("drop trigger fail_move on room_players; drop function fail_move();");
-      }
+      });
       expect(await roomCodes(guest)).toEqual([code]);
     });
 

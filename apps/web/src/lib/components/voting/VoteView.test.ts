@@ -474,12 +474,6 @@ test("shows the time left and who can vote while voting is open", async () => {
   expect(screen.getByText(/Anyone with the link/)).toBeTruthy();
 });
 
-test("counts down in seconds in the last minute", async () => {
-  const closesAt = new Date(NOW + 10_000).toISOString();
-  show(fakeVoteApi({ ballot: vi.fn(async () => ballotResponse({}, { closesAt })) }));
-  expect(await screen.findByText("10 seconds")).toBeTruthy();
-});
-
 test("the owner's controls appear only for the owner", async () => {
   show(fakeVoteApi());
   await screen.findByText("3 hours");

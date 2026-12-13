@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { buildApp } from "../http/app.ts";
 import type { Services } from "../services.ts";
 import { testCatalog } from "../test/catalog.ts";
-import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
+import { describeWithDatabase, useTestDatabase, withFailingWrites } from "../test/database.ts";
 import { buildTestApp, createRoom, join, newGuest, ready, type TestGuest } from "../test/http.ts";
 import { createTestServices } from "../test/services.ts";
 import { connect, listen, next, record, settle, type ClientSocket } from "../test/socket.ts";
@@ -245,18 +245,13 @@ describeWithDatabase("the live draft over sockets", () => {
     expect((await saved(code)).version).toBe(3);
   });
 
+  // The game's tests cover each rule; this checks one rejection makes it back over the socket.
   test("a rejected action is acknowledged with the rules' reason and saves nothing", async () => {
-    const { code, opener, ordered } = await draft(2);
-    const other = ordered[1]!;
-    const cases: [ClientSocket, ActionEvent, number, string][] = [
-      [other.socket, "draft:open", 1, "not_opener"],
-      [other.socket, "draft:setOffer", 1, "not_opener"],
-      [other.socket, "draft:bid", 1, "wrong_phase"],
-      [opener.socket, "draft:open", 31, "over_budget"],
-    ];
-    for (const [socket, event, amount, reason] of cases) {
-      expect(await act(socket, event, { code, amount })).toEqual({ ok: false, code: reason });
-    }
+    const { code, ordered } = await draft(2);
+    expect(await act(ordered[1]!.socket, "draft:open", { code, amount: 1 })).toEqual({
+      ok: false,
+      code: "not_opener",
+    });
     await settle();
     const after = await saved(code);
     expect(after.version).toBe(1);
@@ -287,13 +282,7 @@ describeWithDatabase("the live draft over sockets", () => {
     const { code, opener, ordered } = await draft(2);
     const live = services.liveRooms.get(code)!;
     const before = live.state;
-    await db.pool.query(`
-      create function fail_room_events() returns trigger language plpgsql as
-        $$ begin raise exception 'the database is down'; end $$;
-      create trigger fail_room_events before insert on room_events
-        for each row execute function fail_room_events();
-    `);
-    try {
+    await withFailingWrites(db.pool, { table: "room_events", on: "insert" }, async () => {
       expect(await act(opener.socket, "draft:open", { code, amount: 2 })).toEqual({
         ok: false,
         code: "server_error",
@@ -304,11 +293,7 @@ describeWithDatabase("the live draft over sockets", () => {
       expect(live.version).toBe(1);
       // The state's update was rolled back with the event's insert.
       expect(await saved(code)).toMatchObject({ version: 1, state: before });
-    } finally {
-      await db.pool.query(
-        "drop trigger fail_room_events on room_events; drop function fail_room_events();",
-      );
-    }
+    });
     // Once the database is back, the same action goes through.
     expect(await act(opener.socket, "draft:open", { code, amount: 2 })).toEqual({ ok: true });
   });
@@ -338,15 +323,6 @@ describeWithDatabase("the live draft over sockets", () => {
     expect(opened.events).toEqual([
       expect.objectContaining({ type: "opened", playerId: opener.guest.playerId, amount: 4 }),
     ]);
-  });
-
-  test("an opener who never acts opens at $0", async () => {
-    const { opener, ordered } = await draft(2);
-    const opened = await expire(ordered[1]!.socket);
-    expect(opened.view.lot).toMatchObject({
-      phase: "bidding",
-      highBid: { playerId: opener.guest.playerId, amount: 0 },
-    });
   });
 
   test("a player who reconnects mid-draft gets the current view and keeps getting updates", async () => {

@@ -1,26 +1,22 @@
-import type {
-  AdminArtist,
-  AdminArtistsResponse,
-  ArtistEditView,
-  AuthResponse,
-  CatalogArtist,
-} from "@draft/api";
+import type { AdminArtist, AdminArtistsResponse, ArtistEditView, CatalogArtist } from "@draft/api";
 import { GENRES } from "@draft/festival";
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { ArtistLookup } from "../../artists/lookup.ts";
 import { testCatalog } from "../../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
-import { buildTestApp, call, newGuest, type TestGuest } from "../../test/http.ts";
+import { buildTestApp, call, newAdmin, newGuest, type TestGuest } from "../../test/http.ts";
 
 describeWithDatabase("admin routes: editing artists", () => {
-  const db = useTestDatabase();
+  // Tests edit, add and remove artists: a new database and app for each.
+  const db = useTestDatabase({ perTest: true });
   /** What the fake Last.fm knows, by name: anyone else, it doesn't know. */
   const lastfm = new Map<string, ArtistLookup>();
   let app: FastifyInstance;
   let admin: TestGuest;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
+    lastfm.clear();
     // 81 artists: one removal leaves 16 per tier, the least a full room needs.
     const catalog = testCatalog(81);
     catalog.artists[0]!.deezer = 892;
@@ -34,18 +30,11 @@ describeWithDatabase("admin routes: editing artists", () => {
       {},
       { catalog, lookUpArtist: async (name) => lastfm.get(name) ?? null },
     );
-    const guest = await newGuest(app);
-    const response = await call(app, guest, "POST", "/api/auth/sign-up", {
-      username: "artist-admin",
-      email: "artist-admin@example.com",
-      password: "a test password",
-    });
-    admin = { ...guest, token: response.json<AuthResponse>().token };
-    await db.pool.query("update accounts set is_admin = true where player_id = $1", [
-      guest.playerId,
-    ]);
+    admin = await newAdmin(app, db.pool, "artist-admin");
+    // The first read of the catalog applies it to the database, so tests can change its rows.
+    await call(app, null, "GET", "/api/artists");
   });
-  afterAll(() => app.close());
+  afterEach(() => app.close());
 
   const list = async () =>
     (await call(app, admin, "GET", "/api/admin/artists")).json<AdminArtistsResponse>();

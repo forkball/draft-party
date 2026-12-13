@@ -18,6 +18,7 @@ import type { Artist } from "@draft/catalog";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { testCatalog } from "../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
+import { setRoomStatus } from "../test/rooms.ts";
 import type { RoomError, StartDraftError } from "./errors.ts";
 import { RoomEvents } from "../shared/room-events.ts";
 import { createRoomService, ROOM_LIST_LIMIT, type RoomService } from "./service.ts";
@@ -45,14 +46,7 @@ describeWithDatabase("room service", () => {
   });
 
   /** Moves a room out of the lobby, as starting the draft will. */
-  const setStatus = (code: string, status: RoomStatus) =>
-    db.pool.query(
-      // A closed room always has the time voting was closed (long ago, before the test clock).
-      `update rooms set status = $2,
-        voting_closed_at = case when $2 = 'closed' then timestamptz '2000-01-01' end
-      where code = $1`,
-      [code, status],
-    );
+  const setStatus = (code: string, status: RoomStatus) => setRoomStatus(db.pool, code, status);
 
   /**
    * A room with its owner (Ana) and a second player (Ben), plus `extra` more
@@ -262,10 +256,10 @@ describeWithDatabase("room service", () => {
   });
 
   describe("listOpenLobbies", () => {
-    // Its own database, so rooms from other tests don't show up.
-    const lobbyDb = useTestDatabase();
+    // A database of its own for each test, so rooms from other tests don't show up.
+    const lobbyDb = useTestDatabase({ perTest: true });
     let lobbies: RoomService;
-    beforeAll(() => {
+    beforeEach(() => {
       lobbies = createRoomService({
         db: lobbyDb.pool,
         events: new RoomEvents(),
@@ -279,15 +273,7 @@ describeWithDatabase("room service", () => {
       for (let i = 1; i < players; i++) {
         value(await lobbies.joinRoom(code, randomUUID(), `Player ${i}`));
       }
-      if (status !== "lobby") {
-        await lobbyDb.pool.query(
-          // A closed room always has the time voting was closed (long ago, before the test clock).
-          `update rooms set status = $2,
-            voting_closed_at = case when $2 = 'closed' then timestamptz '2000-01-01' end
-          where code = $1`,
-          [code, status],
-        );
-      }
+      if (status !== "lobby") await setRoomStatus(lobbyDb.pool, code, status);
       return code;
     }
 

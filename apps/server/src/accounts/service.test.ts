@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { RoomEvents } from "../shared/room-events.ts";
 import { createRoomService, type RoomService } from "../rooms/service.ts";
 import { testCatalog } from "../test/catalog.ts";
-import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
+import { describeWithDatabase, useTestDatabase, withFailingWrites } from "../test/database.ts";
 import { finishDraft } from "../test/voting.ts";
 import { createVotingService, type VotingService } from "../voting/service.ts";
 import { createAccountService, type AccountService } from "./service.ts";
@@ -270,18 +270,11 @@ describeWithDatabase("account service", () => {
       await finished([guest, ben]);
       const before = await footprint(guest);
       // Any failure inside the move's transaction will do.
-      await db.pool.query(`
-        create function fail_move() returns trigger language plpgsql as
-          $$ begin raise exception 'move failed'; end $$;
-        create trigger fail_move before update on room_players
-          for each row execute function fail_move();`);
-      try {
+      await withFailingWrites(db.pool, { table: "room_players", on: "update" }, async () => {
         const signedIn = value(await signIn(login, guest));
         expect(signedIn.playerId).toBe(playerId);
         expect(signedIn.guestRoomsError).toBeInstanceOf(Error);
-      } finally {
-        await db.pool.query("drop trigger fail_move on room_players; drop function fail_move();");
-      }
+      });
       expect(await footprint(guest)).toEqual(before);
     });
 

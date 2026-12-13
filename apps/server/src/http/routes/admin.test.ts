@@ -1,10 +1,17 @@
-import type { ArtistSuggestionView, AuthResponse, CatalogArtist } from "@draft/api";
+import type { ArtistSuggestionView, CatalogArtist } from "@draft/api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { testCatalog } from "../../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
 import type { ArtistLookup } from "../../artists/lookup.ts";
-import { buildTestApp, call, newGuest, type TestGuest } from "../../test/http.ts";
+import {
+  buildTestApp,
+  call,
+  newAccount,
+  newAdmin,
+  newGuest,
+  type TestGuest,
+} from "../../test/http.ts";
 
 describeWithDatabase("admin routes", () => {
   const db = useTestDatabase();
@@ -17,21 +24,9 @@ describeWithDatabase("admin routes", () => {
 
   let count = 0;
   /** A signed-in player: their guest, calling with an account token. */
-  async function account(admin = false): Promise<TestGuest> {
+  function account(admin = false): Promise<TestGuest> {
     count++;
-    const guest = await newGuest(app);
-    const response = await call(app, guest, "POST", "/api/auth/sign-up", {
-      username: `admin${count}`,
-      email: `admin${count}@example.com`,
-      password: "a test password",
-    });
-    const { token } = response.json<AuthResponse>();
-    if (admin) {
-      await db.pool.query("update accounts set is_admin = true where player_id = $1", [
-        guest.playerId,
-      ]);
-    }
-    return { ...guest, token };
+    return admin ? newAdmin(app, db.pool, `admin${count}`) : newAccount(app, `admin${count}`);
   }
 
   const suggest = (who: TestGuest, body: object) =>
@@ -181,16 +176,7 @@ describeWithDatabase("admin routes: changing the catalog", () => {
       {},
       { catalog: testCatalog(81), lookUpArtist: async (name) => lastfm.get(name) ?? null },
     );
-    const guest = await newGuest(app);
-    const response = await call(app, guest, "POST", "/api/auth/sign-up", {
-      username: "catalog-admin",
-      email: "catalog-admin@example.com",
-      password: "a test password",
-    });
-    admin = { ...guest, token: response.json<AuthResponse>().token };
-    await db.pool.query("update accounts set is_admin = true where player_id = $1", [
-      guest.playerId,
-    ]);
+    admin = await newAdmin(app, db.pool, "catalog-admin");
   });
   afterAll(() => app.close());
 
@@ -409,18 +395,9 @@ describeWithDatabase("admin routes: an import after a review", () => {
 
   test("a change to an artist the next import drops is no longer in effect", async () => {
     const before = buildTestApp(db.url, {}, { catalog: testCatalog(81) });
-    const guest = await newGuest(before);
-    const response = await call(before, guest, "POST", "/api/auth/sign-up", {
-      username: "import-admin",
-      email: "import-admin@example.com",
-      password: "a test password",
-    });
-    const admin = { ...guest, token: response.json<AuthResponse>().token };
-    await db.pool.query("update accounts set is_admin = true where player_id = $1", [
-      guest.playerId,
-    ]);
+    const admin = await newAdmin(before, db.pool, "import-admin");
     const { id } = (
-      await call(before, guest, "POST", "/api/artist-suggestions", {
+      await call(before, await newGuest(before), "POST", "/api/artist-suggestions", {
         kind: "tier",
         artistId: "artist-81",
         tier: 1,
