@@ -6,7 +6,7 @@ import { afterEach } from "vitest";
 export type ClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 /** The origin test clients send. It's in the test environment's ALLOWED_ORIGINS. */
-export const TEST_ORIGIN = "http://localhost:5173";
+const TEST_ORIGIN = "http://localhost:5173";
 
 /** Starts `app` on a random port and returns its base URL. */
 export async function listen(app: FastifyInstance): Promise<string> {

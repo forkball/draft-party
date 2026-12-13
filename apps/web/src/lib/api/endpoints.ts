@@ -37,7 +37,7 @@ import { PUBLIC_API_URL } from "$app/env/public";
 import { createApiClient, type ApiClient } from "./client.ts";
 import { createGuestSession, type GuestSession } from "./guest.ts";
 
-export { ApiError, type ApiErrorCode } from "./client.ts";
+export { ApiError } from "./client.ts";
 
 let guestSession: GuestSession | undefined;
 
@@ -84,7 +84,7 @@ export function apiClient(fetch?: typeof globalThis.fetch): ApiClient {
 
 const path = (code: string) => `/api/rooms/${encodeURIComponent(code)}`;
 
-export const guests = (api: ApiClient) => ({
+const guests = (api: ApiClient) => ({
   create: () => api.post<GuestResponse>("/api/guests"),
 });
 

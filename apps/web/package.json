@@ -8,11 +8,9 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
-    "preview": "vite preview",
     "prepare": "svelte-kit sync || echo ''",
     "test": "vitest run",
     "typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
-    "lint": "eslint .",
     "test:e2e": "playwright test",
     "ui:add": "node scripts/add-component.ts"
   },

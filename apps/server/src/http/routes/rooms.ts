@@ -2,8 +2,8 @@ import {
   CreateRoomRequestSchema,
   JoinRoomRequestSchema,
   RoomCodeSchema,
+  RoomSettingsPatchSchema,
   UpdatePlayerRequestSchema,
-  UpdateRoomSettingsRequestSchema,
   type RoomSummary,
   type RoomView,
 } from "@draft/api";
@@ -141,7 +141,7 @@ export async function roomRoutes(
     async (request, reply) => {
       const code = codeFrom(request.params);
       if (!code) return sendError(reply, "room_not_found");
-      const body = parse(UpdateRoomSettingsRequestSchema, request.body);
+      const body = parse(RoomSettingsPatchSchema, request.body);
       const result = await rooms.updateSettings(code, requirePlayer(request), body);
       return result.ok ? result.value : sendError(reply, result.error);
     },

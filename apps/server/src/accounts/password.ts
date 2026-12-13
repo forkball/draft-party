@@ -3,8 +3,6 @@ import { randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from "node:c
 // The same scheme as on-deck: scrypt, with its parameters stored beside the
 // hash, so the cost can be raised later without locking anyone out.
 
-export const PASSWORD_MIN_LENGTH = 8;
-
 interface ScryptParams {
   N: number;
   r: number;

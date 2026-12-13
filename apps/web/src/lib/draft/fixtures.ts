@@ -16,10 +16,10 @@ import {
   type PoolArtist,
 } from "@draft/game";
 
-export const FIXTURE_CODE = "K7MPQ2";
+const FIXTURE_CODE = "K7MPQ2";
 export const FIXTURE_T0 = Date.UTC(2026, 10, 18, 20, 0, 0);
-export const OPEN_MS = 15_000;
-export const BID_MS = 10_000;
+const OPEN_MS = 15_000;
+const BID_MS = 10_000;
 
 export const ANA = "p1";
 export const BEN = "p2";
@@ -59,7 +59,7 @@ const NAMES = [
   "Arrowhead",
 ];
 
-export const POOL: PoolArtist[] = NAMES.map((name, i) => ({
+const POOL: PoolArtist[] = NAMES.map((name, i) => ({
   id: name.toLowerCase().replace(/[^a-z]+/g, "-"),
   name,
   popularity: 100 - i,
@@ -109,7 +109,7 @@ export function viewOf(state: DraftState, viewerId: PlayerId, code = FIXTURE_COD
   return { ...rest, code, lot: lotView, artistsLeftByTier: pool.map((ids) => ids.length) };
 }
 
-export const PLAYERS = [
+const PLAYERS = [
   { id: ANA, name: "Ana" },
   { id: BEN, name: "Ben" },
   { id: CAL, name: "Cal" },
@@ -123,7 +123,7 @@ const FULL_ROOM_PLAYERS = [
     .map((name, i) => ({ id: `p${i + PLAYERS.length + 1}`, name })),
 ];
 
-export function start(t0 = FIXTURE_T0, order = [ANA, BEN, CAL]): Moment {
+function start(t0 = FIXTURE_T0, order = [ANA, BEN, CAL]): Moment {
   const result = startDraft({
     players: PLAYERS,
     pool: POOL,
@@ -187,7 +187,7 @@ export const lastOpener = (t0 = FIXTURE_T0): Moment =>
   act(skipped(t0), { type: "skip", playerId: BEN }, t0 + 5000);
 
 /** Lot 1, with Ana's skips used up in earlier lots: she has to open. */
-export function outOfSkips(t0 = FIXTURE_T0): Moment {
+function outOfSkips(t0 = FIXTURE_T0): Moment {
   const moment = opening(t0);
   const players = {
     ...moment.state.players,
@@ -203,7 +203,7 @@ export function lotBreak(t0 = FIXTURE_T0): Moment {
 }
 
 /** Ana spent all $30 on lot 1, and Ben opened lot 2 at $2. */
-export function broke(t0 = FIXTURE_T0): Moment {
+function broke(t0 = FIXTURE_T0): Moment {
   const moment = playLot(start(t0), ANA, 30);
   return act(moment, open(BEN, 2), moment.now + 2000);
 }
@@ -234,7 +234,7 @@ export function complete(t0 = FIXTURE_T0): Moment {
 }
 
 /** Lot 1 of a full room: Ana is the opener, and hasn't opened yet. */
-export function fullRoom(t0 = FIXTURE_T0): Moment {
+function fullRoom(t0 = FIXTURE_T0): Moment {
   const result = startDraft({
     players: FULL_ROOM_PLAYERS,
     pool: FULL_ROOM_POOL,

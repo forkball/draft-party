@@ -13,8 +13,8 @@ import { io, type Socket } from "socket.io-client";
 // through them: guests made over the API, and drafts played over the room
 // server, the way the web app plays them.
 
-export const API_URL = "http://localhost:8080";
-export const WEB_URL = "http://localhost:5173";
+const API_URL = "http://localhost:8080";
+const WEB_URL = "http://localhost:5173";
 
 type RoomSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
