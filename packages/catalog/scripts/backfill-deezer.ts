@@ -10,7 +10,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { isMap, parseDocument } from "yaml";
-import { checkOf, LookupError, matchDeezer, type DeezerMatch } from "../src/deezer.ts";
+import { checkOf, isRetryable, matchDeezer, type DeezerMatch } from "../src/deezer.ts";
 import { deezerArtistUrl } from "@draft/festival";
 import { parseCatalog } from "../src/schema.ts";
 import { DEFAULT_CATALOG_PATH } from "../src/yaml-source.ts";
@@ -31,8 +31,7 @@ async function lookUp(name: string): Promise<DeezerMatch> {
     try {
       return await matchDeezer(name, { fetchFn: deezer, musicbrainz });
     } catch (error) {
-      const retry = !(error instanceof LookupError) || error.retry;
-      if (!retry || attempt === 5) throw error;
+      if (!isRetryable(error) || attempt === 5) throw error;
       await sleep(2 ** attempt * 1000);
     }
   }

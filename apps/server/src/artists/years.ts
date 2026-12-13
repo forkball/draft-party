@@ -1,6 +1,5 @@
-import { LookupError } from "@draft/catalog/deezer";
+import { isRetryable } from "@draft/catalog/deezer";
 import { topTrackYears } from "@draft/catalog/years";
-import { setTimeout as sleep } from "node:timers/promises";
 import type { Pool } from "../db/pool.ts";
 import {
   getArtistDeezerIds,
@@ -48,48 +47,46 @@ export interface ArtistYears {
   refresh(artistId: string, log: Logger): void;
   /** Looks up the years of every added artist who has none yet, as after one is added. */
   catchUp(log: Logger): void;
-  /** Resolves once nothing is queued or running. For tests. */
+  /** Resolves once nothing is queued or running, not counting retries waiting. For tests. */
   idle(): Promise<void>;
-  /** Stops after the lookup running now, dropping the rest. */
+  /** Stops after the lookup running now, dropping the rest and the retries waiting. */
   stop(): Promise<void>;
 }
 
-/** A lookup MusicBrainz or Deezer refused for now is tried again this many times. */
-const RETRIES = 3;
+/**
+ * A lookup that fails in a way worth retrying, as when MusicBrainz turns the server away, is
+ * queued again after these waits, and then every hour until it works, rather than leaving the
+ * artist's decades unknown until the next restart. Other artists are looked up meanwhile.
+ */
+export const RETRY_LATER_MS = [5_000, 30_000, 2 * 60_000, 10 * 60_000, 30 * 60_000, 60 * 60_000];
 
 export function createArtistYears({
   db,
   catalog,
   lookUp,
+  retryLaterMs = RETRY_LATER_MS,
 }: {
   db: Pool;
   catalog: Catalog;
   lookUp: LookUpYears;
+  /** The waits before a failed lookup is tried again. Tests pass short ones. */
+  retryLaterMs?: readonly number[];
 }): ArtistYears {
   // By artist, with the logger of what asked: one lookup each, however often they're asked for.
   const queue = new Map<string, Logger>();
+  // By artist, how many lookups in a row have failed, and the retry waiting.
+  const failures = new Map<string, number>();
+  const later = new Map<string, NodeJS.Timeout>();
   let running: Promise<void> | null = null;
   // Catch-ups still finding who to queue.
   const finding = new Set<Promise<void>>();
   let stopped = false;
 
-  async function yearsOf(deezerId: number): Promise<number[] | null> {
-    for (let attempt = 0; ; attempt++) {
-      try {
-        return await lookUp(deezerId);
-      } catch (error) {
-        const retry = error instanceof LookupError && error.retry;
-        if (!retry || attempt === RETRIES || stopped) throw error;
-        await sleep(2 ** attempt * 2_000);
-      }
-    }
-  }
-
   async function fill(artistId: string, log: Logger): Promise<void> {
     const [row] = await getArtistDeezerIds.run({ id: artistId }, db);
     const deezerId = row ? deezerIdOf(row) : null;
     if (deezerId === null) return;
-    const years = await yearsOf(deezerId);
+    const years = await lookUp(deezerId);
     // A page changed while it was looked up is queued again, and looked up after.
     const [now] = await getArtistDeezerIds.run({ id: artistId }, db);
     if (!now || deezerIdOf(now) !== deezerId) return;
@@ -105,16 +102,39 @@ export function createArtistYears({
         if (next.done) break;
         const [artistId, log] = next.value;
         queue.delete(artistId);
-        await fill(artistId, log).catch((error: unknown) =>
-          log.warn({ err: error, artistId }, "artist years lookup failed"),
+        await fill(artistId, log).then(
+          () => failures.delete(artistId),
+          (error: unknown) => failed(artistId, log, error),
         );
       }
       running = null;
     })();
   }
 
+  function failed(artistId: string, log: Logger, error: unknown) {
+    if (stopped || !isRetryable(error)) {
+      failures.delete(artistId);
+      log.warn({ err: error, artistId }, "artist years lookup failed");
+      return;
+    }
+    const count = (failures.get(artistId) ?? 0) + 1;
+    failures.set(artistId, count);
+    const retryInMs = retryLaterMs[Math.min(count, retryLaterMs.length) - 1]!;
+    log.warn({ err: error, artistId, retryInMs }, "artist years lookup failed");
+    const timer = setTimeout(() => {
+      later.delete(artistId);
+      enqueue(artistId, log);
+    }, retryInMs);
+    // A retry waiting doesn't keep the process alive.
+    timer.unref();
+    later.set(artistId, timer);
+  }
+
   function enqueue(artistId: string, log: Logger) {
     if (stopped) return;
+    // Asked for again, as after a new Deezer page: looked up now rather than when the retry is due.
+    clearTimeout(later.get(artistId));
+    later.delete(artistId);
     queue.set(artistId, log);
     run();
   }
@@ -143,6 +163,8 @@ export function createArtistYears({
     async stop() {
       stopped = true;
       queue.clear();
+      for (const timer of later.values()) clearTimeout(timer);
+      later.clear();
       await running;
     },
   };

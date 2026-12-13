@@ -15,7 +15,7 @@ import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { isMap, parseDocument } from "yaml";
-import { LookupError } from "../src/deezer.ts";
+import { isRetryable } from "../src/deezer.ts";
 import { parseCatalog } from "../src/schema.ts";
 import { backfillTargets, decadesOf, topTrackYears, type TopTrack } from "../src/years.ts";
 import { DEFAULT_CATALOG_PATH } from "../src/yaml-source.ts";
@@ -39,8 +39,7 @@ async function lookUp(deezerId: number): Promise<TopTrack[] | null> {
     try {
       return await topTrackYears(deezerId, { fetchFn: deezer, musicbrainz });
     } catch (error) {
-      const retry = !(error instanceof LookupError) || error.retry;
-      if (!retry || attempt === 5) throw error;
+      if (!isRetryable(error) || attempt === 5) throw error;
       await sleep(2 ** attempt * 1000);
     }
   }
