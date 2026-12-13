@@ -4,19 +4,17 @@
   import { page } from "$app/state";
   import { rooms } from "#lib/api/endpoints.ts";
   import DraftScreen from "#lib/components/draft/DraftScreen.svelte";
-  import DeleteRoomButton from "#lib/components/DeleteRoomButton.svelte";
-  import DraftRundown from "#lib/components/DraftRundown.svelte";
-  import ErrorAlert from "#lib/components/ErrorAlert.svelte";
-  import JoinRoomForm from "#lib/components/JoinRoomForm.svelte";
-  import Lobby from "#lib/components/Lobby.svelte";
-  import { openLiveRoom } from "#lib/draft/connect.ts";
+  import DeleteRoomButton from "#lib/components/rooms/DeleteRoomButton.svelte";
+  import DraftRundown from "#lib/components/rooms/DraftRundown.svelte";
+  import ErrorAlert from "#lib/components/ui/ErrorAlert.svelte";
+  import JoinRoomForm from "#lib/components/rooms/JoinRoomForm.svelte";
+  import Lobby from "#lib/components/rooms/Lobby.svelte";
+  import { openLiveRoom } from "#lib/live/connect.ts";
   import { codeMessage, errorMessage } from "#lib/errors.ts";
   import { colorsById } from "#lib/players/colors.ts";
-  import { roomFilters } from "#lib/rooms/filters.svelte.ts";
   import { RoomPage } from "#lib/rooms/room.svelte.ts";
   import { loadPlayerColor } from "#lib/session/player-color.ts";
-
-  const heading = "text-2xl font-bold tracking-tight";
+  import PageHeading from "#lib/components/ui/PageHeading.svelte";
 
   const code = $derived(page.params.code!.toUpperCase());
   const api = rooms();
@@ -38,11 +36,6 @@
   const joined = $derived(roomPage.joined);
   const isOwner = $derived(roomPage.isOwner);
 
-  // The owner's settings offer only the genres and decades with enough artists.
-  $effect(() => {
-    if (isOwner && room?.status === "lobby") void roomFilters.load();
-  });
-
   const deleteRoom = () => api.delete(code);
   const leaveDeleted = () => goto(resolve("/"));
 </script>
@@ -56,7 +49,7 @@
 {/if}
 
 {#if live?.deleted}
-  <h1 class={heading}>Room {code}</h1>
+  <PageHeading>Room {code}</PageHeading>
   {#if live.room?.status === "drafting"}
     <p>The owner cancelled the draft, and the room has been deleted.</p>
   {:else}
@@ -64,7 +57,7 @@
   {/if}
   <p><a href={resolve("/")}>Back to the start</a></p>
 {:else if error}
-  <h1 class={heading}>Room {code}</h1>
+  <PageHeading>Room {code}</PageHeading>
   <ErrorAlert message={errorMessage(error)} />
   <p><a href={resolve("/")}>Back to the start</a></p>
 {:else if !room}
@@ -102,10 +95,9 @@
     onchange={(updated) => roomPage.received(updated)}
     onleft={() => goto(resolve("/"))}
     ondeleted={leaveDeleted}
-    artists={roomFilters.artists}
   />
 {:else if joined && room.status === "drafting"}
-  <h1 class={heading}>Room {room.code}</h1>
+  <PageHeading>Room {room.code}</PageHeading>
   {#if live?.status === "failed" && live.failure}
     <ErrorAlert message={codeMessage(live.failure)} />
   {:else if live?.status === "live"}
@@ -117,11 +109,11 @@
     <p class="text-muted-foreground">Connecting to the draft…</p>
   {/if}
 {:else if joined}
-  <h1 class={heading}>Room {room.code}</h1>
+  <PageHeading>Room {room.code}</PageHeading>
   <p>The draft is over.</p>
   <p><a href={resolve("/vote/[code]", { code: room.code })}>Go to voting</a></p>
 {:else if room.status === "lobby"}
-  <h1 class={heading}>Room {room.code}</h1>
+  <PageHeading>Room {room.code}</PageHeading>
   <JoinRoomForm
     {room}
     join={(displayName) => api.join(code, { displayName, color: loadPlayerColor() })}
@@ -129,7 +121,7 @@
   />
   <DraftRundown settings={room.settings} />
 {:else}
-  <h1 class={heading}>Room {room.code}</h1>
+  <PageHeading>Room {room.code}</PageHeading>
   <p>This draft is already in progress, so nobody new can join.</p>
   <p><a href={resolve("/")}>Back to the start</a></p>
 {/if}

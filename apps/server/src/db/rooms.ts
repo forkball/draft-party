@@ -3,6 +3,7 @@ import {
   DEFAULT_ROOM_SETTINGS,
   GENRES,
   RoomSettingsSchema,
+  type PlayerColor,
   type RoomSettings,
 } from "@draft/api";
 import type { PoolClient } from "pg";
@@ -23,6 +24,19 @@ export interface RoomRow {
   voting_closes_at: Date | null;
   /** From the database's `voting_ended_at(rooms)`: see `VotingWindow`. */
   voting_ended_at: Date | null;
+}
+
+/** A player in a room, from any query that reads their `room_players` row. */
+export function playerOf(row: { player_id: string; display_name: string; color: string }): {
+  playerId: string;
+  displayName: string;
+  color: PlayerColor;
+} {
+  return {
+    playerId: row.player_id,
+    displayName: row.display_name,
+    color: row.color as PlayerColor,
+  };
 }
 
 /** Where a fallback is reported: the logger of whatever asked, when it has one. */

@@ -28,12 +28,6 @@ FROM artist_suggestions
 WHERE id = :id!
 FOR UPDATE;
 
-/* @name ListCatalogEditsToCarryOver */
-SELECT e.suggestion_id, e.kind, e.artist_id, e.name, e.tier, s.artist_name AS "suggested_name?"
-FROM catalog_edits e
-JOIN artist_suggestions s ON s.id = e.suggestion_id
-ORDER BY e.id;
-
 /* @name LatestCatalogImport */
 SELECT hash FROM catalog_imports ORDER BY id DESC LIMIT 1;
 
@@ -55,8 +49,7 @@ ON CONFLICT (id) DO UPDATE SET
   import_deezer_id = excluded.import_deezer_id,
   import_deezer_check = excluded.import_deezer_check,
   import_years = excluded.import_years,
-  imported = true,
-  listeners_stale = false;
+  imported = true;
 
 /* @name UnlistArtistsNotIn */
 UPDATE artists SET imported = false
@@ -65,14 +58,11 @@ WHERE imported AND NOT (id = ANY (:ids!::text[]));
 /* @name ListArtistRows */
 SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,
   import_years, name, genres, decades, tier, deezer_id, added, removed
-FROM artists;
-
-/* @name GetArtistRowForUpdate */
-SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,
-  import_years, name, genres, decades, tier, deezer_id, added, removed
 FROM artists
-WHERE id = :id!
-FOR UPDATE;
+WHERE :id::text IS NULL OR id = :id;
+
+/* @name LockArtistRow */
+SELECT id FROM artists WHERE id = :id! FOR UPDATE;
 
 /* @name InsertArtist */
 INSERT INTO artists (id, lastfm_name, name)
@@ -114,22 +104,8 @@ SELECT deezer_id, import_deezer_id FROM artists WHERE id = :id!;
 /* @name SetLookedUpArtist */
 UPDATE artists
 SET listeners = :listeners!, lastfm_genres = :genres!, import_deezer_id = :deezer,
-  import_deezer_check = :deezer_check, listeners_stale = false
+  import_deezer_check = :deezer_check
 WHERE id = :id!;
-
-/* @name ListStaleListeners */
--- Artists whose `listeners` still holds a plain listener count, from before popularity counted
--- scrobbles too.
-SELECT id, lastfm_name, name FROM artists WHERE listeners_stale ORDER BY id;
-
-/* @name SetRescoredListeners */
--- Only while still marked: an import or a lookup since has the newer number.
-UPDATE artists SET listeners = :listeners!, listeners_stale = false
-WHERE id = :id! AND listeners_stale;
-
-/* @name KeepStaleListeners */
--- Last.fm doesn't know them under that name: stop asking, and keep what they had.
-UPDATE artists SET listeners_stale = false WHERE id = :id!;
 
 /* @name GetArtistSuggestion */
 SELECT kind, artist_name, status FROM artist_suggestions WHERE id = :id!;

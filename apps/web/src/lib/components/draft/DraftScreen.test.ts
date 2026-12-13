@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/svelte";
 import { flushSync } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
 import { describeUpdate } from "#lib/draft/feedback.ts";
-import { ARTISTS, SCENARIOS, viewOf, type ScenarioName } from "#lib/draft/fixtures.ts";
+import { ARTISTS, SCENARIOS, viewOf, type ScenarioName } from "#lib/fixtures/draft.ts";
 import { BID_REASONS } from "#lib/draft/messages.ts";
 import { samplePlayer } from "#lib/samples/player.svelte.ts";
 import DraftScreen from "./DraftScreen.svelte";

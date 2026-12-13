@@ -1,25 +1,27 @@
 <script lang="ts">
+  import { decadeLabel, genreLabel, tierLabel } from "@draft/festival";
   import { nameMatches } from "#lib/artists/search.ts";
+  import { plural } from "#lib/format.ts";
   import {
     DECADES,
     type AddArtistRequest,
     type AdminArtist,
     type AdminArtistsResponse,
     type Decade,
-    type Genre,
   } from "@draft/api";
   import { resolve } from "$app/paths";
-  import { TIER_COUNT } from "@draft/game";
-  import { tierLabel } from "#lib/draft/tiers.ts";
-  import { GENRE_LABELS, decadeLabel } from "#lib/rooms/settings.ts";
+  import { TIERS } from "@draft/game";
   import { errorMessage } from "#lib/errors.ts";
-  import ErrorAlert from "../ErrorAlert.svelte";
+  import ErrorAlert from "../ui/ErrorAlert.svelte";
   import AddArtistDialog from "./AddArtistDialog.svelte";
   import DeezerChecks from "./DeezerChecks.svelte";
-  import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
   import { Input } from "../ui/input/index.ts";
-  import { Label } from "../ui/label/index.ts";
+  import GroupTitle from "../ui/GroupTitle.svelte";
+  import Loading from "../ui/Loading.svelte";
+  import ToggleGroup from "../ui/ToggleGroup.svelte";
+  import { toggled } from "#lib/toggle.ts";
+  import Field from "../ui/Field.svelte";
 
   let {
     load,
@@ -36,10 +38,7 @@
 
   /** A tier filter: one of the catalog's tiers, or artists out of it. */
   type TierFilter = number | "out";
-  const TIER_FILTERS: TierFilter[] = [
-    ...Array.from({ length: TIER_COUNT }, (_, i) => i + 1),
-    "out",
-  ];
+  const TIER_FILTERS: TierFilter[] = [...TIERS, "out"];
 
   let artists = $state<AdminArtist[]>();
   let genreList = $state<string[]>([]);
@@ -90,12 +89,7 @@
   const count = (f: Parameters<typeof matches>[1]) =>
     (artists ?? []).filter((a) => matches(a, f)).length;
 
-  function toggle<T>(list: T[], value: T): T[] {
-    return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
-  }
-
   const tierFilterLabel = (t: TierFilter) => (t === "out" ? "Out of the catalog" : tierLabel(t));
-  const genreLabel = (genre: string) => GENRE_LABELS[genre as Genre] ?? genre;
 
   function onadded(artist: AdminArtist) {
     added = artist;
@@ -103,7 +97,7 @@
   }
 </script>
 
-{#snippet chips<T>(
+{#snippet chips<T extends string | number>(
   legend: string,
   values: readonly T[],
   chosen: T[],
@@ -112,27 +106,12 @@
   onpick: (value: T) => void,
 )}
   <fieldset class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-baseline sm:gap-3">
-    <legend
-      class="float-left mb-1.5 w-20 shrink-0 text-xs font-semibold tracking-wide text-muted-foreground uppercase sm:mb-0"
-    >
-      {legend}
-    </legend>
-    <div class="flex flex-wrap gap-1.5">
-      {#each values as value (value)}
-        {@const on = chosen.includes(value)}
-        <Button
-          type="button"
-          size="sm"
-          variant={on ? "default" : "outline"}
-          class="h-7 rounded-full px-2.5 text-xs"
-          aria-pressed={on}
-          onclick={() => onpick(value)}
-        >
-          {label(value)}
-          <span class={on ? "opacity-70" : "text-muted-foreground"}>{countFor(value)}</span>
-        </Button>
-      {/each}
-    </div>
+    <GroupTitle as="legend" class="float-left mb-1.5 w-20 shrink-0 sm:mb-0">{legend}</GroupTitle>
+    <ToggleGroup chip {values} {chosen} {label} {onpick}>
+      {#snippet after(value, on)}
+        <span class={on ? "opacity-70" : "text-muted-foreground"}>{countFor(value)}</span>
+      {/snippet}
+    </ToggleGroup>
   </fieldset>
 {/snippet}
 
@@ -144,17 +123,16 @@
 
 <Card.Root>
   <Card.Content class="flex flex-col gap-4">
-    <div class="flex flex-col gap-1.5">
-      <Label for="{uid}-search">Find an artist</Label>
+    <Field id="{uid}-search" label="Find an artist">
       <Input id="{uid}-search" class="h-10" type="search" bind:value={search} autocomplete="off" />
-    </div>
+    </Field>
     {@render chips(
       "Tier",
       TIER_FILTERS,
       tiers,
       tierFilterLabel,
       (t) => count({ tiers: [t] }),
-      (t) => (tiers = toggle(tiers, t)),
+      (t) => (tiers = toggled(tiers, t)),
     )}
     {#if genreList.length > 0}
       {@render chips(
@@ -163,7 +141,7 @@
         genres,
         genreLabel,
         (g) => count({ genres: [g] }),
-        (g) => (genres = toggle(genres, g)),
+        (g) => (genres = toggled(genres, g)),
       )}
     {/if}
     {@render chips(
@@ -172,18 +150,17 @@
       decades,
       decadeLabel,
       (d) => count({ decades: [d] }),
-      (d) => (decades = toggle(decades, d)),
+      (d) => (decades = toggled(decades, d)),
     )}
   </Card.Content>
 </Card.Root>
 
 {#if artists === undefined}
-  {#if !loadError}<p class="text-muted-foreground">Loading…</p>{/if}
+  {#if !loadError}<Loading spinner={false} />{/if}
 {:else}
   <div class="flex items-center justify-between gap-3">
     <p class="text-sm text-muted-foreground" aria-live="polite">
-      {shown.length}
-      {shown.length === 1 ? "artist" : "artists"}
+      {plural(shown.length, "artist")}
     </p>
     <AddArtistDialog {add} {onadded} />
   </div>

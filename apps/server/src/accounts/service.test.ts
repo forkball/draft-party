@@ -1,19 +1,14 @@
 import { randomUUID } from "node:crypto";
 import type { RoomSettingsPatch } from "@draft/api";
 import { beforeAll, describe, expect, test } from "vitest";
-import { RoomEvents } from "../rooms/events.ts";
+import { RoomEvents } from "../shared/room-events.ts";
 import { createRoomService, type RoomService } from "../rooms/service.ts";
-import type { Result } from "../shared/result.ts";
 import { testCatalog } from "../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase, withFailingWrites } from "../test/database.ts";
 import { finishDraft } from "../test/voting.ts";
 import { createVotingService, type VotingService } from "../voting/service.ts";
 import { createAccountService, type AccountService } from "./service.ts";
-
-function value<T, E extends string>(result: Result<T, E>): T {
-  if (!result.ok) throw new Error(`expected ok, got ${result.error}`);
-  return result.value;
-}
+import { value } from "../test/result.ts";
 
 const DONE = Date.parse("2026-11-18T12:00:00Z");
 const PASSWORD = "correct horse";

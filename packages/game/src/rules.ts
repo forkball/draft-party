@@ -32,6 +32,9 @@ export const AUCTION_SETTINGS = {
 /** The pool splits into this many popularity tiers, one per lineup slot. Tier 1 is the headliners. */
 export const TIER_COUNT = 5;
 
+/** Every tier, 1 (the headliners) first. */
+export const TIERS: readonly number[] = Array.from({ length: TIER_COUNT }, (_, i) => i + 1);
+
 /** Every tier needs at least this many artists per player, or the draft can't start. */
 export const POOL_DEPTH_PER_PLAYER = 2;
 

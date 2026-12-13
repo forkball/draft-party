@@ -1,5 +1,5 @@
 import type { DraftArtists, DraftView, LotView } from "@draft/api";
-import { splitTiers, type DraftState, type GameEvent, type Lot, type PlayerId } from "@draft/game";
+import { tierById, type DraftState, type GameEvent, type Lot, type PlayerId } from "@draft/game";
 
 /**
  * What `viewerId` may see of a draft. Every field is picked by hand rather than
@@ -53,11 +53,10 @@ function toLotView(lot: Lot, viewerId: PlayerId): LotView {
 
 /** Every artist in the draft with their tier, as `splitTiers` assigned them when it started. */
 export function toDraftArtists(state: DraftState): DraftArtists {
-  const artists: DraftArtists = {};
-  splitTiers(Object.values(state.artists)).forEach((ids, index) => {
-    for (const id of ids) artists[id] = { name: state.artists[id]!.name, tier: index + 1 };
-  });
-  return artists;
+  const tiers = tierById(Object.values(state.artists));
+  return Object.fromEntries(
+    [...tiers].map(([id, tier]) => [id, { name: state.artists[id]!.name, tier }]),
+  );
 }
 
 /**

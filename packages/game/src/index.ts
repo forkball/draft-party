@@ -15,6 +15,7 @@ export {
   startDraft,
   tierById,
 } from "./draft.ts";
+export * from "./pools.ts";
 export * from "./reasons.ts";
 export * from "./rules.ts";
 export * from "./types.ts";

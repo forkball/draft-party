@@ -1,22 +1,16 @@
 import { randomUUID } from "node:crypto";
 import type { RoomSettingsPatch } from "@draft/api";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { RoomEvents } from "../rooms/events.ts";
-import { createRoomService, type RoomService } from "../rooms/service.ts";
-import type { Result } from "../shared/result.ts";
-import { testCatalog } from "../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
-import { finishDraft } from "../test/voting.ts";
+import type { RoomService } from "../rooms/service.ts";
+import { RoomEvents } from "../shared/room-events.ts";
+import { finishDraft, votingServices } from "../test/voting.ts";
 import type { VotingError } from "./errors.ts";
-import { createVotingService, FINISHED_ROOMS_LIMIT, type VotingService } from "./service.ts";
+import { FINISHED_ROOMS_LIMIT, type VotingService } from "./service.ts";
+import { fail } from "../shared/result.ts";
+import { value } from "../test/result.ts";
 
-/** The value of a Result that must have succeeded. */
-function value<T, E extends string>(result: Result<T, E>): T {
-  if (!result.ok) throw new Error(`expected ok, got ${result.error}`);
-  return result.value;
-}
-
-const failure = (error: VotingError) => ({ ok: false, error });
+const failure = fail<VotingError>;
 
 const HOUR = 3_600_000;
 /** When the drafts in these tests finish. */
@@ -33,8 +27,7 @@ describeWithDatabase("voting service", () => {
     const events = new RoomEvents();
     events.on("roomChanged", (code) => changed.push(code));
     const clock = () => now;
-    rooms = createRoomService({ db: db.pool, events, catalog: testCatalog(), clock });
-    voting = createVotingService({ db: db.pool, events, clock });
+    ({ rooms, voting } = votingServices(db.pool, clock, events));
   });
   beforeEach(() => {
     now = DONE + HOUR;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { decadeLabel, genreLabel, tierLabel } from "@draft/festival";
   import {
     DECADES,
     deezerArtistUrl,
@@ -8,20 +9,24 @@
     type ArtistEditView,
     type Decade,
     type EditArtistRequest,
-    type Genre,
   } from "@draft/api";
-  import { TIER_COUNT } from "@draft/game";
+  import { formatNumber } from "#lib/format.ts";
   import { adminChanges } from "#lib/artists/admin-changes.ts";
-  import { tierLabel } from "#lib/draft/tiers.ts";
   import { errorMessage } from "#lib/errors.ts";
-  import { GENRE_LABELS, decadeLabel, decadesLabel } from "#lib/rooms/settings.ts";
-  import ErrorAlert from "../ErrorAlert.svelte";
-  import ExternalLink from "../ExternalLink.svelte";
+  import { decadesLabel } from "#lib/rooms/settings.ts";
+  import ErrorAlert from "../ui/ErrorAlert.svelte";
+  import ExternalLink from "../ui/ExternalLink.svelte";
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
   import { Input } from "../ui/input/index.ts";
-  import { Label } from "../ui/label/index.ts";
   import ArtistHistory from "./ArtistHistory.svelte";
+  import PageHeading from "../ui/PageHeading.svelte";
+  import Loading from "../ui/Loading.svelte";
+  import ToggleGroup from "../ui/ToggleGroup.svelte";
+  import { toggled } from "#lib/toggle.ts";
+  import TierSelect from "./TierSelect.svelte";
+  import Checkbox from "../ui/Checkbox.svelte";
+  import Field from "../ui/Field.svelte";
 
   let {
     artistId,
@@ -36,7 +41,6 @@
   } = $props();
 
   const uid = $props.id();
-  const tiers = Array.from({ length: TIER_COUNT }, (_, i) => i + 1);
   /** An artist keeps at most this many genres. */
   const MAX_GENRES = 3;
 
@@ -127,9 +131,9 @@
   const sameDecades = (a: readonly Decade[], b: readonly Decade[]) =>
     a.length === b.length && a.every((d) => b.includes(d));
 
-  function toggleDecade(decade: Decade, on: boolean) {
+  function toggleDecade(decade: Decade) {
     decadesAuto = false;
-    decadeList = on ? [...decadeList, decade] : decadeList.filter((d) => d !== decade);
+    decadeList = toggled(decadeList, decade);
   }
 
   function followTopTracks() {
@@ -138,8 +142,8 @@
   }
 
   // Added at the end: the first is the most fitting.
-  function toggleGenre(genre: string, on: boolean) {
-    genres = on ? [...genres, genre] : genres.filter((g) => g !== genre);
+  function toggleGenre(genre: string) {
+    genres = toggled(genres, genre);
   }
 
   async function onsubmit(event: SubmitEvent) {
@@ -159,21 +163,20 @@
     }
   }
 
-  const genreLabel = (genre: string) => GENRE_LABELS[genre as Genre] ?? genre;
   // An API older than the web app (a preview against production) sends neither of these.
-  const popularity = (n: number | null | undefined) => (n == null ? "unknown" : n.toLocaleString());
+  const popularity = (n: number | null | undefined) => (n == null ? "unknown" : formatNumber(n));
   const decades = $derived(artist?.decades ?? []);
 </script>
 
 {#if error}<ErrorAlert message={error} />{/if}
 
 {#if artist === undefined}
-  {#if !error}<p class="text-muted-foreground">Loading…</p>{/if}
+  {#if !error}<Loading spinner={false} />{/if}
 {:else if artist === null}
   <p>There's no artist with that id.</p>
 {:else}
   <header class="flex flex-col gap-1">
-    <h1 class="text-2xl font-bold tracking-tight [overflow-wrap:anywhere]">{artist.name}</h1>
+    <PageHeading class="[overflow-wrap:anywhere]">{artist.name}</PageHeading>
     <p class="text-muted-foreground">
       {artist.tier === null ? "Out of the catalog." : `${tierLabel(artist.tier)} in the catalog.`}
     </p>
@@ -218,8 +221,7 @@
     </Card.Header>
     <Card.Content>
       <form class="flex flex-col gap-5" {onsubmit}>
-        <div class="flex min-w-0 flex-col gap-1.5">
-          <Label for="{uid}-name">Name</Label>
+        <Field id="{uid}-name" label="Name" class="min-w-0">
           <Input
             id="{uid}-name"
             class="h-10"
@@ -231,43 +233,28 @@
           {#if nameMissing}
             <span class="text-xs text-destructive">An artist needs a name.</span>
           {/if}
-        </div>
+        </Field>
 
         <fieldset class="flex min-w-0 flex-col gap-2" disabled={busy}>
           <legend class="mb-1.5 text-sm font-medium">Genres</legend>
-          <div class="flex flex-wrap gap-x-4 gap-y-2">
-            {#each genreList as genre (genre)}
-              {@const on = genres.includes(genre)}
-              <label class="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  class="size-4 accent-primary"
-                  checked={on}
-                  disabled={!on && genres.length >= MAX_GENRES}
-                  onchange={(e) => toggleGenre(genre, e.currentTarget.checked)}
-                />
-                {genreLabel(genre)}
-              </label>
-            {/each}
-          </div>
+          <ToggleGroup
+            values={genreList}
+            chosen={genres}
+            label={genreLabel}
+            onpick={toggleGenre}
+            disabled={(genre) => !genres.includes(genre) && genres.length >= MAX_GENRES}
+          />
           <span class="text-xs text-muted-foreground">Up to {MAX_GENRES}, most fitting first.</span>
         </fieldset>
 
         <fieldset class="flex min-w-0 flex-col gap-2" disabled={busy}>
           <legend class="mb-1.5 text-sm font-medium">Decades</legend>
-          <div class="flex flex-wrap gap-x-4 gap-y-2">
-            {#each DECADES as decade (decade)}
-              <label class="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  class="size-4 accent-primary"
-                  checked={decadeList.includes(decade)}
-                  onchange={(e) => toggleDecade(decade, e.currentTarget.checked)}
-                />
-                {decadeLabel(decade)}
-              </label>
-            {/each}
-          </div>
+          <ToggleGroup
+            values={DECADES}
+            chosen={decadeList}
+            label={decadeLabel}
+            onpick={toggleDecade}
+          />
           <span class="text-xs text-muted-foreground">
             {#if decadesMissing}
               <span class="text-destructive">Pick at least one, or follow their top tracks.</span>
@@ -278,32 +265,22 @@
               Their top tracks say {trackDecades.length > 0
                 ? decadesLabel(trackDecades)
                 : "nothing yet"}.
-              <button
-                type="button"
-                class="underline underline-offset-2 hover:text-foreground"
-                onclick={followTopTracks}>Follow their top tracks</button
+              <Button
+                variant="link"
+                class="h-auto p-0 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                onclick={followTopTracks}>Follow their top tracks</Button
               >
             {/if}
           </span>
         </fieldset>
 
-        <div class="flex min-w-0 flex-col gap-1.5">
-          <Label for="{uid}-tier">Tier</Label>
-          <select
-            id="{uid}-tier"
-            class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-64"
-            bind:value={tier}
-            disabled={busy}
-          >
-            <option value="">By popularity</option>
-            {#each tiers as t (t)}
-              <option value={String(t)}>{t}. {tierLabel(t)}</option>
-            {/each}
-          </select>
-        </div>
+        <Field id="{uid}-tier" label="Tier" class="min-w-0">
+          <TierSelect id="{uid}-tier" class="sm:w-64" bind:value={tier} disabled={busy}>
+            {#snippet first()}<option value="">By popularity</option>{/snippet}
+          </TierSelect>
+        </Field>
 
-        <div class="flex min-w-0 flex-col gap-1.5">
-          <Label for="{uid}-deezer">Deezer</Label>
+        <Field id="{uid}-deezer" label="Deezer" class="min-w-0">
           <Input
             id="{uid}-deezer"
             class="h-10"
@@ -328,17 +305,9 @@
               Their page on Deezer, where samples come from: the link, or its ID.
             {/if}
           </span>
-        </div>
+        </Field>
 
-        <label class="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            class="size-4 accent-primary"
-            bind:checked={listed}
-            disabled={busy}
-          />
-          In the catalog
-        </label>
+        <Checkbox bind:checked={listed} disabled={busy}>In the catalog</Checkbox>
 
         <div class="flex items-center gap-3">
           <Button type="submit" disabled={busy || !pending || invalid}>Save</Button>
@@ -354,7 +323,7 @@
     </Card.Header>
     <Card.Content>
       {#if edits === undefined}
-        <p class="text-muted-foreground">Loading…</p>
+        <Loading spinner={false} />
       {:else}
         <ArtistHistory {edits} />
       {/if}

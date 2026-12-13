@@ -12,9 +12,11 @@ import {
   type VotingView,
 } from "@draft/api";
 import {
+  anonymize,
   ballotCandidates,
   ballotFormat,
   checkBallot,
+  hidesNames,
   tallyVotes,
   type VoterKind,
 } from "@draft/game";
@@ -35,15 +37,14 @@ import {
   listLineups,
   updateVoting,
 } from "../db/queries/votes.queries.ts";
-import { readSettings, withLockedRoom, type RoomRow } from "../db/rooms.ts";
-import type { RoomEvents } from "../rooms/events.ts";
+import { playerOf, readSettings, withLockedRoom, type RoomRow } from "../db/rooms.ts";
+import type { RoomEvents } from "../shared/room-events.ts";
 import { fail, ok, type Result } from "../shared/result.ts";
-import { anonymize } from "./anonymous.ts";
 import type { VotingError } from "./errors.ts";
-import { isVotingClosed } from "./window.ts";
+import { isVotingClosed } from "../db/voting-window.ts";
 
 /** How far back, and how many, finished rooms `GET /api/me/results` lists: the home page's recent results. */
-export const FINISHED_ROOMS_DAYS = 7;
+const FINISHED_ROOMS_DAYS = 7;
 export const FINISHED_ROOMS_LIMIT = 5;
 
 /** A room whose draft has finished, so it has lineups and a voting window. */
@@ -108,12 +109,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
 
   async function lineupsOf(client: Pool | PoolClient, roomId: string): Promise<Lineup[]> {
     const rows = await listLineups.run({ room_id: roomId }, client);
-    return rows.map((row) => ({
-      playerId: row.player_id,
-      displayName: row.display_name,
-      color: row.color as PlayerColor,
-      spent: row.spent,
-    }));
+    return rows.map((row) => ({ ...playerOf(row), spent: row.spent }));
   }
 
   const plays = (lineups: Lineup[], playerId: string | null) =>
@@ -200,6 +196,13 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     );
   }
 
+  /** The room with this code, if its vote has started. */
+  async function findVotingRoom(code: string): Promise<Result<VotingRoom, VotingError>> {
+    const [row] = await findRoomByCode.run({ code }, db);
+    if (!row) return fail("room_not_found");
+    return votingRoom(row);
+  }
+
   /** Runs `fn` with the room's row locked, so ballots, changes and closing happen one at a time. */
   async function withVotingRoom<T>(
     code: string,
@@ -250,16 +253,18 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       viewerId: string | null,
       signedOutOf: string | null = null,
     ): Promise<Result<BallotResponse, VotingError>> {
-      const [row] = await findRoomByCode.run({ code }, db);
-      if (!row) return fail("room_not_found");
-      const room = votingRoom(row);
-      if (!room.ok) return room;
+      const found = await findVotingRoom(code);
+      if (!found.ok) return found;
+      const room = found.value;
+      const { row } = room;
       const lineups = await lineupsOf(db, row.id);
-      const voterKind = voterKindOf(room.value, lineups, viewerId, signedOutOf);
+      const voterKind = voterKindOf(room, lineups, viewerId, signedOutOf);
       const conceded = await opponentConceded(db, row.id, lineups, viewerId);
-      const voting = votingView(room.value, lineups, clock());
-      // Names stay hidden from everyone but the players until voting closes.
-      const anonymous = !voting.closed && !plays(lineups, viewerId);
+      const voting = votingView(room, lineups, clock());
+      const anonymous = hidesNames({
+        votingOpen: !voting.closed,
+        isPlayer: plays(lineups, viewerId),
+      });
       const shown = anonymous ? anonymize(row.id, lineups) : lineups;
       // In the order shown, so a ballot that starts in draft order can't give it away.
       const ids = shown.map((lineup) => lineup.playerId);
@@ -362,11 +367,11 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       code: string,
       viewerId: string | null,
     ): Promise<Result<VotesResponse, VotingError>> {
-      const [row] = await findRoomByCode.run({ code }, db);
-      if (!row) return fail("room_not_found");
-      const room = votingRoom(row);
-      if (!room.ok) return room;
-      const final = isClosed(room.value, clock());
+      const found = await findVotingRoom(code);
+      if (!found.ok) return found;
+      const room = found.value;
+      const { row } = room;
+      const final = isClosed(room, clock());
       const [counts] = await countBallots.run({ room_id: row.id }, db);
       const ballots = counts!.players + counts!.crowd;
 

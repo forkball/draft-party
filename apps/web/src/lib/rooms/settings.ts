@@ -1,13 +1,13 @@
 import {
   ALL_VOTED_GRACE_SEC,
-  inPool,
   type Decade,
   type FilterArtist,
   type Genre,
   type RoomSettings,
   type RoomSettingsPatch,
 } from "@draft/api";
-import { maxPlayersForPoolSize } from "@draft/game";
+import { decadeLabel, GENRE_LABELS } from "@draft/festival";
+import { inPool, maxPlayersForPoolSize } from "@draft/game";
 
 /**
  * The most players a room with these genres and decades has enough artists for, counted the
@@ -64,24 +64,10 @@ export const AUDIENCE_HINTS: Record<RoomSettings["votingAudience"], string> = {
     "Anyone at all: the page can show up in search results. They see the lineups without names until voting ends.",
 };
 
-export const GENRE_LABELS: Record<Genre, string> = {
-  pop: "Pop",
-  rock: "Rock",
-  indie: "Indie",
-  "hip-hop": "Hip-hop",
-  rnb: "R&B",
-  electronic: "Electronic",
-  folk: "Folk",
-  jazz: "Jazz",
-};
-
 /** The room's genres for people to read: "Any genre" when it drafts from the whole catalog. */
 export function genresLabel(genres: readonly Genre[]): string {
   return genres.length === 0 ? "Any genre" : genres.map((g) => GENRE_LABELS[g]).join(", ");
 }
-
-/** A decade for people to read: "1980s". */
-export const decadeLabel = (decade: Decade): string => `${decade}s`;
 
 /** The room's decades for people to read: "Any decade" when it drafts from all of them. */
 export function decadesLabel(decades: readonly Decade[]): string {

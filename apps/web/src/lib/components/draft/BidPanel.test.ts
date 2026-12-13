@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
-import { BID_CASES } from "#lib/draft/bid-cases.ts";
-import { ANA, BEN, CAL, holding, outbid, passedOn, viewOf } from "#lib/draft/fixtures.ts";
+import { BID_CASES } from "#lib/fixtures/bid-cases.ts";
+import { ANA, BEN, CAL, holding, outbid, passedOn, viewOf } from "#lib/fixtures/draft.ts";
 import { BID_REASONS } from "#lib/draft/messages.ts";
 import { bidCheck } from "#lib/draft/view.ts";
 import BidPanel from "./BidPanel.svelte";

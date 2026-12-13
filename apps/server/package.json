@@ -9,10 +9,8 @@
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
     "build": "tsdown",
-    "start": "node --enable-source-maps dist/index.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "lint": "eslint .",
     "db:migrate": "node --env-file-if-exists=../../.env node_modules/node-pg-migrate/bin/node-pg-migrate.js up -m db/migrations --advisory-lock-mode wait",
     "db:migrate:down": "node --env-file-if-exists=../../.env node_modules/node-pg-migrate/bin/node-pg-migrate.js down -m db/migrations --advisory-lock-mode wait",
     "db:migration:new": "node-pg-migrate create -m db/migrations -j sql",

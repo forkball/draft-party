@@ -4,14 +4,15 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { rooms, voting } from "#lib/api/endpoints.ts";
-  import CreateRoomForm from "#lib/components/CreateRoomForm.svelte";
-  import JoinByCodeForm from "#lib/components/JoinByCodeForm.svelte";
-  import HomeRooms from "#lib/components/HomeRooms.svelte";
+  import CreateRoomForm from "#lib/components/rooms/CreateRoomForm.svelte";
+  import JoinByCodeForm from "#lib/components/rooms/JoinByCodeForm.svelte";
+  import HomeRooms from "#lib/components/rooms/HomeRooms.svelte";
   import { accountState } from "#lib/session/account.svelte.ts";
-  import { roomFilters } from "#lib/rooms/filters.svelte.ts";
-  import SiteMenu from "#lib/components/SiteMenu.svelte";
+  import SiteMenu from "#lib/components/site/SiteMenu.svelte";
   import { buttonVariants } from "#lib/components/ui/button/index.ts";
   import * as Dialog from "#lib/components/ui/dialog/index.ts";
+  import PageHeading from "#lib/components/ui/PageHeading.svelte";
+  import { roomFilters } from "#lib/rooms/filters.svelte.ts";
 
   const openRoom = (code: string) => goto(resolve("/r/[code]", { code }));
 
@@ -22,6 +23,7 @@
   let signOuts = $state(0);
   onMount(() => {
     ready = true;
+    // Early, so the create dialog's genres are counted by the time it opens.
     void roomFilters.load();
   });
 </script>
@@ -32,7 +34,7 @@
 
 <header class="pt-4 pb-2">
   <div class="flex items-center justify-between gap-4">
-    <h1 class="text-3xl leading-tight font-bold tracking-tight">Draft Party</h1>
+    <PageHeading class="text-3xl leading-tight">Draft Party</PageHeading>
     <nav aria-label="Site" class="-mr-2">
       <SiteMenu
         account={accountState.account}
@@ -62,7 +64,6 @@
       <CreateRoomForm
         create={(body) => rooms().create(body)}
         oncreated={(room) => openRoom(room.code)}
-        artists={roomFilters.artists}
       />
     </Dialog.Content>
   </Dialog.Root>

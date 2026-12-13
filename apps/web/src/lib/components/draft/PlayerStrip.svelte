@@ -1,9 +1,10 @@
 <script lang="ts">
   import type { DraftView, PlayerColor } from "@draft/api";
+  import { money } from "#lib/format.ts";
   import { LINEUP_SIZE } from "@draft/game";
   import CrownIcon from "@lucide/svelte/icons/crown";
   import { scale } from "svelte/transition";
-  import { cn } from "#lib/utils.ts";
+  import { cn } from "#lib/components/ui/shadcn.ts";
   import { colorValue } from "#lib/players/colors.ts";
 
   let {
@@ -95,12 +96,13 @@
         <span class={cn("shrink-0", playerId !== opener && playerId !== highBidder && "ml-auto")}>
           {#if out}
             <span class="text-[11px] text-muted-foreground">{out}</span>
-            <span class="sr-only">, ${player.budget}</span>
+            <span class="sr-only">, {money(player.budget)}</span>
           {:else}
             {#key player.budget}
               <span
                 class="inline-block font-mono font-semibold tabular-nums"
-                in:scale={{ start: 1.5, duration: reduceMotion ? 0 : 400 }}>${player.budget}</span
+                in:scale={{ start: 1.5, duration: reduceMotion ? 0 : 400 }}
+                >{money(player.budget)}</span
               >
             {/key}
           {/if}

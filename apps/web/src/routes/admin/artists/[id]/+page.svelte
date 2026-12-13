@@ -4,6 +4,7 @@
   import { admin } from "#lib/api/endpoints.ts";
   import ArtistEditor from "#lib/components/admin/ArtistEditor.svelte";
   import type { PageProps } from "./$types";
+  import Loading from "#lib/components/ui/Loading.svelte";
 
   let { data }: PageProps = $props();
 </script>
@@ -15,7 +16,7 @@
 <p class="text-sm"><a href={resolve("/admin/artists")}>← Artists</a></p>
 
 {#if !accountState.loaded}
-  <p class="text-muted-foreground">Loading…</p>
+  <Loading spinner={false} />
 {:else if accountState.account?.isAdmin}
   {#key data.id}
     <ArtistEditor

@@ -1,19 +1,14 @@
 import { randomUUID } from "node:crypto";
 import type { Genre, RoomSettingsPatch } from "@draft/api";
 import { beforeAll, beforeEach, expect, test } from "vitest";
-import { RoomEvents } from "../rooms/events.ts";
+import { RoomEvents } from "../shared/room-events.ts";
 import { createRoomService, type RoomService } from "../rooms/service.ts";
-import type { Result } from "../shared/result.ts";
 import { testCatalog } from "../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
 import { finishDraft } from "../test/voting.ts";
 import { createVotingService, type VotingService } from "../voting/service.ts";
 import { createHistoryService, type HistoryService } from "./service.ts";
-
-function value<T, E extends string>(result: Result<T, E>): T {
-  if (!result.ok) throw new Error(`expected ok, got ${result.error}`);
-  return result.value;
-}
+import { value } from "../test/result.ts";
 
 const HOUR = 3_600_000;
 /** When the first draft in these tests finishes. */
@@ -113,13 +108,19 @@ describeWithDatabase("history service", () => {
     expect((await history.getHistory(ana)).rooms[0]!.genres).toEqual(["rock", "folk"]);
   });
 
-  test("once voting closes, says where your lineup placed and counts 1st as a win", async () => {
+  /** Ana and Ben's finished draft, which anyone with the link can vote on. */
+  async function linkVote() {
     const ana = randomUUID();
     const ben = randomUUID();
     const code = await drafted(
       { Ana: { id: ana, spent: 20 }, Ben: { id: ben, spent: 20 } },
       { settings: { votingAudience: "link" } },
     );
+    return { ana, ben, code };
+  }
+
+  test("once voting closes, says where your lineup placed and counts 1st as a win", async () => {
+    const { ana, ben, code } = await linkVote();
     value(await voting.submitBallot(code, ana, [ben]));
     value(await voting.closeVoting(code, ana));
 
@@ -135,12 +136,7 @@ describeWithDatabase("history service", () => {
   });
 
   test("counts the crowd's ballots with the players'", async () => {
-    const ana = randomUUID();
-    const ben = randomUUID();
-    const code = await drafted(
-      { Ana: { id: ana, spent: 20 }, Ben: { id: ben, spent: 20 } },
-      { settings: { votingAudience: "link" } },
-    );
+    const { ana, ben, code } = await linkVote();
     value(await voting.submitBallot(code, ana, [ben]));
     value(await voting.submitBallot(code, randomUUID(), [ana]));
     value(await voting.submitBallot(code, randomUUID(), [ana]));

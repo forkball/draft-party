@@ -7,7 +7,7 @@ import { slugify } from "./slug.ts";
  * performer a lineup could book, such as a cartoon's soundtrack, and artists players can't
  * hear, whose Deezer page has no tracks. Matched by slug.
  */
-export const EXCLUDED_NAMES: readonly string[] = [
+const EXCLUDED_NAMES: readonly string[] = [
   "Over The Garden Wall",
   // Colin Vearncombe ("Wonderful Life"): his Deezer page has no tracks, so no sample or years.
   "Black",
@@ -31,6 +31,3 @@ const NAME_FIXES: Record<string, string> = {
 export function fixName(name: string): string {
   return NAME_FIXES[name] ?? name;
 }
-
-/** Corrected names, whose listener count the import looks up, because the chart has another spelling's. */
-export const FIXED_NAMES: ReadonlySet<string> = new Set(Object.values(NAME_FIXES));

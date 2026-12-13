@@ -3,11 +3,11 @@ import { deezer, isChristmasSong, isRetryable, LookupError } from "@draft/catalo
 import { z } from "zod";
 import type { Pool } from "../db/pool.ts";
 import { getArtistDeezerIds } from "../db/queries/artists.queries.ts";
-import type { Result } from "../shared/result.ts";
+import { fail, ok, type Result } from "../shared/result.ts";
 import type { Catalog } from "./catalog.ts";
 import { deezerIdOf } from "./rows.ts";
 
-export type SampleError = "artist_not_found" | "no_sample";
+type SampleError = "artist_not_found" | "no_sample";
 
 /** Samples of artists: the previews of their top tracks on Deezer. */
 export interface SampleService {
@@ -116,9 +116,9 @@ export function createSampleService({
     async sample(artistId) {
       await catalog.ready();
       const [row] = await getArtistDeezerIds.run({ id: artistId }, db);
-      if (!row) return { ok: false, error: "artist_not_found" };
+      if (!row) return fail("artist_not_found");
       const deezerId = deezerIdOf(row);
-      if (deezerId === null) return { ok: false, error: "no_sample" };
+      if (deezerId === null) return fail("no_sample");
 
       let entry: Cached;
       try {
@@ -138,7 +138,7 @@ export function createSampleService({
           { cause },
         );
       }
-      return entry.sample ? { ok: true, value: entry.sample } : { ok: false, error: "no_sample" };
+      return entry.sample ? ok(entry.sample) : fail("no_sample");
     },
   };
 }

@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import type { AdminArtist } from "@draft/api";
-import { adminArtist, apiError } from "../fixtures.ts";
+import { adminArtist, apiError } from "../../fixtures/api.ts";
 import ArtistAdminList from "./ArtistAdminList.svelte";
 
 const artists = [

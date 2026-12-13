@@ -3,15 +3,15 @@ import { type Decade, type Genre } from "@draft/festival";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import {
-  getArtistRowForUpdate,
+  listArtistRows,
+  lockArtistRow,
   insertArtist,
   insertArtistEdit,
-  listCatalogEditsToCarryOver,
   setLookedUpArtist,
   updateArtistFields,
   type Json,
 } from "../db/queries/artists.queries.ts";
-import type { Result } from "../shared/result.ts";
+import { fail, ok, type Result } from "../shared/result.ts";
 import type { ArtistLookup } from "./lookup.ts";
 import { displayName, isListed, type ArtistRow } from "./rows.ts";
 
@@ -99,6 +99,13 @@ export interface EditOptions {
   undoes?: number;
 }
 
+/** An artist's row, locked until the transaction ends so no one else changes it meanwhile. */
+async function lockedRow(client: PoolClient, artistId: string) {
+  await lockArtistRow.run({ id: artistId }, client);
+  const [row] = await listArtistRows.run({ id: artistId }, client);
+  return row;
+}
+
 /**
  * Changes an artist's decisions and adds it to their history. Returns the edit's id, or null
  * when every value was already that. Run it in a transaction, after `lockCatalog`.
@@ -109,7 +116,7 @@ export async function editArtist(
   update: Partial<ArtistDecisions>,
   { playerId, suggestionId, undoes }: EditOptions,
 ): Promise<number | null> {
-  const [row] = await getArtistRowForUpdate.run({ id: artistId }, client);
+  const row = await lockedRow(client, artistId);
   if (!row) throw new Error(`there's no artist ${artistId}`);
   const before = decisionsOf(row);
   const after = { ...before, ...update };
@@ -145,7 +152,7 @@ export async function undoEdit(
   options: Omit<EditOptions, "undoes">,
 ): Promise<boolean> {
   const changes = parseChanges(edit.changes);
-  const [row] = await getArtistRowForUpdate.run({ id: edit.artist_id }, client);
+  const row = await lockedRow(client, edit.artist_id);
   if (!row || !stillStands(row, changes)) return false;
   const restore: Partial<ArtistDecisions> = {};
   for (const field of FIELDS) {
@@ -157,7 +164,7 @@ export async function undoEdit(
 }
 
 /** The name to keep for an artist, as an admin's: null when it's the import's anyway. */
-export const nameOver = (row: ArtistRow | undefined, name: string): string | null =>
+const nameOver = (row: ArtistRow | undefined, name: string): string | null =>
   row?.lastfm_name === name ? null : name;
 
 export type SuggestionEditError =
@@ -199,47 +206,44 @@ export function planSuggestionEdit(
   const tier = tierOverride ?? suggestion.suggested_tier;
   switch (suggestion.kind) {
     case "tier":
-      if (!listed(suggestion.artist_id)) return { ok: false, error: "artist_not_found" };
-      return { ok: true, value: { artistId: suggestion.artist_id!, update: { tier } } };
+      if (!listed(suggestion.artist_id)) return fail("artist_not_found");
+      return ok({ artistId: suggestion.artist_id!, update: { tier } });
     case "add": {
       const name = suggestion.artist_name!;
       const artistId = slugify(name);
-      if (!artistId) return { ok: false, error: "unusable_name" };
+      if (!artistId) return fail("unusable_name");
       // Names with the same slug are the same artist, as in the Last.fm import.
       const taken = rows.some(
         (row) => isListed(row) && (row.id === artistId || slugify(displayName(row)) === artistId),
       );
-      if (taken) return { ok: false, error: "artist_exists" };
+      if (taken) return fail("artist_exists");
       // Someone the catalog had before, or an import still has but an admin removed, comes
       // back with the import's data: the lookup only fills in an artist without listeners.
       const row = byId.get(artistId);
       const fill = row?.listeners == null ? (lookup ?? undefined) : undefined;
       // Nothing to rank them by: an admin has to pick their tier.
       if (tier === null && row?.listeners == null && !fill) {
-        return { ok: false, error: "tier_required" };
+        return fail("tier_required");
       }
-      return {
-        ok: true,
-        value: {
-          artistId,
-          create: row ? undefined : name,
-          ...(fill && { lookup: fill }),
-          update: { added: true, removed: false, tier, ...(row && { name: nameOver(row, name) }) },
-        },
-      };
+      return ok({
+        artistId,
+        create: row ? undefined : name,
+        ...(fill && { lookup: fill }),
+        update: { added: true, removed: false, tier, ...(row && { name: nameOver(row, name) }) },
+      });
     }
     case "remove":
-      if (!listed(suggestion.artist_id)) return { ok: false, error: "artist_not_found" };
-      return { ok: true, value: { artistId: suggestion.artist_id!, update: { removed: true } } };
+      if (!listed(suggestion.artist_id)) return fail("artist_not_found");
+      return ok({ artistId: suggestion.artist_id!, update: { removed: true } });
     case "genres": {
-      if (!listed(suggestion.artist_id)) return { ok: false, error: "artist_not_found" };
+      if (!listed(suggestion.artist_id)) return fail("artist_not_found");
       // Kept as an admin's even when they're the import's now, so a later import can't change
       // them.
       const genres = suggestion.suggested_genres as Genre[];
-      return { ok: true, value: { artistId: suggestion.artist_id!, update: { genres } } };
+      return ok({ artistId: suggestion.artist_id!, update: { genres } });
     }
     default:
-      return { ok: true, value: undefined };
+      return ok(undefined);
   }
 }
 
@@ -260,33 +264,4 @@ export async function makePlannedEdit(
     );
   }
   return editArtist(client, plan.artistId, plan.update, options);
-}
-
-/**
- * Brings over the edits admins made while the catalog was a file (`catalog_edits`), oldest
- * first, each linked to its suggestion so reopening it still undoes it. An artist the file no
- * longer has gets a row out of the catalog, so the suggestion's history keeps them.
- */
-export async function carryOverCatalogEdits(client: PoolClient): Promise<void> {
-  const edits = await listCatalogEditsToCarryOver.run(undefined, client);
-  for (const edit of edits) {
-    const options = { playerId: null, suggestionId: edit.suggestion_id };
-    if (edit.kind === "add") {
-      await insertArtist.run({ id: edit.artist_id, lastfm_name: null, name: edit.name }, client);
-      const [row] = await getArtistRowForUpdate.run({ id: edit.artist_id }, client);
-      await editArtist(
-        client,
-        edit.artist_id,
-        { added: true, removed: false, tier: edit.tier, name: nameOver(row, edit.name!) },
-        options,
-      );
-    } else {
-      await insertArtist.run(
-        { id: edit.artist_id, lastfm_name: edit.suggested_name ?? edit.artist_id, name: null },
-        client,
-      );
-      const update = edit.kind === "tier" ? { tier: edit.tier } : { removed: true };
-      await editArtist(client, edit.artist_id, update, options);
-    }
-  }
 }

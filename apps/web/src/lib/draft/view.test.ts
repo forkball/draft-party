@@ -1,6 +1,6 @@
 import { canBid, REJECTION_REASONS } from "@draft/game";
 import { describe, expect, test } from "vitest";
-import { BID_CASES } from "./bid-cases.ts";
+import { BID_CASES } from "../fixtures/bid-cases.ts";
 import {
   act,
   alone,
@@ -13,7 +13,7 @@ import {
   opening,
   skipped,
   viewOf,
-} from "./fixtures.ts";
+} from "../fixtures/draft.ts";
 import { bidCheck, claimOnly, lineupOf, skipCheck } from "./view.ts";
 
 describe("bidCheck", () => {

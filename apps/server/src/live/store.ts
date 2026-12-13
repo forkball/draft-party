@@ -1,8 +1,8 @@
 import { DEFAULT_ROOM_SETTINGS } from "@draft/api";
 import type { Action, DraftState, GameEvent, LineupEntry, PlayerId } from "@draft/game";
+import { toJson } from "../db/json.ts";
 import type { Pool } from "../db/pool.ts";
 import {
-  type Json,
   insertLineupPicks,
   insertRoomEvent,
   markRoomVoting,
@@ -131,9 +131,4 @@ export async function loadRunningDrafts(db: Pool): Promise<SavedDraft[]> {
     version,
     state,
   }));
-}
-
-/** Game values are plain JSON, but interfaces don't say so to PgTyped's `Json` type. */
-function toJson(value: object): Json {
-  return value as Json;
 }

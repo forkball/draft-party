@@ -165,8 +165,7 @@ export const JoinRoomRequestSchema = z.strictObject({
 });
 export type JoinRoomRequest = z.input<typeof JoinRoomRequestSchema>;
 
-export const UpdateRoomSettingsRequestSchema = RoomSettingsPatchSchema;
-export type UpdateRoomSettingsRequest = z.input<typeof UpdateRoomSettingsRequestSchema>;
+export type UpdateRoomSettingsRequest = z.input<typeof RoomSettingsPatchSchema>;
 
 /**
  * `PATCH /api/rooms/:code/players/me`: say you're ready to start, or take it back, and

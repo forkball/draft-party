@@ -1,41 +1,17 @@
-import type { AuthResponse } from "@draft/api";
 import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
+import { goto, pageUrl, signedIn } from "#lib/fixtures/app.ts";
 import Page from "./+page.svelte";
 
-const { goto, url, signIn } = vi.hoisted(() => ({
-  goto: vi.fn(),
-  url: { current: new URL("https://draft.example/sign-in") },
-  signIn: vi.fn(),
-}));
+const { signIn } = vi.hoisted(() => ({ signIn: vi.fn() }));
 
-vi.mock("$app/navigation", () => ({ goto }));
-vi.mock("$app/state", () => ({
-  page: {
-    get url() {
-      return url.current;
-    },
-  },
-}));
+vi.mock("$app/navigation", () => import("#lib/fixtures/app.ts"));
+vi.mock("$app/state", () => import("#lib/fixtures/app.ts"));
 vi.mock("#lib/api/endpoints.ts", () => ({ account: () => ({ signIn }) }));
 vi.mock("#lib/session/account.svelte.ts", () => ({
   accountState: { account: null, signedIn: vi.fn() },
 }));
-
-const signedIn: AuthResponse = {
-  token: "account-token",
-  me: {
-    playerId: "p1",
-    account: {
-      username: "ana",
-      email: "ana@example.com",
-      displayName: null,
-      color: null,
-      isAdmin: false,
-    },
-  },
-};
 
 beforeEach(() => {
   goto.mockReset();
@@ -43,7 +19,7 @@ beforeEach(() => {
 });
 
 async function signInAt(search: string) {
-  url.current = new URL(`https://draft.example/sign-in${search}`);
+  pageUrl.current = new URL(`https://draft.example/sign-in${search}`);
   const { unmount } = render(Page);
   const user = userEvent.setup();
   const login = await screen.findByLabelText("Username or email");
@@ -73,7 +49,7 @@ test("goes home otherwise, and for anything that isn't a room code", async () =>
 
 test("says so, and waits, when the guest's rooms couldn't be moved", async () => {
   signIn.mockResolvedValue({ ...signedIn, guestRoomsMoved: false });
-  url.current = new URL("https://draft.example/sign-in?room=K7MPQ2");
+  pageUrl.current = new URL("https://draft.example/sign-in?room=K7MPQ2");
   render(Page);
   const user = userEvent.setup();
   const login = await screen.findByLabelText("Username or email");

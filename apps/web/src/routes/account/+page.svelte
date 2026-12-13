@@ -6,6 +6,9 @@
   import DraftHistory from "#lib/components/account/DraftHistory.svelte";
   import GuestPrompt from "#lib/components/account/GuestPrompt.svelte";
   import { buttonVariants } from "#lib/components/ui/button/index.ts";
+  import PageHeading from "#lib/components/ui/PageHeading.svelte";
+  import Tile from "#lib/components/ui/Tile.svelte";
+  import Loading from "#lib/components/ui/Loading.svelte";
 </script>
 
 <svelte:head>
@@ -13,19 +16,17 @@
 </svelte:head>
 
 {#if !accountState.loaded}
-  <h1 class="text-2xl font-bold tracking-tight">Account</h1>
-  <p class="text-muted-foreground">Loading…</p>
+  <PageHeading>Account</PageHeading>
+  <Loading spinner={false} />
 {:else if accountState.account}
   {@const { username, displayName } = accountState.account}
-  <div
-    class="flex items-center gap-3 rounded-xl bg-card px-4 py-3 text-card-foreground shadow-xs ring-1 ring-foreground/10"
-  >
+  <Tile class="flex items-center gap-3">
     <span
       class="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary uppercase"
       aria-hidden="true">{username[0]}</span
     >
     <div class="flex min-w-0 flex-1 flex-col">
-      <h1 class="truncate text-xl font-bold tracking-tight">{username}</h1>
+      <PageHeading class="truncate text-xl">{username}</PageHeading>
       {#if displayName}
         <p class="truncate text-sm text-muted-foreground">Plays as {displayName}</p>
       {/if}
@@ -42,9 +43,9 @@
     >
       <SettingsIcon class="size-5" aria-hidden="true" />
     </a>
-  </div>
+  </Tile>
   <DraftHistory load={() => accountApi().history()} />
 {:else}
-  <h1 class="text-2xl font-bold tracking-tight">Account</h1>
+  <PageHeading>Account</PageHeading>
   <GuestPrompt />
 {/if}

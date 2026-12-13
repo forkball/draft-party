@@ -1,15 +1,16 @@
 <script lang="ts">
   import type { Decade, DraftArtists, DraftView, Genre, PlayerColor } from "@draft/api";
+  import { money } from "#lib/format.ts";
   import { LINEUP_SIZE, openerAfterSkip } from "@draft/game";
   import { untrack } from "svelte";
-  import { serverTime } from "#lib/draft/clock.ts";
+  import { serverTime } from "#lib/live/clock.ts";
   import type { UpdateFeedback } from "#lib/draft/feedback.ts";
-  import type { DraftActions } from "#lib/draft/live-draft-events.ts";
+  import type { DraftActions } from "#lib/live/live-draft-events.ts";
   import { claimOnly, skipCheck } from "#lib/draft/view.ts";
   import { samplePlayer } from "#lib/samples/player.svelte.ts";
   import { headerState } from "#lib/session/header.svelte.ts";
   import { Button } from "../ui/button/index.ts";
-  import DraftSettings from "../DraftSettings.svelte";
+  import DraftSettings from "../rooms/DraftSettings.svelte";
   import * as Card from "../ui/card/index.ts";
   import BidPanel from "./BidPanel.svelte";
   import Countdown from "./Countdown.svelte";
@@ -17,6 +18,7 @@
   import MyLineup from "./MyLineup.svelte";
   import OpenPanel from "./OpenPanel.svelte";
   import PlayerStrip from "./PlayerStrip.svelte";
+  import Checkbox from "../ui/Checkbox.svelte";
 
   /** How often the bid controls recheck the clock, so they turn off when the countdown ends. */
   const CLOCK_MS = 250;
@@ -177,7 +179,7 @@
       <p class="flex items-baseline gap-2" data-testid="your-budget">
         <span class="text-sm text-muted-foreground">You have</span>
         <span class="text-3xl leading-none font-black tracking-tight tabular-nums short:text-2xl"
-          >${me.budget}</span
+          >{money(me.budget)}</span
         >
       </p>
     {:else}
@@ -218,15 +220,12 @@
 
 {#if view.phase !== "complete"}
   <!-- Per device, and off at first, so phones in one room don't all play at once. -->
-  <label class="flex items-center gap-2 text-sm text-muted-foreground">
-    <input
-      type="checkbox"
-      class="size-4 accent-primary"
-      checked={samplePlayer.autoplay}
-      onchange={(e) => samplePlayer.setAutoplay(e.currentTarget.checked)}
-    />
+  <Checkbox
+    class="text-muted-foreground"
+    bind:checked={() => samplePlayer.autoplay, (on) => samplePlayer.setAutoplay(on)}
+  >
     Play a sample of each artist as they come up
-  </label>
+  </Checkbox>
 {/if}
 
 {#if me}

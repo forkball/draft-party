@@ -2,7 +2,7 @@
   import type { PlayerColor } from "@draft/api";
   import { Icon, type LucideIconNode } from "@lucide/svelte";
   import { colorValue } from "#lib/players/colors.ts";
-  import { cn } from "#lib/utils.ts";
+  import { cn } from "#lib/components/ui/shadcn.ts";
 
   let { color, class: className }: { color: PlayerColor | null; class?: string } = $props();
 

@@ -56,8 +56,6 @@ try {
   await app.listen({ host: config.host, port: config.port });
   // Artists added before their years were looked up, or whose lookup a restart cut short.
   services.artistYears.catchUp(app.log);
-  // Artists whose popularity is still a plain listener count, from before scrobbles counted.
-  void services.listenerRescore.run(app.log);
 } catch (error) {
   app.log.fatal(error, "failed to start");
   process.exit(1);

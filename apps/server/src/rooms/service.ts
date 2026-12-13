@@ -1,8 +1,8 @@
 import {
   DEFAULT_ROOM_SETTINGS,
   MIN_PLAYERS,
+  filterArtist,
   PLAYER_COLORS,
-  poolFor,
   RoomSettingsSchema,
   type PlayerColor,
   type RoomPlayer,
@@ -15,9 +15,12 @@ import {
 } from "@draft/api";
 import type { CatalogSource } from "@draft/catalog";
 import {
+  anonymize,
+  hidesNames,
   isDeepEnough,
   LOT_BREAK_MS,
-  splitTiers,
+  poolFor,
+  tierById,
   startDraft,
   type DraftOptions,
   type DraftState,
@@ -25,9 +28,9 @@ import {
 import { randomInt } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { PoolClient } from "pg";
+import { toJson } from "../db/json.ts";
 import type { Pool } from "../db/pool.ts";
 import {
-  type Json,
   insertRoomArtists,
   insertRoomEvent,
   insertRoomState,
@@ -51,14 +54,13 @@ import {
   lockOwner,
   updateRoomSettings,
 } from "../db/queries/rooms.queries.ts";
-import { readSettings, withLockedRoom, type RoomRow } from "../db/rooms.ts";
-import { isUniqueViolation, withTransaction } from "../db/transaction.ts";
+import { playerOf, readSettings, withLockedRoom, type RoomRow } from "../db/rooms.ts";
+import { isUniqueViolation, unlessDuplicate, withTransaction } from "../db/transaction.ts";
 import { fail, ok, type Result } from "../shared/result.ts";
-import { anonymize } from "../voting/anonymous.ts";
-import { roomStatus } from "../voting/window.ts";
+import { roomStatus } from "../db/voting-window.ts";
 import { generateRoomCode } from "./codes.ts";
 import type { RoomError, StartDraftError } from "./errors.ts";
-import type { RoomEvents } from "./events.ts";
+import type { RoomEvents } from "../shared/room-events.ts";
 
 /** How many rooms the home page lists in each section. */
 export const ROOM_LIST_LIMIT = 20;
@@ -102,7 +104,7 @@ export function createRoomService({
    */
   async function fillsRoom(settings: RoomSettings): Promise<boolean> {
     if (settings.genres.length === 0 && settings.decades.length === 0) return true;
-    const pool = poolFor(await catalog.getArtists(), settings);
+    const pool = poolFor(await catalog.getArtists(), settings, filterArtist);
     return isDeepEnough(pool, settings.maxPlayers);
   }
 
@@ -115,17 +117,17 @@ export function createRoomService({
   ): Promise<RoomView> {
     const rows = await listPlayers.run({ room_id: room.id }, client);
     const players: RoomPlayer[] = rows.map((row) => ({
-      playerId: row.player_id,
-      displayName: row.display_name,
-      color: row.color as PlayerColor,
+      ...playerOf(row),
       isOwner: row.player_id === room.owner_player_id,
       ready: row.ready || row.player_id === room.owner_player_id,
     }));
     const settings = readSettings(room.settings);
     const status = roomStatus(room, clock());
     const joined = players.some((player) => player.playerId === viewerPlayerId);
-    // While voting is open, only players see who drafted which lineup, as on the ballot.
-    const anonymous = status === "voting" && !joined && !forPlayers;
+    const anonymous = hidesNames({
+      votingOpen: status === "voting",
+      isPlayer: joined || forPlayers,
+    });
     return {
       code: room.code,
       status,
@@ -219,13 +221,7 @@ export function createRoomService({
         { player_id: playerId, now: new Date(clock()), limit: ROOM_LIST_LIMIT },
         db,
       );
-      return rows.map((row) => ({
-        code: row.code,
-        status: row.status as RoomStatus,
-        players: row.player_count,
-        maxPlayers: readSettings(row.settings).maxPlayers,
-        isOwner: row.owner_player_id === playerId,
-      }));
+      return rows.map((row) => roomSummary(row, playerId));
     },
 
     /** Public rooms in the lobby with a free seat, newest first. */
@@ -234,12 +230,7 @@ export function createRoomService({
         { default_max_players: DEFAULT_ROOM_SETTINGS.maxPlayers, limit: ROOM_LIST_LIMIT },
         db,
       );
-      return rows.map((row) => ({
-        code: row.code,
-        status: row.status as RoomStatus,
-        players: row.player_count,
-        maxPlayers: readSettings(row.settings).maxPlayers,
-      }));
+      return rows.map((row) => roomSummary(row));
     },
 
     /**
@@ -262,10 +253,8 @@ export function createRoomService({
         // The room's row is locked, so nobody else can take a seat between this count and the insert.
         if (players.length >= readSettings(room.settings).maxPlayers) return fail("room_full");
 
-        // A failed insert aborts the transaction; the savepoint lets it end cleanly.
-        await client.query("savepoint before_insert");
-        try {
-          await insertPlayer.run(
+        const inserted = await unlessDuplicate(client, "room_players_display_name_key", () =>
+          insertPlayer.run(
             {
               room_id: room.id,
               player_id: playerId,
@@ -273,12 +262,9 @@ export function createRoomService({
               color: freeColor(players, color),
             },
             client,
-          );
-        } catch (error) {
-          if (!isUniqueViolation(error, "room_players_display_name_key")) throw error;
-          await client.query("rollback to savepoint before_insert");
-          return fail("name_taken");
-        }
+          ),
+        );
+        if (!inserted.ok) return fail("name_taken");
         return ok({ room: await view(client, room, playerId), changed: true });
       });
       if (!result.ok) return result;
@@ -333,19 +319,11 @@ export function createRoomService({
     ): Promise<Result<RoomView, RoomError>> {
       const result = await withLockedRoom(db, code, async (client, room) => {
         if (room.status !== "lobby") return fail("room_locked");
-        // A failed update aborts the transaction; the savepoint lets it end cleanly.
-        await client.query("savepoint before_update");
-        try {
-          const updated = await updateRoomPlayer.run(
-            { room_id: room.id, player_id: playerId, ready, color },
-            client,
-          );
-          if (updated.length === 0) return fail("not_a_player");
-        } catch (error) {
-          if (!isUniqueViolation(error, "room_players_color_key")) throw error;
-          await client.query("rollback to savepoint before_update");
-          return fail("color_taken");
-        }
+        const updated = await unlessDuplicate(client, "room_players_color_key", () =>
+          updateRoomPlayer.run({ room_id: room.id, player_id: playerId, ready, color }, client),
+        );
+        if (!updated.ok) return fail("color_taken");
+        if (updated.value.length === 0) return fail("not_a_player");
         return ok(await view(client, room, playerId));
       });
       if (result.ok) events.emit("roomChanged", code);
@@ -411,7 +389,7 @@ export function createRoomService({
           }
 
           const settings = readSettings(room.settings);
-          const pool = poolFor(await catalog.getArtists(), settings);
+          const pool = poolFor(await catalog.getArtists(), settings, filterArtist);
           const now = clock();
           const options: DraftOptions = {
             players: players.map((p) => ({ id: p.player_id, name: p.display_name })),
@@ -435,8 +413,7 @@ export function createRoomService({
           }
           const { state } = started;
 
-          const tiers = splitTiers(pool);
-          const tierOf = new Map(tiers.flatMap((ids, i) => ids.map((id) => [id, i + 1] as const)));
+          const tierOf = tierById(pool);
           await insertRoomArtists.run(
             {
               artists: pool.map((artist) => ({
@@ -491,9 +468,28 @@ function freeColor(players: readonly { color: string }[], wanted?: PlayerColor):
   return PLAYER_COLORS.find((color) => !taken.has(color))!;
 }
 
-/** Game values are plain JSON, but interfaces don't say so to PgTyped's `Json` type. */
-function toJson(value: object): Json {
-  return value as Json;
+/**
+ * A room as a list shows it. With `playerId`, it also says whether that player
+ * owns the room.
+ */
+function roomSummary(
+  row: {
+    code: string;
+    status: string;
+    player_count: number;
+    settings: unknown;
+    owner_player_id?: string;
+  },
+  playerId?: string,
+): RoomSummary {
+  const summary: RoomSummary = {
+    code: row.code,
+    status: row.status as RoomStatus,
+    players: row.player_count,
+    maxPlayers: readSettings(row.settings).maxPlayers,
+  };
+  if (playerId !== undefined) summary.isOwner = row.owner_player_id === playerId;
+  return summary;
 }
 
 export type RoomService = ReturnType<typeof createRoomService>;

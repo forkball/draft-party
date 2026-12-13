@@ -2,7 +2,7 @@ import type { ArtistSuggestionKind, CatalogArtist } from "@draft/api";
 import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
-import { apiError } from "../fixtures.ts";
+import { apiError } from "../../fixtures/api.ts";
 import SuggestionForm from "./SuggestionForm.svelte";
 
 const artists: CatalogArtist[] = [

@@ -1,11 +1,13 @@
 <script lang="ts">
   import type { BallotLineup } from "@draft/api";
+  import { plural } from "#lib/format.ts";
   import GripVerticalIcon from "@lucide/svelte/icons/grip-vertical";
   import { tick } from "svelte";
   import { flip } from "svelte/animate";
-  import { cn } from "#lib/utils.ts";
+  import { cn } from "#lib/components/ui/shadcn.ts";
   import { move, pointsFor } from "#lib/voting/ballot.ts";
-  import PlayerSwatch from "../PlayerSwatch.svelte";
+  import PlayerSwatch from "../players/PlayerSwatch.svelte";
+  import { Button } from "../ui/button/index.ts";
 
   let {
     ranking = $bindable(),
@@ -67,9 +69,10 @@
     >
       <!-- The handle drags with a finger or a mouse, and moves with the arrow keys once focused.
            touch-none stops the page from scrolling while a finger drags it. -->
-      <button
-        type="button"
-        class="flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing"
+      <Button
+        variant="ghost"
+        size="icon"
+        class="size-9 shrink-0 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
         aria-label="{lineup.displayName}, number {index + 1}"
         aria-describedby="{uid}-hint"
         data-handle={lineup.playerId}
@@ -89,12 +92,12 @@
         }}
       >
         <GripVerticalIcon class="size-5" />
-      </button>
+      </Button>
       <span class="w-6 shrink-0 text-center font-mono font-semibold tabular-nums">{index + 1}</span>
       <PlayerSwatch color={lineup.color} />
       <span class="flex-1 font-medium [overflow-wrap:anywhere]">{lineup.displayName}</span>
       <span class="shrink-0 text-xs text-muted-foreground tabular-nums">
-        {points} pt{points === 1 ? "" : "s"}
+        {plural(points, "pt")}
       </span>
     </li>
   {/each}

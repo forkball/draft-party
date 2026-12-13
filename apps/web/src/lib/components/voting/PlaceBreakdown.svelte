@@ -1,8 +1,9 @@
 <script lang="ts">
   import type { BallotFormat, Pick, PlayerColor } from "@draft/api";
+  import { money, ordinal } from "#lib/format.ts";
   import { colorMarkStyle } from "#lib/players/colors.ts";
-  import { cn } from "#lib/utils.ts";
-  import { ordinal, tiebreakNote } from "#lib/voting/ballot.ts";
+  import { cn } from "#lib/components/ui/shadcn.ts";
+  import { tiebreakNote } from "#lib/voting/ballot.ts";
   import WinnerTrophy from "./WinnerTrophy.svelte";
 
   // The standings, with how many ballots put each lineup in each place on a
@@ -103,7 +104,7 @@
                     {nameOf(standing.playerId)}
                   </span>
                   {#if showsSpend(standing.score)}
-                    <span class="text-xs text-muted-foreground">${standing.spent} spent</span>
+                    <span class="text-xs text-muted-foreground">{money(standing.spent)} spent</span>
                   {/if}
                 </span>
               </span>

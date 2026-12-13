@@ -35,7 +35,7 @@ import {
 } from "./edits.ts";
 
 /** Why a suggestion was turned away. */
-export type SuggestionError = Extract<
+type SuggestionError = Extract<
   ErrorCode,
   "artist_not_found" | "artist_exists" | "already_in_tier" | "same_genres"
 >;
@@ -80,7 +80,7 @@ export interface ArtistService {
 }
 
 /** How many suggestions a review page lists at once. */
-export const SUGGESTION_LIST_LIMIT = 200;
+const SUGGESTION_LIST_LIMIT = 200;
 
 /** The catalog as players browse it, tiered the way a draft would. */
 function tiered(artists: readonly Artist[]): CatalogArtist[] {
@@ -131,8 +131,8 @@ export function createArtistService({
       switch (request.kind) {
         case "tier": {
           const artist = byId(request.artistId);
-          if (!artist) return { ok: false, error: "artist_not_found" };
-          if (artist.tier === request.tier) return { ok: false, error: "already_in_tier" };
+          if (!artist) return fail("artist_not_found");
+          if (artist.tier === request.tier) return fail("already_in_tier");
           row = {
             artist_id: artist.id,
             artist_name: artist.name,
@@ -145,7 +145,7 @@ export function createArtistService({
           const name = request.name.trim();
           const key = name.toLowerCase();
           if (artists.some((artist) => artist.name.toLowerCase() === key)) {
-            return { ok: false, error: "artist_exists" };
+            return fail("artist_exists");
           }
           row = {
             artist_id: null,
@@ -157,7 +157,7 @@ export function createArtistService({
         }
         case "remove": {
           const artist = byId(request.artistId);
-          if (!artist) return { ok: false, error: "artist_not_found" };
+          if (!artist) return fail("artist_not_found");
           row = {
             artist_id: artist.id,
             artist_name: artist.name,
@@ -168,11 +168,11 @@ export function createArtistService({
         }
         case "genres": {
           const artist = byId(request.artistId);
-          if (!artist) return { ok: false, error: "artist_not_found" };
+          if (!artist) return fail("artist_not_found");
           const same =
             artist.genres.length === request.genres.length &&
             request.genres.every((genre) => artist.genres.includes(genre));
-          if (same) return { ok: false, error: "same_genres" };
+          if (same) return fail("same_genres");
           row = {
             artist_id: artist.id,
             artist_name: artist.name,
@@ -186,7 +186,7 @@ export function createArtistService({
         case "other": {
           const artist = byId(request.artistId);
           if (request.artistId !== undefined && !artist) {
-            return { ok: false, error: "artist_not_found" };
+            return fail("artist_not_found");
           }
           row = {
             artist_id: artist?.id ?? null,
@@ -209,7 +209,7 @@ export function createArtistService({
         },
         db,
       );
-      return { ok: true, value: { id: inserted!.id } };
+      return ok({ id: inserted!.id });
     },
 
     async listSuggestions(status) {
@@ -253,7 +253,7 @@ export function createArtistService({
           if (!suggestion) return fail("suggestion_not_found");
           if (suggestion.status === status) return ok(undefined);
 
-          const rows = await listArtistRows.run(undefined, client);
+          const rows = await listArtistRows.run({ id: null }, client);
           const before = catalogFromRows(rows);
           const options = { playerId: adminId, suggestionId: id };
 
@@ -268,7 +268,7 @@ export function createArtistService({
           }
 
           // Only a change that shrinks the catalog can leave a tier short.
-          const after = catalogFromRows(await listArtistRows.run(undefined, client));
+          const after = catalogFromRows(await listArtistRows.run({ id: null }, client));
           if (after.length < before.length && !isDeepEnough(after)) {
             throw new TooSmall();
           }
@@ -294,7 +294,7 @@ export function createArtistService({
     await catalog.ready();
     const [edits, rows] = await Promise.all([
       activeSuggestionEdits.run({ suggestion_ids: ids }, db),
-      listArtistRows.run(undefined, db),
+      listArtistRows.run({ id: null }, db),
     ]);
     const byId = new Map(rows.map((row) => [row.id, row]));
     const tiers = tierById(catalogFromRows(rows));

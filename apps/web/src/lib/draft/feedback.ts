@@ -1,6 +1,7 @@
+import { tierLabel } from "@draft/festival";
 import type { DraftArtists, DraftView } from "@draft/api";
+import { money } from "#lib/format.ts";
 import type { GameEvent, PlayerId } from "@draft/game";
-import { tierLabel } from "./tiers.ts";
 
 /** What a draft update means for one player: sentences to announce, and whether they were outbid. */
 export interface UpdateFeedback {
@@ -33,12 +34,12 @@ export function describeUpdate(
         break;
       case "opened":
         highBidder = event.playerId;
-        announcements.push(`${name(event.playerId)} opened at $${event.amount}.`);
+        announcements.push(`${name(event.playerId)} opened at ${money(event.amount)}.`);
         break;
       case "bidAccepted":
         if (highBidder === you && event.playerId !== you) outbid = true;
         highBidder = event.playerId;
-        announcements.push(`${name(event.playerId)} bid $${event.amount}.`);
+        announcements.push(`${name(event.playerId)} bid ${money(event.amount)}.`);
         break;
       case "passed":
         announcements.push(`${name(event.playerId)} passed.`);
@@ -57,7 +58,7 @@ export function describeUpdate(
         break;
       case "lotWon":
         announcements.push(
-          `${name(event.playerId)} won ${artist(event.artistId)} for $${event.price}.`,
+          `${name(event.playerId)} won ${artist(event.artistId)} for ${money(event.price)}.`,
         );
         break;
       case "draftCompleted":
