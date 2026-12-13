@@ -134,15 +134,15 @@ describe("catalogToYaml", () => {
       { id: "fred-again", name: "Fred again..", popularity: 2, genres: ["electronic" as const] },
       { id: "bjork", name: "Björk", popularity: 1, genres: [] },
     ];
-    const yaml = catalogToYaml(artists, "2026-11-19", ["someone"]);
+    const yaml = catalogToYaml(artists, "2026-11-19", 1);
     expect(yaml).toContain("  genres: [electronic]");
     expect(parseCatalog(parse(yaml), "inline")).toEqual(artists);
   });
 
-  it("names the users whose libraries it came from", () => {
-    const yaml = catalogToYaml([], "2026-11-19", ["someone", "someone-else"]);
+  it("says how many users' libraries it came from, not who", () => {
+    const yaml = catalogToYaml([], "2026-11-19", 2);
     expect(yaml).toContain(
-      "# Imported 2026-11-19 from the all-time libraries of these Last.fm users:\n# someone, someone-else.",
+      "# Imported 2026-11-19 from the all-time libraries of 2 Last.fm users.\n",
     );
   });
 
@@ -154,7 +154,7 @@ describe("catalogToYaml", () => {
         { id: "a-tie", name: "A Tie", popularity: 5, genres: [] },
       ],
       "2026-11-19",
-      ["someone"],
+      1,
     );
     const ids = parseCatalog(parse(yaml), "inline").map((a) => a.id);
     expect(ids).toEqual(["a-tie", "b-tie", "small"]);
