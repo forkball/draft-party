@@ -6,7 +6,6 @@ import {
   getArtistRowForUpdate,
   insertArtist,
   insertArtistEdit,
-  listCatalogEditsToCarryOver,
   setLookedUpArtist,
   updateArtistFields,
   type Json,
@@ -157,7 +156,7 @@ export async function undoEdit(
 }
 
 /** The name to keep for an artist, as an admin's: null when it's the import's anyway. */
-export const nameOver = (row: ArtistRow | undefined, name: string): string | null =>
+const nameOver = (row: ArtistRow | undefined, name: string): string | null =>
   row?.lastfm_name === name ? null : name;
 
 export type SuggestionEditError =
@@ -260,33 +259,4 @@ export async function makePlannedEdit(
     );
   }
   return editArtist(client, plan.artistId, plan.update, options);
-}
-
-/**
- * Brings over the edits admins made while the catalog was a file (`catalog_edits`), oldest
- * first, each linked to its suggestion so reopening it still undoes it. An artist the file no
- * longer has gets a row out of the catalog, so the suggestion's history keeps them.
- */
-export async function carryOverCatalogEdits(client: PoolClient): Promise<void> {
-  const edits = await listCatalogEditsToCarryOver.run(undefined, client);
-  for (const edit of edits) {
-    const options = { playerId: null, suggestionId: edit.suggestion_id };
-    if (edit.kind === "add") {
-      await insertArtist.run({ id: edit.artist_id, lastfm_name: null, name: edit.name }, client);
-      const [row] = await getArtistRowForUpdate.run({ id: edit.artist_id }, client);
-      await editArtist(
-        client,
-        edit.artist_id,
-        { added: true, removed: false, tier: edit.tier, name: nameOver(row, edit.name!) },
-        options,
-      );
-    } else {
-      await insertArtist.run(
-        { id: edit.artist_id, lastfm_name: edit.suggested_name ?? edit.artist_id, name: null },
-        client,
-      );
-      const update = edit.kind === "tier" ? { tier: edit.tier } : { removed: true };
-      await editArtist(client, edit.artist_id, update, options);
-    }
-  }
 }

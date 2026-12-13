@@ -1,8 +1,8 @@
 <script lang="ts">
+  import { tierLabel } from "@draft/festival";
   import type { RoomSettings } from "@draft/api";
   import { money } from "#lib/format.ts";
   import { LINEUP_SIZE } from "@draft/game";
-  import { tierLabel } from "#lib/draft/tiers.ts";
   import * as Card from "./ui/card/index.ts";
 
   // The room's own numbers, so the rundown matches the draft about to start.

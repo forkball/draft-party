@@ -306,6 +306,9 @@ importers:
       '@draft/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@draft/festival':
+        specifier: workspace:*
+        version: link:../../packages/festival
       '@draft/game':
         specifier: workspace:*
         version: link:../../packages/game

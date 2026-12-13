@@ -1,8 +1,8 @@
 <script lang="ts">
+  import { tierLabel } from "@draft/festival";
   import type { ArtistSuggestionStatus, ArtistSuggestionView, SuggestionEffect } from "@draft/api";
   import { dateTime } from "#lib/format.ts";
   import { TIER_COUNT } from "@draft/game";
-  import { tierLabel } from "#lib/draft/tiers.ts";
   import { errorMessage } from "#lib/errors.ts";
   import { genresLabel } from "#lib/rooms/settings.ts";
   import ErrorAlert from "../ErrorAlert.svelte";

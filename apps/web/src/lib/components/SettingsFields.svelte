@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { decadeLabel, GENRE_LABELS } from "@draft/festival";
   import {
     DECADES,
     GENRES,
@@ -14,9 +15,7 @@
   import {
     AUDIENCE_OPTIONS,
     PLAYERS_ONLY_EARLY_END,
-    GENRE_LABELS,
     VISIBILITY_LABELS,
-    decadeLabel,
     playersFor,
   } from "#lib/rooms/settings.ts";
   import NumberField from "./NumberField.svelte";

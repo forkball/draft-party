@@ -1,5 +1,12 @@
-// The music festival theme's vocabulary: what players pick a room's artists by, and how an
-// artist's Deezer page is named. Runs in the browser and on the server.
-export { DECADES, isInDecade, type Decade } from "./decades.ts";
-export { DEEZER_CHECKS, deezerArtistUrl, parseDeezerId, type DeezerCheck } from "./deezer-links.ts";
-export { GENRES, type Genre } from "./genres.ts";
+// The music festival theme's vocabulary: what players pick a room's artists by, how tiers and
+// genres are named, and where an artist's pages are. Runs in the browser and on the server.
+export { DECADES, decadeLabel, decadeOf, decadesOf, isInDecade, type Decade } from "./decades.ts";
+export { GENRE_LABELS, GENRES, genreLabel, type Genre } from "./genres.ts";
+export {
+  DEEZER_CHECKS,
+  deezerArtistUrl,
+  parseDeezerId,
+  spotifySearchUrl,
+  type DeezerCheck,
+} from "./links.ts";
+export { tierLabel } from "./tiers.ts";

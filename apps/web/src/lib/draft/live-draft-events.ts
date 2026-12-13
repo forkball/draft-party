@@ -28,7 +28,7 @@ export interface DraftActions {
 }
 
 /** How long to wait for an acknowledgement before giving up on it. */
-export const ACTION_TIMEOUT_MS = 10_000;
+const ACTION_TIMEOUT_MS = 10_000;
 
 type ActionEvent = "draft:setOffer" | "draft:open" | "draft:bid";
 

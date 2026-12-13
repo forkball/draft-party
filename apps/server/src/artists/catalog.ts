@@ -10,12 +10,11 @@ import {
   upsertImportedArtists,
 } from "../db/queries/artists.queries.ts";
 import { withTransaction } from "../db/transaction.ts";
-import { carryOverCatalogEdits } from "./edits.ts";
 import { catalogFromRows, type CatalogArtist } from "./rows.ts";
 
 export {
   catalogFromRows,
-  decadesOf,
+  roomDecadesOf,
   deezerCheckOf,
   deezerIdOf,
   displayName,
@@ -83,8 +82,6 @@ export async function applyImport(
   // As a string: pg would send an array as a Postgres array, not JSON.
   await upsertImportedArtists.run({ artists: JSON.stringify(rows) }, client);
   await unlistArtistsNotIn.run({ ids: artists.map((a) => a.id) }, client);
-  // The first import also brings over what admins changed while the catalog was a file.
-  if (!latest) await carryOverCatalogEdits(client);
   await insertCatalogImport.run({ hash, artists: artists.length }, client);
   return true;
 }

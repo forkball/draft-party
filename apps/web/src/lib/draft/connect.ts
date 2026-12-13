@@ -16,7 +16,7 @@ export async function openLiveRoom(code: string): Promise<LiveRoom> {
 }
 
 /** A socket to the room server, as this browser's player. Not connected yet. */
-export function roomServerSocket(): RoomSocket {
+function roomServerSocket(): RoomSocket {
   return io(PUBLIC_API_URL, {
     autoConnect: false,
     // A function, so every reconnect sends the current token.

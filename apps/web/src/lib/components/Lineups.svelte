@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { spotifySearchUrl, tierLabel } from "@draft/festival";
   import type { PlayerResults } from "@draft/api";
   import { money } from "#lib/format.ts";
-  import { tierLabel } from "#lib/draft/tiers.ts";
   import { samplePlayer } from "#lib/samples/player.svelte.ts";
   import ExternalLink from "./ExternalLink.svelte";
   import PlayerSwatch from "./PlayerSwatch.svelte";
@@ -16,8 +16,6 @@
 
   // The catalog has no Spotify IDs, so the link searches by name. For most acts the artist is
   // the top result.
-  const spotifySearch = (name: string) =>
-    `https://open.spotify.com/search/${encodeURIComponent(name)}`;
 </script>
 
 <ul class="flex flex-col gap-4">
@@ -43,7 +41,7 @@
                      gets the row's width instead of wrapping a few letters at a time. -->
                 <span class="flex min-w-0 flex-1 flex-col">
                   <ExternalLink
-                    href={spotifySearch(entry.name)}
+                    href={spotifySearchUrl(entry.name)}
                     label="on Spotify (opens in a new tab)"
                     class="font-medium underline-offset-4 [overflow-wrap:anywhere] hover:underline"
                     >{entry.name}</ExternalLink

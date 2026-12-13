@@ -1,7 +1,7 @@
+import { tierLabel } from "@draft/festival";
 import type { DraftArtists, DraftView } from "@draft/api";
 import { money } from "#lib/format.ts";
 import type { GameEvent, PlayerId } from "@draft/game";
-import { tierLabel } from "./tiers.ts";
 
 /** What a draft update means for one player: sentences to announce, and whether they were outbid. */
 export interface UpdateFeedback {

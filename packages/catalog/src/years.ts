@@ -428,11 +428,6 @@ export async function topTrackYears(
   return { tracks, artist };
 }
 
-/** The decades `years` fall in, as their first year (1980 for the 1980s), earliest first. */
-export function decadesOf(years: readonly number[]): number[] {
-  return [...new Set(years.map((year) => year - (year % 10)))].sort((a, b) => a - b);
-}
-
 /** Which artists the years backfill looks up, beyond those with no years yet. */
 export interface BackfillTargets {
   /** Everyone. */

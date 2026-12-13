@@ -1,4 +1,5 @@
-// Deezer artist IDs and links, which the admin page reads and the catalog's backfill writes.
+// Links to an artist on streaming services: Deezer pages, which the admin page reads and the
+// catalog's backfill writes, and Spotify searches, for lineups.
 
 /**
  * Why the backfill wasn't sure of an artist's Deezer page, for an admin to check:
@@ -25,3 +26,7 @@ export function parseDeezerId(text: string): number | undefined {
   const id = match ? Number(match[1]) : NaN;
   return Number.isSafeInteger(id) && id > 0 ? id : undefined;
 }
+
+/** A search for the artist on Spotify, which needs no ID to find them. */
+export const spotifySearchUrl = (name: string) =>
+  `https://open.spotify.com/search/${encodeURIComponent(name)}`;

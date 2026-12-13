@@ -1,9 +1,9 @@
 <script lang="ts">
+  import { tierLabel } from "@draft/festival";
   import type { CatalogArtist } from "@draft/api";
   import { resolve } from "$app/paths";
   import { TIER_COUNT } from "@draft/game";
   import { nameMatches } from "#lib/artists/search.ts";
-  import { tierLabel } from "#lib/draft/tiers.ts";
   import * as Card from "../ui/card/index.ts";
   import { Input } from "../ui/input/index.ts";
   import { Label } from "../ui/label/index.ts";

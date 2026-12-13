@@ -1,5 +1,4 @@
 import type { Artist } from "@draft/catalog";
-import { splitTiers } from "@draft/game";
 import { describe, expect, test } from "vitest";
 import { testCatalog } from "../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
@@ -12,9 +11,6 @@ import {
   importHash,
   type ArtistRow,
 } from "./catalog.ts";
-
-const tierOf = (artists: Artist[], id: string) =>
-  splitTiers(artists).findIndex((ids) => ids.includes(id)) + 1;
 
 describe("importHash", () => {
   test("is the same whatever the order, and changes with any field", () => {
@@ -99,73 +95,6 @@ describeWithDatabase("applyImport", () => {
     const rows = (await table()).slice(0, 3).map((r) => ({ ...r, removed: false }));
     expect(rows.map((r) => r.import_years)).toEqual([[1984, 1986], [], []]);
     expect(catalogFromRows(rows).map((a) => a.years)).toEqual([[1984, 1986], undefined, undefined]);
-  });
-});
-
-describeWithDatabase("applyImport: the first one", () => {
-  const db = useTestDatabase();
-
-  test("carries over the edits admins made while the catalog was a file", async () => {
-    const suggest = async (kind: string, artistId: string | null, name: string | null) => {
-      const { rows } = await db.pool.query<{ id: string }>(
-        `insert into artist_suggestions (player_id, kind, artist_id, artist_name, suggested_tier, status)
-         values (gen_random_uuid(), $1, $2, $3, 1, 'accepted') returning id`,
-        [kind, artistId, name],
-      );
-      return rows[0]!.id;
-    };
-    const edit = (suggestionId: string, kind: string, artistId: string, name?: string) =>
-      db.pool.query(
-        `insert into catalog_edits (suggestion_id, kind, artist_id, name, tier)
-         values ($1, $2, $3, $4, $5)`,
-        [suggestionId, kind, artistId, name ?? null, kind === "remove" ? null : 1],
-      );
-    const moved = await suggest("tier", "artist-40", "Artist 40");
-    await edit(moved, "tier", "artist-40");
-    const removed = await suggest("remove", "artist-2", "Artist 2");
-    await edit(removed, "remove", "artist-2");
-    const added = await suggest("add", null, "Big Thief");
-    await edit(added, "add", "big-thief", "Big Thief");
-    // Moved while the catalog had them, and gone from the file since.
-    const gone = await suggest("tier", "gone", "Gone Artist");
-    await edit(gone, "tier", "gone");
-
-    const catalog = createCatalog({ source: testCatalog(40), db: db.pool });
-    const artists = await catalog.getArtists();
-    expect(tierOf(artists, "artist-40")).toBe(1);
-    expect(artists.some((a) => a.id === "artist-2")).toBe(false);
-    expect(artists.find((a) => a.id === "big-thief")).toMatchObject({ name: "Big Thief" });
-    expect(tierOf(artists, "big-thief")).toBe(1);
-    expect(artists.some((a) => a.id === "gone")).toBe(false);
-
-    const { rows: edits } = await db.pool.query(
-      "select artist_id, suggestion_id, player_id, changes from artist_edits order by id",
-    );
-    expect(edits).toEqual([
-      {
-        artist_id: "artist-40",
-        suggestion_id: moved,
-        player_id: null,
-        changes: { tier: [null, 1] },
-      },
-      {
-        artist_id: "artist-2",
-        suggestion_id: removed,
-        player_id: null,
-        changes: { removed: [false, true] },
-      },
-      {
-        artist_id: "big-thief",
-        suggestion_id: added,
-        player_id: null,
-        changes: { tier: [null, 1], added: [false, true] },
-      },
-      { artist_id: "gone", suggestion_id: gone, player_id: null, changes: { tier: [null, 1] } },
-    ]);
-    const { rows: goneRows } = await db.pool.query(
-      "select lastfm_name, imported from artists where id = 'gone'",
-    );
-    expect(goneRows).toEqual([{ lastfm_name: "Gone Artist", imported: false }]);
   });
 });
 

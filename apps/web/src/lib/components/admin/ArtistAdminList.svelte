@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { decadeLabel, genreLabel, tierLabel } from "@draft/festival";
   import { nameMatches } from "#lib/artists/search.ts";
   import { plural } from "#lib/format.ts";
   import {
@@ -7,12 +8,9 @@
     type AdminArtist,
     type AdminArtistsResponse,
     type Decade,
-    type Genre,
   } from "@draft/api";
   import { resolve } from "$app/paths";
   import { TIER_COUNT } from "@draft/game";
-  import { tierLabel } from "#lib/draft/tiers.ts";
-  import { GENRE_LABELS, decadeLabel } from "#lib/rooms/settings.ts";
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ErrorAlert.svelte";
   import AddArtistDialog from "./AddArtistDialog.svelte";
@@ -96,7 +94,6 @@
   }
 
   const tierFilterLabel = (t: TierFilter) => (t === "out" ? "Out of the catalog" : tierLabel(t));
-  const genreLabel = (genre: string) => GENRE_LABELS[genre as Genre] ?? genre;
 
   function onadded(artist: AdminArtist) {
     added = artist;
