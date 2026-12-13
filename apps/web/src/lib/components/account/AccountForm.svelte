@@ -6,7 +6,7 @@
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import { Button } from "../ui/button/index.ts";
   import { Input } from "../ui/input/index.ts";
-  import { Label } from "../ui/label/index.ts";
+  import Field from "../ui/Field.svelte";
 
   let {
     account,
@@ -56,8 +56,7 @@
 </p>
 
 <form class="flex flex-col gap-4" {onsubmit}>
-  <div class="flex flex-col gap-1.5">
-    <Label for="{uid}-name">Your name</Label>
+  <Field id="{uid}-name" label="Your name">
     <Input
       id="{uid}-name"
       class="h-10"
@@ -68,7 +67,7 @@
       oninput={() => (saved = false)}
     />
     <p class="text-sm text-muted-foreground">Filled in for you when you create or join a room.</p>
-  </div>
+  </Field>
   <div class="flex flex-col gap-1.5">
     <ColorPicker
       label="Your color"

@@ -14,8 +14,8 @@
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import { Button } from "../ui/button/index.ts";
   import { Input } from "../ui/input/index.ts";
-  import { Label } from "../ui/label/index.ts";
   import { Separator } from "../ui/separator/index.ts";
+  import Field from "../ui/Field.svelte";
 
   let {
     create,
@@ -54,8 +54,7 @@
 </script>
 
 <form class="flex flex-col gap-4" onsubmit={submit}>
-  <div class="flex flex-col gap-1.5">
-    <Label for="create-name">Your name</Label>
+  <Field id="create-name" label="Your name">
     <Input
       id="create-name"
       class="h-10"
@@ -64,7 +63,7 @@
       maxlength={DISPLAY_NAME_MAX}
       autocomplete="nickname"
     />
-  </div>
+  </Field>
   <Separator />
   <SettingsFields bind:settings disabled={busy} {artists} />
   {#if error}<ErrorAlert message={error} />{/if}

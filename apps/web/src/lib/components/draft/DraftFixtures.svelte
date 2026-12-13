@@ -4,10 +4,10 @@
   import { SandboxDraft } from "#lib/draft/sandbox.svelte.ts";
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
-  import { Label } from "../ui/label/index.ts";
   import DraftScreen from "./DraftScreen.svelte";
   import NativeSelect from "../ui/NativeSelect.svelte";
   import Checkbox from "../ui/Checkbox.svelte";
+  import Field from "../ui/Field.svelte";
 
   const names = Object.keys(SCENARIOS) as ScenarioName[];
 
@@ -37,14 +37,13 @@
     </Card.Description>
   </Card.Header>
   <Card.Content class="flex flex-col gap-3">
-    <div class="flex flex-col gap-1.5">
-      <Label for="scenario">Start from</Label>
+    <Field id="scenario" label="Start from">
       <NativeSelect id="scenario" bind:value={scenario}>
         {#each names as name (name)}
           <option value={name}>{name}</option>
         {/each}
       </NativeSelect>
-    </div>
+    </Field>
     <div class="flex items-center justify-between gap-2">
       <Checkbox bind:checked={bots}>Bots open and bid</Checkbox>
       <Button variant="outline" size="sm" onclick={() => restarts++}>Restart</Button>

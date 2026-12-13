@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Input } from "./input/index.ts";
-  import { Label } from "./label/index.ts";
   import { cn } from "#lib/components/ui/shadcn.ts";
+  import Field from "./Field.svelte";
 
   let {
     label,
@@ -26,8 +26,7 @@
   const id = $props.id();
 </script>
 
-<div class="flex min-w-0 flex-col gap-1.5">
-  <Label for={id} class="block truncate leading-normal">{label}</Label>
+<Field {id} {label} class="min-w-0" labelClass="block truncate leading-normal">
   <div class="relative flex items-center">
     <Input
       {id}
@@ -50,4 +49,4 @@
       aria-hidden="true">{value === 1 ? unitOne : unit}</span
     >
   </div>
-</div>
+</Field>

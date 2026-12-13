@@ -1,29 +1,38 @@
 import { z } from "zod";
 import { DisplayNameSchema, PlayerColorSchema, type PlayerColor } from "./rooms.ts";
 
+export const EMAIL_MAX_LENGTH = 254;
+
 /** An email address as typed: surrounding spaces and capitals don't matter. */
 export const EmailSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .max(254, "must be at most 254 characters")
+  .max(EMAIL_MAX_LENGTH, `must be at most ${EMAIL_MAX_LENGTH} characters`)
   .pipe(z.email("must be an email address"));
 
 export const USERNAME_HINT = "3–16 characters: letters, numbers, and . _ - only";
+
+/**
+ * A whole username, as a pattern that reads the same as a regular expression and
+ * in an input's `pattern` attribute, where the hyphen has to be escaped.
+ */
+export const USERNAME_PATTERN = "[A-Za-z0-9._\\-]{3,16}";
 
 /** Shown as typed, unique ignoring case. No "@", so signing in can tell it from an email. */
 export const UsernameSchema = z
   .string()
   .trim()
-  .regex(/^[A-Za-z0-9._-]{3,16}$/, `must be ${USERNAME_HINT}`);
+  .regex(new RegExp(`^${USERNAME_PATTERN}$`), `must be ${USERNAME_HINT}`);
 
 export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 200;
 
 /** Taken as typed: spaces count. The upper bound only stops absurd inputs. */
 export const PasswordSchema = z
   .string()
   .min(PASSWORD_MIN_LENGTH, `must be at least ${PASSWORD_MIN_LENGTH} characters`)
-  .max(200, "must be at most 200 characters");
+  .max(PASSWORD_MAX_LENGTH, `must be at most ${PASSWORD_MAX_LENGTH} characters`);
 
 /** A signed-in player's account, as they see it. */
 export interface AccountView {
@@ -53,8 +62,8 @@ export type SignUpRequest = z.input<typeof SignUpRequestSchema>;
 
 /** `login` is a username or an email. */
 export const SignInRequestSchema = z.strictObject({
-  login: z.string().trim().min(1, "can't be empty").max(254),
-  password: z.string().min(1, "can't be empty").max(200),
+  login: z.string().trim().min(1, "can't be empty").max(EMAIL_MAX_LENGTH),
+  password: z.string().min(1, "can't be empty").max(PASSWORD_MAX_LENGTH),
 });
 export type SignInRequest = z.input<typeof SignInRequestSchema>;
 

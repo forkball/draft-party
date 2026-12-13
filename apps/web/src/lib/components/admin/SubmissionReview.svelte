@@ -8,9 +8,9 @@
   import { Badge } from "../ui/badge/index.ts";
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
-  import { Label } from "../ui/label/index.ts";
   import Loading from "../ui/Loading.svelte";
   import TierSelect from "./TierSelect.svelte";
+  import Field from "../ui/Field.svelte";
 
   let {
     load,
@@ -171,8 +171,7 @@
               <p class="text-xs text-muted-foreground">{acceptEffect(item)}</p>
               {#if placesArtist(item)}
                 {@const tier = chosenTier(item)}
-                <div class="flex min-w-0 flex-col gap-1.5">
-                  <Label for="tier-{item.id}">Tier</Label>
+                <Field id="tier-{item.id}" label="Tier" class="min-w-0">
                   <TierSelect
                     id="tier-{item.id}"
                     class="sm:w-64"
@@ -190,7 +189,7 @@
                       {/if}
                     {/snippet}
                   </TierSelect>
-                </div>
+                </Field>
               {/if}
             {/if}
             <div class="flex flex-wrap gap-2 pt-1">

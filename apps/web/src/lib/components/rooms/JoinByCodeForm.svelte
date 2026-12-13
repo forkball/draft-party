@@ -3,7 +3,7 @@
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import { Button } from "../ui/button/index.ts";
   import { Input } from "../ui/input/index.ts";
-  import { Label } from "../ui/label/index.ts";
+  import Field from "../ui/Field.svelte";
 
   let { onjoin }: { onjoin: (code: string) => void } = $props();
 
@@ -23,8 +23,7 @@
 </script>
 
 <form class="flex flex-col gap-4" onsubmit={submit}>
-  <div class="flex flex-col gap-1.5">
-    <Label for="join-code">Room code</Label>
+  <Field id="join-code" label="Room code">
     <Input
       id="join-code"
       class="h-10 font-mono tracking-[0.15em] uppercase"
@@ -35,7 +34,7 @@
       spellcheck="false"
       maxlength={ROOM_CODE_LENGTH + 4}
     />
-  </div>
+  </Field>
   {#if error}<ErrorAlert message={error} />{/if}
   <Button type="submit" size="lg">Join</Button>
 </form>

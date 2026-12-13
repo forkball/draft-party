@@ -6,8 +6,8 @@
   import { Button, buttonVariants } from "../ui/button/index.ts";
   import * as Dialog from "../ui/dialog/index.ts";
   import { Input } from "../ui/input/index.ts";
-  import { Label } from "../ui/label/index.ts";
   import TierSelect from "./TierSelect.svelte";
+  import Field from "../ui/Field.svelte";
 
   let {
     add,
@@ -69,8 +69,7 @@
       </Dialog.Description>
     </Dialog.Header>
     <form id="{uid}-form" class="flex flex-col gap-4" {onsubmit}>
-      <div class="flex flex-col gap-1.5">
-        <Label for="{uid}-name">Name or Last.fm link</Label>
+      <Field id="{uid}-name" label="Name or Last.fm link">
         <Input
           id="{uid}-name"
           class="h-10"
@@ -87,13 +86,12 @@
             A link to their Last.fm page gets their name exactly right.
           {/if}
         </p>
-      </div>
-      <div class="flex flex-col gap-1.5">
-        <Label for="{uid}-tier">Tier</Label>
+      </Field>
+      <Field id="{uid}-tier" label="Tier">
         <TierSelect id="{uid}-tier" bind:value={tier} disabled={adding}>
           {#snippet first()}<option value="">By popularity</option>{/snippet}
         </TierSelect>
-      </div>
+      </Field>
       {#if error}<ErrorAlert message={error} />{/if}
     </form>
     <Dialog.Footer>

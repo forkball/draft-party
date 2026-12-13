@@ -8,7 +8,7 @@
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
   import { Input } from "../ui/input/index.ts";
-  import { Label } from "../ui/label/index.ts";
+  import Field from "../ui/Field.svelte";
 
   let {
     room,
@@ -65,8 +65,7 @@
       {#if full}
         <ErrorAlert message="This room is full." />
       {:else}
-        <div class="flex flex-col gap-1.5">
-          <Label for="join-room-name">Your name</Label>
+        <Field id="join-room-name" label="Your name">
           <Input
             id="join-room-name"
             class="h-10"
@@ -75,7 +74,7 @@
             maxlength={DISPLAY_NAME_MAX}
             autocomplete="nickname"
           />
-        </div>
+        </Field>
         {#if error}<ErrorAlert message={error} />{/if}
         <Button type="submit" size="lg" disabled={busy}>{busy ? "Joining…" : "Join"}</Button>
       {/if}

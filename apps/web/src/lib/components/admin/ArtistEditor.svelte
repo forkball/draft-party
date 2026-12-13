@@ -19,7 +19,6 @@
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
   import { Input } from "../ui/input/index.ts";
-  import { Label } from "../ui/label/index.ts";
   import ArtistHistory from "./ArtistHistory.svelte";
   import PageHeading from "../ui/PageHeading.svelte";
   import Loading from "../ui/Loading.svelte";
@@ -27,6 +26,7 @@
   import { toggled } from "#lib/toggle.ts";
   import TierSelect from "./TierSelect.svelte";
   import Checkbox from "../ui/Checkbox.svelte";
+  import Field from "../ui/Field.svelte";
 
   let {
     artistId,
@@ -221,8 +221,7 @@
     </Card.Header>
     <Card.Content>
       <form class="flex flex-col gap-5" {onsubmit}>
-        <div class="flex min-w-0 flex-col gap-1.5">
-          <Label for="{uid}-name">Name</Label>
+        <Field id="{uid}-name" label="Name" class="min-w-0">
           <Input
             id="{uid}-name"
             class="h-10"
@@ -234,7 +233,7 @@
           {#if nameMissing}
             <span class="text-xs text-destructive">An artist needs a name.</span>
           {/if}
-        </div>
+        </Field>
 
         <fieldset class="flex min-w-0 flex-col gap-2" disabled={busy}>
           <legend class="mb-1.5 text-sm font-medium">Genres</legend>
@@ -275,15 +274,13 @@
           </span>
         </fieldset>
 
-        <div class="flex min-w-0 flex-col gap-1.5">
-          <Label for="{uid}-tier">Tier</Label>
+        <Field id="{uid}-tier" label="Tier" class="min-w-0">
           <TierSelect id="{uid}-tier" class="sm:w-64" bind:value={tier} disabled={busy}>
             {#snippet first()}<option value="">By popularity</option>{/snippet}
           </TierSelect>
-        </div>
+        </Field>
 
-        <div class="flex min-w-0 flex-col gap-1.5">
-          <Label for="{uid}-deezer">Deezer</Label>
+        <Field id="{uid}-deezer" label="Deezer" class="min-w-0">
           <Input
             id="{uid}-deezer"
             class="h-10"
@@ -308,7 +305,7 @@
               Their page on Deezer, where samples come from: the link, or its ID.
             {/if}
           </span>
-        </div>
+        </Field>
 
         <Checkbox bind:checked={listed} disabled={busy}>In the catalog</Checkbox>
 

@@ -21,6 +21,7 @@
   import ToggleGroup from "../ui/ToggleGroup.svelte";
   import { toggled } from "#lib/toggle.ts";
   import Textarea from "../ui/Textarea.svelte";
+  import Field from "../ui/Field.svelte";
 
   let {
     artists,
@@ -163,10 +164,11 @@
   </fieldset>
 
   {#if kind !== "add"}
-    <div class="flex min-w-0 flex-col gap-1.5">
-      <Label for="{uid}-artist">
-        {kind === "other" ? "Artist (optional)" : "Artist"}
-      </Label>
+    <Field
+      id="{uid}-artist"
+      label={kind === "other" ? "Artist (optional)" : "Artist"}
+      class="min-w-0"
+    >
       <ArtistPicker
         {artists}
         id="{uid}-artist"
@@ -174,10 +176,9 @@
         optional={kind === "other"}
         bind:value={artistId}
       />
-    </div>
+    </Field>
   {:else}
-    <div class="flex min-w-0 flex-col gap-1.5">
-      <Label for="{uid}-name">Artist name</Label>
+    <Field id="{uid}-name" label="Artist name" class="min-w-0">
       <Input
         id="{uid}-name"
         class="h-10"
@@ -187,7 +188,7 @@
         maxlength={100}
         autocomplete="off"
       />
-    </div>
+    </Field>
   {/if}
 
   {#if kind === "genres" && artist}
@@ -235,8 +236,11 @@
     </fieldset>
   {/if}
 
-  <div class="flex min-w-0 flex-col gap-1.5">
-    <Label for="{uid}-note">{kind === "other" ? "What should change?" : "Why? (optional)"}</Label>
+  <Field
+    id="{uid}-note"
+    label={kind === "other" ? "What should change?" : "Why? (optional)"}
+    class="min-w-0"
+  >
     <Textarea
       id="{uid}-note"
       bind:value={note}
@@ -251,7 +255,7 @@
             ? "They're mostly known for their jazz records…"
             : "They just sold out a stadium tour…"}
     />
-  </div>
+  </Field>
 
   {#if error}<ErrorAlert message={error} />{/if}
   <Button type="submit" size="lg" disabled={locked || !ready}>

@@ -17,11 +17,11 @@
   import DeezerChecks from "./DeezerChecks.svelte";
   import * as Card from "../ui/card/index.ts";
   import { Input } from "../ui/input/index.ts";
-  import { Label } from "../ui/label/index.ts";
   import GroupTitle from "../ui/GroupTitle.svelte";
   import Loading from "../ui/Loading.svelte";
   import ToggleGroup from "../ui/ToggleGroup.svelte";
   import { toggled } from "#lib/toggle.ts";
+  import Field from "../ui/Field.svelte";
 
   let {
     load,
@@ -123,10 +123,9 @@
 
 <Card.Root>
   <Card.Content class="flex flex-col gap-4">
-    <div class="flex flex-col gap-1.5">
-      <Label for="{uid}-search">Find an artist</Label>
+    <Field id="{uid}-search" label="Find an artist">
       <Input id="{uid}-search" class="h-10" type="search" bind:value={search} autocomplete="off" />
-    </div>
+    </Field>
     {@render chips(
       "Tier",
       TIER_FILTERS,

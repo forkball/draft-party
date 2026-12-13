@@ -25,6 +25,7 @@
   import GroupTitle from "../ui/GroupTitle.svelte";
   import ToggleGroup from "../ui/ToggleGroup.svelte";
   import { toggled } from "#lib/toggle.ts";
+  import Field from "../ui/Field.svelte";
 
   let {
     settings = $bindable(),
@@ -212,8 +213,12 @@
   <fieldset class="min-w-0">
     <GroupTitle as="legend" class="mb-3">Voting</GroupTitle>
     <div class="grid grid-cols-2 gap-3">
-      <div class="flex min-w-0 flex-col gap-1.5">
-        <Label for="{uid}-audience" class="block truncate leading-normal">Who can vote</Label>
+      <Field
+        id="{uid}-audience"
+        label="Who can vote"
+        class="min-w-0"
+        labelClass="block truncate leading-normal"
+      >
         <Select.Root
           type="single"
           {disabled}
@@ -230,7 +235,7 @@
             {/each}
           </Select.Content>
         </Select.Root>
-      </div>
+      </Field>
       <NumberField
         label="Voting window"
         unit="hours"

@@ -5,7 +5,7 @@
   import { groupByTier, nameMatches } from "#lib/artists/search.ts";
   import * as Card from "../ui/card/index.ts";
   import { Input } from "../ui/input/index.ts";
-  import { Label } from "../ui/label/index.ts";
+  import Field from "../ui/Field.svelte";
 
   let {
     artists,
@@ -23,10 +23,9 @@
   });
 </script>
 
-<div class="flex flex-col gap-1.5">
-  <Label for="{uid}-filter">Find an artist</Label>
+<Field id="{uid}-filter" label="Find an artist">
   <Input id="{uid}-filter" class="h-10" type="search" bind:value={filter} autocomplete="off" />
-</div>
+</Field>
 
 {#each tiers as group (group.tier)}
   <Card.Root>
