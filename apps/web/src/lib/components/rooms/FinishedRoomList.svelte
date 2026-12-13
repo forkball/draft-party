@@ -2,7 +2,9 @@
   import type { FinishedRoomSummary } from "@draft/api";
   import { listOf, shortDate } from "#lib/format.ts";
   import { resolve } from "$app/paths";
-  import TrophyIcon from "@lucide/svelte/icons/trophy";
+  import Tile from "../ui/Tile.svelte";
+  import RoomCode from "./RoomCode.svelte";
+  import Outcome from "./Outcome.svelte";
 
   let { rooms }: { rooms: FinishedRoomSummary[] } = $props();
 
@@ -17,22 +19,17 @@
 <ul class="flex flex-col gap-2">
   {#each rooms as room (room.code)}
     <li>
-      <a
+      <Tile
         href={resolve("/vote/[code]", { code: room.code })}
-        class="flex items-center justify-between gap-3 rounded-xl bg-card px-4 py-3 text-card-foreground shadow-xs ring-1 ring-foreground/10 transition-colors hover:bg-muted hover:no-underline"
+        class="flex items-center justify-between gap-3"
       >
-        <span class="shrink-0 font-mono font-semibold tracking-widest">{room.code}</span>
+        <RoomCode code={room.code} />
         <span class="text-right text-sm text-muted-foreground">
-          <span class:font-semibold={room.youWon} class:text-foreground={room.youWon}>
-            {#if room.youWon}<TrophyIcon
-                class="mr-1 inline size-4 align-[-3px]"
-                aria-hidden="true"
-              />{/if}{outcome(room)}
-          </span>
+          <Outcome won={room.youWon}>{outcome(room)}</Outcome>
           <!-- Kept whole, so a long outcome wraps before the date does. -->
           <span class="whitespace-nowrap">· Ended {shortDate(room.votingEndedAt)}</span>
         </span>
-      </a>
+      </Tile>
     </li>
   {/each}
 </ul>

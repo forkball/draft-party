@@ -23,6 +23,7 @@
   import { Label } from "../ui/label/index.ts";
   import * as RadioGroup from "../ui/radio-group/index.ts";
   import * as Select from "../ui/select/index.ts";
+  import GroupTitle from "../ui/GroupTitle.svelte";
 
   let {
     settings = $bindable(),
@@ -46,8 +47,6 @@
 
   type Visibility = RoomSettings["visibility"];
   type Audience = RoomSettings["votingAudience"];
-
-  const groupTitle = "mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase";
 
   // An API older than the web app (a preview against production) sends no decades.
   const chosenDecades = $derived<readonly Decade[]>(settings.decades ?? []);
@@ -108,7 +107,7 @@
   <legend class="sr-only">Room settings</legend>
 
   <fieldset class="min-w-0">
-    <legend id="{uid}-visibility" class={groupTitle}>Visibility</legend>
+    <GroupTitle as="legend" id="{uid}-visibility" class="mb-3">Visibility</GroupTitle>
     <RadioGroup.Root
       {disabled}
       class="flex gap-6"
@@ -125,7 +124,7 @@
   </fieldset>
 
   <fieldset class="min-w-0">
-    <legend class={groupTitle}>Players</legend>
+    <GroupTitle as="legend" class="mb-3">Players</GroupTitle>
     <NumberField
       label="Max players"
       unit="players"
@@ -137,7 +136,7 @@
 
   {#if artists === null || shownGenres.length > 0}
     <fieldset class="min-w-0">
-      <legend class={groupTitle}>Genres</legend>
+      <GroupTitle as="legend" class="mb-3">Genres</GroupTitle>
       <div
         class="flex flex-wrap gap-2"
         role="group"
@@ -167,7 +166,7 @@
 
   {#if artists === null || shownDecades.length > 0}
     <fieldset class="min-w-0">
-      <legend class={groupTitle}>Decades</legend>
+      <GroupTitle as="legend" class="mb-3">Decades</GroupTitle>
       <div
         class="flex flex-wrap gap-2"
         role="group"
@@ -196,7 +195,7 @@
   {/if}
 
   <fieldset class="flex min-w-0 flex-col gap-4">
-    <legend class={groupTitle}>Auction</legend>
+    <GroupTitle as="legend" class="mb-3">Auction</GroupTitle>
     <div class="grid grid-cols-2 gap-3">
       <NumberField
         label="Budget per player"
@@ -234,7 +233,7 @@
   </fieldset>
 
   <fieldset class="min-w-0">
-    <legend class={groupTitle}>Voting</legend>
+    <GroupTitle as="legend" class="mb-3">Voting</GroupTitle>
     <div class="grid grid-cols-2 gap-3">
       <div class="flex min-w-0 flex-col gap-1.5">
         <Label for="{uid}-audience" class="block truncate leading-normal">Who can vote</Label>

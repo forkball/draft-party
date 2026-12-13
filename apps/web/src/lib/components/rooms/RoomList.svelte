@@ -2,6 +2,8 @@
   import { resolve } from "$app/paths";
   import type { RoomSummary } from "@draft/api";
   import { STATUS_LABELS } from "#lib/rooms/status.ts";
+  import Tile from "../ui/Tile.svelte";
+  import RoomCode from "./RoomCode.svelte";
 
   let { rooms, empty }: { rooms: RoomSummary[]; empty: string } = $props();
 </script>
@@ -12,16 +14,16 @@
   <ul class="flex flex-col gap-2">
     {#each rooms as room (room.code)}
       <li>
-        <a
+        <Tile
           href={resolve("/r/[code]", { code: room.code })}
-          class="flex items-center justify-between gap-3 rounded-xl bg-card px-4 py-3 text-card-foreground shadow-xs ring-1 ring-foreground/10 transition-colors hover:bg-muted hover:no-underline"
+          class="flex items-center justify-between gap-3"
         >
-          <span class="font-mono font-semibold tracking-widest">{room.code}</span>
+          <RoomCode code={room.code} />
           <span class="text-right text-sm text-muted-foreground">
             {STATUS_LABELS[room.status]} · {room.players}/{room.maxPlayers} players
             {#if room.isOwner}· You're the owner{/if}
           </span>
-        </a>
+        </Tile>
       </li>
     {/each}
   </ul>

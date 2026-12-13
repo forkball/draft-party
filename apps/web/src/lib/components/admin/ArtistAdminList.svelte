@@ -19,6 +19,8 @@
   import * as Card from "../ui/card/index.ts";
   import { Input } from "../ui/input/index.ts";
   import { Label } from "../ui/label/index.ts";
+  import GroupTitle from "../ui/GroupTitle.svelte";
+  import Loading from "../ui/Loading.svelte";
 
   let {
     load,
@@ -110,11 +112,7 @@
   onpick: (value: T) => void,
 )}
   <fieldset class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-baseline sm:gap-3">
-    <legend
-      class="float-left mb-1.5 w-20 shrink-0 text-xs font-semibold tracking-wide text-muted-foreground uppercase sm:mb-0"
-    >
-      {legend}
-    </legend>
+    <GroupTitle as="legend" class="float-left mb-1.5 w-20 shrink-0 sm:mb-0">{legend}</GroupTitle>
     <div class="flex flex-wrap gap-1.5">
       {#each values as value (value)}
         {@const on = chosen.includes(value)}
@@ -176,7 +174,7 @@
 </Card.Root>
 
 {#if artists === undefined}
-  {#if !loadError}<p class="text-muted-foreground">Loading…</p>{/if}
+  {#if !loadError}<Loading spinner={false} />{/if}
 {:else}
   <div class="flex items-center justify-between gap-3">
     <p class="text-sm text-muted-foreground" aria-live="polite">

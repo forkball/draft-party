@@ -12,6 +12,7 @@
   import SiteMenu from "#lib/components/site/SiteMenu.svelte";
   import { buttonVariants } from "#lib/components/ui/button/index.ts";
   import * as Dialog from "#lib/components/ui/dialog/index.ts";
+  import PageHeading from "#lib/components/ui/PageHeading.svelte";
 
   const openRoom = (code: string) => goto(resolve("/r/[code]", { code }));
 
@@ -32,7 +33,7 @@
 
 <header class="pt-4 pb-2">
   <div class="flex items-center justify-between gap-4">
-    <h1 class="text-3xl leading-tight font-bold tracking-tight">Draft Party</h1>
+    <PageHeading class="text-3xl leading-tight">Draft Party</PageHeading>
     <nav aria-label="Site" class="-mr-2">
       <SiteMenu
         account={accountState.account}

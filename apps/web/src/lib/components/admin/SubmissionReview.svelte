@@ -10,6 +10,7 @@
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
   import { Label } from "../ui/label/index.ts";
+  import Loading from "../ui/Loading.svelte";
 
   let {
     load,
@@ -139,7 +140,7 @@
 {#if error}<ErrorAlert message={error} />{/if}
 
 {#if items === undefined}
-  {#if !error}<p class="text-muted-foreground">Loading…</p>{/if}
+  {#if !error}<Loading spinner={false} />{/if}
 {:else if items.length === 0}
   <p class="text-muted-foreground">
     {tab === "open" ? "Nothing to review. You're all caught up." : `No ${tab} submissions.`}

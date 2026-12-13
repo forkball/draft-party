@@ -2,6 +2,7 @@
   import { resolve } from "$app/paths";
   import ArtistList from "#lib/components/artists/ArtistList.svelte";
   import type { PageProps } from "./$types";
+  import PageHeading from "#lib/components/ui/PageHeading.svelte";
 
   let { data }: PageProps = $props();
 </script>
@@ -11,7 +12,7 @@
 </svelte:head>
 
 <header class="flex flex-col gap-2">
-  <h1 class="text-2xl font-bold tracking-tight">Festival artists</h1>
+  <PageHeading>Festival artists</PageHeading>
   <p class="text-muted-foreground">
     The artists a festival draft can put up for auction, in the tier each would land in.
   </p>

@@ -26,6 +26,9 @@
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";
   import PlaceBreakdown from "./PlaceBreakdown.svelte";
   import VoteBallot from "./VoteBallot.svelte";
+  import PageHeading from "../ui/PageHeading.svelte";
+  import GroupTitle from "../ui/GroupTitle.svelte";
+  import Loading from "../ui/Loading.svelte";
 
   let {
     code,
@@ -73,7 +76,6 @@
   // The boxes at the top of the card reach out by their padding, so their text
   // lines up with the card's and the table's.
   const box = "-mx-4 rounded-lg border bg-muted/40 px-4 py-3";
-  const boxLabel = "text-xs font-semibold tracking-wide text-muted-foreground uppercase";
   const you = $derived(ballot?.you);
   /** Nothing is left for you to do on the ballot: you voted or abstained, or there's nothing to vote on. */
   const settled = $derived(
@@ -289,7 +291,7 @@
   {/if}
 {/snippet}
 
-<h1 class="text-2xl font-bold tracking-tight">Vote on room {code}</h1>
+<PageHeading>Vote on room {code}</PageHeading>
 
 <!-- Lineups first while there's a ballot to fill in, so voters judge them before ranking; the standings or results first after. -->
 {#if !settled}{@render lineups()}{/if}
@@ -300,7 +302,7 @@
 {:else if failure}
   <ErrorAlert message={errorMessage(failure)} />
 {:else if !ballot || !voting || !you || !votes}
-  <p role="status" class="text-muted-foreground">Loading the vote…</p>
+  <Loading label="Loading the vote…" spinner={false} />
 {:else}
   <!-- One card for the whole vote: the ballot, then the live standings, then the results. -->
   <Card.Root>
@@ -327,7 +329,7 @@
       {#if !closed}
         <!-- Its own section, so the clock isn't buried in a sentence. -->
         <div class={box}>
-          <p class={boxLabel}>Time left</p>
+          <GroupTitle as="p">Time left</GroupTitle>
           <p class="text-xl font-semibold tabular-nums">{timeLeft(voting.closesAt, now)}</p>
         </div>
       {/if}
@@ -360,7 +362,7 @@
         <!-- A ballot shows as circles in the standings, so only what has no circle to show gets a card. -->
         {#if !closed && !you.ballot && (you.opponentConceded || you.abstained)}
           <div class={box}>
-            <p class={boxLabel}>Your vote</p>
+            <GroupTitle as="p">Your vote</GroupTitle>
             {#if you.opponentConceded}
               <p class="text-sm">
                 {nameOf(you.candidates[0] ?? "")} conceded to you, so there's nothing left for you to
@@ -374,10 +376,10 @@
         {#if votes.tally}
           {@render standings(votes.tally, voting.format)}
         {:else if closed}
-          <p role="status" class="text-muted-foreground">Loading the results…</p>
+          <Loading label="Loading the results…" spinner={false} />
         {:else}
           <div class={box}>
-            <p class={boxLabel}>Votes in</p>
+            <GroupTitle as="p">Votes in</GroupTitle>
             <p class="text-xl font-semibold">{voteCount(ballotCount)} so far</p>
             <p class="text-sm text-muted-foreground">The results show here when voting closes.</p>
           </div>

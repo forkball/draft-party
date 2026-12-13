@@ -7,6 +7,7 @@
   import { account } from "#lib/api/endpoints.ts";
   import SignUpForm from "#lib/components/account/SignUpForm.svelte";
   import { afterSignIn, authPage, returnRoom } from "#lib/session/return-room.ts";
+  import PageHeading from "#lib/components/ui/PageHeading.svelte";
 
   /** The room the player came to save. Read in the browser: the page is prerendered. */
   let room = $state<string | null>(null);
@@ -17,7 +18,7 @@
   <title>Create an account · Draft Party</title>
 </svelte:head>
 
-<h1 class="text-2xl font-bold tracking-tight">Create an account</h1>
+<PageHeading>Create an account</PageHeading>
 
 {#if accountState.account}
   <p>

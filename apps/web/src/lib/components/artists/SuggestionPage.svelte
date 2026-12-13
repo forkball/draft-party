@@ -4,6 +4,7 @@
   import { artists as artistsApi } from "#lib/api/endpoints.ts";
   import { buttonVariants } from "../ui/button/index.ts";
   import SuggestionForm from "./SuggestionForm.svelte";
+  import PageHeading from "../ui/PageHeading.svelte";
 
   let {
     artists,
@@ -25,7 +26,7 @@
   <title>Suggest a change · Draft Party</title>
 </svelte:head>
 
-<h1 class="text-2xl font-bold tracking-tight">Suggest a change</h1>
+<PageHeading>Suggest a change</PageHeading>
 
 {#if sent}
   <div class="flex flex-col gap-4" role="status">

@@ -5,6 +5,8 @@
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import DraftSettings from "../rooms/DraftSettings.svelte";
   import Lineups from "./Lineups.svelte";
+  import PageHeading from "../ui/PageHeading.svelte";
+  import Loading from "../ui/Loading.svelte";
 
   let {
     code,
@@ -42,7 +44,7 @@
   });
 </script>
 
-<h1 class="text-2xl font-bold tracking-tight">Lineups for room {code}</h1>
+<PageHeading>Lineups for room {code}</PageHeading>
 
 {#if access === "not_finished"}
   <p>The lineups are ready once the draft ends.</p>
@@ -51,7 +53,7 @@
   <ErrorAlert message={errorMessage(failure)} />
   <p><a href={resolve("/r/[code]", { code })}>Back to the room</a></p>
 {:else if !results}
-  <p role="status" class="text-muted-foreground">Loading the lineups…</p>
+  <Loading label="Loading the lineups…" spinner={false} />
 {:else}
   <DraftSettings genres={results.genres} decades={results.decades} budget={results.budget} />
   {#if results.status === "voting"}

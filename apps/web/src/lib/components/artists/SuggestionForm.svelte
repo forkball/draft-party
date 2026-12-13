@@ -17,6 +17,7 @@
   import { Input } from "../ui/input/index.ts";
   import { Label } from "../ui/label/index.ts";
   import * as RadioGroup from "../ui/radio-group/index.ts";
+  import GroupTitle from "../ui/GroupTitle.svelte";
 
   let {
     artists,
@@ -45,7 +46,6 @@
   };
   /** An artist can have at most this many genres. */
   const MAX_GENRES = 3;
-  const groupTitle = "mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase";
 
   // Seeded once from the page: the form is the player's to change after that.
   // svelte-ignore state_referenced_locally
@@ -137,7 +137,7 @@
 
 <form class="flex flex-col gap-6" {onsubmit}>
   <fieldset class="min-w-0" disabled={locked}>
-    <legend id="{uid}-kind" class={groupTitle}>What would you change?</legend>
+    <GroupTitle as="legend" id="{uid}-kind" class="mb-3">What would you change?</GroupTitle>
     <RadioGroup.Root
       class="flex flex-col gap-3"
       aria-labelledby="{uid}-kind"
@@ -190,7 +190,7 @@
 
   {#if kind === "genres" && artist}
     <fieldset class="min-w-0" disabled={locked}>
-      <legend class={groupTitle}>Their genres</legend>
+      <GroupTitle as="legend" class="mb-3">Their genres</GroupTitle>
       <p id="{uid}-genres-hint" class="mb-3 text-sm text-muted-foreground">
         Now: {artist.genres.length > 0 ? genresLabel(artist.genres) : "none"}. Pick up to {MAX_GENRES},
         most fitting first.
@@ -215,9 +215,9 @@
 
   {#if kind === "tier" || kind === "add"}
     <fieldset class="min-w-0" disabled={locked}>
-      <legend id="{uid}-tier" class={groupTitle}>
+      <GroupTitle as="legend" id="{uid}-tier" class="mb-3">
         {kind === "tier" ? "Where they belong" : "Where they'd fit (optional)"}
-      </legend>
+      </GroupTitle>
       <RadioGroup.Root
         class="flex flex-col gap-3"
         aria-labelledby="{uid}-tier"

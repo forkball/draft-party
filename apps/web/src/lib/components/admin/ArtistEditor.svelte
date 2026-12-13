@@ -22,6 +22,8 @@
   import { Input } from "../ui/input/index.ts";
   import { Label } from "../ui/label/index.ts";
   import ArtistHistory from "./ArtistHistory.svelte";
+  import PageHeading from "../ui/PageHeading.svelte";
+  import Loading from "../ui/Loading.svelte";
 
   let {
     artistId,
@@ -167,12 +169,12 @@
 {#if error}<ErrorAlert message={error} />{/if}
 
 {#if artist === undefined}
-  {#if !error}<p class="text-muted-foreground">Loading…</p>{/if}
+  {#if !error}<Loading spinner={false} />{/if}
 {:else if artist === null}
   <p>There's no artist with that id.</p>
 {:else}
   <header class="flex flex-col gap-1">
-    <h1 class="text-2xl font-bold tracking-tight [overflow-wrap:anywhere]">{artist.name}</h1>
+    <PageHeading class="[overflow-wrap:anywhere]">{artist.name}</PageHeading>
     <p class="text-muted-foreground">
       {artist.tier === null ? "Out of the catalog." : `${tierLabel(artist.tier)} in the catalog.`}
     </p>
@@ -353,7 +355,7 @@
     </Card.Header>
     <Card.Content>
       {#if edits === undefined}
-        <p class="text-muted-foreground">Loading…</p>
+        <Loading spinner={false} />
       {:else}
         <ArtistHistory {edits} />
       {/if}

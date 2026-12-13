@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { FinishedRoomSummary, RoomSummary } from "@draft/api";
-  import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import FinishedRoomList from "./FinishedRoomList.svelte";
   import RoomsSection from "./RoomsSection.svelte";
+  import Loading from "../ui/Loading.svelte";
 
   let {
     loadMine,
@@ -23,10 +23,7 @@
 </script>
 
 {#await lists}
-  <div class="flex justify-center py-8" role="status">
-    <LoaderCircleIcon class="size-6 animate-spin text-muted-foreground" aria-hidden="true" />
-    <span class="sr-only">Loading rooms…</span>
-  </div>
+  <Loading label="Loading rooms…" />
 {:then [mine, results, lobbies]}
   <RoomsSection title="Your rooms" empty="You're not in any rooms right now." result={mine} />
   <!-- Only when there's something to show: most visits have no recent results. -->

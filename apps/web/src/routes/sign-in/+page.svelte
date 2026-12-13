@@ -9,6 +9,7 @@
   import * as Alert from "#lib/components/ui/alert/index.ts";
   import { buttonVariants } from "#lib/components/ui/button/index.ts";
   import { afterSignIn, authPage, returnRoom } from "#lib/session/return-room.ts";
+  import PageHeading from "#lib/components/ui/PageHeading.svelte";
 
   /** The room the player came to save. Read in the browser: the page is prerendered. */
   let room = $state<string | null>(null);
@@ -21,7 +22,7 @@
   <title>Sign in · Draft Party</title>
 </svelte:head>
 
-<h1 class="text-2xl font-bold tracking-tight">Sign in</h1>
+<PageHeading>Sign in</PageHeading>
 
 {#if roomsLeftBehind}
   <Alert.Root>

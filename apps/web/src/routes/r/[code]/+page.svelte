@@ -15,8 +15,7 @@
   import { roomFilters } from "#lib/rooms/filters.svelte.ts";
   import { RoomPage } from "#lib/rooms/room.svelte.ts";
   import { loadPlayerColor } from "#lib/session/player-color.ts";
-
-  const heading = "text-2xl font-bold tracking-tight";
+  import PageHeading from "#lib/components/ui/PageHeading.svelte";
 
   const code = $derived(page.params.code!.toUpperCase());
   const api = rooms();
@@ -56,7 +55,7 @@
 {/if}
 
 {#if live?.deleted}
-  <h1 class={heading}>Room {code}</h1>
+  <PageHeading>Room {code}</PageHeading>
   {#if live.room?.status === "drafting"}
     <p>The owner cancelled the draft, and the room has been deleted.</p>
   {:else}
@@ -64,7 +63,7 @@
   {/if}
   <p><a href={resolve("/")}>Back to the start</a></p>
 {:else if error}
-  <h1 class={heading}>Room {code}</h1>
+  <PageHeading>Room {code}</PageHeading>
   <ErrorAlert message={errorMessage(error)} />
   <p><a href={resolve("/")}>Back to the start</a></p>
 {:else if !room}
@@ -105,7 +104,7 @@
     artists={roomFilters.artists}
   />
 {:else if joined && room.status === "drafting"}
-  <h1 class={heading}>Room {room.code}</h1>
+  <PageHeading>Room {room.code}</PageHeading>
   {#if live?.status === "failed" && live.failure}
     <ErrorAlert message={codeMessage(live.failure)} />
   {:else if live?.status === "live"}
@@ -117,11 +116,11 @@
     <p class="text-muted-foreground">Connecting to the draft…</p>
   {/if}
 {:else if joined}
-  <h1 class={heading}>Room {room.code}</h1>
+  <PageHeading>Room {room.code}</PageHeading>
   <p>The draft is over.</p>
   <p><a href={resolve("/vote/[code]", { code: room.code })}>Go to voting</a></p>
 {:else if room.status === "lobby"}
-  <h1 class={heading}>Room {room.code}</h1>
+  <PageHeading>Room {room.code}</PageHeading>
   <JoinRoomForm
     {room}
     join={(displayName) => api.join(code, { displayName, color: loadPlayerColor() })}
@@ -129,7 +128,7 @@
   />
   <DraftRundown settings={room.settings} />
 {:else}
-  <h1 class={heading}>Room {room.code}</h1>
+  <PageHeading>Room {room.code}</PageHeading>
   <p>This draft is already in progress, so nobody new can join.</p>
   <p><a href={resolve("/")}>Back to the start</a></p>
 {/if}

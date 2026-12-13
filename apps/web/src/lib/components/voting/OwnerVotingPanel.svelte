@@ -6,6 +6,7 @@
   import { Button, buttonVariants } from "../ui/button/index.ts";
   import * as Dialog from "../ui/dialog/index.ts";
   import VoteShareDialog from "./VoteShareDialog.svelte";
+  import GroupTitle from "../ui/GroupTitle.svelte";
 
   let {
     code,
@@ -54,12 +55,7 @@
 </script>
 
 <section aria-labelledby="{uid}-heading" class="flex flex-col gap-2">
-  <h2
-    id="{uid}-heading"
-    class="text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-  >
-    Owner controls
-  </h2>
+  <GroupTitle as="h2" id="{uid}-heading">Owner controls</GroupTitle>
   <!-- Matching buttons in one row, at every width. -->
   <div class="grid grid-cols-2 gap-2">
     <VoteShareDialog {code} {voting} {shareUrl} {update} {onchange} {now} />
