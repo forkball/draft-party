@@ -58,7 +58,7 @@ export interface ArtistYears {
  * queued again after these waits, and then every hour until it works, rather than leaving the
  * artist's decades unknown until the next restart. Other artists are looked up meanwhile.
  */
-export const RETRY_LATER_MS = [5_000, 30_000, 2 * 60_000, 10 * 60_000, 30 * 60_000, 60 * 60_000];
+const RETRY_LATER_MS = [5_000, 30_000, 2 * 60_000, 10 * 60_000, 30 * 60_000, 60 * 60_000];
 
 export function createArtistYears({
   db,

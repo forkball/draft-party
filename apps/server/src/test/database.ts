@@ -3,7 +3,7 @@ import { createPool, type Pool } from "../db/pool.ts";
 import { createDatabase, databaseName, dropDatabase } from "./databases.ts";
 
 /** The server tests create databases on. Unset means the database tests are skipped. */
-export const databaseUrl = process.env.DATABASE_URL;
+const databaseUrl = process.env.DATABASE_URL;
 
 /** `describe`, skipped when DATABASE_URL is unset. */
 export const describeWithDatabase = databaseUrl ? describe : describe.skip;

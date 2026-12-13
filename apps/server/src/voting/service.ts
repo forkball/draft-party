@@ -43,7 +43,7 @@ import type { VotingError } from "./errors.ts";
 import { isVotingClosed } from "./window.ts";
 
 /** How far back, and how many, finished rooms `GET /api/me/results` lists: the home page's recent results. */
-export const FINISHED_ROOMS_DAYS = 7;
+const FINISHED_ROOMS_DAYS = 7;
 export const FINISHED_ROOMS_LIMIT = 5;
 
 /** A room whose draft has finished, so it has lineups and a voting window. */
