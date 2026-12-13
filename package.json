@@ -20,7 +20,8 @@
     "db:migrate": "pnpm --filter server db:migrate",
     "db:migrate:down": "pnpm --filter server db:migrate:down",
     "db:migration:new": "pnpm --filter server db:migration:new",
-    "db:types": "pnpm --filter server db:types"
+    "db:types": "pnpm --filter server db:types",
+    "prepare": "[ ! -e .git ] || simple-git-hooks"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -29,10 +30,22 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-svelte": "^3.24.1",
     "globals": "^17.14.0",
+    "lint-staged": "^17.7.0",
     "prettier": "^3.9.10",
     "prettier-plugin-svelte": "^4.1.1",
+    "simple-git-hooks": "^2.14.0",
     "typescript": "catalog:",
     "typescript-eslint": "^8.72.1",
     "vitest": "catalog:"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "pnpm exec lint-staged"
+  },
+  "lint-staged": {
+    "*.{ts,svelte}": [
+      "eslint --max-warnings 0 --no-warn-ignored --fix",
+      "prettier --write"
+    ],
+    "!(*.{ts,svelte})": "prettier --write --ignore-unknown"
   }
 }
