@@ -4,7 +4,7 @@
   import PlusIcon from "@lucide/svelte/icons/plus";
   import { TIER_COUNT } from "@draft/game";
   import { errorMessage } from "#lib/errors.ts";
-  import ErrorAlert from "../ErrorAlert.svelte";
+  import ErrorAlert from "../ui/ErrorAlert.svelte";
   import { Button, buttonVariants } from "../ui/button/index.ts";
   import * as Dialog from "../ui/dialog/index.ts";
   import { Input } from "../ui/input/index.ts";

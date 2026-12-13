@@ -2,8 +2,8 @@
   import { deezerArtistUrl, type AdminArtist, type AdminDeezerCheck } from "@draft/api";
   import { resolve } from "$app/paths";
   import { errorMessage } from "#lib/errors.ts";
-  import ErrorAlert from "../ErrorAlert.svelte";
-  import ExternalLink from "../ExternalLink.svelte";
+  import ErrorAlert from "../ui/ErrorAlert.svelte";
+  import ExternalLink from "../ui/ExternalLink.svelte";
   import { Button } from "../ui/button/index.ts";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import * as Card from "../ui/card/index.ts";

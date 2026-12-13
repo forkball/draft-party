@@ -23,7 +23,7 @@
 </script>
 
 <script lang="ts">
-  import { cn, type WithElementRef } from "#lib/utils.ts";
+  import { cn, type WithElementRef } from "#lib/components/ui/shadcn.ts";
   import type { HTMLAnchorAttributes } from "svelte/elements";
 
   let {

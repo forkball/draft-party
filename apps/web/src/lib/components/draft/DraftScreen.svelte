@@ -3,14 +3,14 @@
   import { money } from "#lib/format.ts";
   import { LINEUP_SIZE, openerAfterSkip } from "@draft/game";
   import { untrack } from "svelte";
-  import { serverTime } from "#lib/draft/clock.ts";
+  import { serverTime } from "#lib/live/clock.ts";
   import type { UpdateFeedback } from "#lib/draft/feedback.ts";
-  import type { DraftActions } from "#lib/draft/live-draft-events.ts";
+  import type { DraftActions } from "#lib/live/live-draft-events.ts";
   import { claimOnly, skipCheck } from "#lib/draft/view.ts";
   import { samplePlayer } from "#lib/samples/player.svelte.ts";
   import { headerState } from "#lib/session/header.svelte.ts";
   import { Button } from "../ui/button/index.ts";
-  import DraftSettings from "../DraftSettings.svelte";
+  import DraftSettings from "../rooms/DraftSettings.svelte";
   import * as Card from "../ui/card/index.ts";
   import BidPanel from "./BidPanel.svelte";
   import Countdown from "./Countdown.svelte";

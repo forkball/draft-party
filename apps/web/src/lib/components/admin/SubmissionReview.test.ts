@@ -2,7 +2,7 @@ import type { ArtistSuggestionStatus, ArtistSuggestionView } from "@draft/api";
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
-import { apiError } from "../fixtures.ts";
+import { apiError } from "../../fixtures/api.ts";
 import SubmissionReview from "./SubmissionReview.svelte";
 
 const base = {

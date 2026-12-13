@@ -9,9 +9,9 @@
   import { errorMessage } from "#lib/errors.ts";
   import { AUDIENCE_CHOICES, AUDIENCE_HINTS } from "#lib/rooms/settings.ts";
   import { voteShareText } from "#lib/voting/share.ts";
-  import ErrorAlert from "../ErrorAlert.svelte";
-  import NumberField from "../NumberField.svelte";
-  import ShareButton from "../ShareButton.svelte";
+  import ErrorAlert from "../ui/ErrorAlert.svelte";
+  import NumberField from "../ui/NumberField.svelte";
+  import ShareButton from "../ui/ShareButton.svelte";
   import { Button, buttonVariants } from "../ui/button/index.ts";
   import * as Dialog from "../ui/dialog/index.ts";
   import { Input } from "../ui/input/index.ts";

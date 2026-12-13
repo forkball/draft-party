@@ -3,7 +3,7 @@ import type { ResultsResponse } from "@draft/api";
 import { render } from "svelte/server";
 import { expect, test } from "vitest";
 import type { VoteApi } from "#lib/voting/ballot.ts";
-import ResultsMeta from "../ResultsMeta.svelte";
+import ResultsMeta from "../results/ResultsMeta.svelte";
 import VoteView from "./VoteView.svelte";
 
 // What the vote page sends with JavaScript off, or to a chat app fetching a link

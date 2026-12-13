@@ -4,12 +4,12 @@
   import { page } from "$app/state";
   import { rooms } from "#lib/api/endpoints.ts";
   import DraftScreen from "#lib/components/draft/DraftScreen.svelte";
-  import DeleteRoomButton from "#lib/components/DeleteRoomButton.svelte";
-  import DraftRundown from "#lib/components/DraftRundown.svelte";
-  import ErrorAlert from "#lib/components/ErrorAlert.svelte";
-  import JoinRoomForm from "#lib/components/JoinRoomForm.svelte";
-  import Lobby from "#lib/components/Lobby.svelte";
-  import { openLiveRoom } from "#lib/draft/connect.ts";
+  import DeleteRoomButton from "#lib/components/rooms/DeleteRoomButton.svelte";
+  import DraftRundown from "#lib/components/rooms/DraftRundown.svelte";
+  import ErrorAlert from "#lib/components/ui/ErrorAlert.svelte";
+  import JoinRoomForm from "#lib/components/rooms/JoinRoomForm.svelte";
+  import Lobby from "#lib/components/rooms/Lobby.svelte";
+  import { openLiveRoom } from "#lib/live/connect.ts";
   import { codeMessage, errorMessage } from "#lib/errors.ts";
   import { colorsById } from "#lib/players/colors.ts";
   import { roomFilters } from "#lib/rooms/filters.svelte.ts";

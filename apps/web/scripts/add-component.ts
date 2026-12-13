@@ -1,5 +1,5 @@
 // Adds shadcn-svelte components, then fits them to this repo: the CLI writes
-// imports like `#lib/utils.js`, but `#lib/*` imports here name the real file.
+// imports like `#lib/components/ui/shadcn.js`, but `#lib/*` imports here name the real file.
 // Usage: pnpm --filter web ui:add dialog popover
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";

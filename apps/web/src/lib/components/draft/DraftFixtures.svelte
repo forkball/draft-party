@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
-  import { FIXTURE_T0, SCENARIOS, type ScenarioName } from "#lib/draft/fixtures.ts";
+  import { FIXTURE_T0, SCENARIOS, type ScenarioName } from "#lib/fixtures/draft.ts";
   import { SandboxDraft } from "#lib/draft/sandbox.svelte.ts";
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";

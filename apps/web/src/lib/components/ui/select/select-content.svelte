@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Select as SelectPrimitive } from "bits-ui";
-  import { cn, type WithoutChild } from "#lib/utils.ts";
-  import type { WithoutChildrenOrChild } from "#lib/utils.ts";
+  import { cn, type WithoutChild } from "#lib/components/ui/shadcn.ts";
+  import type { WithoutChildrenOrChild } from "#lib/components/ui/shadcn.ts";
   import SelectPortal from "./select-portal.svelte";
   import SelectScrollDownButton from "./select-scroll-down-button.svelte";
   import SelectScrollUpButton from "./select-scroll-up-button.svelte";

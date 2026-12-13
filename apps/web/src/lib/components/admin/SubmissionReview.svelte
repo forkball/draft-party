@@ -5,7 +5,7 @@
   import { TIER_COUNT } from "@draft/game";
   import { errorMessage } from "#lib/errors.ts";
   import { genresLabel } from "#lib/rooms/settings.ts";
-  import ErrorAlert from "../ErrorAlert.svelte";
+  import ErrorAlert from "../ui/ErrorAlert.svelte";
   import { Badge } from "../ui/badge/index.ts";
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";

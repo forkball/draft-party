@@ -3,10 +3,10 @@
   import { page } from "$app/state";
   import { accountState } from "#lib/session/account.svelte.ts";
   import { apiClient, rooms, voting } from "#lib/api/endpoints.ts";
-  import ResultsMeta from "#lib/components/ResultsMeta.svelte";
+  import ResultsMeta from "#lib/components/results/ResultsMeta.svelte";
   import VoteView from "#lib/components/voting/VoteView.svelte";
   import type { VoteApi } from "#lib/voting/ballot.ts";
-  import { openVoteWatch } from "#lib/draft/connect.ts";
+  import { openVoteWatch } from "#lib/live/connect.ts";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();

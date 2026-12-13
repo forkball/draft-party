@@ -2,8 +2,8 @@
   import { DISPLAY_NAME_MAX } from "@draft/game";
   import type { AccountView, PlayerColor } from "@draft/api";
   import { errorMessage } from "#lib/errors.ts";
-  import ColorPicker from "../ColorPicker.svelte";
-  import ErrorAlert from "../ErrorAlert.svelte";
+  import ColorPicker from "../players/ColorPicker.svelte";
+  import ErrorAlert from "../ui/ErrorAlert.svelte";
   import { Button } from "../ui/button/index.ts";
   import { Input } from "../ui/input/index.ts";
   import { Label } from "../ui/label/index.ts";

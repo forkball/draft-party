@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Separator } from "#lib/components/ui/separator/index.ts";
-  import { cn } from "#lib/utils.ts";
+  import { cn } from "#lib/components/ui/shadcn.ts";
   import type { Separator as SeparatorPrimitive } from "bits-ui";
 
   let {

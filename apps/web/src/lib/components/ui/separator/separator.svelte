@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Separator as SeparatorPrimitive } from "bits-ui";
-  import { cn } from "#lib/utils.ts";
+  import { cn } from "#lib/components/ui/shadcn.ts";
 
   let {
     ref = $bindable(null),

@@ -4,9 +4,9 @@
   import GripVerticalIcon from "@lucide/svelte/icons/grip-vertical";
   import { tick } from "svelte";
   import { flip } from "svelte/animate";
-  import { cn } from "#lib/utils.ts";
+  import { cn } from "#lib/components/ui/shadcn.ts";
   import { move, pointsFor } from "#lib/voting/ballot.ts";
-  import PlayerSwatch from "../PlayerSwatch.svelte";
+  import PlayerSwatch from "../players/PlayerSwatch.svelte";
 
   let {
     ranking = $bindable(),

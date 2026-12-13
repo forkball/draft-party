@@ -1,7 +1,7 @@
 import type { HistoryResponse, HistoryRoom } from "@draft/api";
 import { render, screen, within } from "@testing-library/svelte";
 import { expect, test } from "vitest";
-import { apiError } from "../fixtures.ts";
+import { apiError } from "../../fixtures/api.ts";
 import DraftHistory from "./DraftHistory.svelte";
 
 const room = (overrides: Partial<HistoryRoom>): HistoryRoom => ({

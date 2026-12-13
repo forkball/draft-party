@@ -7,7 +7,7 @@
   import LockIcon from "@lucide/svelte/icons/lock";
   import TrophyIcon from "@lucide/svelte/icons/trophy";
   import { errorMessage } from "#lib/errors.ts";
-  import ErrorAlert from "../ErrorAlert.svelte";
+  import ErrorAlert from "../ui/ErrorAlert.svelte";
   import HistoryFilters from "./HistoryFilters.svelte";
 
   let { load }: { load: () => Promise<HistoryResponse> } = $props();

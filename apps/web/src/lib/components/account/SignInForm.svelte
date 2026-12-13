@@ -2,7 +2,7 @@
   import type { AuthResponse, SignInRequest } from "@draft/api";
   import { onMount } from "svelte";
   import { errorMessage } from "#lib/errors.ts";
-  import ErrorAlert from "../ErrorAlert.svelte";
+  import ErrorAlert from "../ui/ErrorAlert.svelte";
   import { Button } from "../ui/button/index.ts";
   import { Input } from "../ui/input/index.ts";
   import { Label } from "../ui/label/index.ts";

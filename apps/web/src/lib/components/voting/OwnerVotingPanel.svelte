@@ -2,7 +2,7 @@
   import type { UpdateVotingRequest, VotingView } from "@draft/api";
   import CircleStopIcon from "@lucide/svelte/icons/circle-stop";
   import { errorMessage } from "#lib/errors.ts";
-  import ErrorAlert from "../ErrorAlert.svelte";
+  import ErrorAlert from "../ui/ErrorAlert.svelte";
   import { Button, buttonVariants } from "../ui/button/index.ts";
   import * as Dialog from "../ui/dialog/index.ts";
   import VoteShareDialog from "./VoteShareDialog.svelte";

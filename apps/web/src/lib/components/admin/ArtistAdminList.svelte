@@ -12,7 +12,7 @@
   import { resolve } from "$app/paths";
   import { TIER_COUNT } from "@draft/game";
   import { errorMessage } from "#lib/errors.ts";
-  import ErrorAlert from "../ErrorAlert.svelte";
+  import ErrorAlert from "../ui/ErrorAlert.svelte";
   import AddArtistDialog from "./AddArtistDialog.svelte";
   import DeezerChecks from "./DeezerChecks.svelte";
   import { Button } from "../ui/button/index.ts";

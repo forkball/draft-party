@@ -1,11 +1,11 @@
 import type { RoomView } from "@draft/api";
 import { flushSync } from "svelte";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { apiError, roomView } from "#lib/components/fixtures.ts";
-import { FakeSocket } from "#lib/draft/fake-socket.ts";
-import { ANA, ARTISTS, complete, holding, viewOf } from "#lib/draft/fixtures.ts";
-import type { RoomSocket } from "#lib/draft/live-draft-events.ts";
-import { LiveRoom } from "#lib/draft/live-room.svelte.ts";
+import { apiError, roomView } from "#lib/fixtures/api.ts";
+import { FakeSocket } from "#lib/fixtures/fake-socket.ts";
+import { ANA, ARTISTS, complete, holding, viewOf } from "#lib/fixtures/draft.ts";
+import type { RoomSocket } from "#lib/live/live-draft-events.ts";
+import { LiveRoom } from "#lib/live/live-room.svelte.ts";
 import { REFRESH_MS, RoomPage, TO_VOTING_DELAY_MS } from "./room.svelte.ts";
 
 const CODE = "K7MPQ2";

@@ -6,7 +6,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import { plural, money } from "#lib/format.ts";
-  import type { DraftActionResult } from "#lib/draft/live-draft-events.ts";
+  import type { DraftActionResult } from "#lib/live/live-draft-events.ts";
   import { actionFailureMessage, BID_REASONS } from "#lib/draft/messages.ts";
   import { Button } from "../ui/button/index.ts";
   import AmountControl from "./AmountControl.svelte";

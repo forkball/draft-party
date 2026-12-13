@@ -17,10 +17,10 @@
   import { timeLeft, voteCount, type VoteApi } from "#lib/voting/ballot.ts";
   import { voteShareText } from "#lib/voting/share.ts";
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
-  import ErrorAlert from "../ErrorAlert.svelte";
-  import DraftSettings from "../DraftSettings.svelte";
-  import Lineups from "../Lineups.svelte";
-  import ShareButton from "../ShareButton.svelte";
+  import ErrorAlert from "../ui/ErrorAlert.svelte";
+  import DraftSettings from "../rooms/DraftSettings.svelte";
+  import Lineups from "../results/Lineups.svelte";
+  import ShareButton from "../ui/ShareButton.svelte";
   import { Badge } from "../ui/badge/index.ts";
   import * as Card from "../ui/card/index.ts";
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";

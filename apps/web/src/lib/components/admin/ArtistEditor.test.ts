@@ -2,7 +2,7 @@ import type { AdminArtist, ArtistEditView } from "@draft/api";
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
-import { adminArtist, apiError } from "../fixtures.ts";
+import { adminArtist, apiError } from "../../fixtures/api.ts";
 import ArtistEditor from "./ArtistEditor.svelte";
 
 const GENRES = ["pop", "rock", "indie", "jazz"];

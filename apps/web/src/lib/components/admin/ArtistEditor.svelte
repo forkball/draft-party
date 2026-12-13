@@ -15,8 +15,8 @@
   import { adminChanges } from "#lib/artists/admin-changes.ts";
   import { errorMessage } from "#lib/errors.ts";
   import { decadesLabel } from "#lib/rooms/settings.ts";
-  import ErrorAlert from "../ErrorAlert.svelte";
-  import ExternalLink from "../ExternalLink.svelte";
+  import ErrorAlert from "../ui/ErrorAlert.svelte";
+  import ExternalLink from "../ui/ExternalLink.svelte";
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
   import { Input } from "../ui/input/index.ts";

@@ -11,7 +11,7 @@ import {
   outbid,
   skipped,
   viewOf,
-} from "./fixtures.ts";
+} from "../fixtures/draft.ts";
 
 test("someone else's bid over yours is an outbid", () => {
   const { before, events } = outbid();

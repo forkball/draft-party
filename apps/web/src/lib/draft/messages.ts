@@ -1,7 +1,7 @@
 import type { ErrorCode } from "@draft/api";
 import { codeMessage } from "#lib/errors.ts";
 import type { RejectionReason } from "@draft/game";
-import type { DraftActionResult } from "./live-draft-events.ts";
+import type { DraftActionResult } from "../live/live-draft-events.ts";
 
 type FailureCode = Extract<DraftActionResult, { ok: false }>["code"];
 

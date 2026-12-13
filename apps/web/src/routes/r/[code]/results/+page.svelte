@@ -1,7 +1,7 @@
 <script lang="ts">
   import { apiClient, rooms } from "#lib/api/endpoints.ts";
-  import ResultsMeta from "#lib/components/ResultsMeta.svelte";
-  import ResultsView from "#lib/components/ResultsView.svelte";
+  import ResultsMeta from "#lib/components/results/ResultsMeta.svelte";
+  import ResultsView from "#lib/components/results/ResultsView.svelte";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
