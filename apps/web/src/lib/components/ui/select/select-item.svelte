@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Select as SelectPrimitive } from "bits-ui";
   import CheckIcon from "@lucide/svelte/icons/check";
-  import { cn, type WithoutChild } from "#lib/utils.ts";
+  import { cn, type WithoutChild } from "#lib/components/ui/shadcn.ts";
 
   let {
     ref = $bindable(null),

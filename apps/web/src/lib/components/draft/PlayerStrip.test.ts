@@ -13,7 +13,7 @@ import {
   skipped,
   viewOf,
   type Moment,
-} from "#lib/draft/fixtures.ts";
+} from "#lib/fixtures/draft.ts";
 import PlayerStrip from "./PlayerStrip.svelte";
 
 function renderStrip(build: () => Moment, you = ANA, online?: ReadonlySet<string>) {

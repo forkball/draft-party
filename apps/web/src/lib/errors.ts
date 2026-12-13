@@ -1,6 +1,6 @@
 import type { ErrorCode } from "@draft/api";
 import { ApiError } from "./api/client.ts";
-import { RoomSocketError } from "./draft/errors.ts";
+import { RoomSocketError } from "./live/errors.ts";
 
 /**
  * What a player sees for each error code, from HTTP or the room server. A `Record`

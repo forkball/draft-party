@@ -2,7 +2,7 @@ import type { AdminArtist, ArtistEditView } from "@draft/api";
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
-import { adminArtist, apiError } from "../fixtures.ts";
+import { adminArtist, apiError } from "../../fixtures/api.ts";
 import ArtistEditor from "./ArtistEditor.svelte";
 
 const GENRES = ["pop", "rock", "indie", "jazz"];
@@ -64,7 +64,7 @@ test("shows the artist as drafts use them now, and their history", async () => {
 
   // The form starts from the same values.
   expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Big Thief");
-  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Indie" }).checked).toBe(true);
+  expect(screen.getByRole("button", { name: "Indie" }).getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByLabelText<HTMLInputElement>("Deezer").value).toBe("77");
 
   const changes = await screen.findByRole("list", { name: "Changes" });
@@ -119,9 +119,9 @@ test("saves only what changed, then reloads the history", async () => {
 
 test("changes the genres from the ones they have, at most three, most fitting first", async () => {
   const { save } = setup();
-  await userEvent.click(await screen.findByRole("checkbox", { name: "Rock" }));
-  await userEvent.click(screen.getByRole("checkbox", { name: "Jazz" }));
-  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Pop" }).disabled).toBe(true);
+  await userEvent.click(await screen.findByRole("button", { name: "Rock" }));
+  await userEvent.click(screen.getByRole("button", { name: "Jazz" }));
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Pop" }).disabled).toBe(true);
 
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(save).toHaveBeenCalledWith({ genres: ["indie", "rock", "jazz"] });
@@ -208,24 +208,24 @@ test("puts an artist in other decades than their top tracks, and back", async ()
   );
   setup(elvis, save);
   expect(await screen.findByText(/From their top tracks/)).toBeTruthy();
-  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "1990s" }).checked).toBe(true);
+  expect(screen.getByRole("button", { name: "1990s" }).getAttribute("aria-pressed")).toBe("true");
 
-  await userEvent.click(screen.getByRole("checkbox", { name: "1990s" }));
+  await userEvent.click(screen.getByRole("button", { name: "1990s" }));
   expect(screen.getByText(/Their top tracks say 1960s, 1970s, 1990s/)).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(save).toHaveBeenLastCalledWith({ decades: [1960, 1970] });
   expect((await now()).getByText("1960s, 1970s")).toBeTruthy();
 
   await userEvent.click(screen.getByRole("button", { name: "Follow their top tracks" }));
-  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "1990s" }).checked).toBe(true);
+  expect(screen.getByRole("button", { name: "1990s" }).getAttribute("aria-pressed")).toBe("true");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(save).toHaveBeenLastCalledWith({ decades: null });
 });
 
 test("won't save an artist in no decade", async () => {
   const { save } = setup();
-  await userEvent.click(await screen.findByRole("checkbox", { name: "2010s" }));
-  await userEvent.click(screen.getByRole("checkbox", { name: "2020s" }));
+  await userEvent.click(await screen.findByRole("button", { name: "2010s" }));
+  await userEvent.click(screen.getByRole("button", { name: "2020s" }));
   expect(screen.getByText(/Pick at least one/)).toBeTruthy();
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true);
   expect(save).not.toHaveBeenCalled();

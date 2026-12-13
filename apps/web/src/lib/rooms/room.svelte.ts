@@ -1,6 +1,6 @@
 import type { RoomView } from "@draft/api";
 import { ApiError } from "#lib/api/client.ts";
-import type { LiveRoom } from "#lib/draft/live-room.svelte.ts";
+import type { LiveRoom } from "#lib/live/live-room.svelte.ts";
 
 /** Until the live connection is up (or if it can't be), the page asks for the room this often. */
 export const REFRESH_MS = 3000;

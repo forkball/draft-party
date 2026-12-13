@@ -3,8 +3,8 @@
   import type { DraftArtist, DraftView, LotView } from "@draft/api";
   import { listOf } from "#lib/format.ts";
   import type { Snippet } from "svelte";
-  import SampleButton from "../SampleButton.svelte";
-  import SampleStatus from "../SampleStatus.svelte";
+  import SampleButton from "../samples/SampleButton.svelte";
+  import SampleStatus from "../samples/SampleStatus.svelte";
   import * as Card from "../ui/card/index.ts";
 
   let {

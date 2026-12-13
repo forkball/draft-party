@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import { money } from "#lib/format.ts";
   import type { DraftView } from "@draft/api";
-  import type { DraftActionResult } from "#lib/draft/live-draft-events.ts";
+  import type { DraftActionResult } from "#lib/live/live-draft-events.ts";
   import { actionFailureMessage, BID_REASONS } from "#lib/draft/messages.ts";
   import { bidCheck, passCheck } from "#lib/draft/view.ts";
   import { Button } from "../ui/button/index.ts";

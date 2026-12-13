@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { serverTime } from "#lib/draft/clock.ts";
+  import { serverTime } from "#lib/live/clock.ts";
   import { plural } from "#lib/format.ts";
   import type { Snippet } from "svelte";
-  import { cn } from "#lib/utils.ts";
+  import { cn } from "#lib/components/ui/shadcn.ts";
 
   /** Under this, the countdown turns urgent. */
   const URGENT_MS = 3000;

@@ -13,8 +13,8 @@ import {
   type PlayerId,
 } from "@draft/game";
 import { describeUpdate, type UpdateFeedback } from "./feedback.ts";
-import { artistsOf, viewOf, type Moment } from "./fixtures.ts";
-import type { DraftActionResult, DraftActions } from "./live-draft-events.ts";
+import { artistsOf, viewOf, type Moment } from "../fixtures/draft.ts";
+import type { DraftActionResult, DraftActions } from "../live/live-draft-events.ts";
 
 /** How long the pretend server takes to answer, so pending states show. */
 const LATENCY_MS = 150;

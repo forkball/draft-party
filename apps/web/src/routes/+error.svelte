@@ -3,6 +3,7 @@
   import { page } from "$app/state";
   import { formatDetails } from "#lib/diagnostics/details.ts";
   import { Button } from "#lib/components/ui/button/index.ts";
+  import PageHeading from "#lib/components/ui/PageHeading.svelte";
 
   const details = $derived(page.error?.details ? formatDetails(page.error.details) : null);
   let copied = $state(false);
@@ -26,9 +27,9 @@
   <title>{page.status} · Draft Party</title>
 </svelte:head>
 
-<h1 class="text-2xl font-bold tracking-tight">
+<PageHeading>
   {page.status === 404 ? "Page not found" : "Something went wrong"}
-</h1>
+</PageHeading>
 <p>{page.error?.message}</p>
 <p><a href={resolve("/")}>Back to the start</a></p>
 

@@ -1,0 +1,63 @@
+<script lang="ts">
+  import { DISPLAY_NAME_MAX } from "@draft/game";
+  import { DEFAULT_ROOM_SETTINGS, type CreateRoomRequest, type RoomView } from "@draft/api";
+  import { loadDisplayName, saveDisplayName } from "#lib/session/display-name.ts";
+  import { loadPlayerColor } from "#lib/session/player-color.ts";
+  import { errorMessage } from "#lib/errors.ts";
+  import { changedSettings } from "#lib/rooms/settings.ts";
+  import SettingsFields from "./SettingsFields.svelte";
+  import ErrorAlert from "../ui/ErrorAlert.svelte";
+  import { Button } from "../ui/button/index.ts";
+  import { Input } from "../ui/input/index.ts";
+  import { Separator } from "../ui/separator/index.ts";
+  import Field from "../ui/Field.svelte";
+
+  let {
+    create,
+    oncreated,
+  }: {
+    create: (body: CreateRoomRequest) => Promise<RoomView>;
+    oncreated: (room: RoomView) => void;
+  } = $props();
+
+  let displayName = $state(loadDisplayName());
+  let settings = $state({ ...DEFAULT_ROOM_SETTINGS });
+  let busy = $state(false);
+  let error = $state("");
+
+  async function submit(event: SubmitEvent) {
+    event.preventDefault();
+    busy = true;
+    error = "";
+    try {
+      saveDisplayName(displayName);
+      const patch = changedSettings(DEFAULT_ROOM_SETTINGS, settings);
+      const room = await create({
+        displayName,
+        color: loadPlayerColor(),
+        ...(Object.keys(patch).length > 0 && { settings: patch }),
+      });
+      oncreated(room);
+    } catch (e) {
+      error = errorMessage(e);
+      busy = false;
+    }
+  }
+</script>
+
+<form class="flex flex-col gap-4" onsubmit={submit}>
+  <Field id="create-name" label="Your name">
+    <Input
+      id="create-name"
+      class="h-10"
+      bind:value={displayName}
+      required
+      maxlength={DISPLAY_NAME_MAX}
+      autocomplete="nickname"
+    />
+  </Field>
+  <Separator />
+  <SettingsFields bind:settings disabled={busy} />
+  {#if error}<ErrorAlert message={error} />{/if}
+  <Button type="submit" size="lg" disabled={busy}>{busy ? "Creating…" : "Create room"}</Button>
+</form>

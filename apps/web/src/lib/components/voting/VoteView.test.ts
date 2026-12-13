@@ -11,7 +11,7 @@ import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import type { VoteApi } from "#lib/voting/ballot.ts";
-import { apiError } from "../fixtures.ts";
+import { apiError } from "../../fixtures/api.ts";
 import VoteView from "./VoteView.svelte";
 
 const NOW = Date.parse("2026-11-18T20:00:00Z");

@@ -2,14 +2,15 @@
   import { tierLabel } from "@draft/festival";
   import type { ArtistSuggestionStatus, ArtistSuggestionView, SuggestionEffect } from "@draft/api";
   import { dateTime } from "#lib/format.ts";
-  import { TIER_COUNT } from "@draft/game";
   import { errorMessage } from "#lib/errors.ts";
   import { genresLabel } from "#lib/rooms/settings.ts";
-  import ErrorAlert from "../ErrorAlert.svelte";
+  import ErrorAlert from "../ui/ErrorAlert.svelte";
   import { Badge } from "../ui/badge/index.ts";
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
-  import { Label } from "../ui/label/index.ts";
+  import Loading from "../ui/Loading.svelte";
+  import TierSelect from "./TierSelect.svelte";
+  import Field from "../ui/Field.svelte";
 
   let {
     load,
@@ -34,7 +35,6 @@
   // The tier each open tier change or addition goes in on Accept, by submission id. Unset
   // means the suggested one.
   let tierChoice = $state<Record<string, string>>({});
-  const tiers = Array.from({ length: TIER_COUNT }, (_, i) => i + 1);
   // An addition can leave its tier to the artist's popularity, which the API looks up.
   const BY_LISTENERS = "listeners";
 
@@ -139,7 +139,7 @@
 {#if error}<ErrorAlert message={error} />{/if}
 
 {#if items === undefined}
-  {#if !error}<p class="text-muted-foreground">Loading…</p>{/if}
+  {#if !error}<Loading spinner={false} />{/if}
 {:else if items.length === 0}
   <p class="text-muted-foreground">
     {tab === "open" ? "Nothing to review. You're all caught up." : `No ${tab} submissions.`}
@@ -171,27 +171,25 @@
               <p class="text-xs text-muted-foreground">{acceptEffect(item)}</p>
               {#if placesArtist(item)}
                 {@const tier = chosenTier(item)}
-                <div class="flex min-w-0 flex-col gap-1.5">
-                  <Label for="tier-{item.id}">Tier</Label>
-                  <select
+                <Field id="tier-{item.id}" label="Tier" class="min-w-0">
+                  <TierSelect
                     id="tier-{item.id}"
-                    class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-64"
+                    class="sm:w-64"
                     disabled={busy === item.id}
                     bind:value={
                       () => (tier ? String(tier) : item.kind === "add" ? BY_LISTENERS : ""),
                       (v) => (tierChoice[item.id] = v)
                     }
                   >
-                    {#if item.kind === "add"}
-                      <option value={BY_LISTENERS}>By popularity</option>
-                    {:else if !tier}
-                      <option value="" disabled>Pick a tier</option>
-                    {/if}
-                    {#each tiers as t (t)}
-                      <option value={String(t)}>{t}. {tierLabel(t)}</option>
-                    {/each}
-                  </select>
-                </div>
+                    {#snippet first()}
+                      {#if item.kind === "add"}
+                        <option value={BY_LISTENERS}>By popularity</option>
+                      {:else if !tier}
+                        <option value="" disabled>Pick a tier</option>
+                      {/if}
+                    {/snippet}
+                  </TierSelect>
+                </Field>
               {/if}
             {/if}
             <div class="flex flex-wrap gap-2 pt-1">

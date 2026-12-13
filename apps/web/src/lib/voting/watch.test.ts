@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
-import { FakeSocket } from "#lib/draft/fake-socket.ts";
-import type { RoomSocket } from "#lib/draft/live-draft-events.ts";
+import { FakeSocket } from "#lib/fixtures/fake-socket.ts";
+import type { RoomSocket } from "#lib/live/live-draft-events.ts";
 import { watchVotes } from "./watch.ts";
 
 function setup(ack: unknown = { ok: true }) {

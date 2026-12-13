@@ -1,38 +1,8 @@
-import type { ResultsResponse } from "@draft/api";
 import { describe, expect, test } from "vitest";
 import { isIndexable, resultsDescription, resultsTitle } from "./meta.ts";
+import { resultsResponse } from "../fixtures/api.ts";
 
-const results = (overrides: Partial<ResultsResponse> = {}): ResultsResponse => ({
-  code: "K7MPQ2",
-  status: "voting",
-  votingAudience: "link",
-  genres: [],
-  decades: [],
-  budget: 30,
-  anonymous: false,
-  players: [
-    {
-      playerId: "a",
-      displayName: "Ana",
-      color: null,
-      spent: 20,
-      remaining: 10,
-      lineup: [
-        { artistId: "radiohead", name: "Radiohead", tier: 1, price: 12 },
-        { artistId: "bjork", name: "Björk", tier: 2, price: 8 },
-      ],
-    },
-    {
-      playerId: "b",
-      displayName: "Ben",
-      color: null,
-      spent: 9,
-      remaining: 21,
-      lineup: [{ artistId: "blur", name: "Blur", tier: 1, price: 9 }],
-    },
-  ],
-  ...overrides,
-});
+const results = resultsResponse;
 
 test("the title names the room", () => {
   expect(resultsTitle("K7MPQ2")).toBe("Lineups · Room K7MPQ2 · Draft Party");

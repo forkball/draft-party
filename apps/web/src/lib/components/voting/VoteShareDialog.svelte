@@ -9,14 +9,15 @@
   import { errorMessage } from "#lib/errors.ts";
   import { AUDIENCE_CHOICES, AUDIENCE_HINTS } from "#lib/rooms/settings.ts";
   import { voteShareText } from "#lib/voting/share.ts";
-  import ErrorAlert from "../ErrorAlert.svelte";
-  import NumberField from "../NumberField.svelte";
-  import ShareButton from "../ShareButton.svelte";
+  import ErrorAlert from "../ui/ErrorAlert.svelte";
+  import NumberField from "../ui/NumberField.svelte";
+  import ShareButton from "../ui/ShareButton.svelte";
   import { Button, buttonVariants } from "../ui/button/index.ts";
   import * as Dialog from "../ui/dialog/index.ts";
   import { Input } from "../ui/input/index.ts";
   import { Label } from "../ui/label/index.ts";
   import * as RadioGroup from "../ui/radio-group/index.ts";
+  import Field from "../ui/Field.svelte";
 
   let {
     code,
@@ -158,8 +159,7 @@
     <span class="sr-only" role="status">{busy ? "Saving…" : ""}</span>
     {#if failure}<ErrorAlert message={errorMessage(failure)} />{/if}
 
-    <div class="flex flex-col gap-1.5">
-      <Label for="{uid}-url">Voting link</Label>
+    <Field id="{uid}-url" label="Voting link">
       <div class="flex flex-wrap gap-2">
         <Input
           id="{uid}-url"
@@ -178,7 +178,7 @@
           class="h-10"
         />
       </div>
-    </div>
+    </Field>
 
     <Dialog.Footer>
       <Dialog.Close class={buttonVariants({ variant: "outline" })}>Done</Dialog.Close>

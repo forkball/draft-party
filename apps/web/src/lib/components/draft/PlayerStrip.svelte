@@ -4,7 +4,7 @@
   import { LINEUP_SIZE } from "@draft/game";
   import CrownIcon from "@lucide/svelte/icons/crown";
   import { scale } from "svelte/transition";
-  import { cn } from "#lib/utils.ts";
+  import { cn } from "#lib/components/ui/shadcn.ts";
   import { colorValue } from "#lib/players/colors.ts";
 
   let {

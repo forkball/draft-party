@@ -1,6 +1,6 @@
 <script lang="ts" module>
   import { type VariantProps, tv } from "tailwind-variants";
-  import { cn, type WithElementRef } from "#lib/utils.ts";
+  import { cn, type WithElementRef } from "#lib/components/ui/shadcn.ts";
   import type { HTMLAnchorAttributes, HTMLButtonAttributes } from "svelte/elements";
 
   export const buttonVariants = tv({

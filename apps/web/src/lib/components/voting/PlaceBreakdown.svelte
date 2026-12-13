@@ -2,7 +2,7 @@
   import type { BallotFormat, Pick, PlayerColor } from "@draft/api";
   import { money, ordinal } from "#lib/format.ts";
   import { colorMarkStyle } from "#lib/players/colors.ts";
-  import { cn } from "#lib/utils.ts";
+  import { cn } from "#lib/components/ui/shadcn.ts";
   import { tiebreakNote } from "#lib/voting/ballot.ts";
   import WinnerTrophy from "./WinnerTrophy.svelte";
 

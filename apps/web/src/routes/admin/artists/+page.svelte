@@ -3,6 +3,8 @@
   import { accountState } from "#lib/session/account.svelte.ts";
   import { admin } from "#lib/api/endpoints.ts";
   import ArtistAdminList from "#lib/components/admin/ArtistAdminList.svelte";
+  import PageHeading from "#lib/components/ui/PageHeading.svelte";
+  import Loading from "#lib/components/ui/Loading.svelte";
 </script>
 
 <svelte:head>
@@ -10,10 +12,10 @@
 </svelte:head>
 
 <p class="text-sm"><a href={resolve("/submissions")}>← Feedback</a></p>
-<h1 class="text-2xl font-bold tracking-tight">Artists</h1>
+<PageHeading>Artists</PageHeading>
 
 {#if !accountState.loaded}
-  <p class="text-muted-foreground">Loading…</p>
+  <Loading spinner={false} />
 {:else if accountState.account?.isAdmin}
   <p class="text-muted-foreground">
     Every artist, in the catalog or out of it. Open one to change their name, genres, tier or Deezer

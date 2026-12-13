@@ -5,6 +5,8 @@
   import { accountState } from "#lib/session/account.svelte.ts";
   import AccountForm from "#lib/components/account/AccountForm.svelte";
   import GuestPrompt from "#lib/components/account/GuestPrompt.svelte";
+  import PageHeading from "#lib/components/ui/PageHeading.svelte";
+  import Loading from "#lib/components/ui/Loading.svelte";
 </script>
 
 <svelte:head>
@@ -14,10 +16,10 @@
 <a href={resolve("/account")} class="self-start text-sm">
   <ArrowLeftIcon class="mr-1 inline size-4 align-[-3px]" aria-hidden="true" />Account
 </a>
-<h1 class="text-2xl font-bold tracking-tight">Settings</h1>
+<PageHeading>Settings</PageHeading>
 
 {#if !accountState.loaded}
-  <p class="text-muted-foreground">Loading…</p>
+  <Loading spinner={false} />
 {:else if accountState.account}
   <AccountForm
     account={accountState.account}

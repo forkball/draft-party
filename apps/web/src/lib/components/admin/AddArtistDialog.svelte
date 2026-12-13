@@ -1,14 +1,13 @@
 <script lang="ts">
-  import { tierLabel } from "@draft/festival";
   import { lastfmArtistName, type AddArtistRequest, type AdminArtist } from "@draft/api";
   import PlusIcon from "@lucide/svelte/icons/plus";
-  import { TIER_COUNT } from "@draft/game";
   import { errorMessage } from "#lib/errors.ts";
-  import ErrorAlert from "../ErrorAlert.svelte";
+  import ErrorAlert from "../ui/ErrorAlert.svelte";
   import { Button, buttonVariants } from "../ui/button/index.ts";
   import * as Dialog from "../ui/dialog/index.ts";
   import { Input } from "../ui/input/index.ts";
-  import { Label } from "../ui/label/index.ts";
+  import TierSelect from "./TierSelect.svelte";
+  import Field from "../ui/Field.svelte";
 
   let {
     add,
@@ -19,7 +18,6 @@
   } = $props();
 
   const uid = $props.id();
-  const tiers = Array.from({ length: TIER_COUNT }, (_, i) => i + 1);
 
   let open = $state(false);
   let name = $state("");
@@ -71,8 +69,7 @@
       </Dialog.Description>
     </Dialog.Header>
     <form id="{uid}-form" class="flex flex-col gap-4" {onsubmit}>
-      <div class="flex flex-col gap-1.5">
-        <Label for="{uid}-name">Name or Last.fm link</Label>
+      <Field id="{uid}-name" label="Name or Last.fm link">
         <Input
           id="{uid}-name"
           class="h-10"
@@ -89,21 +86,12 @@
             A link to their Last.fm page gets their name exactly right.
           {/if}
         </p>
-      </div>
-      <div class="flex flex-col gap-1.5">
-        <Label for="{uid}-tier">Tier</Label>
-        <select
-          id="{uid}-tier"
-          class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-          bind:value={tier}
-          disabled={adding}
-        >
-          <option value="">By popularity</option>
-          {#each tiers as t (t)}
-            <option value={String(t)}>{t}. {tierLabel(t)}</option>
-          {/each}
-        </select>
-      </div>
+      </Field>
+      <Field id="{uid}-tier" label="Tier">
+        <TierSelect id="{uid}-tier" bind:value={tier} disabled={adding}>
+          {#snippet first()}<option value="">By popularity</option>{/snippet}
+        </TierSelect>
+      </Field>
       {#if error}<ErrorAlert message={error} />{/if}
     </form>
     <Dialog.Footer>

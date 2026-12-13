@@ -6,7 +6,7 @@
   import { page } from "$app/state";
   import { accountState } from "#lib/session/account.svelte.ts";
   import favicon from "#lib/assets/favicon.svg";
-  import SiteHeader from "#lib/components/SiteHeader.svelte";
+  import SiteHeader from "#lib/components/site/SiteHeader.svelte";
   import { headerState } from "#lib/session/header.svelte.ts";
   import type { LayoutProps } from "./$types";
 

@@ -1,4 +1,4 @@
-import type { RoomSocket } from "#lib/draft/live-draft-events.ts";
+import type { RoomSocket } from "#lib/live/live-draft-events.ts";
 
 export interface VoteWatchHandlers {
   /** Someone voted or abstained, or the owner changed voting: read the vote again. */
