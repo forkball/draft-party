@@ -65,7 +65,8 @@ function describe(thrown: unknown): Pick<ErrorDetails, "name" | "message" | "sta
     causes.push(
       cause instanceof Error
         ? `Caused by ${cause.name}: ${cause.message}`
-        : `Caused by ${String(cause)}`,
+        : // eslint-disable-next-line @typescript-eslint/no-base-to-string -- a cause can be any value, and String() is all any value offers, as for a thrown non-Error above
+          `Caused by ${String(cause)}`,
     );
     cause = cause instanceof Error ? cause.cause : undefined;
   }

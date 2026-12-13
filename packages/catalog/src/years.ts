@@ -245,7 +245,7 @@ export interface MusicBrainzArtist {
 export async function findArtist(musicbrainz: Fetch, artist: string): Promise<MusicBrainzArtist> {
   const query = new URLSearchParams({ query: `artist:${quote(artist)}`, limit: "10", fmt: "json" });
   const found = ArtistSearchSchema.parse(
-    await getJson(musicbrainz, `${MUSICBRAINZ_URL}/artist?${query}`),
+    await getJson(musicbrainz, `${MUSICBRAINZ_URL}/artist?${query.toString()}`),
   );
   const named = found.artists.filter(
     (a) => a.score >= MIN_SCORE && matchKey(a.name) === matchKey(artist),
@@ -331,7 +331,7 @@ async function songReleaseDates(
       fmt: "json",
     });
     const found = RecordingSearchSchema.parse(
-      await getJson(musicbrainz, `${MUSICBRAINZ_URL}/recording?${query}`),
+      await getJson(musicbrainz, `${MUSICBRAINZ_URL}/recording?${query.toString()}`),
     );
     return {
       releases: originalReleases(found, ids),

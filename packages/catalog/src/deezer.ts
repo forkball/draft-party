@@ -188,7 +188,7 @@ export async function matchDeezer(
 
   // 1. Deezer's search: the exact name with the most fans, when nobody else comes close.
   const search = new URLSearchParams({ q: name, limit: "10" });
-  const results = await deezer(fetchFn, `/search/artist?${search}`, SearchSchema);
+  const results = await deezer(fetchFn, `/search/artist?${search.toString()}`, SearchSchema);
   const exact = (results?.data ?? [])
     .filter((a) => matchKey(a.name) === key)
     .sort((a, b) => (b.nb_fan ?? 0) - (a.nb_fan ?? 0));
@@ -231,7 +231,7 @@ async function musicBrainzLinks(
 ): Promise<DeezerArtist[]> {
   const query = new URLSearchParams({ query: `artist:"${name}"`, limit: "10", fmt: "json" });
   const found = MusicBrainzSearchSchema.parse(
-    await getJson(musicbrainz, `${MUSICBRAINZ_URL}/artist?${query}`),
+    await getJson(musicbrainz, `${MUSICBRAINZ_URL}/artist?${query.toString()}`),
   );
   const mbArtist = found.artists.find((a) => a.score >= MIN_SCORE && matchKey(a.name) === key);
   if (!mbArtist) return [];

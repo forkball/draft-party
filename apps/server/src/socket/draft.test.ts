@@ -237,7 +237,7 @@ describeWithDatabase("the live draft over sockets", () => {
       act(cal.socket, "draft:bid", { code, amount: 4 }),
     ]);
     expect(acks.map((ack) => (ack.ok ? "ok" : ack.code)).sort()).toEqual(["ok", "too_low"]);
-    const winner = acks[0]!.ok ? ben : cal;
+    const winner = acks[0].ok ? ben : cal;
     expect(services.liveRooms.get(code)!.state.lot!.highBid).toEqual({
       playerId: winner.guest.playerId,
       amount: 4,

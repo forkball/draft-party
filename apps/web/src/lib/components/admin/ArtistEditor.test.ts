@@ -27,7 +27,7 @@ function setup(
     listeners: 1500000,
     decades: [2010, 2020],
   }),
-  save = vi.fn(async (body: object) => ({ ...artist, ...body }) as AdminArtist),
+  save = vi.fn(async (body: object) => ({ ...artist, ...body })),
 ) {
   const load = vi.fn(async () => ({ artists: [artist], genres: GENRES }));
   const loadHistory = vi.fn(async () => [edit]);

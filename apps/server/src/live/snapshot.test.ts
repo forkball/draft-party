@@ -51,7 +51,7 @@ test("a snapshot saved before skips were limited gives every player the default 
 test("a lot saved while Fold was its own action counts folds as passes", () => {
   const state = started();
   const lot = { ...state.lot!, passed: ["ana"], folded: ["ben", "ana"] };
-  const read = readSnapshot(saved({ ...state, lot } as DraftState), NOW);
+  const read = readSnapshot(saved({ ...state, lot }), NOW);
   expect(read.lot).not.toHaveProperty("folded");
   expect(read.lot!.passed).toEqual(["ana", "ben"]);
 });

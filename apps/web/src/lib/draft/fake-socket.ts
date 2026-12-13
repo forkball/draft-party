@@ -26,8 +26,7 @@ export class FakeSocket {
   }
   /** Delivers an event from the server. */
   async receive(event: string, ...args: unknown[]) {
-    for (const handler of this.handlers.get(event) ?? [])
-      await (handler as Handler)(...(args as never[]));
+    for (const handler of this.handlers.get(event) ?? []) await handler(...(args as never[]));
     flushSync();
   }
 }

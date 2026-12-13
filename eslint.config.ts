@@ -20,17 +20,38 @@ export default defineConfig(
     "**/*.queries.ts",
   ]),
   js.configs.recommended,
-  tseslint.configs.recommended,
+  // The type-checked rules catch what the syntax-only ones can't: a promise nobody awaits or
+  // handles (no-floating-promises, no-misused-promises, await-thenable), an assertion that
+  // changes nothing, a method passed around without its object.
+  tseslint.configs.recommendedTypeChecked,
   {
-    // Type-aware rules catch promises nobody awaits or handles, which the syntax-only rules can't.
     files: ["**/*.ts", "**/*.svelte"],
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
     rules: {
-      "@typescript-eslint/no-floating-promises": "error",
-      "@typescript-eslint/no-misused-promises": "error",
-      "@typescript-eslint/await-thenable": "error",
+      // Off: they report every `any`, and the typecheck already owns type safety. Most of what
+      // they find is `response.json()` in tests, and in .svelte files the parser can't resolve
+      // types from SvelteKit's generated modules, so they flag correct code as "could not be
+      // resolved".
+      "@typescript-eslint/no-unsafe-argument": "off",
+      "@typescript-eslint/no-unsafe-assignment": "off",
+      "@typescript-eslint/no-unsafe-call": "off",
+      "@typescript-eslint/no-unsafe-member-access": "off",
+      "@typescript-eslint/no-unsafe-return": "off",
+      // Off: an `async` function without `await` is how this codebase returns a promise on
+      // purpose. Fastify plugins must be async, and fakes in tests stand in for async functions.
+      "@typescript-eslint/require-await": "off",
+    },
+  },
+  {
+    files: ["**/*.test.ts"],
+    rules: {
+      // Off in tests: `expect(logger.error).toHaveBeenCalled()` reads a mock, it never calls it.
+      "@typescript-eslint/unbound-method": "off",
+      // Off in tests: fetch fakes are typed like fetch, so they accept a Request, but the clients
+      // under test only pass a string or a URL, which String() turns into the URL.
+      "@typescript-eslint/no-base-to-string": "off",
     },
   },
   ...["api", "festival", "game"].map((name) => ({
