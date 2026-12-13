@@ -58,14 +58,11 @@ WHERE imported AND NOT (id = ANY (:ids!::text[]));
 /* @name ListArtistRows */
 SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,
   import_years, name, genres, decades, tier, deezer_id, added, removed
-FROM artists;
-
-/* @name GetArtistRowForUpdate */
-SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,
-  import_years, name, genres, decades, tier, deezer_id, added, removed
 FROM artists
-WHERE id = :id!
-FOR UPDATE;
+WHERE :id::text IS NULL OR id = :id;
+
+/* @name LockArtistRow */
+SELECT id FROM artists WHERE id = :id! FOR UPDATE;
 
 /* @name InsertArtist */
 INSERT INTO artists (id, lastfm_name, name)

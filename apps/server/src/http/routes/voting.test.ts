@@ -71,29 +71,9 @@ describeWithDatabase("voting routes", () => {
       const { code, ana, ben } = await voting();
       const response = await call(app, ana, "GET", `/api/rooms/${code.toLowerCase()}/ballot`);
       expect(response.statusCode).toBe(200);
-      expect(response.json<BallotResponse>()).toEqual({
-        voting: {
-          format: "head_to_head",
-          audience: "players",
-          visibility: "private",
-          windowHours: 24,
-          draftCompletedAt: new Date(DONE).toISOString(),
-          closesAt: new Date(DONE + 24 * HOUR).toISOString(),
-          closed: false,
-        },
-        anonymous: false,
-        lineups: expect.arrayContaining([
-          { playerId: ana.playerId, displayName: "Ana", color: "blue" },
-          { playerId: ben.playerId, displayName: "Ben", color: "orange" },
-        ]),
-        you: {
-          voterKind: "player",
-          candidates: [ben.playerId],
-          ballot: null,
-          abstained: false,
-          opponentConceded: false,
-          signedOutPlayer: false,
-        },
+      // What a ballot holds is tested against the voting service.
+      expect(response.json<BallotResponse>()).toMatchObject({
+        you: { voterKind: "player", candidates: [ben.playerId] },
       });
     });
 

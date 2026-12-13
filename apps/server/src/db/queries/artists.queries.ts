@@ -277,7 +277,9 @@ export const unlistArtistsNotIn = new PreparedQuery<IUnlistArtistsNotInParams,IU
 
 
 /** 'ListArtistRows' parameters type */
-export type IListArtistRowsParams = void;
+export interface IListArtistRowsParams {
+  id?: string | null | void;
+}
 
 /** 'ListArtistRows' return type */
 export interface IListArtistRowsResult {
@@ -304,7 +306,7 @@ export interface IListArtistRowsQuery {
   result: IListArtistRowsResult;
 }
 
-const listArtistRowsIR: any = {"usedParamSet":{},"params":[],"statement":"SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,\n  import_years, name, genres, decades, tier, deezer_id, added, removed\nFROM artists"};
+const listArtistRowsIR: any = {"usedParamSet":{"id":true},"params":[{"name":"id","required":false,"transform":{"type":"scalar"},"locs":[{"a":189,"b":191},{"a":215,"b":217}]}],"statement":"SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,\n  import_years, name, genres, decades, tier, deezer_id, added, removed\nFROM artists\nWHERE :id::text IS NULL OR id = :id"};
 
 /**
  * Query generated from SQL:
@@ -312,54 +314,37 @@ const listArtistRowsIR: any = {"usedParamSet":{},"params":[],"statement":"SELECT
  * SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,
  *   import_years, name, genres, decades, tier, deezer_id, added, removed
  * FROM artists
+ * WHERE :id::text IS NULL OR id = :id
  * ```
  */
 export const listArtistRows = new PreparedQuery<IListArtistRowsParams,IListArtistRowsResult>(listArtistRowsIR);
 
 
-/** 'GetArtistRowForUpdate' parameters type */
-export interface IGetArtistRowForUpdateParams {
+/** 'LockArtistRow' parameters type */
+export interface ILockArtistRowParams {
   id: string;
 }
 
-/** 'GetArtistRowForUpdate' return type */
-export interface IGetArtistRowForUpdateResult {
-  added: boolean;
-  decades: numberArray | null;
-  deezer_id: number | null;
-  genres: stringArray | null;
+/** 'LockArtistRow' return type */
+export interface ILockArtistRowResult {
   id: string;
-  import_deezer_check: string | null;
-  import_deezer_id: number | null;
-  import_years: numberArray;
-  imported: boolean;
-  lastfm_genres: stringArray;
-  lastfm_name: string | null;
-  listeners: number | null;
-  name: string | null;
-  removed: boolean;
-  tier: number | null;
 }
 
-/** 'GetArtistRowForUpdate' query type */
-export interface IGetArtistRowForUpdateQuery {
-  params: IGetArtistRowForUpdateParams;
-  result: IGetArtistRowForUpdateResult;
+/** 'LockArtistRow' query type */
+export interface ILockArtistRowQuery {
+  params: ILockArtistRowParams;
+  result: ILockArtistRowResult;
 }
 
-const getArtistRowForUpdateIR: any = {"usedParamSet":{"id":true},"params":[{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":194,"b":197}]}],"statement":"SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,\n  import_years, name, genres, decades, tier, deezer_id, added, removed\nFROM artists\nWHERE id = :id!\nFOR UPDATE"};
+const lockArtistRowIR: any = {"usedParamSet":{"id":true},"params":[{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":34,"b":37}]}],"statement":"SELECT id FROM artists WHERE id = :id! FOR UPDATE"};
 
 /**
  * Query generated from SQL:
  * ```
- * SELECT id, lastfm_name, listeners, lastfm_genres, import_deezer_id, import_deezer_check, imported,
- *   import_years, name, genres, decades, tier, deezer_id, added, removed
- * FROM artists
- * WHERE id = :id!
- * FOR UPDATE
+ * SELECT id FROM artists WHERE id = :id! FOR UPDATE
  * ```
  */
-export const getArtistRowForUpdate = new PreparedQuery<IGetArtistRowForUpdateParams,IGetArtistRowForUpdateResult>(getArtistRowForUpdateIR);
+export const lockArtistRow = new PreparedQuery<ILockArtistRowParams,ILockArtistRowResult>(lockArtistRowIR);
 
 
 /** 'InsertArtist' parameters type */

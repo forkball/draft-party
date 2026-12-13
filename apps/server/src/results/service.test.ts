@@ -1,12 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { RoomSettingsPatch } from "@draft/api";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { RoomEvents } from "../shared/room-events.ts";
-import { createRoomService, type RoomService } from "../rooms/service.ts";
-import { testCatalog } from "../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
-import { finishDraft } from "../test/voting.ts";
-import { createVotingService } from "../voting/service.ts";
+import type { RoomService } from "../rooms/service.ts";
+import { finishDraft, votingServices } from "../test/voting.ts";
+import type { VotingService } from "../voting/service.ts";
 import { createResultsService, type ResultsService } from "./service.ts";
 import { value } from "../test/result.ts";
 
@@ -17,16 +15,12 @@ describeWithDatabase("results service", () => {
   const db = useTestDatabase();
   let now: number;
   let rooms: RoomService;
+  let voting: VotingService;
   let results: ResultsService;
 
   beforeAll(() => {
     const clock = () => now;
-    rooms = createRoomService({
-      db: db.pool,
-      events: new RoomEvents(),
-      catalog: testCatalog(),
-      clock,
-    });
+    ({ rooms, voting } = votingServices(db.pool, clock));
     results = createResultsService({ db: db.pool, clock });
   });
   beforeEach(() => {
@@ -111,7 +105,6 @@ describeWithDatabase("results service", () => {
       expect(response.players.map((p) => p.lineup.length).sort()).toEqual([1, 3]);
     }
 
-    const voting = createVotingService({ db: db.pool, events: new RoomEvents(), clock: () => now });
     value(await voting.closeVoting(code, ana));
     const closed = value(await results.getResults(code, null));
     expect(closed.anonymous).toBe(false);
@@ -138,7 +131,6 @@ describeWithDatabase("results service", () => {
 
   test("says closed once voting has ended", async () => {
     const { code, ana } = await finished();
-    const voting = createVotingService({ db: db.pool, events: new RoomEvents(), clock: () => now });
     value(await voting.closeVoting(code, ana));
     expect(value(await results.getResults(code, ana)).status).toBe("closed");
   });

@@ -3,7 +3,7 @@ import { clientIp } from "./client-ip.ts";
 import { sendError } from "./errors.ts";
 
 /** Options for a rate limit: a route's `config.rateLimit`, or one of `all(…)`'s limits. */
-export interface RouteRateLimit {
+interface RouteRateLimit {
   max: number;
   timeWindow: string;
   keyGenerator: (request: FastifyRequest) => string;

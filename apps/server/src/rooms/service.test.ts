@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { DEFAULT_ROOM_SETTINGS, PLAYER_COLORS, type RoomStatus, type RoomView } from "@draft/api";
+import {
+  DEFAULT_ROOM_SETTINGS,
+  PLAYER_COLORS,
+  type RoomSettingsPatch,
+  type RoomStatus,
+  type RoomView,
+} from "@draft/api";
 import {
   DEFAULT_MAX_PLAYERS,
   LOT_BREAK_MS,
@@ -63,6 +69,19 @@ describeWithDatabase("room service", () => {
     }
     changed = [];
     return { owner, player, others, stranger: randomUUID(), code };
+  }
+
+  /** Starts the draft of a full room created on `service` with `settings`. */
+  async function startFull(service: RoomService, settings: RoomSettingsPatch): Promise<string> {
+    const owner = randomUUID();
+    const { code } = value(await service.createRoom(owner, "Ana", settings));
+    for (let i = 1; i < DEFAULT_MAX_PLAYERS; i++) {
+      const id = randomUUID();
+      value(await service.joinRoom(code, id, `Player ${i}`));
+      value(await service.updatePlayer(code, id, { ready: true }));
+    }
+    value(await service.startDraft(code, owner));
+    return code;
   }
 
   const names = async (code: string) =>
@@ -968,14 +987,7 @@ describeWithDatabase("room service", () => {
     });
 
     test("the draft's pool is the room's genres, tiered within them", async () => {
-      const owner = randomUUID();
-      const { code } = value(await service.createRoom(owner, "Ana", { genres: ["jazz"] }));
-      for (let i = 1; i < DEFAULT_MAX_PLAYERS; i++) {
-        const id = randomUUID();
-        value(await service.joinRoom(code, id, `Player ${i}`));
-        value(await service.updatePlayer(code, id, { ready: true }));
-      }
-      value(await service.startDraft(code, owner));
+      const code = await startFull(service, { genres: ["jazz"] });
 
       const { rows } = await db.pool.query<{ artist_id: string; tier: number }>(
         `select artist_id, tier from room_artists
@@ -1042,14 +1054,7 @@ describeWithDatabase("room service", () => {
     });
 
     test("the draft's pool is the room's decades, tiered within them", async () => {
-      const owner = randomUUID();
-      const { code } = value(await service.createRoom(owner, "Ana", { decades: [1980] }));
-      for (let i = 1; i < DEFAULT_MAX_PLAYERS; i++) {
-        const id = randomUUID();
-        value(await service.joinRoom(code, id, `Player ${i}`));
-        value(await service.updatePlayer(code, id, { ready: true }));
-      }
-      value(await service.startDraft(code, owner));
+      const code = await startFull(service, { decades: [1980] });
 
       const { rows } = await db.pool.query<{ artist_id: string }>(
         `select artist_id from room_artists where room_id = (select id from rooms where code = $1)`,

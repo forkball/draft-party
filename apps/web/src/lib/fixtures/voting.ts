@@ -52,7 +52,7 @@ export const counts = (ballots: number): VotesResponse => ({
 });
 
 export const owner = { you: { playerId: "p1", joined: true, isOwner: true } } as RoomView;
-export const notOwner = { you: { playerId: "p2", joined: true, isOwner: false } } as RoomView;
+const notOwner = { you: { playerId: "p2", joined: true, isOwner: false } } as RoomView;
 
 export function fakeVoteApi(overrides: Partial<VoteApi> = {}): VoteApi {
   return {

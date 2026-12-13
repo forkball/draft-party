@@ -7,7 +7,7 @@ import { fail, ok, type Result } from "../shared/result.ts";
 import type { Catalog } from "./catalog.ts";
 import { deezerIdOf } from "./rows.ts";
 
-export type SampleError = "artist_not_found" | "no_sample";
+type SampleError = "artist_not_found" | "no_sample";
 
 /** Samples of artists: the previews of their top tracks on Deezer. */
 export interface SampleService {

@@ -147,12 +147,12 @@ export function createArtistAdminService({
       db,
       async (client): Promise<Result<AdminArtist, ArtistEditError>> => {
         await lockCatalog(client);
-        const rows = await listArtistRows.run(undefined, client);
+        const rows = await listArtistRows.run({ id: null }, client);
         const changed = await change(client, rows);
         if (!changed.ok) return changed;
 
         const before = catalogFromRows(rows);
-        const afterRows = await listArtistRows.run(undefined, client);
+        const afterRows = await listArtistRows.run({ id: null }, client);
         const after = catalogFromRows(afterRows);
         if (after.length < before.length && !isDeepEnough(after)) throw new TooSmall();
         const id = artistId(afterRows);
@@ -174,7 +174,7 @@ export function createArtistAdminService({
   return {
     async list() {
       await catalog.ready();
-      const rows = await listArtistRows.run(undefined, db);
+      const rows = await listArtistRows.run({ id: null }, db);
       const catalogArtists = catalogFromRows(rows);
       const tiers = tierById(catalogArtists);
       const order = new Map(catalogArtists.map((artist, i) => [artist.id, i]));
@@ -191,7 +191,7 @@ export function createArtistAdminService({
     },
 
     async history(artistId) {
-      const rows = await listArtistRows.run(undefined, db);
+      const rows = await listArtistRows.run({ id: null }, db);
       if (!rows.some((row) => row.id === artistId)) return null;
       const edits = await listArtistEdits.run({ artist_id: artistId }, db);
       return edits.map((edit) => {

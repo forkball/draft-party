@@ -30,7 +30,7 @@ import type { RoomEvents } from "../shared/room-events.ts";
 import { fail, ok, type Result } from "../shared/result.ts";
 import { hashPassword, needsRehash, verifyDecoy, verifyPassword } from "./password.ts";
 
-export type AccountError = Extract<
+type AccountError = Extract<
   ErrorCode,
   "username_taken" | "email_taken" | "invalid_credentials" | "not_signed_in"
 >;
@@ -40,7 +40,7 @@ export interface Account extends AccountView {
 }
 
 /** A sign-in. `guestRoomsError` is set when moving the guest's rooms failed: the sign-in still counts. */
-export interface SignedIn extends Account {
+interface SignedIn extends Account {
   guestRoomsError?: unknown;
 }
 
