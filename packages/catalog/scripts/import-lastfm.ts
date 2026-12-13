@@ -6,8 +6,8 @@
 // played at least MIN_PLAYS times, all time, who has at least MIN_LISTENERS listeners, then more
 // for any decade that's short. Everyone's popularity and genres are looked up again.
 //
-// It reads LASTFM_API_KEY and LASTFM_USERS from the environment or the repo's .env. Review the diff before
-// committing: libraries and Last.fm's numbers move.
+// It reads LASTFM_API_KEY and LASTFM_USERS from the environment or the repo's .env. Review the
+// diff before committing: libraries and Last.fm's numbers move.
 import { readFile, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parse } from "yaml";
