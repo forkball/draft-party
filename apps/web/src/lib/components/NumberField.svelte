@@ -6,6 +6,7 @@
   let {
     label,
     unit,
+    unitOne = unit,
     unitBefore = false,
     min,
     max,
@@ -14,6 +15,8 @@
     label: string;
     /** Shown inside the input, so the label can stay short enough for half a phone screen. */
     unit: string;
+    /** The unit beside a value of 1, for one that isn't the same as the plural. */
+    unitOne?: string;
     unitBefore?: boolean;
     min: number;
     max: number;
@@ -44,7 +47,7 @@
         "pointer-events-none absolute text-sm text-muted-foreground",
         unitBefore ? "left-3" : "right-3",
       )}
-      aria-hidden="true">{unit}</span
+      aria-hidden="true">{value === 1 ? unitOne : unit}</span
     >
   </div>
 </div>

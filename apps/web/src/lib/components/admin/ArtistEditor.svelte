@@ -10,6 +10,7 @@
     type Decade,
     type EditArtistRequest,
   } from "@draft/api";
+  import { formatNumber } from "#lib/format.ts";
   import { TIER_COUNT } from "@draft/game";
   import { adminChanges } from "#lib/artists/admin-changes.ts";
   import { errorMessage } from "#lib/errors.ts";
@@ -159,7 +160,7 @@
   }
 
   // An API older than the web app (a preview against production) sends neither of these.
-  const popularity = (n: number | null | undefined) => (n == null ? "unknown" : n.toLocaleString());
+  const popularity = (n: number | null | undefined) => (n == null ? "unknown" : formatNumber(n));
   const decades = $derived(artist?.decades ?? []);
 </script>
 

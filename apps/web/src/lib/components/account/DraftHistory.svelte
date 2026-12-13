@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { HistoryResponse, HistoryRoom, PickOutcome } from "@draft/api";
+  import { listOf, ordinal, shortDate } from "#lib/format.ts";
   import { resolve } from "$app/paths";
   import GlobeIcon from "@lucide/svelte/icons/globe";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
@@ -12,31 +13,16 @@
   let { load }: { load: () => Promise<HistoryResponse> } = $props();
 
   const history = $derived(load());
-  const names = new Intl.ListFormat("en", { type: "conjunction" });
 
   /** The other players, by the names they used in that room. */
   function opponents(room: HistoryRoom): string {
     const others = room.players.filter((name) => name !== room.displayName);
-    return others.length > 0 ? `With ${names.format(others)}` : "";
+    return others.length > 0 ? `With ${listOf(others)}` : "";
   }
-
-  const ordinals = new Intl.PluralRules("en", { type: "ordinal" });
-  const suffixes: Record<string, string> = { one: "st", two: "nd", few: "rd", other: "th" };
 
   /** Only your place, so the outcome stays short beside the genres. */
   function placed({ place, tied }: PickOutcome): string {
-    const ordinal = `${place}${suffixes[ordinals.select(place)]}`;
-    return tied ? `Tied for ${ordinal}` : ordinal;
-  }
-
-  /** Short, so the line stays one line: the year only when it isn't this one. */
-  function drafted(iso: string): string {
-    const date = new Date(iso);
-    return date.toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric",
-      ...(date.getFullYear() !== new Date().getFullYear() && { year: "numeric" }),
-    });
+    return tied ? `Tied for ${ordinal(place)}` : ordinal(place);
   }
 </script>
 
@@ -106,7 +92,7 @@
                       aria-hidden="true"
                     />{/if}{#if room.result}{placed(room.result)}{:else}Voting open{/if}
                 </span>
-                <span class="whitespace-nowrap">{drafted(room.draftedAt)}</span>
+                <span class="whitespace-nowrap">{shortDate(room.draftedAt)}</span>
               </span>
             </a>
           </li>

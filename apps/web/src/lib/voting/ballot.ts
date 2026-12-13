@@ -9,6 +9,7 @@ import type {
   VotesResponse,
   VotingView,
 } from "@draft/api";
+import { plural, listOf, ordinal } from "../format.ts";
 import type { VoteWatchHandlers } from "./watch.ts";
 
 /** What the vote page talks to, for one room. Tests pass fakes. */
@@ -39,14 +40,6 @@ export function pointsFor(index: number, lineups: number): number {
   return lineups - index;
 }
 
-const ordinalRules = new Intl.PluralRules("en", { type: "ordinal" });
-const ordinalSuffixes: Record<string, string> = { one: "st", two: "nd", few: "rd", other: "th" };
-
-/** 1 → "1st", 2 → "2nd", 3 → "3rd". */
-export function ordinal(place: number): string {
-  return `${place}${ordinalSuffixes[ordinalRules.select(place)]}`;
-}
-
 /**
  * How a ranked ballot of `places` lineups scores in a room of `lineups`, in words:
  * "Your 1st choice gets 3 points, your 2nd 2 and your 3rd 1." A player's ballot
@@ -61,19 +54,17 @@ export function pointsRule(places: number, lineups: number): string {
     { length: places - 1 },
     (_, i) => `your ${ordinal(i + 2)} ${pointsFor(i + 1, lineups)}`,
   );
-  const tail = rest.length > 1 ? `${rest.slice(0, -1).join(", ")} and ${rest.at(-1)}` : rest[0];
-  return `Your 1st choice gets ${pointsFor(0, lineups)} points, ${tail}.`;
+  return `Your 1st choice gets ${pointsFor(0, lineups)} points, ${listOf(rest)}.`;
 }
 
 /** The number of ballots in, as voters read it: "1 vote", "4 votes". */
 export function voteCount(ballots: number): string {
-  return `${ballots} vote${ballots === 1 ? "" : "s"}`;
+  return plural(ballots, "vote");
 }
 
 /** A score with its unit: votes for head-to-head, points for ranked. */
 export function scoreLabel(score: number, format: BallotFormat): string {
-  const unit = format === "head_to_head" ? "vote" : "point";
-  return `${score} ${unit}${score === 1 ? "" : "s"}`;
+  return plural(score, format === "head_to_head" ? "vote" : "point");
 }
 
 /** How long until `closesAt`, roughly: "3 hours", "12 minutes", "10 seconds". */
@@ -82,12 +73,12 @@ export function timeLeft(closesAt: string, now: number): string {
   const minutes = Math.floor(ms / 60_000);
   if (minutes < 1) {
     const seconds = Math.max(0, Math.ceil(ms / 1000));
-    return `${seconds} second${seconds === 1 ? "" : "s"}`;
+    return plural(seconds, "second");
   }
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+  if (minutes < 60) return plural(minutes, "minute");
   const hours = Math.floor(minutes / 60);
-  if (hours < 48) return `${hours} hour${hours === 1 ? "" : "s"}`;
-  return `${Math.floor(hours / 24)} days`;
+  if (hours < 48) return plural(hours, "hour");
+  return plural(Math.floor(hours / 24), "day");
 }
 
 /**

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { money } from "#lib/format.ts";
 
   let {
     amount = $bindable(),
@@ -31,7 +32,7 @@
     children: Snippet;
   } = $props();
 
-  const left = $derived(`$${budget - amount} left`);
+  const left = $derived(`${money(budget - amount)} left`);
   // Where the amount sits on the track, as a percentage of the range.
   const position = $derived(max <= min ? 100 : ((amount - min) / (max - min)) * 100);
 
@@ -86,7 +87,7 @@
     <div class="flex flex-1 items-center justify-between gap-2 px-3" data-testid="amount-status">
       <span class="truncate text-base font-semibold">{status}</span>
       <span class="shrink-0 text-sm text-muted-foreground tabular-nums" data-testid="amount-left"
-        >${budget} left</span
+        >{money(budget)} left</span
       >
     </div>
   {:else}
@@ -97,7 +98,7 @@
       aria-valuemin={min}
       aria-valuemax={max}
       aria-valuenow={amount}
-      aria-valuetext="${amount}, {left}"
+      aria-valuetext="{money(amount)}, {left}"
       aria-disabled={disabled || undefined}
       class="relative flex flex-1 cursor-ew-resize touch-none items-center justify-between gap-2 px-4 pb-4 outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
       onpointerdown={grab}
@@ -106,7 +107,7 @@
       onpointercancel={letGo}
       {onkeydown}
     >
-      <span class="font-mono text-xl font-bold tabular-nums">${amount}</span>
+      <span class="font-mono text-xl font-bold tabular-nums">{money(amount)}</span>
       <span class="text-sm text-muted-foreground tabular-nums" data-testid="amount-left"
         >{left}</span
       >

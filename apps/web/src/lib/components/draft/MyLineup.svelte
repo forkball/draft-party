@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tierLabel } from "@draft/festival";
   import type { DraftArtists, DraftView } from "@draft/api";
+  import { money } from "#lib/format.ts";
   import { LINEUP_SIZE } from "@draft/game";
   import { flip } from "svelte/animate";
   import { fly } from "svelte/transition";
@@ -37,7 +38,7 @@
           <span class="flex-1 font-medium [overflow-wrap:anywhere]">
             {artists[entry.artistId]?.name ?? "Unknown artist"}
           </span>
-          <span class="font-mono text-sm tabular-nums">${entry.price}</span>
+          <span class="font-mono text-sm tabular-nums">{money(entry.price)}</span>
         </li>
       {/each}
       {#each { length: LINEUP_SIZE - lineup.length }, i (i)}

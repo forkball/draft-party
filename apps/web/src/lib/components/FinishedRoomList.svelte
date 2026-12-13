@@ -1,21 +1,17 @@
 <script lang="ts">
   import type { FinishedRoomSummary } from "@draft/api";
+  import { listOf, shortDate } from "#lib/format.ts";
   import { resolve } from "$app/paths";
   import TrophyIcon from "@lucide/svelte/icons/trophy";
 
   let { rooms }: { rooms: FinishedRoomSummary[] } = $props();
 
-  const names = new Intl.ListFormat("en", { type: "conjunction" });
-
   /** Who won the vote. */
   function outcome({ winners, youWon }: FinishedRoomSummary): string {
     if (youWon) return winners.length > 1 ? "You shared the win" : "You won";
-    if (winners.length > 1) return `${names.format(winners)} shared the win`;
+    if (winners.length > 1) return `${listOf(winners)} shared the win`;
     return `${winners[0]} won`;
   }
-
-  const ended = (iso: string) =>
-    new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 </script>
 
 <ul class="flex flex-col gap-2">
@@ -34,7 +30,7 @@
               />{/if}{outcome(room)}
           </span>
           <!-- Kept whole, so a long outcome wraps before the date does. -->
-          <span class="whitespace-nowrap">· Ended {ended(room.votingEndedAt)}</span>
+          <span class="whitespace-nowrap">· Ended {shortDate(room.votingEndedAt)}</span>
         </span>
       </a>
     </li>

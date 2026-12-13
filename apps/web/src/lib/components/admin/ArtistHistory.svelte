@@ -1,6 +1,7 @@
 <script lang="ts">
   import { decadeLabel, genreLabel, tierLabel } from "@draft/festival";
   import type { ArtistEditView, ArtistFieldChange, ArtistFieldValue, Decade } from "@draft/api";
+  import { dateTime } from "#lib/format.ts";
 
   let { edits }: { edits: ArtistEditView[] } = $props();
 
@@ -47,8 +48,7 @@
     return [who, why, edit.undone && "undone since"].filter(Boolean).join(" · ");
   }
 
-  const when = (iso: string) =>
-    new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  const when = (iso: string) => dateTime(iso);
 </script>
 
 {#if edits.length === 0}

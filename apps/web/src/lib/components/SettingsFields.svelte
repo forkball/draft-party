@@ -209,6 +209,7 @@
       <NumberField
         label="Skips per player"
         unit="skips"
+        unitOne="skip"
         min={skipsPerPlayer.min}
         max={skipsPerPlayer.max}
         bind:value={settings.skipsPerPlayer}
@@ -257,6 +258,7 @@
       <NumberField
         label="Voting window"
         unit="hours"
+        unitOne="hour"
         min={VOTING_WINDOW_HOURS.min}
         max={VOTING_WINDOW_HOURS.max}
         bind:value={settings.votingWindowHours}

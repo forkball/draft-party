@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { BallotLineup } from "@draft/api";
+  import { plural } from "#lib/format.ts";
   import GripVerticalIcon from "@lucide/svelte/icons/grip-vertical";
   import { tick } from "svelte";
   import { flip } from "svelte/animate";
@@ -94,7 +95,7 @@
       <PlayerSwatch color={lineup.color} />
       <span class="flex-1 font-medium [overflow-wrap:anywhere]">{lineup.displayName}</span>
       <span class="shrink-0 text-xs text-muted-foreground tabular-nums">
-        {points} pt{points === 1 ? "" : "s"}
+        {plural(points, "pt")}
       </span>
     </li>
   {/each}
