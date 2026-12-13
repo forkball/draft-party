@@ -1,5 +1,6 @@
-import type { RoomView } from "@draft/api";
+import type { AuthResponse, RoomView } from "@draft/api";
 import type { FastifyInstance } from "fastify";
+import type { Pool } from "../db/pool.ts";
 import { buildApp, type BuildAppOptions } from "../http/app.ts";
 import type { ServiceOptions } from "../services.ts";
 import { createTestServices } from "./services.ts";
@@ -35,6 +36,39 @@ export async function newGuest(app: FastifyInstance): Promise<TestGuest> {
   const response = await app.inject({ method: "POST", url: "/api/guests", remoteAddress });
   if (response.statusCode !== 201) throw new Error(`POST /api/guests: ${response.body}`);
   return { ...response.json<{ token: string; playerId: string }>(), ip: remoteAddress };
+}
+
+/** Signs `guest` up for an account, and returns the account's token and `me`. */
+export async function signUp(
+  app: FastifyInstance,
+  guest: TestGuest,
+  body: object,
+): Promise<AuthResponse> {
+  const response = await call(app, guest, "POST", "/api/auth/sign-up", body);
+  if (response.statusCode !== 201) throw new Error(`sign-up: ${response.body}`);
+  return response.json();
+}
+
+/** A new guest, signed up as `username` and calling with the account's token. */
+export async function newAccount(app: FastifyInstance, username: string): Promise<TestGuest> {
+  const guest = await newGuest(app);
+  const { token } = await signUp(app, guest, {
+    username,
+    email: `${username}@example.com`,
+    password: "a test password",
+  });
+  return { ...guest, token };
+}
+
+/** A new account, made an admin. Nothing in the API makes admins, so this sets it in the database. */
+export async function newAdmin(
+  app: FastifyInstance,
+  pool: Pool,
+  username: string,
+): Promise<TestGuest> {
+  const admin = await newAccount(app, username);
+  await pool.query("update accounts set is_admin = true where player_id = $1", [admin.playerId]);
+  return admin;
 }
 
 /** Calls the API as `guest` (or anonymously). */

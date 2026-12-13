@@ -1,17 +1,11 @@
-import type {
-  AdminArtist,
-  AdminArtistsResponse,
-  ArtistEditView,
-  AuthResponse,
-  CatalogArtist,
-} from "@draft/api";
+import type { AdminArtist, AdminArtistsResponse, ArtistEditView, CatalogArtist } from "@draft/api";
 import { GENRES } from "@draft/festival";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { ArtistLookup } from "../../artists/lookup.ts";
 import { testCatalog } from "../../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
-import { buildTestApp, call, newGuest, type TestGuest } from "../../test/http.ts";
+import { buildTestApp, call, newAdmin, newGuest, type TestGuest } from "../../test/http.ts";
 
 describeWithDatabase("admin routes: editing artists", () => {
   const db = useTestDatabase();
@@ -34,16 +28,7 @@ describeWithDatabase("admin routes: editing artists", () => {
       {},
       { catalog, lookUpArtist: async (name) => lastfm.get(name) ?? null },
     );
-    const guest = await newGuest(app);
-    const response = await call(app, guest, "POST", "/api/auth/sign-up", {
-      username: "artist-admin",
-      email: "artist-admin@example.com",
-      password: "a test password",
-    });
-    admin = { ...guest, token: response.json<AuthResponse>().token };
-    await db.pool.query("update accounts set is_admin = true where player_id = $1", [
-      guest.playerId,
-    ]);
+    admin = await newAdmin(app, db.pool, "artist-admin");
   });
   afterAll(() => app.close());
 

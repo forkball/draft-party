@@ -7,10 +7,16 @@ import { TEST_GUEST_TOKEN_SECRET, UNREACHABLE_DATABASE_URL } from "../../test/se
 
 // None of these routes touch the database.
 let app = buildTestApp(UNREACHABLE_DATABASE_URL);
-afterEach(async () => {
+afterEach(() => rebuild());
+
+/** Replaces the app with one built with `env` and `options`. */
+async function rebuild(
+  env: NodeJS.ProcessEnv = {},
+  options: Parameters<typeof buildTestApp>[2] = {},
+) {
   await app.close();
-  app = buildTestApp(UNREACHABLE_DATABASE_URL);
-});
+  app = buildTestApp(UNREACHABLE_DATABASE_URL, env, options);
+}
 
 async function newGuest() {
   const response = await app.inject({ method: "POST", url: "/api/guests" });
@@ -72,8 +78,7 @@ describe("POST /api/guests", () => {
   });
 
   test("GUEST_RATE_LIMIT sets the limit", async () => {
-    await app.close();
-    app = buildTestApp(UNREACHABLE_DATABASE_URL, { GUEST_RATE_LIMIT: "3" });
+    await rebuild({ GUEST_RATE_LIMIT: "3" });
     const post = () =>
       app.inject({ method: "POST", url: "/api/guests", remoteAddress: "10.0.0.3" });
     for (let i = 0; i < 3; i++) expect((await post()).statusCode).toBe(201);
@@ -81,8 +86,7 @@ describe("POST /api/guests", () => {
   });
 
   test("behind Fly's proxy, limits by Fly-Client-IP", async () => {
-    await app.close();
-    app = buildTestApp(UNREACHABLE_DATABASE_URL, { BEHIND_FLY_PROXY: "true" });
+    await rebuild({ BEHIND_FLY_PROXY: "true" });
     const post = (ip: string) =>
       app.inject({ method: "POST", url: "/api/guests", headers: { "fly-client-ip": ip } });
     for (let i = 0; i < 10; i++) expect((await post("203.0.113.1")).statusCode).toBe(201);
@@ -91,8 +95,7 @@ describe("POST /api/guests", () => {
   });
 
   test("production mode alone doesn't trust Fly-Client-IP", async () => {
-    await app.close();
-    app = buildTestApp(UNREACHABLE_DATABASE_URL, { NODE_ENV: "production" });
+    await rebuild({ NODE_ENV: "production" });
     // A client picking a new header value each time must not get a new limit.
     const post = (ip: string) =>
       app.inject({
@@ -154,8 +157,7 @@ describe("CORS", () => {
     { origin: "https://evil.vercel.app", allowed: false },
     { origin: "https://draft-party-x-someoneelse.vercel.app", allowed: false },
   ])("a preflight from $origin is allowed: $allowed", async ({ origin, allowed }) => {
-    await app.close();
-    app = buildTestApp(UNREACHABLE_DATABASE_URL, { ALLOWED_ORIGIN_PATTERN: PATTERN });
+    await rebuild({ ALLOWED_ORIGIN_PATTERN: PATTERN });
     const response = await app.inject({
       method: "OPTIONS",
       url: "/api/me",
@@ -194,8 +196,7 @@ test("tokens never appear in the logs", async () => {
       callback();
     },
   });
-  await app.close();
-  app = buildTestApp(UNREACHABLE_DATABASE_URL, { LOG_LEVEL: "trace" }, { logStream: stream });
+  await rebuild({ LOG_LEVEL: "trace" }, { logStream: stream });
 
   const { token } = await newGuest();
   await app.inject({ url: "/api/me", headers: { authorization: `Bearer ${token}` } });

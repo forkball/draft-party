@@ -1,4 +1,4 @@
-import type { AdminArtist, AuthResponse } from "@draft/api";
+import type { AdminArtist } from "@draft/api";
 import { LookupError } from "@draft/catalog/deezer";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
@@ -7,7 +7,7 @@ import { createArtistYears } from "../../artists/years.ts";
 import type { Services } from "../../services.ts";
 import { testCatalog } from "../../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
-import { call, newGuest, type TestGuest } from "../../test/http.ts";
+import { call, newAdmin, type TestGuest } from "../../test/http.ts";
 import { createTestServices } from "../../test/services.ts";
 import { buildApp } from "../app.ts";
 
@@ -38,16 +38,7 @@ describeWithDatabase("artist years", () => {
       },
     );
     app = buildApp(services);
-    const guest = await newGuest(app);
-    const response = await call(app, guest, "POST", "/api/auth/sign-up", {
-      username: "years-admin",
-      email: "years-admin@example.com",
-      password: "a test password",
-    });
-    admin = { ...guest, token: response.json<AuthResponse>().token };
-    await db.pool.query("update accounts set is_admin = true where player_id = $1", [
-      guest.playerId,
-    ]);
+    admin = await newAdmin(app, db.pool, "years-admin");
   });
   afterAll(async () => {
     await app.close();

@@ -1,9 +1,16 @@
-import { ERROR_STATUS, type ErrorCode, type RoomSummary, type RoomView } from "@draft/api";
+import {
+  ERROR_STATUS,
+  type ErrorCode,
+  type RoomStatus,
+  type RoomSummary,
+  type RoomView,
+} from "@draft/api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { ERROR_MESSAGES } from "../errors.ts";
 import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
 import { buildTestApp, call, createRoom, join, newGuest, type TestGuest } from "../../test/http.ts";
+import { setRoomStatus } from "../../test/rooms.ts";
 
 describeWithDatabase("room routes", () => {
   const db = useTestDatabase();
@@ -13,16 +20,6 @@ describeWithDatabase("room routes", () => {
     app = buildTestApp(db.url);
   });
   afterAll(() => app.close());
-
-  /** Moves a room out of the lobby, as starting the draft will. */
-  const setStatus = (code: string, status: string) =>
-    db.pool.query(
-      // A closed room always has the time voting was closed (long ago, before the test clock).
-      `update rooms set status = $2,
-        voting_closed_at = case when $2 = 'closed' then timestamptz '2000-01-01' end
-      where code = $1`,
-      [code, status],
-    );
 
   describe("POST /api/rooms", () => {
     test("creates a room with the creator as owner and only player, and default settings", async () => {
@@ -476,7 +473,7 @@ describeWithDatabase("room routes", () => {
       name: string;
       error: ErrorCode;
       extra?: number;
-      status?: string;
+      status?: RoomStatus;
       request: (s: Setup) => [TestGuest, "GET" | "POST" | "PATCH" | "DELETE", string, unknown?];
     }>([
       // Each route reads the code from the URL; an unknown or malformed one is room_not_found.
@@ -623,7 +620,7 @@ describeWithDatabase("room routes", () => {
       },
     ])("$name → $error", async ({ error, extra, status, request }) => {
       const s = await setup(extra);
-      if (status) await setStatus(s.code, status);
+      if (status) await setRoomStatus(db.pool, s.code, status);
       const [guest, method, url, body] = request(s);
 
       const response = await call(app, guest, method, url, body);

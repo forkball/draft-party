@@ -2,7 +2,15 @@ import type { AuthResponse, HistoryResponse, MeResponse, RoomView } from "@draft
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
-import { buildTestApp, call, createRoom, join, newGuest, type TestGuest } from "../../test/http.ts";
+import {
+  buildTestApp,
+  call,
+  createRoom,
+  join,
+  newGuest,
+  signUp as signUpAs,
+  type TestGuest,
+} from "../../test/http.ts";
 
 describeWithDatabase("account routes", () => {
   const db = useTestDatabase();
@@ -22,11 +30,8 @@ describeWithDatabase("account routes", () => {
   const PASSWORD = "correct horse";
 
   /** Signs `guest` up, and returns the account token and `me`. */
-  async function signUp(guest: TestGuest, body: object = { ...fresh(), password: PASSWORD }) {
-    const response = await call(app, guest, "POST", "/api/auth/sign-up", body);
-    if (response.statusCode !== 201) throw new Error(`sign-up: ${response.body}`);
-    return response.json<AuthResponse>();
-  }
+  const signUp = (guest: TestGuest, body: object = { ...fresh(), password: PASSWORD }) =>
+    signUpAs(app, guest, body);
 
   /** Signs in from a new IP, so per-IP limits don't carry between tests. */
   let ip = 0;
