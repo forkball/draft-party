@@ -65,7 +65,7 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
       {
         catalog,
         clock: () => now,
-        deezerFetch: deezer as never,
+        deezerFetch: deezer,
         logStream: { write: (line) => lines.push(line) },
       },
     );

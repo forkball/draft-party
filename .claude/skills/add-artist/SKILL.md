@@ -37,7 +37,7 @@ The catalog lives in `packages/catalog/artists.yml`. When the change is merged, 
 
 6. **Check the diff** (`git diff packages/catalog/artists.yml`): only the new entry should have changed. Look at its `years`: do they match when the artist was active?
 
-7. **Run the checks:** `pnpm --filter @draft/catalog test`, then `pnpm lint && pnpm typecheck && pnpm test`.
+7. **Run the checks:** `pnpm --filter @draft/catalog test`, then what **Commands** in `AGENTS.md` lists for the `lint` and `test` jobs.
 
 8. **Commit and push** on your branch. If the user asked for a pull request, say in it who was added, in which tier you expect them, and anything the backfills weren't sure of. Merging it deploys the artist.
 

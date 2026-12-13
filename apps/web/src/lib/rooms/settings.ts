@@ -115,5 +115,5 @@ export function changedSettings(before: RoomSettings, after: RoomSettings): Room
       patch[key] = Array.isArray(value) ? [...value] : value;
     }
   }
-  return patch as RoomSettingsPatch;
+  return patch;
 }

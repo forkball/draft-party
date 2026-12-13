@@ -13,15 +13,18 @@ export type RoomSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 /** An action's result: the server's answer, or `no_response` when none came in time. */
 export type DraftActionResult = DraftActionAck | { ok: false; code: "no_response" };
 
-/** What a player can do in a draft. Each resolves with the server's answer. */
+/**
+ * What a player can do in a draft. Each resolves with the server's answer. Properties rather
+ * than methods, because components take them one at a time, without the object.
+ */
 export interface DraftActions {
-  setOffer(amount: number): Promise<DraftActionResult>;
-  open(amount: number): Promise<DraftActionResult>;
-  bid(amount: number): Promise<DraftActionResult>;
+  setOffer: (amount: number) => Promise<DraftActionResult>;
+  open: (amount: number) => Promise<DraftActionResult>;
+  bid: (amount: number) => Promise<DraftActionResult>;
   /** Sit out the rest of this lot. */
-  pass(): Promise<DraftActionResult>;
+  pass: () => Promise<DraftActionResult>;
   /** As the opener, let the next player open instead. */
-  skip(): Promise<DraftActionResult>;
+  skip: () => Promise<DraftActionResult>;
 }
 
 /** How long to wait for an acknowledgement before giving up on it. */

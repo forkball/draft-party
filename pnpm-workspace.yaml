@@ -13,5 +13,8 @@ allowBuilds:
   esbuild: false
   # Telemetry, pulled in by @pgtyped/cli. Never needed.
   "@scarf/scarf": false
+  # Its postinstall installs the Git hook; the root `prepare` script does that instead, and skips
+  # it where there's no repository, as in the Docker build.
+  simple-git-hooks: false
 
 engineStrict: true

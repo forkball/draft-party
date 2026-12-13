@@ -201,7 +201,7 @@ describeWithDatabase("admin routes: editing artists", () => {
     });
 
     for (const deezerId of [0, -3, 1.5, "399"]) {
-      expect((await edit("artist-76", { deezerId } as never)).statusCode).toBe(400);
+      expect((await edit("artist-76", { deezerId })).statusCode).toBe(400);
     }
 
     const [latest] = await history("artist-76");

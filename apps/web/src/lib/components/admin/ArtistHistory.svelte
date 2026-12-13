@@ -35,7 +35,7 @@
           ? "from their top tracks"
           : (v as Decade[]).map(decadeLabel).join(", ") || "none";
       case "tier":
-        return v === null ? "set by popularity" : `${v}. ${tierLabel(v as number)}`;
+        return v === null ? "set by popularity" : `${v as number}. ${tierLabel(v as number)}`;
       case "deezerId":
         return v === null ? "automatic" : String(v);
       case "added":

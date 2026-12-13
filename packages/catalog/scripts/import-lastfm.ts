@@ -149,7 +149,7 @@ async function genresOf(name: string): Promise<Genre[]> {
 
 const libraries = [];
 for (const user of users) {
-  const library = await call(() => fetchLibrary(apiKey!, user, fetch, slot));
+  const library = await call(() => fetchLibrary(apiKey, user, fetch, slot));
   console.log(`${user}: ${library.length} artists`);
   libraries.push(library);
 }
@@ -201,7 +201,7 @@ for (const artist of artists) keep(artist);
 const before = lookups;
 const decadePicks = await fillDecades(artists, {
   candidates: async (decade) =>
-    (await call(() => fetchTagArtists(apiKey!, DECADE_TAGS[decade], DECADE_CANDIDATES))).filter(
+    (await call(() => fetchTagArtists(apiKey, DECADE_TAGS[decade], DECADE_CANDIDATES))).filter(
       (name) => !isExcluded(name),
     ),
   lookup: (name) => lookUp(name),

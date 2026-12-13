@@ -39,13 +39,13 @@ describeWithDatabase("watching a vote over sockets", () => {
   /** A room in the lobby: Ana owns it, and Ben and Cal joined. */
   async function lobby() {
     const [ana, ben, cal] = await Promise.all([newGuest(app), newGuest(app), newGuest(app)]);
-    const { code } = await createRoom(app, ana!, {
+    const { code } = await createRoom(app, ana, {
       displayName: "Ana",
       settings: { votingAudience: "link" },
     });
-    await join(app, ben!, code, "Ben");
-    await join(app, cal!, code, "Cal");
-    return { code, ana: ana!, ben: ben!, cal: cal! };
+    await join(app, ben, code, "Ben");
+    await join(app, cal, code, "Cal");
+    return { code, ana, ben, cal };
   }
 
   /** A finished 3-player draft, open to anyone with the link. */

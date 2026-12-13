@@ -233,7 +233,7 @@ export function createArtistAdminService({
             if (genres && (!genres.every(isGenre) || new Set(genres).size !== genres.length)) {
               return { ok: false, error: "unknown_genre" };
             }
-            update.genres = genres as ArtistDecisions["genres"];
+            update.genres = genres;
           }
           // Kept as an admin's even when they're their top tracks' now, so a later import or
           // lookup can't change them.

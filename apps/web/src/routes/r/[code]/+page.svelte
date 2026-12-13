@@ -98,7 +98,7 @@
     setReady={(ready) => api.updatePlayer(code, { ready })}
     setColor={(color) => api.updatePlayer(code, { color })}
     {deleteRoom}
-    start={live?.status === "live" ? () => live!.start() : undefined}
+    start={live?.status === "live" ? () => live.start() : undefined}
     onchange={(updated) => roomPage.received(updated)}
     onleft={() => goto(resolve("/"))}
     ondeleted={leaveDeleted}
