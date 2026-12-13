@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ArtistSuggestionStatus, ArtistSuggestionView, SuggestionEffect } from "@draft/api";
+  import { dateTime } from "#lib/format.ts";
   import { TIER_COUNT } from "@draft/game";
   import { tierLabel } from "#lib/draft/tiers.ts";
   import { errorMessage } from "#lib/errors.ts";
@@ -119,8 +120,7 @@
     return `${inEffect ? "In effect" : "No longer in effect"}: ${now}`;
   }
 
-  const when = (iso: string) =>
-    new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  const when = (iso: string) => dateTime(iso);
 </script>
 
 <div class="flex gap-2" role="group" aria-label="Status">

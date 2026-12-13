@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Decade, DraftArtists, DraftView, Genre, PlayerColor } from "@draft/api";
+  import { money } from "#lib/format.ts";
   import { LINEUP_SIZE, openerAfterSkip } from "@draft/game";
   import { untrack } from "svelte";
   import { serverTime } from "#lib/draft/clock.ts";
@@ -177,7 +178,7 @@
       <p class="flex items-baseline gap-2" data-testid="your-budget">
         <span class="text-sm text-muted-foreground">You have</span>
         <span class="text-3xl leading-none font-black tracking-tight tabular-nums short:text-2xl"
-          >${me.budget}</span
+          >{money(me.budget)}</span
         >
       </p>
     {:else}

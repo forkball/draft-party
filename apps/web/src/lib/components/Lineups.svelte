@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { PlayerResults } from "@draft/api";
+  import { money } from "#lib/format.ts";
   import { tierLabel } from "#lib/draft/tiers.ts";
   import { samplePlayer } from "#lib/samples/player.svelte.ts";
   import ExternalLink from "./ExternalLink.svelte";
@@ -30,7 +31,7 @@
             </h2>
           </Card.Title>
           <Card.Description>
-            Spent ${player.spent} · ${player.remaining} left
+            Spent {money(player.spent)} · {money(player.remaining)} left
           </Card.Description>
         </Card.Header>
         <Card.Content>
@@ -49,7 +50,7 @@
                   >
                   <span class="text-xs text-muted-foreground">{tierLabel(entry.tier)}</span>
                 </span>
-                <span class="font-mono text-sm tabular-nums">${entry.price}</span>
+                <span class="font-mono text-sm tabular-nums">{money(entry.price)}</span>
                 <!-- Under the name, past the button (2rem) and the gap. -->
                 <SampleStatus artistId={entry.artistId} class="basis-full pl-11" />
               </li>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import { money } from "#lib/format.ts";
   import type { DraftView } from "@draft/api";
   import type { DraftActionResult } from "#lib/draft/live-draft-events.ts";
   import { actionFailureMessage, BID_REASONS } from "#lib/draft/messages.ts";
@@ -50,7 +51,7 @@
       case "passed":
         return "You passed";
       case "over_budget":
-        return `Can't beat $${high}`;
+        return `Can't beat ${money(high)}`;
       case "lot_closed":
         return "Bidding's over";
       default:
@@ -81,7 +82,7 @@
     <AmountControl bind:amount {min} {max} {budget} label="Your bid" {status} disabled={pending}>
       <Button
         class="h-full rounded-none border-0 px-6 text-base active:not-aria-[haspopup]:translate-y-0"
-        aria-label={status ? "Bid" : `Bid $${amount}`}
+        aria-label={status ? "Bid" : `Bid ${money(amount)}`}
         disabled={pending || reason !== "ok"}
         title={reason === "ok" ? undefined : BID_REASONS[reason]}
         onclick={place}

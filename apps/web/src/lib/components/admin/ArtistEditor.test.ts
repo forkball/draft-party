@@ -58,7 +58,7 @@ test("shows the artist as drafts use them now, and their history", async () => {
   expect(shown.getByRole<HTMLAnchorElement>("link", { name: /^77/ }).href).toBe(
     "https://www.deezer.com/artist/77",
   );
-  expect(shown.getByText((1500000).toLocaleString())).toBeTruthy();
+  expect(shown.getByText("1,500,000")).toBeTruthy();
   expect(shown.getByText("Nothing")).toBeTruthy();
   expect(screen.queryByText(/Big Thief Band|Folk|import/i)).toBeNull();
 

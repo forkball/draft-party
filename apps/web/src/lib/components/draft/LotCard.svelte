@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { DraftArtist, DraftView, LotView } from "@draft/api";
+  import { listOf } from "#lib/format.ts";
   import type { Snippet } from "svelte";
   import { tierLabel } from "#lib/draft/tiers.ts";
   import SampleButton from "../SampleButton.svelte";
@@ -79,7 +80,7 @@
       {/if}
       {#if lot.skipped.length > 0}
         <p class="text-sm text-muted-foreground">
-          Skipped by {lot.skipped.map((id) => (id === you ? "you" : name(id))).join(", ")}
+          Skipped by {listOf(lot.skipped.map((id) => (id === you ? "you" : name(id))))}
         </p>
       {/if}
       {@render children?.()}

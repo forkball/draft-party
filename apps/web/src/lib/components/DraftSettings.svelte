@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Decade, Genre } from "@draft/api";
+  import { money } from "#lib/format.ts";
   import { decadeLabel } from "#lib/rooms/settings.ts";
   import GenreChips from "./GenreChips.svelte";
   import { badgeVariants } from "./ui/badge/index.ts";
@@ -48,7 +49,7 @@
       {/if}
       {#if budget !== undefined}
         <dt class="text-muted-foreground">Budget</dt>
-        <dd>${budget} per player</dd>
+        <dd>{money(budget)} per player</dd>
       {/if}
     </dl>
   </section>

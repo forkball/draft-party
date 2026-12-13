@@ -1,5 +1,6 @@
 <script lang="ts">
   import { nameMatches } from "#lib/artists/search.ts";
+  import { plural } from "#lib/format.ts";
   import {
     DECADES,
     type AddArtistRequest,
@@ -182,8 +183,7 @@
 {:else}
   <div class="flex items-center justify-between gap-3">
     <p class="text-sm text-muted-foreground" aria-live="polite">
-      {shown.length}
-      {shown.length === 1 ? "artist" : "artists"}
+      {plural(shown.length, "artist")}
     </p>
     <AddArtistDialog {add} {onadded} />
   </div>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { RoomSettings } from "@draft/api";
+  import { money } from "#lib/format.ts";
   import { LINEUP_SIZE } from "@draft/game";
   import { tierLabel } from "#lib/draft/tiers.ts";
   import * as Card from "./ui/card/index.ts";
@@ -24,7 +25,7 @@
   <Card.Header>
     <Card.Title><h2>How the draft works</h2></Card.Title>
     <Card.Description>
-      Build a {LINEUP_SIZE}-artist festival lineup with ${settings.budget}.
+      Build a {LINEUP_SIZE}-artist festival lineup with {money(settings.budget)}.
     </Card.Description>
   </Card.Header>
   <Card.Content class="text-sm">

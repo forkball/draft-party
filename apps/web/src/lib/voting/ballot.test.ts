@@ -1,7 +1,6 @@
 import type { Pick } from "@draft/api";
 import { describe, expect, test } from "vitest";
 import {
-  ordinal,
   move,
   pointsFor,
   pointsRule,
@@ -98,8 +97,4 @@ test("move reorders without changing the input", () => {
   expect(move(items, 2, 0)).toEqual(["c", "a", "b"]);
   expect(move(items, 1, 5)).toEqual(["a", "c", "b"]);
   expect(items).toEqual(["a", "b", "c"]);
-});
-
-test("ordinals", () => {
-  expect([1, 2, 3, 4, 11, 21].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "21st"]);
 });

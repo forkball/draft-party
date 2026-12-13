@@ -135,6 +135,7 @@
           <NumberField
             label="Voting window"
             unit="hours"
+            unitOne="hour"
             min={minHours}
             max={VOTING_WINDOW_HOURS.max}
             bind:value={windowHours}

@@ -5,6 +5,7 @@
 
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
+  import { plural, money } from "#lib/format.ts";
   import type { DraftActionResult } from "#lib/draft/live-draft-events.ts";
   import { actionFailureMessage, BID_REASONS } from "#lib/draft/messages.ts";
   import { Button } from "../ui/button/index.ts";
@@ -90,7 +91,7 @@
       >
         <Button
           class="h-full rounded-none border-0 px-6 text-base active:not-aria-[haspopup]:translate-y-0"
-          aria-label={pending ? "Opening…" : `Open at $${amount}`}
+          aria-label={pending ? "Opening…" : `Open at ${money(amount)}`}
           disabled={pending}
           onclick={() => run(() => open(amount))}
         >
@@ -115,7 +116,7 @@
       </span>
       <span
         class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums"
-        >{skipsLeft} {skipsLeft === 1 ? "skip" : "skips"} left</span
+        >{plural(skipsLeft, "skip")} left</span
       >
     </Button>
   {:else if skipsLeft === 0}

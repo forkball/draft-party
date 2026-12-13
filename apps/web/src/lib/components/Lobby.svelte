@@ -6,6 +6,7 @@
     type FilterArtist,
     type RoomView,
   } from "@draft/api";
+  import { listOf } from "#lib/format.ts";
   import { untrack } from "svelte";
   import { errorMessage } from "#lib/errors.ts";
   import { changedSettings } from "#lib/rooms/settings.ts";
@@ -67,7 +68,6 @@
     ),
   );
   const notReady = $derived(room.players.filter((p) => !p.ready).map((p) => p.displayName));
-  const names = new Intl.ListFormat("en", { type: "conjunction" });
 
   // The owner edits a copy. A refresh replaces it only while it has no unsaved changes.
   let saved = $state.raw(untrack(() => room.settings));
@@ -162,7 +162,7 @@
       {#if !enoughPlayers}
         You need at least {MIN_PLAYERS} players to start.
       {:else if notReady.length > 0}
-        Waiting for {names.format(notReady)} to be ready.
+        Waiting for {listOf(notReady)} to be ready.
       {:else if !start}
         Connecting to the room…
       {/if}

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { serverTime } from "#lib/draft/clock.ts";
+  import { plural } from "#lib/format.ts";
   import type { Snippet } from "svelte";
   import { cn } from "#lib/utils.ts";
 
@@ -57,7 +58,7 @@
     {#key deadline}
       <span
         role="timer"
-        aria-label="{label} {seconds} seconds"
+        aria-label="{label} {plural(seconds, 'second')}"
         class={cn(
           "animate-in font-mono text-2xl font-bold tabular-nums duration-300 zoom-in-125",
           urgent && "text-destructive motion-safe:animate-pulse",

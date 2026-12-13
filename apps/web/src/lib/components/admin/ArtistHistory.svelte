@@ -6,6 +6,7 @@
     Decade,
     Genre,
   } from "@draft/api";
+  import { dateTime } from "#lib/format.ts";
   import { tierLabel } from "#lib/draft/tiers.ts";
   import { GENRE_LABELS, decadeLabel } from "#lib/rooms/settings.ts";
 
@@ -56,8 +57,7 @@
     return [who, why, edit.undone && "undone since"].filter(Boolean).join(" · ");
   }
 
-  const when = (iso: string) =>
-    new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  const when = (iso: string) => dateTime(iso);
 </script>
 
 {#if edits.length === 0}

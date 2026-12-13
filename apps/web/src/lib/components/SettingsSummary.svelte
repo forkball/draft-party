@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { RoomSettings } from "@draft/api";
+  import { plural, money } from "#lib/format.ts";
   import {
     AUDIENCE_LABELS,
     VISIBILITY_LABELS,
@@ -40,7 +41,7 @@
     <h3 class={groupTitle}>Auction</h3>
     <dl class={list}>
       <dt>Budget per player</dt>
-      <dd>${settings.budget}</dd>
+      <dd>{money(settings.budget)}</dd>
       <dt>Skips per player</dt>
       <dd>{settings.skipsPerPlayer}</dd>
       <dt>Opening offer</dt>
@@ -55,7 +56,7 @@
       <dt>Who can vote</dt>
       <dd>{AUDIENCE_LABELS[settings.votingAudience]}</dd>
       <dt>Voting window</dt>
-      <dd>{settings.votingWindowHours} hours</dd>
+      <dd>{plural(settings.votingWindowHours, "hour")}</dd>
     </dl>
   </section>
 </div>
