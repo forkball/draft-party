@@ -2,7 +2,7 @@
   import type { ArtistSuggestionKind, CatalogArtist } from "@draft/api";
   import { resolve } from "$app/paths";
   import { artists as artistsApi } from "#lib/api/endpoints.ts";
-  import { buttonVariants } from "../ui/button/index.ts";
+  import { Button, buttonVariants } from "../ui/button/index.ts";
   import SuggestionForm from "./SuggestionForm.svelte";
   import PageHeading from "../ui/PageHeading.svelte";
 
@@ -32,16 +32,14 @@
   <div class="flex flex-col gap-4" role="status">
     <p>Thanks! An admin reviews every suggestion, and the ones they accept change the catalog.</p>
     <div class="flex flex-wrap gap-3">
-      <button
-        type="button"
-        class={buttonVariants()}
+      <Button
         onclick={() => {
           sent = false;
           round++;
         }}
       >
         Suggest another
-      </button>
+      </Button>
       <a href={resolve("/submissions")} class={buttonVariants({ variant: "outline" })}>
         All submissions
       </a>

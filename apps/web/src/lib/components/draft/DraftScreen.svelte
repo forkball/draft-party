@@ -18,6 +18,7 @@
   import MyLineup from "./MyLineup.svelte";
   import OpenPanel from "./OpenPanel.svelte";
   import PlayerStrip from "./PlayerStrip.svelte";
+  import Checkbox from "../ui/Checkbox.svelte";
 
   /** How often the bid controls recheck the clock, so they turn off when the countdown ends. */
   const CLOCK_MS = 250;
@@ -219,15 +220,12 @@
 
 {#if view.phase !== "complete"}
   <!-- Per device, and off at first, so phones in one room don't all play at once. -->
-  <label class="flex items-center gap-2 text-sm text-muted-foreground">
-    <input
-      type="checkbox"
-      class="size-4 accent-primary"
-      checked={samplePlayer.autoplay}
-      onchange={(e) => samplePlayer.setAutoplay(e.currentTarget.checked)}
-    />
+  <Checkbox
+    class="text-muted-foreground"
+    bind:checked={() => samplePlayer.autoplay, (on) => samplePlayer.setAutoplay(on)}
+  >
     Play a sample of each artist as they come up
-  </label>
+  </Checkbox>
 {/if}
 
 {#if me}

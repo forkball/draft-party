@@ -7,7 +7,7 @@
     type CatalogArtist,
     type Genre,
   } from "@draft/api";
-  import { TIER_COUNT } from "@draft/game";
+  import { TIERS } from "@draft/game";
   import { onMount } from "svelte";
   import { errorMessage } from "#lib/errors.ts";
   import { genresLabel } from "#lib/rooms/settings.ts";
@@ -18,6 +18,9 @@
   import { Label } from "../ui/label/index.ts";
   import * as RadioGroup from "../ui/radio-group/index.ts";
   import GroupTitle from "../ui/GroupTitle.svelte";
+  import ToggleGroup from "../ui/ToggleGroup.svelte";
+  import { toggled } from "#lib/toggle.ts";
+  import Textarea from "../ui/Textarea.svelte";
 
   let {
     artists,
@@ -36,7 +39,6 @@
   } = $props();
 
   const uid = $props.id();
-  const tiers = Array.from({ length: TIER_COUNT }, (_, i) => i + 1);
   const KIND_LABELS: Record<ArtistSuggestionKind, string> = {
     tier: "Move an artist to another tier",
     add: "Add an artist",
@@ -83,7 +85,7 @@
   );
 
   function toggleGenre(genre: Genre) {
-    genres = genres.includes(genre) ? genres.filter((g) => g !== genre) : [...genres, genre];
+    genres = toggled(genres, genre);
   }
 
   // A tier that's now the artist's own would be turned away, so it isn't offered.
@@ -195,21 +197,14 @@
         Now: {artist.genres.length > 0 ? genresLabel(artist.genres) : "none"}. Pick up to {MAX_GENRES},
         most fitting first.
       </p>
-      <div class="flex flex-wrap gap-2" role="group" aria-describedby="{uid}-genres-hint">
-        {#each GENRES as genre (genre)}
-          {@const on = genres.includes(genre)}
-          <Button
-            type="button"
-            size="sm"
-            variant={on ? "default" : "outline"}
-            aria-pressed={on}
-            disabled={locked || (!on && genres.length >= MAX_GENRES)}
-            onclick={() => toggleGenre(genre)}
-          >
-            {GENRE_LABELS[genre]}
-          </Button>
-        {/each}
-      </div>
+      <ToggleGroup
+        values={GENRES}
+        chosen={genres}
+        label={(genre) => GENRE_LABELS[genre]}
+        onpick={toggleGenre}
+        disabled={(genre) => locked || (!genres.includes(genre) && genres.length >= MAX_GENRES)}
+        aria-describedby="{uid}-genres-hint"
+      />
     </fieldset>
   {/if}
 
@@ -224,7 +219,7 @@
         disabled={locked}
         bind:value={tier}
       >
-        {#each tiers as t (t)}
+        {#each TIERS as t (t)}
           {@const current = kind === "tier" && artist?.tier === t}
           <div class="flex items-center gap-2">
             <RadioGroup.Item value={String(t)} id="{uid}-tier-{t}" disabled={current} />
@@ -242,9 +237,8 @@
 
   <div class="flex min-w-0 flex-col gap-1.5">
     <Label for="{uid}-note">{kind === "other" ? "What should change?" : "Why? (optional)"}</Label>
-    <textarea
+    <Textarea
       id="{uid}-note"
-      class="min-h-24 w-full min-w-0 rounded-md border border-input bg-transparent px-2.5 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 md:text-sm dark:bg-input/30"
       bind:value={note}
       disabled={locked}
       required={kind === "other"}
@@ -255,7 +249,8 @@
           ? "Not really a music act, a duplicate…"
           : kind === "genres"
             ? "They're mostly known for their jazz records…"
-            : "They just sold out a stadium tour…"}></textarea>
+            : "They just sold out a stadium tour…"}
+    />
   </div>
 
   {#if error}<ErrorAlert message={error} />{/if}

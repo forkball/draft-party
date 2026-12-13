@@ -6,6 +6,8 @@
   import * as Card from "../ui/card/index.ts";
   import { Label } from "../ui/label/index.ts";
   import DraftScreen from "./DraftScreen.svelte";
+  import NativeSelect from "../ui/NativeSelect.svelte";
+  import Checkbox from "../ui/Checkbox.svelte";
 
   const names = Object.keys(SCENARIOS) as ScenarioName[];
 
@@ -37,21 +39,14 @@
   <Card.Content class="flex flex-col gap-3">
     <div class="flex flex-col gap-1.5">
       <Label for="scenario">Start from</Label>
-      <select
-        id="scenario"
-        bind:value={scenario}
-        class="h-10 rounded-md border border-input bg-background px-3 text-sm"
-      >
+      <NativeSelect id="scenario" bind:value={scenario}>
         {#each names as name (name)}
           <option value={name}>{name}</option>
         {/each}
-      </select>
+      </NativeSelect>
     </div>
     <div class="flex items-center justify-between gap-2">
-      <label class="flex items-center gap-2 text-sm">
-        <input type="checkbox" bind:checked={bots} class="size-4 accent-primary" />
-        Bots open and bid
-      </label>
+      <Checkbox bind:checked={bots}>Bots open and bid</Checkbox>
       <Button variant="outline" size="sm" onclick={() => restarts++}>Restart</Button>
     </div>
   </Card.Content>

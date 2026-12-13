@@ -1,11 +1,10 @@
 <script lang="ts">
   import { tierLabel } from "@draft/festival";
   import type { CatalogArtist } from "@draft/api";
-  import { TIER_COUNT } from "@draft/game";
   import { Combobox } from "bits-ui";
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
-  import { nameMatches } from "#lib/artists/search.ts";
+  import { groupByTier, nameMatches } from "#lib/artists/search.ts";
 
   let {
     artists,
@@ -30,12 +29,7 @@
   let search = $state("");
   let open = $state(false);
   const picked = $derived(artists.find((a) => a.id === value));
-  const groups = $derived(
-    Array.from({ length: TIER_COUNT }, (_, i) => ({
-      tier: i + 1,
-      artists: artists.filter((a) => a.tier === i + 1 && nameMatches(a.name, search)),
-    })).filter((group) => group.artists.length > 0),
-  );
+  const groups = $derived(groupByTier(artists.filter((a) => nameMatches(a.name, search))));
 
   const NONE_LABEL = "No particular artist";
   const itemClass =

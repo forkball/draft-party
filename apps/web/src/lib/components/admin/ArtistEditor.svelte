@@ -11,7 +11,6 @@
     type EditArtistRequest,
   } from "@draft/api";
   import { formatNumber } from "#lib/format.ts";
-  import { TIER_COUNT } from "@draft/game";
   import { adminChanges } from "#lib/artists/admin-changes.ts";
   import { errorMessage } from "#lib/errors.ts";
   import { decadesLabel } from "#lib/rooms/settings.ts";
@@ -24,6 +23,10 @@
   import ArtistHistory from "./ArtistHistory.svelte";
   import PageHeading from "../ui/PageHeading.svelte";
   import Loading from "../ui/Loading.svelte";
+  import ToggleGroup from "../ui/ToggleGroup.svelte";
+  import { toggled } from "#lib/toggle.ts";
+  import TierSelect from "./TierSelect.svelte";
+  import Checkbox from "../ui/Checkbox.svelte";
 
   let {
     artistId,
@@ -38,7 +41,6 @@
   } = $props();
 
   const uid = $props.id();
-  const tiers = Array.from({ length: TIER_COUNT }, (_, i) => i + 1);
   /** An artist keeps at most this many genres. */
   const MAX_GENRES = 3;
 
@@ -129,9 +131,9 @@
   const sameDecades = (a: readonly Decade[], b: readonly Decade[]) =>
     a.length === b.length && a.every((d) => b.includes(d));
 
-  function toggleDecade(decade: Decade, on: boolean) {
+  function toggleDecade(decade: Decade) {
     decadesAuto = false;
-    decadeList = on ? [...decadeList, decade] : decadeList.filter((d) => d !== decade);
+    decadeList = toggled(decadeList, decade);
   }
 
   function followTopTracks() {
@@ -140,8 +142,8 @@
   }
 
   // Added at the end: the first is the most fitting.
-  function toggleGenre(genre: string, on: boolean) {
-    genres = on ? [...genres, genre] : genres.filter((g) => g !== genre);
+  function toggleGenre(genre: string) {
+    genres = toggled(genres, genre);
   }
 
   async function onsubmit(event: SubmitEvent) {
@@ -236,39 +238,24 @@
 
         <fieldset class="flex min-w-0 flex-col gap-2" disabled={busy}>
           <legend class="mb-1.5 text-sm font-medium">Genres</legend>
-          <div class="flex flex-wrap gap-x-4 gap-y-2">
-            {#each genreList as genre (genre)}
-              {@const on = genres.includes(genre)}
-              <label class="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  class="size-4 accent-primary"
-                  checked={on}
-                  disabled={!on && genres.length >= MAX_GENRES}
-                  onchange={(e) => toggleGenre(genre, e.currentTarget.checked)}
-                />
-                {genreLabel(genre)}
-              </label>
-            {/each}
-          </div>
+          <ToggleGroup
+            values={genreList}
+            chosen={genres}
+            label={genreLabel}
+            onpick={toggleGenre}
+            disabled={(genre) => !genres.includes(genre) && genres.length >= MAX_GENRES}
+          />
           <span class="text-xs text-muted-foreground">Up to {MAX_GENRES}, most fitting first.</span>
         </fieldset>
 
         <fieldset class="flex min-w-0 flex-col gap-2" disabled={busy}>
           <legend class="mb-1.5 text-sm font-medium">Decades</legend>
-          <div class="flex flex-wrap gap-x-4 gap-y-2">
-            {#each DECADES as decade (decade)}
-              <label class="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  class="size-4 accent-primary"
-                  checked={decadeList.includes(decade)}
-                  onchange={(e) => toggleDecade(decade, e.currentTarget.checked)}
-                />
-                {decadeLabel(decade)}
-              </label>
-            {/each}
-          </div>
+          <ToggleGroup
+            values={DECADES}
+            chosen={decadeList}
+            label={decadeLabel}
+            onpick={toggleDecade}
+          />
           <span class="text-xs text-muted-foreground">
             {#if decadesMissing}
               <span class="text-destructive">Pick at least one, or follow their top tracks.</span>
@@ -279,10 +266,10 @@
               Their top tracks say {trackDecades.length > 0
                 ? decadesLabel(trackDecades)
                 : "nothing yet"}.
-              <button
-                type="button"
-                class="underline underline-offset-2 hover:text-foreground"
-                onclick={followTopTracks}>Follow their top tracks</button
+              <Button
+                variant="link"
+                class="h-auto p-0 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                onclick={followTopTracks}>Follow their top tracks</Button
               >
             {/if}
           </span>
@@ -290,17 +277,9 @@
 
         <div class="flex min-w-0 flex-col gap-1.5">
           <Label for="{uid}-tier">Tier</Label>
-          <select
-            id="{uid}-tier"
-            class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-64"
-            bind:value={tier}
-            disabled={busy}
-          >
-            <option value="">By popularity</option>
-            {#each tiers as t (t)}
-              <option value={String(t)}>{t}. {tierLabel(t)}</option>
-            {/each}
-          </select>
+          <TierSelect id="{uid}-tier" class="sm:w-64" bind:value={tier} disabled={busy}>
+            {#snippet first()}<option value="">By popularity</option>{/snippet}
+          </TierSelect>
         </div>
 
         <div class="flex min-w-0 flex-col gap-1.5">
@@ -331,15 +310,7 @@
           </span>
         </div>
 
-        <label class="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            class="size-4 accent-primary"
-            bind:checked={listed}
-            disabled={busy}
-          />
-          In the catalog
-        </label>
+        <Checkbox bind:checked={listed} disabled={busy}>In the catalog</Checkbox>
 
         <div class="flex items-center gap-3">
           <Button type="submit" disabled={busy || !pending || invalid}>Save</Button>

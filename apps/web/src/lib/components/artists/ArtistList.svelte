@@ -2,8 +2,7 @@
   import { tierLabel } from "@draft/festival";
   import type { CatalogArtist } from "@draft/api";
   import { resolve } from "$app/paths";
-  import { TIER_COUNT } from "@draft/game";
-  import { nameMatches } from "#lib/artists/search.ts";
+  import { groupByTier, nameMatches } from "#lib/artists/search.ts";
   import * as Card from "../ui/card/index.ts";
   import { Input } from "../ui/input/index.ts";
   import { Label } from "../ui/label/index.ts";
@@ -20,10 +19,7 @@
 
   const tiers = $derived.by(() => {
     const shown = artists.filter((a) => nameMatches(a.name, filter));
-    return Array.from({ length: TIER_COUNT }, (_, i) => ({
-      tier: i + 1,
-      artists: shown.filter((a) => a.tier === i + 1),
-    })).filter((group) => group.artists.length > 0);
+    return groupByTier(shown);
   });
 </script>
 

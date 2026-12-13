@@ -10,17 +10,18 @@
     type Decade,
   } from "@draft/api";
   import { resolve } from "$app/paths";
-  import { TIER_COUNT } from "@draft/game";
+  import { TIERS } from "@draft/game";
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import AddArtistDialog from "./AddArtistDialog.svelte";
   import DeezerChecks from "./DeezerChecks.svelte";
-  import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
   import { Input } from "../ui/input/index.ts";
   import { Label } from "../ui/label/index.ts";
   import GroupTitle from "../ui/GroupTitle.svelte";
   import Loading from "../ui/Loading.svelte";
+  import ToggleGroup from "../ui/ToggleGroup.svelte";
+  import { toggled } from "#lib/toggle.ts";
 
   let {
     load,
@@ -37,10 +38,7 @@
 
   /** A tier filter: one of the catalog's tiers, or artists out of it. */
   type TierFilter = number | "out";
-  const TIER_FILTERS: TierFilter[] = [
-    ...Array.from({ length: TIER_COUNT }, (_, i) => i + 1),
-    "out",
-  ];
+  const TIER_FILTERS: TierFilter[] = [...TIERS, "out"];
 
   let artists = $state<AdminArtist[]>();
   let genreList = $state<string[]>([]);
@@ -91,10 +89,6 @@
   const count = (f: Parameters<typeof matches>[1]) =>
     (artists ?? []).filter((a) => matches(a, f)).length;
 
-  function toggle<T>(list: T[], value: T): T[] {
-    return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
-  }
-
   const tierFilterLabel = (t: TierFilter) => (t === "out" ? "Out of the catalog" : tierLabel(t));
 
   function onadded(artist: AdminArtist) {
@@ -103,7 +97,7 @@
   }
 </script>
 
-{#snippet chips<T>(
+{#snippet chips<T extends string | number>(
   legend: string,
   values: readonly T[],
   chosen: T[],
@@ -113,22 +107,11 @@
 )}
   <fieldset class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-baseline sm:gap-3">
     <GroupTitle as="legend" class="float-left mb-1.5 w-20 shrink-0 sm:mb-0">{legend}</GroupTitle>
-    <div class="flex flex-wrap gap-1.5">
-      {#each values as value (value)}
-        {@const on = chosen.includes(value)}
-        <Button
-          type="button"
-          size="sm"
-          variant={on ? "default" : "outline"}
-          class="h-7 rounded-full px-2.5 text-xs"
-          aria-pressed={on}
-          onclick={() => onpick(value)}
-        >
-          {label(value)}
-          <span class={on ? "opacity-70" : "text-muted-foreground"}>{countFor(value)}</span>
-        </Button>
-      {/each}
-    </div>
+    <ToggleGroup chip {values} {chosen} {label} {onpick}>
+      {#snippet after(value, on)}
+        <span class={on ? "opacity-70" : "text-muted-foreground"}>{countFor(value)}</span>
+      {/snippet}
+    </ToggleGroup>
   </fieldset>
 {/snippet}
 
@@ -150,7 +133,7 @@
       tiers,
       tierFilterLabel,
       (t) => count({ tiers: [t] }),
-      (t) => (tiers = toggle(tiers, t)),
+      (t) => (tiers = toggled(tiers, t)),
     )}
     {#if genreList.length > 0}
       {@render chips(
@@ -159,7 +142,7 @@
         genres,
         genreLabel,
         (g) => count({ genres: [g] }),
-        (g) => (genres = toggle(genres, g)),
+        (g) => (genres = toggled(genres, g)),
       )}
     {/if}
     {@render chips(
@@ -168,7 +151,7 @@
       decades,
       decadeLabel,
       (d) => count({ decades: [d] }),
-      (d) => (decades = toggle(decades, d)),
+      (d) => (decades = toggled(decades, d)),
     )}
   </Card.Content>
 </Card.Root>

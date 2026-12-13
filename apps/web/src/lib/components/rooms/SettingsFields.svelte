@@ -19,11 +19,12 @@
     playersFor,
   } from "#lib/rooms/settings.ts";
   import NumberField from "../ui/NumberField.svelte";
-  import { Button } from "../ui/button/index.ts";
   import { Label } from "../ui/label/index.ts";
   import * as RadioGroup from "../ui/radio-group/index.ts";
   import * as Select from "../ui/select/index.ts";
   import GroupTitle from "../ui/GroupTitle.svelte";
+  import ToggleGroup from "../ui/ToggleGroup.svelte";
+  import { toggled } from "#lib/toggle.ts";
 
   let {
     settings = $bindable(),
@@ -91,13 +92,11 @@
 
   // In GENRES order, as the API keeps them, so a save after toggling back sends nothing.
   function toggleGenre(genre: Genre) {
-    const on = settings.genres.includes(genre);
-    settings.genres = GENRES.filter((g) => (g === genre ? !on : settings.genres.includes(g)));
+    settings.genres = toggled(settings.genres, genre, GENRES);
   }
 
   function toggleDecade(decade: Decade) {
-    const on = chosenDecades.includes(decade);
-    settings.decades = DECADES.filter((d) => (d === decade ? !on : chosenDecades.includes(d)));
+    settings.decades = toggled(chosenDecades, decade, DECADES);
   }
 </script>
 
@@ -137,25 +136,14 @@
   {#if artists === null || shownGenres.length > 0}
     <fieldset class="min-w-0">
       <GroupTitle as="legend" class="mb-3">Genres</GroupTitle>
-      <div
-        class="flex flex-wrap gap-2"
-        role="group"
+      <ToggleGroup
+        values={shownGenres}
+        chosen={settings.genres}
+        label={(genre) => GENRE_LABELS[genre]}
+        onpick={toggleGenre}
+        disabled={(genre) => disabled || tooSmall(genre)}
         aria-describedby={anyTooSmall ? `${uid}-genres-size` : undefined}
-      >
-        {#each shownGenres as genre (genre)}
-          {@const on = settings.genres.includes(genre)}
-          <Button
-            type="button"
-            size="sm"
-            variant={on ? "default" : "outline"}
-            aria-pressed={on}
-            disabled={disabled || tooSmall(genre)}
-            onclick={() => toggleGenre(genre)}
-          >
-            {GENRE_LABELS[genre]}
-          </Button>
-        {/each}
-      </div>
+      />
       {#if anyTooSmall}
         <p id="{uid}-genres-size" class="mt-3 text-sm text-muted-foreground">
           Greyed-out genres don't have enough artists for {settings.maxPlayers} players{genresNote}.
@@ -167,25 +155,14 @@
   {#if artists === null || shownDecades.length > 0}
     <fieldset class="min-w-0">
       <GroupTitle as="legend" class="mb-3">Decades</GroupTitle>
-      <div
-        class="flex flex-wrap gap-2"
-        role="group"
+      <ToggleGroup
+        values={shownDecades}
+        chosen={chosenDecades}
+        label={decadeLabel}
+        onpick={toggleDecade}
+        disabled={(decade) => disabled || decadeTooSmall(decade)}
         aria-describedby={anyDecadeTooSmall ? `${uid}-decades-size` : undefined}
-      >
-        {#each shownDecades as decade (decade)}
-          {@const on = chosenDecades.includes(decade)}
-          <Button
-            type="button"
-            size="sm"
-            variant={on ? "default" : "outline"}
-            aria-pressed={on}
-            disabled={disabled || decadeTooSmall(decade)}
-            onclick={() => toggleDecade(decade)}
-          >
-            {decadeLabel(decade)}
-          </Button>
-        {/each}
-      </div>
+      />
       {#if anyDecadeTooSmall}
         <p id="{uid}-decades-size" class="mt-3 text-sm text-muted-foreground">
           Greyed-out decades don't have enough artists for {settings.maxPlayers} players{decadesNote}.
