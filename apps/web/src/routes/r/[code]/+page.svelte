@@ -12,7 +12,6 @@
   import { openLiveRoom } from "#lib/live/connect.ts";
   import { codeMessage, errorMessage } from "#lib/errors.ts";
   import { colorsById } from "#lib/players/colors.ts";
-  import { roomFilters } from "#lib/rooms/filters.svelte.ts";
   import { RoomPage } from "#lib/rooms/room.svelte.ts";
   import { loadPlayerColor } from "#lib/session/player-color.ts";
   import PageHeading from "#lib/components/ui/PageHeading.svelte";
@@ -36,11 +35,6 @@
   const error = $derived(roomPage.error);
   const joined = $derived(roomPage.joined);
   const isOwner = $derived(roomPage.isOwner);
-
-  // The owner's settings offer only the genres and decades with enough artists.
-  $effect(() => {
-    if (isOwner && room?.status === "lobby") void roomFilters.load();
-  });
 
   const deleteRoom = () => api.delete(code);
   const leaveDeleted = () => goto(resolve("/"));
@@ -101,7 +95,6 @@
     onchange={(updated) => roomPage.received(updated)}
     onleft={() => goto(resolve("/"))}
     ondeleted={leaveDeleted}
-    artists={roomFilters.artists}
   />
 {:else if joined && room.status === "drafting"}
   <PageHeading>Room {room.code}</PageHeading>

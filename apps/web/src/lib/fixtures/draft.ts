@@ -6,7 +6,7 @@ import {
   apply,
   MAX_PLAYERS,
   POOL_DEPTH_PER_PLAYER,
-  splitTiers,
+  tierById,
   startDraft,
   TIER_COUNT,
   type Action,
@@ -67,11 +67,8 @@ const POOL: PoolArtist[] = NAMES.map((name, i) => ({
 
 /** Every artist in `pool` with their tier, as the server sends them in a snapshot. */
 export function artistsOf(pool: readonly PoolArtist[]): DraftArtists {
-  return Object.fromEntries(
-    splitTiers(pool).flatMap((ids, i) =>
-      ids.map((id) => [id, { name: pool.find((artist) => artist.id === id)!.name, tier: i + 1 }]),
-    ),
-  );
+  const tiers = tierById(pool);
+  return Object.fromEntries(pool.map(({ id, name }) => [id, { name, tier: tiers.get(id)! }]));
 }
 
 export const ARTISTS: DraftArtists = artistsOf(POOL);

@@ -4,7 +4,14 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { PLAYER_COLOR_KEY } from "#lib/session/player-color.ts";
 import { apiError, roomView } from "../../fixtures/api.ts";
+import { roomFilters } from "#lib/rooms/filters.svelte.ts";
 import Lobby from "./Lobby.svelte";
+
+// The settings load every artist's genres and decades from the API; these tests give them.
+vi.mock("#lib/api/endpoints.ts", () => ({ artists: vi.fn() }));
+beforeEach(() => {
+  vi.spyOn(roomFilters, "load").mockResolvedValue();
+});
 
 /** The room with one player's ready changed. */
 function withReady(room: RoomView, playerId: string, ready: boolean): RoomView {
@@ -18,7 +25,11 @@ function withReady(room: RoomView, playerId: string, ready: boolean): RoomView {
 const artists = (count: number, genres: Genre[], decades: Decade[] = []): FilterArtist[] =>
   Array.from({ length: count }, () => ({ genres, decades }));
 
-function renderLobby(room: RoomView, overrides: Record<string, unknown> = {}) {
+function renderLobby(
+  room: RoomView,
+  { artists, ...overrides }: Record<string, unknown> & { artists?: readonly FilterArtist[] } = {},
+) {
+  roomFilters.artists = artists;
   const props = {
     room,
     shareUrl: "https://draft.example/r/K7MPQ2",

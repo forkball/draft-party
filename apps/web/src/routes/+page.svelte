@@ -8,7 +8,6 @@
   import JoinByCodeForm from "#lib/components/rooms/JoinByCodeForm.svelte";
   import HomeRooms from "#lib/components/rooms/HomeRooms.svelte";
   import { accountState } from "#lib/session/account.svelte.ts";
-  import { roomFilters } from "#lib/rooms/filters.svelte.ts";
   import SiteMenu from "#lib/components/site/SiteMenu.svelte";
   import { buttonVariants } from "#lib/components/ui/button/index.ts";
   import * as Dialog from "#lib/components/ui/dialog/index.ts";
@@ -23,7 +22,6 @@
   let signOuts = $state(0);
   onMount(() => {
     ready = true;
-    void roomFilters.load();
   });
 </script>
 
@@ -63,7 +61,6 @@
       <CreateRoomForm
         create={(body) => rooms().create(body)}
         oncreated={(room) => openRoom(room.code)}
-        artists={roomFilters.artists}
       />
     </Dialog.Content>
   </Dialog.Root>

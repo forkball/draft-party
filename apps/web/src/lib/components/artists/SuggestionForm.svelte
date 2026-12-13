@@ -8,7 +8,6 @@
     type Genre,
   } from "@draft/api";
   import { TIERS } from "@draft/game";
-  import { onMount } from "svelte";
   import { errorMessage } from "#lib/errors.ts";
   import { genresLabel } from "#lib/rooms/settings.ts";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
@@ -22,6 +21,7 @@
   import { toggled } from "#lib/toggle.ts";
   import Textarea from "../ui/Textarea.svelte";
   import Field from "../ui/Field.svelte";
+  import { hydration } from "#lib/forms/hydration.svelte.ts";
 
   let {
     artists,
@@ -63,11 +63,8 @@
   let busy = $state(false);
   let error = $state("");
 
-  // Server-rendered, and the radio buttons and the artist picker do nothing until the
-  // page hydrates. Until then they're off, rather than ignoring taps.
-  let hydrated = $state(false);
-  onMount(() => (hydrated = true));
-  const locked = $derived(busy || !hydrated);
+  const hydrated = hydration();
+  const locked = $derived(busy || !hydrated.done);
 
   const artist = $derived(artists.find((a) => a.id === artistId));
 

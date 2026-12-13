@@ -1,10 +1,18 @@
 import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
+import { roomFilters } from "#lib/rooms/filters.svelte.ts";
 import { beforeEach, expect, test, vi } from "vitest";
 import { DISPLAY_NAME_KEY } from "#lib/session/display-name.ts";
 import { PLAYER_COLOR_KEY } from "#lib/session/player-color.ts";
 import CreateRoomForm from "./CreateRoomForm.svelte";
 import { apiError, roomView } from "../../fixtures/api.ts";
+
+// The settings load every artist's genres and decades from the API; these tests give them.
+vi.mock("#lib/api/endpoints.ts", () => ({ artists: vi.fn() }));
+beforeEach(() => {
+  roomFilters.artists = undefined;
+  vi.spyOn(roomFilters, "load").mockResolvedValue();
+});
 
 beforeEach(() => localStorage.clear());
 

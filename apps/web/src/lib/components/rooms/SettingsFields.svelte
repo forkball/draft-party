@@ -7,7 +7,6 @@
     MIN_PLAYERS,
     VOTING_WINDOW_HOURS,
     type Decade,
-    type FilterArtist,
     type Genre,
     type RoomSettings,
   } from "@draft/api";
@@ -26,26 +25,27 @@
   import ToggleGroup from "../ui/ToggleGroup.svelte";
   import { toggled } from "#lib/toggle.ts";
   import Field from "../ui/Field.svelte";
+  import { roomFilters } from "#lib/rooms/filters.svelte.ts";
+  import { onMount } from "svelte";
 
   let {
     settings = $bindable(),
     disabled = false,
     joined = 1,
-    artists,
   }: {
     settings: RoomSettings;
     disabled?: boolean;
     /** How many players are already in, so the limit can't go below it. */
     joined?: number;
-    /**
-     * Every artist's genres and decades, to count what each choice has enough artists for. Null
-     * while they load. Without them, every genre is offered and no decade is.
-     */
-    artists?: readonly FilterArtist[] | null;
   } = $props();
 
   const { budget, openTimeoutSec, bidTimeoutSec, skipsPerPlayer } = AUCTION_SETTINGS;
   const uid = $props.id();
+
+  // Every artist's genres and decades, to count what each choice has enough artists for. Null
+  // while they load. Without them, every genre is offered and no decade is.
+  const artists = $derived(roomFilters.artists);
+  onMount(() => void roomFilters.load());
 
   type Visibility = RoomSettings["visibility"];
   type Audience = RoomSettings["votingAudience"];

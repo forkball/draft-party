@@ -5,12 +5,12 @@
     type AuthResponse,
     type SignInRequest,
   } from "@draft/api";
-  import { onMount } from "svelte";
-  import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import { Button } from "../ui/button/index.ts";
   import { Input } from "../ui/input/index.ts";
   import Field from "../ui/Field.svelte";
+  import { hydration } from "#lib/forms/hydration.svelte.ts";
+  import { Submission } from "#lib/forms/submission.svelte.ts";
 
   let {
     signIn,
@@ -23,25 +23,14 @@
   const uid = $props.id();
   let login = $state("");
   let password = $state("");
-  let busy = $state(false);
-  let error = $state("");
 
-  // The page is prerendered, and typing before it hydrates would be wiped, so
-  // the fields stay off until then.
-  let hydrated = $state(false);
-  onMount(() => (hydrated = true));
-  const locked = $derived(busy || !hydrated);
+  const hydrated = hydration();
+  const submission = new Submission();
+  const locked = $derived(submission.busy || !hydrated.done);
 
-  async function onsubmit(event: SubmitEvent) {
+  function onsubmit(event: SubmitEvent) {
     event.preventDefault();
-    busy = true;
-    error = "";
-    try {
-      onsignedin(await signIn({ login, password }));
-    } catch (e) {
-      error = errorMessage(e);
-      busy = false;
-    }
+    void submission.run(() => signIn({ login, password }), onsignedin);
   }
 </script>
 
@@ -70,6 +59,8 @@
       disabled={locked}
     />
   </Field>
-  {#if error}<ErrorAlert message={error} />{/if}
-  <Button type="submit" size="lg" disabled={locked}>{busy ? "Signing in…" : "Sign in"}</Button>
+  {#if submission.error}<ErrorAlert message={submission.error} />{/if}
+  <Button type="submit" size="lg" disabled={locked}
+    >{submission.busy ? "Signing in…" : "Sign in"}</Button
+  >
 </form>

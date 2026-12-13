@@ -1,11 +1,5 @@
 <script lang="ts">
-  import {
-    MIN_PLAYERS,
-    type PlayerColor,
-    type RoomSettingsPatch,
-    type FilterArtist,
-    type RoomView,
-  } from "@draft/api";
+  import { MIN_PLAYERS, type PlayerColor, type RoomSettingsPatch, type RoomView } from "@draft/api";
   import { listOf } from "#lib/format.ts";
   import { untrack } from "svelte";
   import { errorMessage } from "#lib/errors.ts";
@@ -35,7 +29,6 @@
     onchange,
     onleft,
     ondeleted,
-    artists,
   }: {
     room: RoomView;
     shareUrl: string;
@@ -54,8 +47,6 @@
     onchange: (room: RoomView) => void;
     onleft: () => void;
     ondeleted: () => void;
-    /** Every artist's genres and decades, for the settings to count with. Null while they load. */
-    artists?: readonly FilterArtist[] | null;
   } = $props();
 
   const isOwner = $derived(room.you?.isOwner ?? false);
@@ -200,12 +191,7 @@
   <Card.Content>
     {#if isOwner}
       <form class="flex flex-col gap-4" onsubmit={save}>
-        <SettingsFields
-          bind:settings={draft}
-          disabled={busy}
-          joined={room.players.length}
-          {artists}
-        />
+        <SettingsFields bind:settings={draft} disabled={busy} joined={room.players.length} />
         <Button type="submit" variant="outline" disabled={busy || !dirty}>Save settings</Button>
         {#if error?.at === "settings"}<ErrorAlert message={error.message} />{/if}
       </form>

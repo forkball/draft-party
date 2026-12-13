@@ -3,37 +3,9 @@ import { render, screen, within } from "@testing-library/svelte";
 import { expect, test, vi } from "vitest";
 import { apiError } from "../../fixtures/api.ts";
 import ResultsView from "./ResultsView.svelte";
+import { resultsResponse } from "../../fixtures/api.ts";
 
-const results: ResultsResponse = {
-  code: "K7MPQ2",
-  status: "voting",
-  votingAudience: "players",
-  genres: [],
-  decades: [],
-  budget: 30,
-  anonymous: false,
-  players: [
-    {
-      playerId: "a",
-      displayName: "Ana",
-      color: null,
-      spent: 20,
-      remaining: 10,
-      lineup: [
-        { artistId: "radiohead", name: "Radiohead", tier: 1, price: 12 },
-        { artistId: "bjork", name: "Björk", tier: 2, price: 8 },
-      ],
-    },
-    {
-      playerId: "b",
-      displayName: "Ben",
-      color: null,
-      spent: 9,
-      remaining: 21,
-      lineup: [{ artistId: "blur", name: "Blur", tier: 1, price: 9 }],
-    },
-  ],
-};
+const results = resultsResponse({ votingAudience: "players" });
 
 const never = () => new Promise<ResultsResponse>(() => {});
 

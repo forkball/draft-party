@@ -1,41 +1,15 @@
 // @vitest-environment node
-import type { ResultsResponse } from "@draft/api";
 import { render } from "svelte/server";
 import { expect, test } from "vitest";
 import type { VoteApi } from "#lib/voting/ballot.ts";
 import ResultsMeta from "../results/ResultsMeta.svelte";
 import VoteView from "./VoteView.svelte";
+import { resultsResponse } from "../../fixtures/api.ts";
 
 // What the vote page sends with JavaScript off, or to a chat app fetching a link
 // preview: the page is these two components, rendered on the server.
 
-const results: ResultsResponse = {
-  code: "K7MPQ2",
-  status: "voting",
-  votingAudience: "link",
-  genres: [],
-  decades: [],
-  budget: 30,
-  anonymous: false,
-  players: [
-    {
-      playerId: "a",
-      displayName: "Ana",
-      color: null,
-      spent: 20,
-      remaining: 10,
-      lineup: [{ artistId: "radiohead", name: "Radiohead", tier: 1, price: 12 }],
-    },
-    {
-      playerId: "b",
-      displayName: "Ben",
-      color: null,
-      spent: 9,
-      remaining: 21,
-      lineup: [{ artistId: "blur", name: "Blur", tier: 1, price: 9 }],
-    },
-  ],
-};
+const results = resultsResponse();
 
 const never = () => new Promise<never>(() => {});
 const api: VoteApi = {

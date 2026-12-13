@@ -4,37 +4,13 @@ import { render } from "svelte/server";
 import { describe, expect, test } from "vitest";
 import ResultsMeta from "./ResultsMeta.svelte";
 import ResultsView from "./ResultsView.svelte";
+import { resultsResponse } from "../../fixtures/api.ts";
 
 // What the results page sends with JavaScript off, or to a chat app fetching a
 // link preview: the page is these two components, rendered on the server.
 
-const results = (votingAudience: ResultsResponse["votingAudience"]): ResultsResponse => ({
-  code: "K7MPQ2",
-  status: "voting",
-  votingAudience,
-  genres: [],
-  decades: [],
-  budget: 30,
-  anonymous: false,
-  players: [
-    {
-      playerId: "a",
-      displayName: "Ana",
-      color: null,
-      spent: 20,
-      remaining: 10,
-      lineup: [{ artistId: "radiohead", name: "Radiohead", tier: 1, price: 12 }],
-    },
-    {
-      playerId: "b",
-      displayName: "Ben",
-      color: null,
-      spent: 9,
-      remaining: 21,
-      lineup: [{ artistId: "blur", name: "Blur", tier: 1, price: 9 }],
-    },
-  ],
-});
+const results = (votingAudience: ResultsResponse["votingAudience"]) =>
+  resultsResponse({ votingAudience });
 
 const never = () => new Promise<ResultsResponse>(() => {});
 
