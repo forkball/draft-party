@@ -24,8 +24,9 @@ const TABLES = [
 const migrationCount = readdirSync(MIGRATIONS_DIR).filter((file) => file.endsWith(".sql")).length;
 
 describeWithDatabase("migrations", () => {
-  // An empty database: plain postgres:17, where Supabase's anon and authenticated roles don't exist.
-  const db = useTestDatabase({ migrated: false });
+  // An empty database for each test: plain postgres:17, where Supabase's anon and
+  // authenticated roles don't exist.
+  const db = useTestDatabase({ migrated: false, perTest: true });
 
   async function tables(): Promise<string[]> {
     const { rows } = await db.pool.query<{ name: string }>(
@@ -48,6 +49,7 @@ describeWithDatabase("migrations", () => {
   });
 
   test("RLS is enabled on every table", async () => {
+    await migrate(db.url);
     const { rows } = await db.pool.query<{ name: string; rls: boolean }>(
       `select relname as name, relrowsecurity as rls
        from pg_class
@@ -58,6 +60,7 @@ describeWithDatabase("migrations", () => {
   });
 
   test("migrating down reverts only the last migration", async () => {
+    await migrate(db.url);
     await migrate(db.url, "down", 1);
     expect(await appliedCount()).toBe(migrationCount - 1);
     // Only the initial migration exists so far, so every table but pgmigrations goes.

@@ -1,6 +1,6 @@
 import type { ArtistSample } from "@draft/api";
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { isChristmasSong } from "@draft/catalog/deezer";
 import { previewExpiry } from "../../artists/samples.ts";
 import { testCatalog } from "../../test/catalog.ts";
@@ -39,7 +39,9 @@ describe("isChristmasSong", () => {
 });
 
 describeWithDatabase("GET /api/artists/:id/sample", () => {
-  const db = useTestDatabase();
+  // Tests change artists' Deezer pages, and the service keeps Deezer's answers: a new
+  // database and app for each test.
+  const db = useTestDatabase({ perTest: true });
   let app: FastifyInstance;
   let now = NOW;
   /** Deezer's answers, by artist ID. */
@@ -53,7 +55,7 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
     return Response.json(answer ?? { error: { code: 800, message: "no data" } });
   });
 
-  beforeAll(() => {
+  beforeEach(async () => {
     const catalog = testCatalog();
     catalog.artists[0]!.deezer = 399;
     catalog.artists[1]!.deezer = 12;
@@ -69,10 +71,13 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
         logStream: { write: (line) => lines.push(line) },
       },
     );
+    // The first read of the catalog applies it to the database, so tests can change its rows.
+    await call(app, null, "GET", "/api/artists");
   });
-  afterAll(() => app.close());
+  afterEach(() => app.close());
   beforeEach(() => {
     now = NOW;
+    lines.length = 0;
     deezer.mockClear();
     answers = {
       399: top(399),
@@ -174,7 +179,6 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
   });
 
   test("asks Deezer once, until shortly before the link expires", async () => {
-    // The service keeps answers between tests, so this one has an artist of its own.
     await Promise.all([sample("artist-5"), sample("artist-5")]);
     expect(deezer).toHaveBeenCalledTimes(1);
 
@@ -202,7 +206,6 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
   });
 
   test("says when Deezer doesn't answer, and tries again next time", async () => {
-    lines.length = 0;
     const response = await sample("artist-3");
     const warnings = lines.map(
       (line) => JSON.parse(line) as { level: number; msg: string; artistId?: string },

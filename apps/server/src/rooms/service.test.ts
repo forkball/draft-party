@@ -242,10 +242,10 @@ describeWithDatabase("room service", () => {
   });
 
   describe("listOpenLobbies", () => {
-    // Its own database, so rooms from other tests don't show up.
-    const lobbyDb = useTestDatabase();
+    // A database of its own for each test, so rooms from other tests don't show up.
+    const lobbyDb = useTestDatabase({ perTest: true });
     let lobbies: RoomService;
-    beforeAll(() => {
+    beforeEach(() => {
       lobbies = createRoomService({
         db: lobbyDb.pool,
         events: new RoomEvents(),

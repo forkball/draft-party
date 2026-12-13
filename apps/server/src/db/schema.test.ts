@@ -1,19 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { PLAYER_COLORS, RoomStatusSchema } from "@draft/api";
-import { beforeAll, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test } from "vitest";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
 
 describeWithDatabase("schema", () => {
   const db = useTestDatabase();
 
-  // One room with two players, two artists, an event, a pick and a ballot, created once.
+  // One room with two players, two artists, an event, a pick and a ballot, made for each test
+  // and deleted after it, so a test that deletes or changes it doesn't affect the others.
   const roomId = randomUUID();
   const ana = randomUUID();
   const ben = randomUUID();
 
   const sql = (text: string, values: unknown[] = []) => db.pool.query(text, values);
 
-  beforeAll(async () => {
+  afterEach(() => sql("delete from rooms where id = $1", [roomId]));
+  beforeEach(async () => {
     await sql("insert into rooms (id, code, owner_player_id) values ($1, 'K7MPQ2', $2)", [
       roomId,
       ana,
