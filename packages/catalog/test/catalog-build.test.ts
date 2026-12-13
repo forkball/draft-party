@@ -139,6 +139,26 @@ describe("catalogToYaml", () => {
     expect(parseCatalog(parse(yaml), "inline")).toEqual(artists);
   });
 
+  it("writes who an artist is on MusicBrainz as Prettier would", () => {
+    const artists = [
+      {
+        id: "jimi-hendrix",
+        name: "Jimi Hendrix",
+        popularity: 1,
+        genres: [],
+        musicbrainz: {
+          ids: ["06fb1c8b-566e-4cb2-985b-b467c90781d4", "c9fa0d09-bcb4-4adc-9e74-1d7a1b4db7cc"],
+          start: 1952,
+        },
+      },
+    ];
+    const yaml = catalogToYaml(artists, "2026-11-19", ["someone"]);
+    expect(yaml).toContain(
+      "  musicbrainz:\n    ids: [06fb1c8b-566e-4cb2-985b-b467c90781d4, c9fa0d09-bcb4-4adc-9e74-1d7a1b4db7cc]\n    start: 1952\n",
+    );
+    expect(parseCatalog(parse(yaml), "inline")).toEqual(artists);
+  });
+
   it("names the users whose libraries it came from", () => {
     const yaml = catalogToYaml([], "2026-11-19", ["someone", "someone-else"]);
     expect(yaml).toContain(

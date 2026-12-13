@@ -96,6 +96,24 @@ describe("validation", () => {
     expect(() => parseCatalog(data, "inline")).toThrow(message);
   });
 
+  it("reads who an artist is on MusicBrainz", () => {
+    const musicbrainz = { ids: ["06fb1c8b-566e-4cb2-985b-b467c90781d4"], start: 1956 };
+    const data = [{ id: "act", name: "Act", popularity: 1, musicbrainz }];
+    expect(parseCatalog(data, "inline")[0]!.musicbrainz).toEqual(musicbrainz);
+  });
+
+  it.each([
+    [{ ids: [] }, "musicbrainz.ids: can't be empty"],
+    [{ ids: ["not-an-id"] }, "musicbrainz.ids.0: must be a MusicBrainz ID"],
+    [
+      { ids: ["06fb1c8b-566e-4cb2-985b-b467c90781d4"], start: 99 },
+      "musicbrainz.start: must be a year",
+    ],
+  ])("rejects musicbrainz %j", (musicbrainz, message) => {
+    const data = [{ id: "act", name: "Act", popularity: 1, musicbrainz }];
+    expect(() => parseCatalog(data, "inline")).toThrow(message);
+  });
+
   it("reports every bad entry, not just the first", () => {
     const data = [
       { id: "ok-act", name: "OK Act", popularity: 1 },
