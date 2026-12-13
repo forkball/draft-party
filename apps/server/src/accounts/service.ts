@@ -26,8 +26,8 @@ import {
   updatePasswordHash,
 } from "../db/queries/accounts.queries.ts";
 import { isUniqueViolation, withTransaction } from "../db/transaction.ts";
-import type { RoomEvents } from "../rooms/events.ts";
-import type { Result } from "../shared/result.ts";
+import type { RoomEvents } from "../shared/room-events.ts";
+import { fail, ok, type Result } from "../shared/result.ts";
 import { hashPassword, needsRehash, verifyDecoy, verifyPassword } from "./password.ts";
 
 export type AccountError = Extract<
@@ -143,14 +143,14 @@ export function createAccountService({ db, events }: AccountServiceOptions): Acc
           { player_id: playerId, username, email, password_hash: passwordHash },
           db,
         );
-        return { ok: true, value: toAccount(row!) };
+        return ok(toAccount(row!));
       } catch (error) {
         // The unique indexes decide, so two sign-ups at once can't both take a name.
         if (isUniqueViolation(error, "accounts_username_key")) {
-          return { ok: false, error: "username_taken" };
+          return fail("username_taken");
         }
         if (isUniqueViolation(error, "accounts_email_key")) {
-          return { ok: false, error: "email_taken" };
+          return fail("email_taken");
         }
         throw error;
       }
@@ -161,7 +161,7 @@ export function createAccountService({ db, events }: AccountServiceOptions): Acc
       const valid = row
         ? await verifyPassword(password, row.password_hash)
         : await verifyDecoy(password);
-      if (!row || !valid) return { ok: false, error: "invalid_credentials" };
+      if (!row || !valid) return fail("invalid_credentials");
       // The one moment the password is in hand, so the only chance to raise its cost.
       if (needsRehash(row.password_hash)) {
         await updatePasswordHash.run(
@@ -170,17 +170,17 @@ export function createAccountService({ db, events }: AccountServiceOptions): Acc
         );
       }
       const account = toAccount(row);
-      if (!guestPlayerId) return { ok: true, value: account };
+      if (!guestPlayerId) return ok(account);
       // The password was right, so the sign-in stands even if the rooms can't come along.
       let movedLobbies: string[];
       try {
         movedLobbies = await keepGuestRooms(guestPlayerId, row.player_id);
       } catch (error) {
-        return { ok: true, value: { ...account, guestRoomsError: error } };
+        return ok({ ...account, guestRoomsError: error });
       }
       // After the commit, so the room server reads the new players.
       for (const code of movedLobbies) events.emit("roomChanged", code);
-      return { ok: true, value: account };
+      return ok(account);
     },
 
     async updateProfile(playerId, { displayName, color }) {

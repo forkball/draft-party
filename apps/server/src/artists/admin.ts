@@ -14,7 +14,7 @@ import type { Pool } from "../db/pool.ts";
 import { listArtistEdits, listArtistRows } from "../db/queries/artists.queries.ts";
 import { withTransaction } from "../db/transaction.ts";
 import { noLookup, type LookUpArtist } from "./lookup.ts";
-import type { Result } from "../shared/result.ts";
+import { fail, ok, type Result } from "../shared/result.ts";
 import {
   catalogFromRows,
   roomDecadesOf,
@@ -156,16 +156,15 @@ export function createArtistAdminService({
         const after = catalogFromRows(afterRows);
         if (after.length < before.length && !isDeepEnough(after)) throw new TooSmall();
         const id = artistId(afterRows);
-        return {
-          ok: true,
-          value: view(
+        return ok(
+          view(
             afterRows.find((row) => row.id === id)!,
             tierById(after),
           ),
-        };
+        );
       },
     ).catch((error: unknown) => {
-      if (error instanceof TooSmall) return { ok: false, error: "catalog_too_small" } as const;
+      if (error instanceof TooSmall) return fail("catalog_too_small");
       throw error;
     });
     if (result.ok) catalog.invalidate();
@@ -217,12 +216,12 @@ export function createArtistAdminService({
         () => artistId,
         async (client, rows) => {
           const row = rows.find((r) => r.id === artistId);
-          if (!row) return { ok: false, error: "artist_not_found" };
+          if (!row) return fail("artist_not_found");
 
           const update: Partial<ArtistDecisions> = {};
           if (request.name !== undefined) {
             if (request.name === null && row.lastfm_name === null) {
-              return { ok: false, error: "name_required" };
+              return fail("name_required");
             }
             // Kept as an admin's even when it's the import's now, so a later import can't
             // change it.
@@ -231,7 +230,7 @@ export function createArtistAdminService({
           if (request.genres !== undefined) {
             const genres = request.genres;
             if (genres && (!genres.every(isGenre) || new Set(genres).size !== genres.length)) {
-              return { ok: false, error: "unknown_genre" };
+              return fail("unknown_genre");
             }
             update.genres = genres;
           }
@@ -247,9 +246,9 @@ export function createArtistAdminService({
           }
 
           const problem = listingProblem({ ...row, ...update }, rows);
-          if (problem) return { ok: false, error: problem };
+          if (problem) return fail(problem);
           await editArtist(client, artistId, update, { playerId: adminId, suggestionId: null });
-          return { ok: true, value: undefined };
+          return ok(undefined);
         },
       );
     },
@@ -277,7 +276,7 @@ export function createArtistAdminService({
           if (!plan.ok) return plan;
           addedId = plan.value!.artistId;
           await makePlannedEdit(client, plan.value!, { playerId: adminId, suggestionId: null });
-          return { ok: true, value: undefined };
+          return ok(undefined);
         },
       );
     },

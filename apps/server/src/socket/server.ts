@@ -21,6 +21,7 @@ import { loadRunningDrafts } from "../live/store.ts";
 import { eventsFor } from "../live/view.ts";
 import { FIRST_DRAFT_VERSION } from "../rooms/service.ts";
 import type { Services } from "../services.ts";
+import type { Logger } from "../shared/logger.ts";
 import { Presence } from "./presence.ts";
 
 interface SocketData {
@@ -31,12 +32,6 @@ interface SocketData {
 
 type RoomSocket = Socket<ClientToServerEvents, ServerToClientEvents, never, SocketData>;
 type RoomIo = Server<ClientToServerEvents, ServerToClientEvents, never, SocketData>;
-
-/** The part of the Fastify (pino) logger the room server uses. */
-export interface Logger {
-  info(details: object, message: string): void;
-  error(details: object, message: string): void;
-}
 
 export interface RoomServer {
   io: RoomIo;
@@ -90,7 +85,7 @@ const failure = (code: SocketErrorCode) => ({ ok: false, code }) as const;
 export function createRoomServer(
   httpServer: HttpServer,
   services: Services,
-  log: Logger,
+  log: Pick<Logger, "info" | "error">,
 ): RoomServer {
   const { config, rooms, voting, liveRooms, roomEvents, clock, scheduler, draftStore } = services;
   const io: RoomIo = new Server(httpServer, {

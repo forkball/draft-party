@@ -131,8 +131,8 @@ export function createArtistService({
       switch (request.kind) {
         case "tier": {
           const artist = byId(request.artistId);
-          if (!artist) return { ok: false, error: "artist_not_found" };
-          if (artist.tier === request.tier) return { ok: false, error: "already_in_tier" };
+          if (!artist) return fail("artist_not_found");
+          if (artist.tier === request.tier) return fail("already_in_tier");
           row = {
             artist_id: artist.id,
             artist_name: artist.name,
@@ -145,7 +145,7 @@ export function createArtistService({
           const name = request.name.trim();
           const key = name.toLowerCase();
           if (artists.some((artist) => artist.name.toLowerCase() === key)) {
-            return { ok: false, error: "artist_exists" };
+            return fail("artist_exists");
           }
           row = {
             artist_id: null,
@@ -157,7 +157,7 @@ export function createArtistService({
         }
         case "remove": {
           const artist = byId(request.artistId);
-          if (!artist) return { ok: false, error: "artist_not_found" };
+          if (!artist) return fail("artist_not_found");
           row = {
             artist_id: artist.id,
             artist_name: artist.name,
@@ -168,11 +168,11 @@ export function createArtistService({
         }
         case "genres": {
           const artist = byId(request.artistId);
-          if (!artist) return { ok: false, error: "artist_not_found" };
+          if (!artist) return fail("artist_not_found");
           const same =
             artist.genres.length === request.genres.length &&
             request.genres.every((genre) => artist.genres.includes(genre));
-          if (same) return { ok: false, error: "same_genres" };
+          if (same) return fail("same_genres");
           row = {
             artist_id: artist.id,
             artist_name: artist.name,
@@ -186,7 +186,7 @@ export function createArtistService({
         case "other": {
           const artist = byId(request.artistId);
           if (request.artistId !== undefined && !artist) {
-            return { ok: false, error: "artist_not_found" };
+            return fail("artist_not_found");
           }
           row = {
             artist_id: artist?.id ?? null,
@@ -209,7 +209,7 @@ export function createArtistService({
         },
         db,
       );
-      return { ok: true, value: { id: inserted!.id } };
+      return ok({ id: inserted!.id });
     },
 
     async listSuggestions(status) {

@@ -122,6 +122,34 @@ export function anonymousLabel(index: number): string {
   return `Lineup ${String.fromCharCode(65 + index)}`;
 }
 
+/**
+ * Whether a viewer sees the lineups with names hidden: while voting is open,
+ * only the players see who drafted which, so outside voters judge the lineups,
+ * not whose friend drafted them.
+ */
+export function hidesNames({ votingOpen, isPlayer }: { votingOpen: boolean; isPlayer: boolean }) {
+  return votingOpen && !isPlayer;
+}
+
+/**
+ * Lineups with names hidden: each player's name replaced by its `anonymousLabel`,
+ * in `anonymousOrder`, and no color, which a voter who saw the lobby could tell
+ * them apart by.
+ */
+export function anonymize<
+  T extends { playerId: string; displayName: string; color: string | null },
+>(roomId: string, lineups: readonly T[]): T[] {
+  const order = anonymousOrder(
+    roomId,
+    lineups.map((lineup) => lineup.playerId),
+  );
+  return order.map((playerId, index) => ({
+    ...lineups.find((lineup) => lineup.playerId === playerId)!,
+    displayName: anonymousLabel(index),
+    color: null,
+  }));
+}
+
 function pick(lineups: readonly TallyLineup[], ballots: readonly TallyBallot[]): Pick {
   const ranked = ballotFormat(lineups.length) === "ranked";
   const scores = new Map(lineups.map((lineup) => [lineup.playerId, 0]));

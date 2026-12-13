@@ -1,6 +1,6 @@
 import { DEFAULT_ROOM_SETTINGS, GENRES } from "@draft/api";
 import { describe, expect, test, vi } from "vitest";
-import { readSettings } from "./rooms.ts";
+import { playerOf, readSettings } from "./rooms.ts";
 
 describe("readSettings", () => {
   test("reads valid settings as stored", () => {
@@ -68,5 +68,12 @@ describe("readSettings", () => {
     const read = readSettings({ ...DEFAULT_ROOM_SETTINGS, rounds: 5 });
     expect(read).toEqual(DEFAULT_ROOM_SETTINGS);
     expect(read).not.toHaveProperty("rounds");
+  });
+});
+
+describe("playerOf", () => {
+  test("reads a player from any row that has their columns", () => {
+    const row = { player_id: "p-1", display_name: "Ana", color: "red", ready: true };
+    expect(playerOf(row)).toEqual({ playerId: "p-1", displayName: "Ana", color: "red" });
   });
 });
