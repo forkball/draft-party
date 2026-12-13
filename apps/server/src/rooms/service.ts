@@ -1,8 +1,8 @@
 import {
   DEFAULT_ROOM_SETTINGS,
   MIN_PLAYERS,
+  filterArtist,
   PLAYER_COLORS,
-  poolFor,
   RoomSettingsSchema,
   type PlayerColor,
   type RoomPlayer,
@@ -19,6 +19,7 @@ import {
   hidesNames,
   isDeepEnough,
   LOT_BREAK_MS,
+  poolFor,
   tierById,
   startDraft,
   type DraftOptions,
@@ -103,7 +104,7 @@ export function createRoomService({
    */
   async function fillsRoom(settings: RoomSettings): Promise<boolean> {
     if (settings.genres.length === 0 && settings.decades.length === 0) return true;
-    const pool = poolFor(await catalog.getArtists(), settings);
+    const pool = poolFor(await catalog.getArtists(), settings, filterArtist);
     return isDeepEnough(pool, settings.maxPlayers);
   }
 
@@ -388,7 +389,7 @@ export function createRoomService({
           }
 
           const settings = readSettings(room.settings);
-          const pool = poolFor(await catalog.getArtists(), settings);
+          const pool = poolFor(await catalog.getArtists(), settings, filterArtist);
           const now = clock();
           const options: DraftOptions = {
             players: players.map((p) => ({ id: p.player_id, name: p.display_name })),

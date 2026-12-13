@@ -1,60 +1,19 @@
-import type {
-  Ballot,
-  BallotResponse,
-  Pick,
-  ResultsResponse,
-  RoomView,
-  VotesResponse,
-  VotingView,
-} from "@draft/api";
+import type { BallotResponse, Pick, ResultsResponse, VotesResponse } from "@draft/api";
 import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import type { VoteApi } from "#lib/voting/ballot.ts";
 import { apiError } from "../../fixtures/api.ts";
+import {
+  ballotResponse,
+  counts,
+  fakeVoteApi,
+  lineups,
+  NOW,
+  owner,
+  votingView,
+} from "../../fixtures/voting.ts";
 import VoteView from "./VoteView.svelte";
-
-const NOW = Date.parse("2026-11-18T20:00:00Z");
-const lineups = [
-  { playerId: "ana", displayName: "Ana", color: null },
-  { playerId: "ben", displayName: "Ben", color: null },
-  { playerId: "cal", displayName: "Cal", color: null },
-];
-
-function votingView(overrides: Partial<VotingView> = {}): VotingView {
-  return {
-    format: "ranked",
-    audience: "link",
-    visibility: "private",
-    windowHours: 24,
-    // The draft ended 21 hours ago, so a 24-hour window has 3 hours left.
-    draftCompletedAt: new Date(NOW - 21 * 3_600_000).toISOString(),
-    closesAt: new Date(NOW + 3 * 3_600_000).toISOString(),
-    closed: false,
-    ...overrides,
-  };
-}
-
-function ballotResponse(
-  you: Partial<BallotResponse["you"]>,
-  voting: Partial<VotingView> = {},
-  players = lineups,
-): BallotResponse {
-  return {
-    voting: votingView(voting),
-    anonymous: false,
-    lineups: players,
-    you: {
-      voterKind: "player",
-      candidates: [],
-      ballot: null,
-      abstained: false,
-      opponentConceded: false,
-      signedOutPlayer: false,
-      ...you,
-    },
-  };
-}
 
 const pick = (scores: Record<string, number>, overrides: Partial<Pick> = {}): Pick => {
   const standings = Object.entries(scores).map(([playerId, score]) => ({
@@ -71,31 +30,6 @@ const pick = (scores: Record<string, number>, overrides: Partial<Pick> = {}): Pi
     ...overrides,
   };
 };
-
-const counts = (ballots: number): VotesResponse => ({
-  final: false,
-  ballots,
-  tally: null,
-});
-
-const owner = { you: { playerId: "p1", joined: true, isOwner: true } } as RoomView;
-const notOwner = { you: { playerId: "p2", joined: true, isOwner: false } } as RoomView;
-
-function fakeApi(overrides: Partial<VoteApi> = {}): VoteApi {
-  return {
-    ballot: vi.fn(async () => ballotResponse({})),
-    votes: vi.fn(async () => counts(0)),
-    room: vi.fn(async () => notOwner),
-    results: vi.fn(async () => {
-      throw apiError(403, "not_a_player");
-    }),
-    submit: vi.fn(async (ranking: string[]): Promise<Ballot> => ({ ranking, createdAt: "x" })),
-    abstain: vi.fn(async () => {}),
-    update: vi.fn(async () => votingView()),
-    close: vi.fn(async () => votingView({ closed: true })),
-    ...overrides,
-  };
-}
 
 function show(api: VoteApi, pollMs?: number, guest = false) {
   return render(VoteView, {
@@ -120,7 +54,7 @@ test("head-to-head: a player concedes, confirms, and then sees the live standing
       ballots: 1,
       tally: pick({ ben: 1, ana: 0 }, { ballots: 1 }),
     });
-  const api = fakeApi({
+  const api = fakeVoteApi({
     ballot: async () =>
       ballotResponse(
         { voterKind: "player", candidates: ["ben"] },
@@ -154,7 +88,7 @@ test("head-to-head: a player concedes, confirms, and then sees the live standing
 });
 
 test("head-to-head: once the opponent concedes, the other player has nothing to vote on", async () => {
-  const api = fakeApi({
+  const api = fakeVoteApi({
     ballot: async () =>
       ballotResponse(
         { voterKind: "player", candidates: ["ana"], opponentConceded: true },
@@ -191,7 +125,7 @@ const conceded: VotesResponse = {
 
 test("head-to-head: the page picks up the opponent's concession while it's open", async () => {
   let ana = "thinking";
-  const api = fakeApi({
+  const api = fakeVoteApi({
     ballot: async () => headToHead({ opponentConceded: ana === "conceded" }),
     votes: async () => (ana === "conceded" ? conceded : counts(0)),
   });
@@ -209,7 +143,7 @@ describe("live updates", () => {
   function liveApi(overrides: Partial<VoteApi> = {}) {
     let handlers: Parameters<NonNullable<VoteApi["watch"]>>[0] | undefined;
     const stop = vi.fn();
-    const api = fakeApi({
+    const api = fakeVoteApi({
       ...overrides,
       watch: vi.fn((given) => {
         handlers = given;
@@ -302,7 +236,7 @@ test("head-to-head: conceding after the opponent already did shows their concess
     .fn<VoteApi["ballot"]>()
     .mockResolvedValueOnce(headToHead({}))
     .mockResolvedValue(headToHead({ opponentConceded: true }));
-  const api = fakeApi({
+  const api = fakeVoteApi({
     ballot,
     votes: vi.fn<VoteApi["votes"]>().mockResolvedValueOnce(counts(0)).mockResolvedValue(conceded),
     submit: async () => {
@@ -320,7 +254,7 @@ test("head-to-head: conceding after the opponent already did shows their concess
 
 test("head-to-head: a crowd voter picks a lineup, and can go back before confirming", async () => {
   const user = userEvent.setup();
-  const api = fakeApi({
+  const api = fakeVoteApi({
     ballot: async () =>
       ballotResponse(
         { voterKind: "crowd", candidates: ["ana", "ben"] },
@@ -353,7 +287,7 @@ test("head-to-head: a crowd voter picks a lineup, and can go back before confirm
 
 test("ranked: reorders with the arrow keys on a handle, shows the points, and never offers your own lineup", async () => {
   const user = userEvent.setup();
-  const api = fakeApi({
+  const api = fakeVoteApi({
     ballot: async () => ballotResponse({ voterKind: "player", candidates: ["ben", "cal"] }),
   });
   show(api);
@@ -399,7 +333,7 @@ test("ranked: reorders with the arrow keys on a handle, shows the points, and ne
 
 test("shows why a ballot was refused, and lets the voter try again", async () => {
   const user = userEvent.setup();
-  const api = fakeApi({
+  const api = fakeVoteApi({
     ballot: async () => ballotResponse({ voterKind: "crowd", candidates: ["ana", "ben", "cal"] }),
     submit: vi.fn(async () => {
       throw apiError(409, "voting_closed");
@@ -414,7 +348,7 @@ test("shows why a ballot was refused, and lets the voter try again", async () =>
 });
 
 test("someone who can't vote sees why, and no ballot", async () => {
-  const api = fakeApi({
+  const api = fakeVoteApi({
     ballot: async () => ballotResponse({ voterKind: null }, { audience: "players" }),
   });
   show(api);
@@ -424,7 +358,7 @@ test("someone who can't vote sees why, and no ballot", async () => {
 });
 
 test("once voting closes, everyone sees the result, with the tiebreak explained", async () => {
-  const api = fakeApi({
+  const api = fakeVoteApi({
     ballot: async () =>
       ballotResponse({ voterKind: null }, { closed: true, closesAt: new Date(NOW).toISOString() }),
     votes: async () => ({
@@ -449,7 +383,7 @@ test("once voting closes, everyone sees the result, with the tiebreak explained"
 });
 
 test("once a ranked vote closes, shows how often each lineup was placed where, and your vote", async () => {
-  const api = fakeApi({
+  const api = fakeVoteApi({
     ballot: async () =>
       ballotResponse(
         {
@@ -495,7 +429,7 @@ test("once a ranked vote closes, shows how often each lineup was placed where, a
 });
 
 test("once a head-to-head vote closes, shows the votes in the same table, and your pick", async () => {
-  const api = fakeApi({
+  const api = fakeVoteApi({
     ballot: async () =>
       ballotResponse(
         {
@@ -535,19 +469,19 @@ test("once a head-to-head vote closes, shows the votes in the same table, and yo
 });
 
 test("shows the time left and who can vote while voting is open", async () => {
-  show(fakeApi());
+  show(fakeVoteApi());
   expect(await screen.findByText("3 hours")).toBeTruthy();
   expect(screen.getByText(/Anyone with the link/)).toBeTruthy();
 });
 
 test("counts down in seconds in the last minute", async () => {
   const closesAt = new Date(NOW + 10_000).toISOString();
-  show(fakeApi({ ballot: vi.fn(async () => ballotResponse({}, { closesAt })) }));
+  show(fakeVoteApi({ ballot: vi.fn(async () => ballotResponse({}, { closesAt })) }));
   expect(await screen.findByText("10 seconds")).toBeTruthy();
 });
 
 test("the owner's controls appear only for the owner", async () => {
-  show(fakeApi());
+  show(fakeVoteApi());
   await screen.findByText("3 hours");
   expect(screen.queryByRole("region", { name: "Owner controls" })).toBeNull();
 });
@@ -562,7 +496,7 @@ test("the owner closes voting early, after confirming, and then sees the results
       ballots: 1,
       tally: pick({ ben: 2, cal: 1, ana: 0 }, { ballots: 1 }),
     });
-  const api = fakeApi({ room: async () => owner, votes });
+  const api = fakeVoteApi({ room: async () => owner, votes });
   show(api);
 
   expect(await screen.findByRole("region", { name: "Owner controls" })).toBeTruthy();
@@ -582,7 +516,7 @@ test("the owner changes the voting window, and an API error is shown clearly", a
     .fn<VoteApi["update"]>()
     .mockRejectedValueOnce(apiError(403, "not_owner"))
     .mockResolvedValueOnce(votingView({ windowHours: 48 }));
-  const api = fakeApi({ room: async () => owner, update });
+  const api = fakeVoteApi({ room: async () => owner, update });
   show(api);
 
   // In the share dialog, next to who can vote: there's no separate settings dialog.
@@ -611,7 +545,7 @@ test("the owner opens the vote to anyone with the link from the share dialog, ne
     .fn<VoteApi["update"]>()
     .mockRejectedValueOnce(apiError(403, "not_owner"))
     .mockResolvedValueOnce(votingView({ audience: "link" }));
-  const api = fakeApi({
+  const api = fakeVoteApi({
     room: async () => owner,
     ballot: async () => ballotResponse({}, { audience: "players" }),
     update,
@@ -659,7 +593,7 @@ test("the owner opens the vote to anyone with the link from the share dialog, ne
 test("the owner can't pick a voting window that has already run out", async () => {
   const user = userEvent.setup();
   const update = vi.fn<VoteApi["update"]>();
-  show(fakeApi({ room: async () => owner, update }));
+  show(fakeVoteApi({ room: async () => owner, update }));
 
   await user.click(await screen.findByRole("button", { name: "Share" }));
   const dialog = await screen.findByRole("dialog", { name: "Share the vote" });
@@ -678,7 +612,7 @@ test("the owner can't pick a voting window that has already run out", async () =
 test("only the owner hears that a players-only vote ends once every player is done", async () => {
   const user = userEvent.setup();
   const ballot = async () => ballotResponse({}, { audience: "players" });
-  show(fakeApi({ room: async () => owner, ballot }));
+  show(fakeVoteApi({ room: async () => owner, ballot }));
   // Not on the page itself: to the players it's just the time left.
   await screen.findByText("3 hours");
   expect(screen.queryByText(/voting ends 10 seconds later/)).toBeNull();
@@ -688,18 +622,18 @@ test("only the owner hears that a players-only vote ends once every player is do
 });
 
 test("anyone can pass the link on once outside voters are allowed", async () => {
-  show(fakeApi());
+  show(fakeVoteApi());
   expect(await screen.findByRole("button", { name: "Share the vote" })).toBeTruthy();
 });
 
 test("a players-only vote has no share button for players", async () => {
-  show(fakeApi({ ballot: async () => ballotResponse({}, { audience: "players" }) }));
+  show(fakeVoteApi({ ballot: async () => ballotResponse({}, { audience: "players" }) }));
   await screen.findByText("3 hours");
   expect(screen.queryByRole("button", { name: "Share the vote" })).toBeNull();
 });
 
 test("before the draft ends, says voting hasn't opened", () => {
-  const api = fakeApi();
+  const api = fakeVoteApi();
   render(VoteView, {
     code: "K7MPQ2",
     access: "not_finished",
@@ -713,7 +647,7 @@ test("before the draft ends, says voting hasn't opened", () => {
 });
 
 test("live standings show the order so far, with no winner, tiebreak or spend", async () => {
-  const api = fakeApi({
+  const api = fakeVoteApi({
     ballot: async () => ballotResponse({ abstained: true }),
     votes: async () => ({
       final: false,
@@ -731,7 +665,7 @@ test("live standings show the order so far, with no winner, tiebreak or spend", 
 });
 
 test("with no ballots yet, says so, instead of crowning a winner on spend", async () => {
-  const api = fakeApi({
+  const api = fakeVoteApi({
     ballot: async () =>
       ballotResponse({
         voterKind: "player",
@@ -781,7 +715,7 @@ describe("names while voting is open", () => {
     });
 
   test("someone outside the group sees labels, not names", async () => {
-    const api = fakeApi({
+    const api = fakeVoteApi({
       ballot: async () => ({
         ...ballotResponse({ voterKind: "crowd", candidates: ["ben", "ana"] }),
         anonymous: true,
@@ -798,7 +732,7 @@ describe("names while voting is open", () => {
   });
 
   test("a player gets the names with their own token", async () => {
-    const api = fakeApi({ results: vi.fn(async () => serverResults(false)) });
+    const api = fakeVoteApi({ results: vi.fn(async () => serverResults(false)) });
     showWith(api);
     await waitFor(() => expect(api.results).toHaveBeenCalled());
     expect(await screen.findByRole("heading", { name: "Ana" })).toBeTruthy();
@@ -830,20 +764,22 @@ describe("puts the lineups", () => {
     );
 
   test("before the ballot while it's still to fill in", async () => {
-    show(fakeApi({ results }));
+    show(fakeVoteApi({ results }));
     await screen.findByRole("heading", { name: "The lineups" });
     expect(lineupsFirst()).toBe(true);
   });
 
   test("after the standings once they've voted", async () => {
     const ballot = async () => ballotResponse({ ballot: { ranking: ["ben"], createdAt: "x" } });
-    show(fakeApi({ results, ballot }));
+    show(fakeVoteApi({ results, ballot }));
     await screen.findByRole("heading", { name: "The lineups" });
     expect(lineupsFirst()).toBe(false);
   });
 
   test("with the draft settings next to the ballot", async () => {
-    show(fakeApi({ results: async () => ({ ...(await results()), genres: ["indie", "folk"] }) }));
+    show(
+      fakeVoteApi({ results: async () => ({ ...(await results()), genres: ["indie", "folk"] }) }),
+    );
     await screen.findByRole("button", { name: /^Vote$/ });
     const settings = within(screen.getByRole("region", { name: "Draft settings" }));
     expect(
@@ -856,7 +792,7 @@ describe("puts the lineups", () => {
 
   test("with the draft settings above them once they've voted", async () => {
     const ballot = async () => ballotResponse({ ballot: { ranking: ["ben"], createdAt: "x" } });
-    show(fakeApi({ results, ballot }));
+    show(fakeVoteApi({ results, ballot }));
     const settings = await screen.findByRole("region", { name: "Draft settings" });
     expect(screen.getByRole("region", { name: "The lineups" }).contains(settings)).toBe(true);
     expect(within(settings).getByText("$30 per player")).toBeTruthy();
@@ -867,7 +803,7 @@ describe("puts the lineups", () => {
 test("after voting, the page goes back up to the card, now at the top, and focuses it", async () => {
   const user = userEvent.setup();
   const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-  show(fakeApi({ ballot: async () => ballotResponse({ candidates: ["ben", "cal"] }) }));
+  show(fakeVoteApi({ ballot: async () => ballotResponse({ candidates: ["ben", "cal"] }) }));
 
   await user.click(await screen.findByRole("button", { name: /^Vote$/ }));
   expect(scrollTo).not.toHaveBeenCalled();
@@ -881,7 +817,9 @@ test("after voting, the page goes back up to the card, now at the top, and focus
 });
 
 test("a guest whose browser an account in the room signed out of is told to sign in", async () => {
-  show(fakeApi({ ballot: async () => ballotResponse({ voterKind: null, signedOutPlayer: true }) }));
+  show(
+    fakeVoteApi({ ballot: async () => ballotResponse({ voterKind: null, signedOutPlayer: true }) }),
+  );
   const link = await screen.findByRole("link", { name: "Sign in" });
   expect(link.getAttribute("href")).toBe("/sign-in?room=K7MPQ2");
   expect(screen.getByText(/You play in this room/)).toBeTruthy();
@@ -901,7 +839,7 @@ describe("abstaining", () => {
       .fn<VoteApi["votes"]>()
       .mockResolvedValueOnce(counts(1))
       .mockResolvedValue(live);
-    const api = fakeApi({
+    const api = fakeVoteApi({
       ballot: async () => ballotResponse({ candidates: ["ben", "cal"] }),
       votes,
     });
@@ -926,7 +864,7 @@ describe("abstaining", () => {
   });
 
   test("a player who abstained earlier sees that, not the ballot", async () => {
-    const api = fakeApi({
+    const api = fakeVoteApi({
       ballot: async () => ballotResponse({ candidates: ["ben", "cal"], abstained: true }),
       votes: async () => live,
     });
@@ -938,7 +876,7 @@ describe("abstaining", () => {
 
   test("the crowd can't abstain", async () => {
     show(
-      fakeApi({
+      fakeVoteApi({
         ballot: async () => ballotResponse({ voterKind: "crowd", candidates: ["ana", "ben"] }),
       }),
     );
@@ -948,7 +886,7 @@ describe("abstaining", () => {
 
   test("shows why abstaining failed", async () => {
     const user = userEvent.setup();
-    const api = fakeApi({
+    const api = fakeVoteApi({
       ballot: async () => ballotResponse({ candidates: ["ben", "cal"] }),
       abstain: vi.fn(async () => {
         throw apiError(409, "voting_closed");
@@ -968,7 +906,7 @@ describe("offers a guest an account to save the draft", () => {
   const voted = { ballot: { ranking: ["ben", "cal"], createdAt: "x" } };
 
   test("once they've voted, linking to sign-up or sign-in and back", async () => {
-    show(fakeApi({ ballot: async () => ballotResponse(voted) }), undefined, true);
+    show(fakeVoteApi({ ballot: async () => ballotResponse(voted) }), undefined, true);
 
     expect(await screen.findByText("Save this draft")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Create an account" }).getAttribute("href")).toBe(
@@ -986,31 +924,31 @@ describe("offers a guest an account to save the draft", () => {
         { format: "head_to_head" },
         lineups.slice(0, 2),
       );
-    show(fakeApi({ ballot }), undefined, true);
+    show(fakeVoteApi({ ballot }), undefined, true);
 
     expect(await screen.findByText("Save this draft")).toBeTruthy();
   });
 
   test("once they've abstained", async () => {
-    show(fakeApi({ ballot: async () => ballotResponse({ abstained: true }) }), undefined, true);
+    show(fakeVoteApi({ ballot: async () => ballotResponse({ abstained: true }) }), undefined, true);
     expect(await screen.findByText("Save this draft")).toBeTruthy();
   });
 
   test("not while their ballot is still to fill in", async () => {
-    show(fakeApi(), undefined, true);
+    show(fakeVoteApi(), undefined, true);
     await screen.findByRole("button", { name: "Abstain" });
     expect(prompt()).toBeNull();
   });
 
   test("not to the crowd, who have no draft to save", async () => {
     const ballot = async () => ballotResponse({ voterKind: "crowd", ...voted });
-    show(fakeApi({ ballot }), undefined, true);
+    show(fakeVoteApi({ ballot }), undefined, true);
     await screen.findByText("Votes in");
     expect(prompt()).toBeNull();
   });
 
   test("not once they're signed in", async () => {
-    show(fakeApi({ ballot: async () => ballotResponse(voted) }));
+    show(fakeVoteApi({ ballot: async () => ballotResponse(voted) }));
     await screen.findByText("Votes in");
     expect(prompt()).toBeNull();
   });
