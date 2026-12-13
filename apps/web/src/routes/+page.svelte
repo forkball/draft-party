@@ -12,6 +12,7 @@
   import { buttonVariants } from "#lib/components/ui/button/index.ts";
   import * as Dialog from "#lib/components/ui/dialog/index.ts";
   import PageHeading from "#lib/components/ui/PageHeading.svelte";
+  import { roomFilters } from "#lib/rooms/filters.svelte.ts";
 
   const openRoom = (code: string) => goto(resolve("/r/[code]", { code }));
 
@@ -22,6 +23,8 @@
   let signOuts = $state(0);
   onMount(() => {
     ready = true;
+    // Early, so the create dialog's genres are counted by the time it opens.
+    void roomFilters.load();
   });
 </script>
 
