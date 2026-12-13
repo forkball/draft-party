@@ -53,6 +53,16 @@ export class LookupError extends Error {
   }
 }
 
+/**
+ * Whether a failed request is worth trying again: one the service turned away or failed on, or
+ * one that got no answer, as when it timed out or the connection dropped. Not an answer that
+ * says no, such as a 404, or one that doesn't fit what was expected.
+ */
+export function isRetryable(error: unknown): boolean {
+  if (error instanceof LookupError) return error.retry;
+  return !(error instanceof z.ZodError);
+}
+
 export type Fetch = typeof fetch;
 
 export interface RequestOptions {

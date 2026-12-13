@@ -3,6 +3,7 @@ import { LookupError } from "@draft/catalog/deezer";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import type { ArtistLookup } from "../../artists/lookup.ts";
+import { createArtistYears } from "../../artists/years.ts";
 import type { Services } from "../../services.ts";
 import { testCatalog } from "../../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../../test/database.ts";
@@ -106,8 +107,62 @@ describeWithDatabase("artist years", () => {
     expect(await yearsOf("artist-1")).toEqual([1997, 2000]);
   });
 
+  test("a lookup that fails for now is tried again later, until it works", async () => {
+    await db.pool.query("update artists set deezer_id = 88 where id = 'artist-3'");
+    let attempts = 0;
+    const lookUp = vi.fn(async () => {
+      attempts++;
+      if (attempts === 1) throw new LookupError("MusicBrainz: HTTP 503", true, 503);
+      // No answer at all, as when MusicBrainz hangs: worth trying again too.
+      if (attempts === 2) throw new DOMException("The operation timed out.", "TimeoutError");
+      return [1971];
+    });
+    const queue = createArtistYears({
+      db: db.pool,
+      catalog: services.catalog,
+      lookUp,
+      retryLaterMs: [10, 20],
+    });
+    try {
+      queue.refresh("artist-3", log);
+      await vi.waitFor(async () => expect(await yearsOf("artist-3")).toEqual([1971]));
+      expect(lookUp).toHaveBeenCalledTimes(3);
+      expect(log.warn).toHaveBeenCalledWith(
+        expect.objectContaining({ artistId: "artist-3", retryInMs: 20 }),
+        "artist years lookup failed",
+      );
+    } finally {
+      await queue.stop();
+    }
+  });
+
+  test("a lookup that fails for good isn't tried again", async () => {
+    await db.pool.query("update artists set deezer_id = 89 where id = 'artist-4'");
+    const lookUp = vi.fn(async () => {
+      throw new LookupError("MusicBrainz: HTTP 404", false, 404);
+    });
+    const queue = createArtistYears({
+      db: db.pool,
+      catalog: services.catalog,
+      lookUp,
+      retryLaterMs: [10],
+    });
+    try {
+      queue.refresh("artist-4", log);
+      await queue.idle();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(lookUp).toHaveBeenCalledTimes(1);
+      expect(log.warn).toHaveBeenCalledWith(
+        expect.not.objectContaining({ retryInMs: expect.anything() }),
+        "artist years lookup failed",
+      );
+    } finally {
+      await queue.stop();
+    }
+  });
+
   test("a failed lookup is logged, and leaves the years as they were", async () => {
-    years.set(77, new Error("Deezer is down"));
+    years.set(77, new LookupError("Deezer is down", false));
     await db.pool.query("update artists set deezer_id = 77 where id = 'artist-2'");
     services.artistYears.refresh("artist-2", log);
     await services.artistYears.idle();
