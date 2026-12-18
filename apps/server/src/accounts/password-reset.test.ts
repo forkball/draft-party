@@ -45,7 +45,9 @@ describeWithDatabase("password resets", () => {
 
   /** Asks for a link for `login`, and returns the token the email carries. */
   async function linkFor(login: string) {
-    expect(await resets.request(login, log)).toBe("sent");
+    const before = sent.length;
+    await resets.request(login, log);
+    expect(sent).toHaveLength(before + 1);
     const link = new URL(/https:\S+/.exec(sent.at(-1)!.text)![0]);
     expect(link.origin + link.pathname).toBe("https://draft.example/reset-password");
     return link.searchParams.get("token")!;
@@ -64,14 +66,14 @@ describeWithDatabase("password resets", () => {
   });
 
   test("sends nothing for a login no account has", async () => {
-    expect(await resets.request("nobody@example.com", log)).toBe("unknown");
+    await resets.request("nobody@example.com", log);
     expect(sent).toEqual([]);
   });
 
   test("sends only so many links an hour to one account", async () => {
     const username = await newAccount();
     for (let i = 0; i < RESETS_PER_ACCOUNT; i++) await linkFor(username);
-    expect(await resets.request(username, log)).toBe("limited");
+    await resets.request(username, log);
     expect(sent).toHaveLength(RESETS_PER_ACCOUNT);
 
     now += RESET_LIMIT_WINDOW_MS + 1;

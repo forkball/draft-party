@@ -15,7 +15,6 @@ import {
   findAccountByLogin,
   findAccountByPlayerId,
   insertAccount,
-  isResetUsable,
   lockGuestRooms,
   moveAbstentions,
   moveBallots,
@@ -33,7 +32,8 @@ import { isUniqueViolation, withTransaction } from "../db/transaction.ts";
 import type { RoomEvents } from "../shared/room-events.ts";
 import { fail, ok, type Result } from "../shared/result.ts";
 import { hashPassword, needsRehash, verifyDecoy, verifyPassword } from "./password.ts";
-import { hashResetToken, RESET_TOKEN_PATTERN } from "./reset-tokens.ts";
+import { isResetLinkUsable } from "./password-reset.ts";
+import { hashResetToken } from "./reset-tokens.ts";
 
 type AccountError = Extract<
   ErrorCode,
@@ -67,10 +67,8 @@ export interface AccountService {
     guestPlayerId?: string | null,
   ): Promise<Result<SignedIn, AccountError>>;
   /**
-   * Spends an emailed reset link and sets `password`, then signs in as
-   * `signIn` does, guest rooms and all: opening the link proved the inbox,
-   * which is all signing in again would prove. `reset_link_expired` for a link
-   * that's malformed, unknown, used or expired.
+   * Spends a reset link, sets `password` and signs in like `signIn`: opening
+   * the link proved the inbox, which is all a password would prove again.
    */
   resetPassword(
     request: ResetPasswordRequest,
@@ -211,17 +209,18 @@ export function createAccountService({
     },
 
     async resetPassword({ token, password }, guestPlayerId) {
-      const tokenHash = hashResetToken(token);
       // Before hashing: a hash costs 64 MiB and a moment, and a made-up token shouldn't buy one.
       // The claim below checks again, for the same link submitted twice at once.
-      const usable =
-        RESET_TOKEN_PATTERN.test(token) &&
-        (await isResetUsable.run({ token_hash: tokenHash, now: new Date(clock()) }, db)).length > 0;
-      if (!usable) return fail("reset_link_expired");
+      if (!(await isResetLinkUsable(db, token, new Date(clock())))) {
+        return fail("reset_link_expired");
+      }
       const passwordHash = await hashPassword(password);
       const now = new Date(clock());
       const row = await withTransaction(db, async (client) => {
-        const [claimed] = await claimResetToken.run({ token_hash: tokenHash, now }, client);
+        const [claimed] = await claimResetToken.run(
+          { token_hash: hashResetToken(token), now },
+          client,
+        );
         if (!claimed) return null;
         const [updated] = await resetPassword.run(
           { player_id: claimed.player_id, password_hash: passwordHash, now },

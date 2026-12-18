@@ -17,24 +17,25 @@ import {
   RESETS_PER_ACCOUNT,
 } from "./reset-tokens.ts";
 
-type ResetLog = Pick<Logger, "info" | "warn" | "error">;
-
-/** What a request came to, for tests and the log. Whoever asked is told the same either way. */
-type ResetRequestOutcome = "sent" | "unknown" | "limited";
-
 /** "Forgot your password?": the emailed links. Using one is `AccountService.resetPassword`. */
 export interface PasswordResetService {
   /**
    * Emails a link to the account `login` (a username or an email) names, if
-   * any. Starts the request and returns at once: a reply that waited would
-   * take longer for a real account than a made-up one, and so tell anyone
-   * which addresses have accounts. Failures go to `log`.
+   * any, within the per-account cap. Never rejects: failures go to `log`.
    */
-  queue(login: string, log: ResetLog): void;
-  /** `queue`'s work, awaited. Exported for tests. */
-  request(login: string, log: ResetLog): Promise<ResetRequestOutcome>;
-  /** Whether a link can still be used: false whether it's malformed, unknown, used or expired. */
+  request(login: string, log: Pick<Logger, "info" | "warn" | "error">): Promise<void>;
+  /** Whether a link can still be used. */
   isUsable(token: string): Promise<boolean>;
+}
+
+/**
+ * False for a link that's malformed, unknown, used or expired, which all read
+ * the same to the player. A malformed one never reaches the database.
+ */
+export async function isResetLinkUsable(db: Pool, token: string, now: Date): Promise<boolean> {
+  if (!RESET_TOKEN_PATTERN.test(token)) return false;
+  const rows = await isResetUsable.run({ token_hash: hashResetToken(token), now }, db);
+  return rows.length > 0;
 }
 
 export interface PasswordResetOptions {
@@ -47,7 +48,7 @@ export interface PasswordResetOptions {
 
 export function createPasswordResetService({
   db,
-  send,
+  send: sendMail,
   webUrl,
   clock = Date.now,
 }: PasswordResetOptions): PasswordResetService {
@@ -57,9 +58,9 @@ export function createPasswordResetService({
     return url.href;
   };
 
-  async function request(login: string, log: ResetLog): Promise<ResetRequestOutcome> {
+  async function send(login: string, log: Pick<Logger, "info" | "warn" | "error">) {
     const [account] = await findAccountByLogin.run({ login: login.trim() }, db);
-    if (!account) return "unknown";
+    if (!account) return;
 
     const now = clock();
     const [recent] = await countRecentResets.run(
@@ -68,7 +69,7 @@ export function createPasswordResetService({
     );
     if ((recent?.sent ?? 0) >= RESETS_PER_ACCOUNT) {
       log.warn({ playerId: account.player_id }, "reset link limit reached, not sending another");
-      return "limited";
+      return;
     }
 
     const { token, hash } = newResetToken();
@@ -81,30 +82,18 @@ export function createPasswordResetService({
       },
       db,
     );
-    await send(resetEmail(account.email, account.username, linkFor(token)), {
+    await sendMail(resetEmail(account.email, account.username, linkFor(token)), {
       idempotencyKey: `password-reset-${row!.id}`,
       log,
     });
     log.info({ playerId: account.player_id }, "sent a reset link");
-    return "sent";
   }
 
   return {
-    request,
-
-    queue(login, log) {
-      request(login, log).catch((error: unknown) => {
+    request: (login, log) =>
+      send(login, log).catch((error: unknown) => {
         log.error({ err: error }, "sending a reset link failed");
-      });
-    },
-
-    async isUsable(token) {
-      if (!RESET_TOKEN_PATTERN.test(token)) return false;
-      const rows = await isResetUsable.run(
-        { token_hash: hashResetToken(token), now: new Date(clock()) },
-        db,
-      );
-      return rows.length > 0;
-    },
+      }),
+    isUsable: (token) => isResetLinkUsable(db, token, new Date(clock())),
   };
 }

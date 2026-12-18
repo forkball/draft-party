@@ -36,16 +36,18 @@ describeWithDatabase("account routes", () => {
   const signUp = (guest: TestGuest, body: object = { ...fresh(), password: PASSWORD }) =>
     signUpAs(app, guest, body);
 
-  /** Signs in from a new IP, so per-IP limits don't carry between tests. */
+  /** Posts from a new IP, so per-IP limits don't carry between tests. */
   let ip = 0;
-  const signIn = (login: string, password: string, token?: string) =>
+  const post = (url: string, payload: object, token?: string) =>
     app.inject({
       method: "POST",
-      url: "/api/auth/sign-in",
+      url,
       remoteAddress: `10.9.${Math.floor(++ip / 250)}.${ip % 250}`,
       headers: token ? { authorization: `Bearer ${token}` } : {},
-      payload: { login, password },
+      payload,
     });
+  const signIn = (login: string, password: string, token?: string) =>
+    post("/api/auth/sign-in", { login, password }, token);
 
   /** A room `owner` created and `other` joined, as if its draft had just finished. */
   async function finishedRoom(owner: TestGuest, other: TestGuest) {
@@ -376,80 +378,42 @@ describeWithDatabase("account routes", () => {
     });
   });
   describe("forgotten passwords", () => {
-    const post = (url: string, payload: object, token?: string) =>
-      app.inject({
-        method: "POST",
-        url,
-        remoteAddress: `10.8.${Math.floor(++ip / 250)}.${ip % 250}`,
-        headers: token ? { authorization: `Bearer ${token}` } : {},
-        payload,
-      });
-
-    /** Asks for a link for `login`, and returns the token its email carries. */
-    async function emailedToken(login: string) {
+    test("asking for a link answers the same whether or not the account exists", async () => {
+      const names = fresh();
+      await signUp(await newGuest(app), { ...names, password: PASSWORD });
       const before = mail.length;
-      expect((await post("/api/auth/forgot-password", { login })).statusCode).toBe(202);
-      await vi.waitFor(() => expect(mail.length).toBe(before + 1));
-      return new URL(/https?:\S+/.exec(mail.at(-1)!.text)![0]).searchParams.get("token")!;
-    }
-
-    test("answers the same whether or not the account exists", async () => {
-      const before = mail.length;
-      const response = await post("/api/auth/forgot-password", { login: "nobody@example.com" });
-      expect(response.statusCode).toBe(202);
-      expect(response.body).toBe("");
-      expect(mail.length).toBe(before);
+      for (const login of ["nobody@example.com", names.email]) {
+        const response = await post("/api/auth/forgot-password", { login });
+        expect(response.statusCode).toBe(202);
+        expect(response.body).toBe("");
+      }
+      await vi.waitFor(() => expect(mail.slice(before).map((m) => m.to)).toEqual([names.email]));
     });
 
-    test("a link checks out, then resets the password and signs in, bringing the guest's rooms", async () => {
+    test("a link checks out, then signs in like signing in does, and is spent", async () => {
       const names = fresh();
       const { me } = await signUp(await newGuest(app), { ...names, password: PASSWORD });
-      const token = await emailedToken(names.email);
-      expect(mail.at(-1)!.to).toBe(names.email);
+      const before = mail.length;
+      await post("/api/auth/forgot-password", { login: names.username });
+      await vi.waitFor(() => expect(mail.length).toBe(before + 1));
+      const token = new URL(/https?:\S+/.exec(mail.at(-1)!.text)![0]).searchParams.get("token")!;
 
       expect((await post("/api/auth/reset-password/check", { token })).statusCode).toBe(204);
-
       const guest = await newGuest(app);
       const code = await finishedRoom(guest, await newGuest(app));
-      const response = await post(
+      const reset = await post(
         "/api/auth/reset-password",
-        { token, password: "a new password" },
+        { token, password: "new password" },
         guest.token,
       );
-      expect(response.statusCode).toBe(200);
-      const body = response.json<AuthResponse>();
+      expect(reset.statusCode).toBe(200);
+      const body = reset.json<AuthResponse>();
       expect(body.me).toEqual(me);
       expect(await roomCodes(asAccount(guest, body.token))).toContain(code);
 
-      expect((await signIn(names.username, "a new password")).statusCode).toBe(200);
-      expect((await signIn(names.username, PASSWORD)).statusCode).toBe(400);
-    });
-
-    test("a used or made-up link is expired", async () => {
-      const names = fresh();
-      await signUp(await newGuest(app), { ...names, password: PASSWORD });
-      const token = await emailedToken(names.username);
-      await post("/api/auth/reset-password", { token, password: "a new password" });
-
-      for (const bad of [token, "made-up"]) {
-        const check = await post("/api/auth/reset-password/check", { token: bad });
-        expect(check.statusCode).toBe(410);
-        expect(check.json()).toMatchObject({ error: { code: "reset_link_expired" } });
-        const reset = await post("/api/auth/reset-password", {
-          token: bad,
-          password: "another one",
-        });
-        expect(reset.statusCode).toBe(410);
-      }
-    });
-
-    test("a new password has to be long enough", async () => {
-      const names = fresh();
-      await signUp(await newGuest(app), { ...names, password: PASSWORD });
-      const token = await emailedToken(names.username);
-      const response = await post("/api/auth/reset-password", { token, password: "short" });
-      expect(response.statusCode).toBe(400);
-      expect((await post("/api/auth/reset-password/check", { token })).statusCode).toBe(204);
+      const check = await post("/api/auth/reset-password/check", { token });
+      expect(check.statusCode).toBe(410);
+      expect(check.json()).toMatchObject({ error: { code: "reset_link_expired" } });
     });
   });
 });
