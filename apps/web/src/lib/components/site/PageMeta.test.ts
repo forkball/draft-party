@@ -4,8 +4,12 @@ import { expect, test } from "vitest";
 import { SITE_DESCRIPTION } from "#lib/site/meta.ts";
 import PageMeta from "./PageMeta.svelte";
 
-const head = (props: { title: string; description?: string; noindex?: boolean }) =>
-  render(PageMeta, { props }).head;
+const head = (props: {
+  title: string;
+  cardTitle?: string;
+  description?: string;
+  noindex?: boolean;
+}) => render(PageMeta, { props }).head;
 
 test("a page gets a large card with an absolute image URL", () => {
   const html = head({ title: "Room K7MPQ2 · Draft Party", description: "Join us" });
@@ -17,6 +21,12 @@ test("a page gets a large card with an absolute image URL", () => {
   expect(html).toMatch(/property="og:image" content="https?:\/\/[^"]+\/og\.png"/);
   expect(html).toContain('name="twitter:card" content="summary_large_image"');
   expect(html).not.toContain("noindex");
+});
+
+test("the card can have its own title", () => {
+  const html = head({ title: "Room K7MPQ2 · Draft Party", cardTitle: "You're invited" });
+  expect(html).toContain("<title>Room K7MPQ2 · Draft Party</title>");
+  expect(html).toContain(`property="og:title" content="You're invited"`);
 });
 
 test("a page without a description of its own gets the site's", () => {

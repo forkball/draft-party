@@ -107,7 +107,7 @@
       <p class="text-sm text-muted-foreground">Room code</p>
       <p class="font-mono text-4xl leading-none font-bold tracking-[0.15em]">{room.code}</p>
       <div class="mt-2 flex flex-col items-center gap-1">
-        <ShareButton code={room.code} url={shareUrl} />
+        <ShareButton url={shareUrl} />
       </div>
     </Card.Content>
   </Card.Root>

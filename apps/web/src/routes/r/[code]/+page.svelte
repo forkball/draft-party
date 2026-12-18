@@ -14,7 +14,6 @@
   import { colorsById } from "#lib/players/colors.ts";
   import { RoomPage } from "#lib/rooms/room.svelte.ts";
   import PageMeta from "#lib/components/site/PageMeta.svelte";
-  import { SITE_DESCRIPTION } from "#lib/site/meta.ts";
   import { loadPlayerColor } from "#lib/session/player-color.ts";
   import PageHeading from "#lib/components/ui/PageHeading.svelte";
 
@@ -44,11 +43,7 @@
   const leaveDeleted = () => goto(resolve("/"));
 </script>
 
-<PageMeta
-  title="Room {code} · Draft Party"
-  description="You're invited to room {code}. {SITE_DESCRIPTION}"
-  noindex
-/>
+<PageMeta title="Room {code} · Draft Party" cardTitle="You're invited to a Draft Party" noindex />
 
 {#if live?.status === "reconnecting"}
   <p role="status" class="rounded-lg bg-muted px-3 py-2 text-center text-sm">Reconnecting…</p>

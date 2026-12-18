@@ -180,7 +180,6 @@
 
   {#if page.isOwner && !closed}
     <OwnerVotingPanel
-      {code}
       {voting}
       {shareUrl}
       update={api.update}
@@ -192,9 +191,8 @@
     <!-- Anyone with the link can vote, so anyone here can pass it on. -->
     <div class="flex flex-wrap items-center gap-2">
       <ShareButton
-        {code}
         url={shareUrl}
-        text={voteShareText(code, voting.audience)}
+        text={voteShareText(voting.audience)}
         label="Share the vote"
         variant="outline"
       />
