@@ -7,7 +7,6 @@
   import CreateRoomForm from "#lib/components/rooms/CreateRoomForm.svelte";
   import JoinByCodeForm from "#lib/components/rooms/JoinByCodeForm.svelte";
   import HomeRooms from "#lib/components/rooms/HomeRooms.svelte";
-  import HowItWorks from "#lib/components/site/HowItWorks.svelte";
   import { accountState } from "#lib/session/account.svelte.ts";
   import PageMeta from "#lib/components/site/PageMeta.svelte";
   import SiteMenu from "#lib/components/site/SiteMenu.svelte";
@@ -50,8 +49,6 @@
     Run live auction drafts with your friends, then let people vote on who drafted best.
   </p>
 </header>
-
-<HowItWorks />
 
 <div class="grid grid-cols-2 gap-3">
   <Dialog.Root>
