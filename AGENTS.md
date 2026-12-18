@@ -63,6 +63,7 @@ Each rule has one home. Reuse it, and extend it there when it falls short.
 - **The guest token** is only read and written through `lib/api/guest.ts`. Pass `renewToken` the token the API rejected.
 - **Routes** validate with `parse` (`http/validate.ts`), answer errors with `sendError` or `errorSender` (`http/errors.ts`), and every route players write through has a rate limit from `http/rate-limit.ts` (admin routes excepted).
 - **When voting ends** is the database's `voting_ended_at(rooms)`, read through `db/voting-window.ts`. Stored settings are read with `readSettings`. Whether to trust Fly's proxy comes from `BEHIND_FLY_PROXY`, never `NODE_ENV`.
+- **Email** is sent with the `SendMail` that `services.ts` builds (`shared/mail.ts`), and its links are built on `WEB_URL`, never on the request.
 - **Deezer, Last.fm and MusicBrainz** are called through `@draft/catalog`'s clients, spaced by `@draft/catalog/spaced`.
 - **Tests:** rules at the service level, and route tests only for what HTTP adds. End-to-end tests set up with `e2e/helpers.ts` and click only through what they test.
 

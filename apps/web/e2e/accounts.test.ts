@@ -41,3 +41,20 @@ test("a guest signs up and keeps their room, signs out, and signs back in", asyn
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText(code)).toBeVisible();
 });
+
+test("a player who forgot their password asks for a link, and an old link offers a new one", async ({
+  page,
+}) => {
+  await page.goto("/sign-in");
+  await page.getByRole("link", { name: "Forgot your password?" }).click();
+  await expect(page.getByRole("heading", { name: "Forgot your password?" })).toBeVisible();
+  await page.getByLabel("Username or email").fill("nobody@example.com");
+  await page.getByRole("button", { name: "Email me a link" }).click();
+  await expect(page.getByText(/If that matches an account/)).toBeVisible();
+
+  // The link itself only arrives by email: the server tests cover using one.
+  await page.goto(`/reset-password?token=${"x".repeat(43)}`);
+  await expect(page.getByText(/That link has expired/)).toBeVisible();
+  await page.getByRole("link", { name: "Send a new link" }).click();
+  await expect(page.getByRole("heading", { name: "Forgot your password?" })).toBeVisible();
+});

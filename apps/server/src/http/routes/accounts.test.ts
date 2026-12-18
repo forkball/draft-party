@@ -1,6 +1,7 @@
 import type { AuthResponse, HistoryResponse, MeResponse, RoomView } from "@draft/api";
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import type { MailMessage } from "../../shared/mail.ts";
 import { describeWithDatabase, useTestDatabase, withFailingWrites } from "../../test/database.ts";
 import {
   buildTestApp,
@@ -15,9 +16,11 @@ import {
 describeWithDatabase("account routes", () => {
   const db = useTestDatabase();
   let app: FastifyInstance;
+  /** Every email the API sent. */
+  const mail: MailMessage[] = [];
 
   beforeAll(() => {
-    app = buildTestApp(db.url);
+    app = buildTestApp(db.url, {}, { sendMail: async (message) => void mail.push(message) });
   });
   afterAll(() => app.close());
 
@@ -33,16 +36,18 @@ describeWithDatabase("account routes", () => {
   const signUp = (guest: TestGuest, body: object = { ...fresh(), password: PASSWORD }) =>
     signUpAs(app, guest, body);
 
-  /** Signs in from a new IP, so per-IP limits don't carry between tests. */
+  /** Posts from a new IP, so per-IP limits don't carry between tests. */
   let ip = 0;
-  const signIn = (login: string, password: string, token?: string) =>
+  const post = (url: string, payload: object, token?: string) =>
     app.inject({
       method: "POST",
-      url: "/api/auth/sign-in",
+      url,
       remoteAddress: `10.9.${Math.floor(++ip / 250)}.${ip % 250}`,
       headers: token ? { authorization: `Bearer ${token}` } : {},
-      payload: { login, password },
+      payload,
     });
+  const signIn = (login: string, password: string, token?: string) =>
+    post("/api/auth/sign-in", { login, password }, token);
 
   /** A room `owner` created and `other` joined, as if its draft had just finished. */
   async function finishedRoom(owner: TestGuest, other: TestGuest) {
@@ -370,6 +375,45 @@ describeWithDatabase("account routes", () => {
       const response = await call(app, await newGuest(app), "GET", "/api/me/history");
       expect(response.statusCode).toBe(403);
       expect(response.json().error.code).toBe("not_signed_in");
+    });
+  });
+  describe("forgotten passwords", () => {
+    test("asking for a link answers the same whether or not the account exists", async () => {
+      const names = fresh();
+      await signUp(await newGuest(app), { ...names, password: PASSWORD });
+      const before = mail.length;
+      for (const login of ["nobody@example.com", names.email]) {
+        const response = await post("/api/auth/forgot-password", { login });
+        expect(response.statusCode).toBe(202);
+        expect(response.body).toBe("");
+      }
+      await vi.waitFor(() => expect(mail.slice(before).map((m) => m.to)).toEqual([names.email]));
+    });
+
+    test("a link checks out, then signs in like signing in does, and is spent", async () => {
+      const names = fresh();
+      const { me } = await signUp(await newGuest(app), { ...names, password: PASSWORD });
+      const before = mail.length;
+      await post("/api/auth/forgot-password", { login: names.username });
+      await vi.waitFor(() => expect(mail.length).toBe(before + 1));
+      const token = new URL(/https?:\S+/.exec(mail.at(-1)!.text)![0]).searchParams.get("token")!;
+
+      expect((await post("/api/auth/reset-password/check", { token })).statusCode).toBe(204);
+      const guest = await newGuest(app);
+      const code = await finishedRoom(guest, await newGuest(app));
+      const reset = await post(
+        "/api/auth/reset-password",
+        { token, password: "new password" },
+        guest.token,
+      );
+      expect(reset.statusCode).toBe(200);
+      const body = reset.json<AuthResponse>();
+      expect(body.me).toEqual(me);
+      expect(await roomCodes(asAccount(guest, body.token))).toContain(code);
+
+      const check = await post("/api/auth/reset-password/check", { token });
+      expect(check.statusCode).toBe(410);
+      expect(check.json()).toMatchObject({ error: { code: "reset_link_expired" } });
     });
   });
 });

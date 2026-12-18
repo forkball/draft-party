@@ -59,5 +59,5 @@ This is already done, and only needed to recreate the services.
    fly apps create draft-party-api
    fly tokens create deploy -a draft-party-api | gh secret set FLY_API_TOKEN
    ```
-2. Create a Supabase project on Postgres 17 in `us-east-1`, turn off the Data API, and set `DATABASE_URL` on Fly. Set `LASTFM_API_KEY` there too, so artists admins add are looked up: `fly secrets set -a draft-party-api LASTFM_API_KEY=…`.
+2. Create a Supabase project on Postgres 17 in `us-east-1`, turn off the Data API, and set `DATABASE_URL` on Fly. Set `LASTFM_API_KEY` there too, so artists admins add are looked up: `fly secrets set -a draft-party-api LASTFM_API_KEY=…`. For reset emails, set `RESEND_API_KEY` the same way, a Resend key with sending access to `donotreply.forkball.ca`, the domain `MAIL_FROM` in `fly.toml` sends from.
 3. Import the GitHub repo into Vercel with **Root Directory** `apps/web`, leaving the build and install commands as they are. Set `PUBLIC_API_URL` to the API's URL for Production and Preview, with visibility **config**: Vercel doesn't allow `secret` for `PUBLIC_` variables. Check that **Skip deployment** is on, under Root Directory.

@@ -10,6 +10,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   bad_request: "The request couldn't be read",
   invalid_credentials: "Wrong username, email or password",
   unauthorized: "A valid guest token is required",
+  reset_link_expired: "That reset link is used, expired or unknown",
   not_owner: "Only the room owner can do that",
   not_signed_in: "Sign in to do that",
   not_admin: "Only admins can do that",

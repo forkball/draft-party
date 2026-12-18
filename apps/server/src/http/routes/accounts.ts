@@ -1,4 +1,7 @@
 import {
+  CheckResetRequestSchema,
+  ForgotPasswordRequestSchema,
+  ResetPasswordRequestSchema,
   SignInRequestSchema,
   SignUpRequestSchema,
   UpdateMeRequestSchema,
@@ -6,10 +9,13 @@ import {
   type HistoryResponse,
   type MeResponse,
 } from "@draft/api";
-import type { FastifyInstance } from "fastify";
-import type { Account } from "../../accounts/service.ts";
+import type { ErrorCode } from "@draft/api";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { ZodType } from "zod";
+import type { Account, SignedIn } from "../../accounts/service.ts";
 import { identityFromRequest, requirePlayer } from "../auth.ts";
 import { sendError } from "../errors.ts";
+import type { Result } from "../../shared/result.ts";
 import type { RouteDeps } from "../route-deps.ts";
 import { parse } from "../validate.ts";
 
@@ -21,12 +27,12 @@ const accountView = ({ username, email, displayName, color, isAdmin }: Account) 
   isAdmin,
 });
 
-/** Who's calling, signing up and signing in. */
+/** Who's calling, signing up, signing in, and forgotten passwords. */
 export async function accountRoutes(
   app: FastifyInstance,
   { services, auth, rateLimit }: RouteDeps,
 ) {
-  const { accounts, history, tokens } = services;
+  const { accounts, history, passwordResets, tokens } = services;
 
   const signedIn = (account: Account): AuthResponse => ({
     token: tokens.issueForAccount(account.playerId),
@@ -77,9 +83,7 @@ export async function accountRoutes(
   );
 
   // No token needed: a new browser has only just got its guest token, if that.
-  // A guest token that comes along brings its finished rooms to the account. A
-  // bad one is ignored rather than a 401, which would swap the browser's guest.
-  app.post<{ Reply: AuthResponse }>(
+  app.post(
     "/api/auth/sign-in",
     {
       preHandler: rateLimit.all(
@@ -88,11 +92,59 @@ export async function accountRoutes(
         rateLimit.perLogin(10, "15 minutes"),
       ),
     },
+    signInWith(SignInRequestSchema, (body, guest) => accounts.signIn(body, guest)),
+  );
+
+  // Always 202, whether or not a link was sent, so it doesn't tell anyone which addresses have accounts.
+  app.post(
+    "/api/auth/forgot-password",
+    {
+      preHandler: rateLimit.all(rateLimit.perIp(10, "1 hour"), rateLimit.perLogin(5, "1 hour")),
+    },
     async (request, reply) => {
-      const body = parse(SignInRequestSchema, request.body);
+      const { login } = parse(ForgotPasswordRequestSchema, request.body);
+      // Not awaited: a reply that waited would take longer for a real account than a made-up one.
+      void passwordResets.request(login, request.log);
+      return reply.code(202).send();
+    },
+  );
+
+  // Tokens go in bodies, never URLs, so they stay out of the request log.
+  app.post(
+    "/api/auth/reset-password/check",
+    { preHandler: rateLimit.all(rateLimit.perIp(30, "15 minutes")) },
+    async (request, reply) => {
+      const { token } = parse(CheckResetRequestSchema, request.body);
+      return (await passwordResets.isUsable(token))
+        ? reply.code(204).send()
+        : sendError(reply, "reset_link_expired");
+    },
+  );
+
+  app.post(
+    "/api/auth/reset-password",
+    // Each attempt costs a scrypt hash.
+    { preHandler: rateLimit.all(rateLimit.perIp(10, "15 minutes")) },
+    signInWith(ResetPasswordRequestSchema, (body, guest) => accounts.resetPassword(body, guest)),
+  );
+
+  /**
+   * A route that signs in by `signIn`: a guest token that comes along brings
+   * its finished rooms, and a bad one is ignored rather than a 401, which would
+   * swap the browser's guest.
+   */
+  function signInWith<Body>(
+    schema: ZodType<Body>,
+    signIn: (body: Body, guest: string | null) => Promise<Result<SignedIn, ErrorCode>>,
+  ) {
+    return async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ): Promise<AuthResponse | FastifyReply> => {
+      const body = parse(schema, request.body);
       const identity = identityFromRequest(request, tokens);
       const guest = identity && !identity.signedIn ? identity.playerId : null;
-      const result = await accounts.signIn(body, guest);
+      const result = await signIn(body, guest);
       if (!result.ok) return sendError(reply, result.error);
       const { guestRoomsError, ...account } = result.value;
       if (guestRoomsError === undefined) return signedIn(account);
@@ -102,6 +154,6 @@ export async function accountRoutes(
         "moving a guest's rooms on sign-in failed",
       );
       return { ...signedIn(account), guestRoomsMoved: false };
-    },
-  );
+    };
+  }
 }

@@ -16,6 +16,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   suggestion_not_found: "That submission doesn't exist anymore. Reload the page.",
   username_taken: "That username is taken. Pick another one.",
   email_taken: "There's already an account with that email. Sign in instead.",
+  reset_link_expired:
+    "That link has expired. Links work once, for an hour: ask for a new one and use the latest email.",
   unauthorized: "We couldn't confirm who you are. Reload the page and try again.",
   not_owner: "Only the room owner can do that.",
   not_found: "That doesn't exist.",

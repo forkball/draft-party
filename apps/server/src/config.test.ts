@@ -19,6 +19,9 @@ describe("loadConfig", () => {
       allowedOriginPattern: null,
       behindFlyProxy: false,
       catalogPath: undefined,
+      resendApiKey: null,
+      mailFrom: null,
+      webUrl: "http://localhost:5173",
       guestRateLimit: 10,
       resumeGraceMs: 5_000,
       lotBreakMs: 5_000,
@@ -38,6 +41,9 @@ describe("loadConfig", () => {
         ALLOWED_ORIGIN_PATTERN: "^https://draft-[a-z0-9]+\\.example\\.com$",
         BEHIND_FLY_PROXY: "true",
         CATALOG_PATH: "/app/artists.yml",
+        RESEND_API_KEY: "re_key",
+        MAIL_FROM: "Draft Party <noreply@draft.example.com>",
+        WEB_URL: "https://draft.example.com",
         GUEST_RATE_LIMIT: "100",
         RESUME_GRACE_MS: "0",
         LOT_BREAK_MS: "500",
@@ -53,10 +59,23 @@ describe("loadConfig", () => {
       allowedOriginPattern: /^https:\/\/draft-[a-z0-9]+\.example\.com$/,
       behindFlyProxy: true,
       catalogPath: "/app/artists.yml",
+      resendApiKey: "re_key",
+      mailFrom: "Draft Party <noreply@draft.example.com>",
+      webUrl: "https://draft.example.com",
       guestRateLimit: 100,
       resumeGraceMs: 0,
       lotBreakMs: 500,
     });
+  });
+
+  test("in production, a Resend key needs a From line and the web app's origin", () => {
+    const key = { ...required, NODE_ENV: "production", RESEND_API_KEY: "re_key" };
+    expect(() => loadConfig(key)).toThrow(/MAIL_FROM: is required[\s\S]*WEB_URL: is required/);
+    expect(() => loadConfig({ ...key, NODE_ENV: "development" })).not.toThrow();
+    expect(() => loadConfig({ ...required, NODE_ENV: "production" })).not.toThrow();
+    expect(() => loadConfig({ ...required, WEB_URL: "https://draft.example.com/path" })).toThrow(
+      /WEB_URL: must be an origin/,
+    );
   });
 
   test("BEHIND_FLY_PROXY is independent of NODE_ENV", () => {

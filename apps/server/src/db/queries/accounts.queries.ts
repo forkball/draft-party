@@ -1,6 +1,8 @@
 /** Types generated for queries found in "src/db/queries/accounts.sql" */
 import { PreparedQuery } from '@pgtyped/runtime';
 
+export type DateOrString = Date | string;
+
 export type stringArray = (string)[];
 
 /** 'FindAccountByPlayerId' parameters type */
@@ -462,5 +464,177 @@ const moveDraftEventsIR: any = {"usedParamSet":{"from":true,"to":true,"room_ids"
  * ```
  */
 export const moveDraftEvents = new PreparedQuery<IMoveDraftEventsParams,IMoveDraftEventsResult>(moveDraftEventsIR);
+
+
+/** 'CountRecentResets' parameters type */
+export interface ICountRecentResetsParams {
+  player_id: string;
+  since: DateOrString;
+}
+
+/** 'CountRecentResets' return type */
+export interface ICountRecentResetsResult {
+  sent: number | null;
+}
+
+/** 'CountRecentResets' query type */
+export interface ICountRecentResetsQuery {
+  params: ICountRecentResetsParams;
+  result: ICountRecentResetsResult;
+}
+
+const countRecentResetsIR: any = {"usedParamSet":{"player_id":true,"since":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":218,"b":228}]},{"name":"since","required":true,"transform":{"type":"scalar"},"locs":[{"a":248,"b":254}]}],"statement":"-- Links sent to the account since :since. Only links actually sent are rows, so\n-- asking for accounts that don't exist counts toward nothing.\nSELECT count(*)::int AS sent\nFROM password_reset_tokens\nWHERE player_id = :player_id! AND created_at >= :since!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- Links sent to the account since :since. Only links actually sent are rows, so
+ * -- asking for accounts that don't exist counts toward nothing.
+ * SELECT count(*)::int AS sent
+ * FROM password_reset_tokens
+ * WHERE player_id = :player_id! AND created_at >= :since!
+ * ```
+ */
+export const countRecentResets = new PreparedQuery<ICountRecentResetsParams,ICountRecentResetsResult>(countRecentResetsIR);
+
+
+/** 'InsertResetToken' parameters type */
+export interface IInsertResetTokenParams {
+  created_at: DateOrString;
+  expires_at: DateOrString;
+  player_id: string;
+  token_hash: string;
+}
+
+/** 'InsertResetToken' return type */
+export interface IInsertResetTokenResult {
+  id: number;
+}
+
+/** 'InsertResetToken' query type */
+export interface IInsertResetTokenQuery {
+  params: IInsertResetTokenParams;
+  result: IInsertResetTokenResult;
+}
+
+const insertResetTokenIR: any = {"usedParamSet":{"player_id":true,"token_hash":true,"created_at":true,"expires_at":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":90,"b":100}]},{"name":"token_hash","required":true,"transform":{"type":"scalar"},"locs":[{"a":103,"b":114}]},{"name":"created_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":117,"b":128}]},{"name":"expires_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":131,"b":142}]}],"statement":"INSERT INTO password_reset_tokens (player_id, token_hash, created_at, expires_at)\nVALUES (:player_id!, :token_hash!, :created_at!, :expires_at!)\nRETURNING id"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * INSERT INTO password_reset_tokens (player_id, token_hash, created_at, expires_at)
+ * VALUES (:player_id!, :token_hash!, :created_at!, :expires_at!)
+ * RETURNING id
+ * ```
+ */
+export const insertResetToken = new PreparedQuery<IInsertResetTokenParams,IInsertResetTokenResult>(insertResetTokenIR);
+
+
+/** 'IsResetUsable' parameters type */
+export interface IIsResetUsableParams {
+  now: DateOrString;
+  token_hash: string;
+}
+
+/** 'IsResetUsable' return type */
+export interface IIsResetUsableResult {
+  usable: number | null;
+}
+
+/** 'IsResetUsable' query type */
+export interface IIsResetUsableQuery {
+  params: IIsResetUsableParams;
+  result: IIsResetUsableResult;
+}
+
+const isResetUsableIR: any = {"usedParamSet":{"token_hash":true,"now":true},"params":[{"name":"token_hash","required":true,"transform":{"type":"scalar"},"locs":[{"a":65,"b":76}]},{"name":"now","required":true,"transform":{"type":"scalar"},"locs":[{"a":115,"b":119}]}],"statement":"SELECT 1 AS usable\nFROM password_reset_tokens\nWHERE token_hash = :token_hash! AND used_at IS NULL AND expires_at > :now!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * SELECT 1 AS usable
+ * FROM password_reset_tokens
+ * WHERE token_hash = :token_hash! AND used_at IS NULL AND expires_at > :now!
+ * ```
+ */
+export const isResetUsable = new PreparedQuery<IIsResetUsableParams,IIsResetUsableResult>(isResetUsableIR);
+
+
+/** 'ClaimResetToken' parameters type */
+export interface IClaimResetTokenParams {
+  now: DateOrString;
+  token_hash: string;
+}
+
+/** 'ClaimResetToken' return type */
+export interface IClaimResetTokenResult {
+  player_id: string;
+}
+
+/** 'ClaimResetToken' query type */
+export interface IClaimResetTokenQuery {
+  params: IClaimResetTokenParams;
+  result: IClaimResetTokenResult;
+}
+
+const claimResetTokenIR: any = {"usedParamSet":{"now":true,"token_hash":true},"params":[{"name":"now","required":true,"transform":{"type":"scalar"},"locs":[{"a":204,"b":208},{"a":279,"b":283}]},{"name":"token_hash","required":true,"transform":{"type":"scalar"},"locs":[{"a":229,"b":240}]}],"statement":"-- Spends the link, if it's still good. The conditional update is what holds when\n-- the same link is submitted twice at once: only one of them gets a row back.\nUPDATE password_reset_tokens\nSET used_at = :now!\nWHERE token_hash = :token_hash! AND used_at IS NULL AND expires_at > :now!\nRETURNING player_id"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- Spends the link, if it's still good. The conditional update is what holds when
+ * -- the same link is submitted twice at once: only one of them gets a row back.
+ * UPDATE password_reset_tokens
+ * SET used_at = :now!
+ * WHERE token_hash = :token_hash! AND used_at IS NULL AND expires_at > :now!
+ * RETURNING player_id
+ * ```
+ */
+export const claimResetToken = new PreparedQuery<IClaimResetTokenParams,IClaimResetTokenResult>(claimResetTokenIR);
+
+
+/** 'ResetPassword' parameters type */
+export interface IResetPasswordParams {
+  now: DateOrString;
+  password_hash: string;
+  player_id: string;
+}
+
+/** 'ResetPassword' return type */
+export interface IResetPasswordResult {
+  color: string | null;
+  display_name: string | null;
+  email: string;
+  is_admin: boolean;
+  password_hash: string;
+  player_id: string;
+  username: string;
+}
+
+/** 'ResetPassword' query type */
+export interface IResetPasswordQuery {
+  params: IResetPasswordParams;
+  result: IResetPasswordResult;
+}
+
+const resetPasswordIR: any = {"usedParamSet":{"now":true,"player_id":true,"password_hash":true},"params":[{"name":"now","required":true,"transform":{"type":"scalar"},"locs":[{"a":183,"b":187}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":209,"b":219},{"a":313,"b":323}]},{"name":"password_hash","required":true,"transform":{"type":"scalar"},"locs":[{"a":279,"b":293}]}],"statement":"-- Sets the password and spends every other link still out for the account, so an\n-- older email can't undo the change.\nWITH spent AS (\n  UPDATE password_reset_tokens\n  SET used_at = :now!\n  WHERE player_id = :player_id! AND used_at IS NULL\n)\nUPDATE accounts\nSET password_hash = :password_hash!\nWHERE player_id = :player_id!\nRETURNING player_id, username, email, password_hash, display_name, color, is_admin"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- Sets the password and spends every other link still out for the account, so an
+ * -- older email can't undo the change.
+ * WITH spent AS (
+ *   UPDATE password_reset_tokens
+ *   SET used_at = :now!
+ *   WHERE player_id = :player_id! AND used_at IS NULL
+ * )
+ * UPDATE accounts
+ * SET password_hash = :password_hash!
+ * WHERE player_id = :player_id!
+ * RETURNING player_id, username, email, password_hash, display_name, color, is_admin
+ * ```
+ */
+export const resetPassword = new PreparedQuery<IResetPasswordParams,IResetPasswordResult>(resetPasswordIR);
 
 

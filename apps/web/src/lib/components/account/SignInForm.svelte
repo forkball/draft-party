@@ -1,14 +1,10 @@
 <script lang="ts">
-  import {
-    EMAIL_MAX_LENGTH,
-    PASSWORD_MAX_LENGTH,
-    type AuthResponse,
-    type SignInRequest,
-  } from "@draft/api";
+  import { PASSWORD_MAX_LENGTH, type AuthResponse, type SignInRequest } from "@draft/api";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import { Button } from "../ui/button/index.ts";
   import { Input } from "../ui/input/index.ts";
   import Field from "../ui/Field.svelte";
+  import LoginField from "./LoginField.svelte";
   import { hydration } from "#lib/forms/hydration.svelte.ts";
   import { Submission } from "#lib/forms/submission.svelte.ts";
 
@@ -35,18 +31,7 @@
 </script>
 
 <form class="flex flex-col gap-4" {onsubmit}>
-  <Field id="{uid}-login" label="Username or email">
-    <Input
-      id="{uid}-login"
-      class="h-10"
-      bind:value={login}
-      required
-      maxlength={EMAIL_MAX_LENGTH}
-      autocomplete="username"
-      autocapitalize="none"
-      disabled={locked}
-    />
-  </Field>
+  <LoginField bind:value={login} disabled={locked} />
   <Field id="{uid}-password" label="Password">
     <Input
       id="{uid}-password"

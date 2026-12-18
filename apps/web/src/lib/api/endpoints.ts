@@ -16,6 +16,8 @@ import type {
   FiltersResponse,
   FinishedRoomSummary,
   AuthResponse,
+  ForgotPasswordRequest,
+  ResetPasswordRequest,
   SignInRequest,
   SignUpRequest,
   UpdateMeRequest,
@@ -98,6 +100,14 @@ export const account = (api: ApiClient = apiClient()) => ({
   signUp: (body: SignUpRequest) => api.post<AuthResponse>("/api/auth/sign-up", body),
   /** Signs in. The guest token goes along, so the guest's finished rooms move to the account. */
   signIn: (body: SignInRequest) => api.post<AuthResponse>("/api/auth/sign-in", body),
+  /** Emails a reset link, if the login names an account. The answer is the same either way. */
+  forgotPassword: (body: ForgotPasswordRequest) =>
+    api.post<void>("/api/auth/forgot-password", body),
+  /** Throws `reset_link_expired` for a link that can't be used. */
+  checkReset: (token: string) => api.post<void>("/api/auth/reset-password/check", { token }),
+  /** Sets a new password with a reset link, and signs in, like `signIn`. */
+  resetPassword: (body: ResetPasswordRequest) =>
+    api.post<AuthResponse>("/api/auth/reset-password", body),
 });
 
 export const rooms = (api: ApiClient = apiClient()) => ({

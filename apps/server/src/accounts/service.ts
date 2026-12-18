@@ -2,6 +2,7 @@ import type {
   AccountView,
   ErrorCode,
   PlayerColor,
+  ResetPasswordRequest,
   SignInRequest,
   SignUpRequest,
   UpdateMeRequest,
@@ -10,6 +11,7 @@ import { sanitizeDisplayName } from "@draft/api";
 import { v7 as uuidv7 } from "uuid";
 import type { Pool } from "../db/pool.ts";
 import {
+  claimResetToken,
   findAccountByLogin,
   findAccountByPlayerId,
   insertAccount,
@@ -21,6 +23,7 @@ import {
   moveRankings,
   moveRoomOwner,
   moveSeats,
+  resetPassword,
   selectRoomsWithoutPlayer,
   updateAccountProfile,
   updatePasswordHash,
@@ -29,10 +32,12 @@ import { isUniqueViolation, withTransaction } from "../db/transaction.ts";
 import type { RoomEvents } from "../shared/room-events.ts";
 import { fail, ok, type Result } from "../shared/result.ts";
 import { hashPassword, needsRehash, verifyDecoy, verifyPassword } from "./password.ts";
+import { isResetLinkUsable } from "./password-reset.ts";
+import { hashResetToken } from "./reset-tokens.ts";
 
 type AccountError = Extract<
   ErrorCode,
-  "username_taken" | "email_taken" | "invalid_credentials" | "not_signed_in"
+  "username_taken" | "email_taken" | "invalid_credentials" | "not_signed_in" | "reset_link_expired"
 >;
 
 export interface Account extends AccountView {
@@ -40,7 +45,7 @@ export interface Account extends AccountView {
 }
 
 /** A sign-in. `guestRoomsError` is set when moving the guest's rooms failed: the sign-in still counts. */
-interface SignedIn extends Account {
+export interface SignedIn extends Account {
   guestRoomsError?: unknown;
 }
 
@@ -59,6 +64,14 @@ export interface AccountService {
    */
   signIn(
     request: SignInRequest,
+    guestPlayerId?: string | null,
+  ): Promise<Result<SignedIn, AccountError>>;
+  /**
+   * Spends a reset link, sets `password` and signs in like `signIn`: opening
+   * the link proved the inbox, which is all a password would prove again.
+   */
+  resetPassword(
+    request: ResetPasswordRequest,
     guestPlayerId?: string | null,
   ): Promise<Result<SignedIn, AccountError>>;
   getAccount(playerId: string): Promise<Account | null>;
@@ -88,9 +101,15 @@ export interface AccountServiceOptions {
   db: Pool;
   /** Told when a lobby room's players change, so the room server pushes it. */
   events: RoomEvents;
+  /** Epoch milliseconds, for when reset links expire. */
+  clock?: () => number;
 }
 
-export function createAccountService({ db, events }: AccountServiceOptions): AccountService {
+export function createAccountService({
+  db,
+  events,
+  clock = Date.now,
+}: AccountServiceOptions): AccountService {
   async function getAccount(playerId: string) {
     const [row] = await findAccountByPlayerId.run({ player_id: playerId }, db);
     return row ? toAccount(row) : null;
@@ -132,6 +151,23 @@ export function createAccountService({ db, events }: AccountServiceOptions): Acc
     });
   }
 
+  /**
+   * The account, once its owner has proved who they are, with the guest
+   * `guestPlayerId`'s rooms moved to it. The sign-in stands even if they can't come along.
+   */
+  async function signedIn(account: Account, guestPlayerId?: string | null): Promise<SignedIn> {
+    if (!guestPlayerId) return account;
+    let movedLobbies: string[];
+    try {
+      movedLobbies = await keepGuestRooms(guestPlayerId, account.playerId);
+    } catch (error) {
+      return { ...account, guestRoomsError: error };
+    }
+    // After the commit, so the room server reads the new players.
+    for (const code of movedLobbies) events.emit("roomChanged", code);
+    return account;
+  }
+
   return {
     getAccount,
 
@@ -169,18 +205,31 @@ export function createAccountService({ db, events }: AccountServiceOptions): Acc
           db,
         );
       }
-      const account = toAccount(row);
-      if (!guestPlayerId) return ok(account);
-      // The password was right, so the sign-in stands even if the rooms can't come along.
-      let movedLobbies: string[];
-      try {
-        movedLobbies = await keepGuestRooms(guestPlayerId, row.player_id);
-      } catch (error) {
-        return ok({ ...account, guestRoomsError: error });
+      return ok(await signedIn(toAccount(row), guestPlayerId));
+    },
+
+    async resetPassword({ token, password }, guestPlayerId) {
+      // Before hashing: a hash costs 64 MiB and a moment, and a made-up token shouldn't buy one.
+      // The claim below checks again, for the same link submitted twice at once.
+      if (!(await isResetLinkUsable(db, token, new Date(clock())))) {
+        return fail("reset_link_expired");
       }
-      // After the commit, so the room server reads the new players.
-      for (const code of movedLobbies) events.emit("roomChanged", code);
-      return ok(account);
+      const passwordHash = await hashPassword(password);
+      const now = new Date(clock());
+      const row = await withTransaction(db, async (client) => {
+        const [claimed] = await claimResetToken.run(
+          { token_hash: hashResetToken(token), now },
+          client,
+        );
+        if (!claimed) return null;
+        const [updated] = await resetPassword.run(
+          { player_id: claimed.player_id, password_hash: passwordHash, now },
+          client,
+        );
+        return updated ?? null;
+      });
+      if (!row) return fail("reset_link_expired");
+      return ok(await signedIn(toAccount(row), guestPlayerId));
     },
 
     async updateProfile(playerId, { displayName, color }) {

@@ -67,12 +67,32 @@ export const SignInRequestSchema = z.strictObject({
 });
 export type SignInRequest = z.input<typeof SignInRequestSchema>;
 
+/** Asks for a "Forgot your password?" link. `login` is a username or an email, as on sign-in. */
+export const ForgotPasswordRequestSchema = z.strictObject({
+  login: SignInRequestSchema.shape.login,
+});
+export type ForgotPasswordRequest = z.input<typeof ForgotPasswordRequestSchema>;
+
+/** The token from a reset link. Its exact shape is the server's business: a wrong one is just expired. */
+const ResetTokenSchema = z.string().min(1).max(100);
+
+/** Whether a reset link can still be used, before asking for a new password. */
+export const CheckResetRequestSchema = z.strictObject({ token: ResetTokenSchema });
+export type CheckResetRequest = z.input<typeof CheckResetRequestSchema>;
+
+/** Sets a new password with a reset link, and signs in. */
+export const ResetPasswordRequestSchema = z.strictObject({
+  token: ResetTokenSchema,
+  password: PasswordSchema,
+});
+export type ResetPasswordRequest = z.input<typeof ResetPasswordRequestSchema>;
+
 export interface AuthResponse {
   /** The account token, which replaces the browser's guest token. */
   token: string;
   me: MeResponse & { account: AccountView };
   /**
-   * Sign-in only: `false` when the browser's guest rooms couldn't be moved to
+   * Signing in, or resetting a password: `false` when the browser's guest rooms couldn't be moved to
    * the account. The sign-in still worked, and the rooms stay with the guest.
    */
   guestRoomsMoved?: false;
