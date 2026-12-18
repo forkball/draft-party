@@ -3,6 +3,7 @@ import { randomInt, seedState, shuffle } from "./random.ts";
 import type { RejectionReason } from "./reasons.ts";
 import {
   AUCTION_SETTINGS,
+  DEFAULT_TIER_ORDER,
   LINEUP_SIZE,
   LOT_BREAK_MS,
   MAX_LOT_BREAK_MS,
@@ -10,6 +11,7 @@ import {
   MIN_PLAYERS,
   POOL_DEPTH_PER_PLAYER,
   TIER_COUNT,
+  TIER_ORDERS,
 } from "./rules.ts";
 import type {
   Action,
@@ -330,17 +332,19 @@ function startNextLot(
 }
 
 /**
- * The draft builds lineups from the bottom of the bill up: the openers first,
- * the headliners last. The tier for `(fewest artists any player has) + 1` steps
- * up from the last tier, or the nearest tier above it that still has artists.
- * So the draft stays in a tier until everyone has caught up, and moves up when
- * a tier runs out. If every tier above has run out too, the nearest tier below.
+ * The tier for `(fewest artists any player has) + 1`, counted from the end of
+ * the bill the room starts from, or the nearest tier after it in that direction
+ * that still has artists. So the draft stays in a tier until everyone has caught
+ * up, and moves on when a tier runs out. If every tier after it has run out too,
+ * the nearest one before it.
  */
 function nextTierIndex(state: DraftState): number {
   const fewest = Math.min(...Object.values(state.players).map((p) => p.lineup.length));
-  const required = TIER_COUNT - 1 - Math.min(fewest, TIER_COUNT - 1);
+  const step = Math.min(fewest, TIER_COUNT - 1);
   const tiers = state.pool.map((_, i) => i);
-  const nearest = [...tiers.slice(0, required + 1).reverse(), ...tiers.slice(required + 1)];
+  // Tier indexes in the order the draft visits them.
+  const visits = state.settings.tierOrder === "topDown" ? tiers : [...tiers].reverse();
+  const nearest = [...visits.slice(step), ...visits.slice(0, step).reverse()];
   const index = nearest.find((i) => state.pool[i]!.length > 0);
   // The pool depth check leaves more artists than lots.
   if (index === undefined) throw new Error("The pool ran out of artists before the draft ended");
@@ -368,16 +372,18 @@ function readSettings(input: NonNullable<DraftOptions["settings"]>) {
     max: MAX_LOT_BREAK_MS,
     default: LOT_BREAK_MS,
   });
+  const tierOrder = input.tierOrder ?? DEFAULT_TIER_ORDER;
   if (
     budget === undefined ||
     openTimeoutMs === undefined ||
     bidTimeoutMs === undefined ||
     skipsPerPlayer === undefined ||
-    lotBreakMs === undefined
+    lotBreakMs === undefined ||
+    !TIER_ORDERS.includes(tierOrder)
   ) {
     return;
   }
-  return { budget, openTimeoutMs, bidTimeoutMs, skipsPerPlayer, lotBreakMs };
+  return { budget, openTimeoutMs, bidTimeoutMs, skipsPerPlayer, lotBreakMs, tierOrder };
 }
 
 type Range = { min: number; max: number; default: number };

@@ -15,6 +15,7 @@ export function toDraftView(code: string, state: DraftState, viewerId: PlayerId)
       openTimeoutMs: state.settings.openTimeoutMs,
       bidTimeoutMs: state.settings.bidTimeoutMs,
       lotBreakMs: state.settings.lotBreakMs,
+      tierOrder: state.settings.tierOrder,
     },
     players: Object.fromEntries(
       Object.entries(state.players).map(([id, { name, budget, lineup, skipsLeft }]) => [

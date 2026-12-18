@@ -38,6 +38,7 @@ describeWithDatabase("room routes", () => {
           openTimeoutSec: 15,
           bidTimeoutSec: 10,
           skipsPerPlayer: 3,
+          tierOrder: "bottomUp",
           votingAudience: "players",
           votingWindowHours: 24,
           visibility: "private",

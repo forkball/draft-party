@@ -21,6 +21,7 @@ import {
   type GameEvent,
   type PoolArtist,
   type StartRejectionReason,
+  type TierOrder,
 } from "./index.ts";
 import {
   BID_MS,
@@ -133,6 +134,7 @@ describe("startDraft", () => {
       openTimeoutMs: 15_000,
       bidTimeoutMs: 10_000,
       lotBreakMs: LOT_BREAK_MS,
+      tierOrder: "bottomUp",
     });
   });
 
@@ -144,6 +146,7 @@ describe("startDraft", () => {
         bidTimeoutMs: 60_000,
         skipsPerPlayer: 0,
         lotBreakMs: 0,
+        tierOrder: "topDown",
       },
     });
     expect(state.players.ben?.budget).toBe(500);
@@ -152,7 +155,9 @@ describe("startDraft", () => {
       openTimeoutMs: 5_000,
       bidTimeoutMs: 60_000,
       lotBreakMs: 0,
+      tierOrder: "topDown",
     });
+    expect(state.lot?.tier).toBe(1);
     expect(state.lot?.deadline).toBe(T0 + 5_000);
   });
 
@@ -192,6 +197,11 @@ describe("startDraft", () => {
     ["a negative skip count", { settings: { skipsPerPlayer: -1 } }, "invalid_settings"],
     ["a negative lot break", { settings: { lotBreakMs: -1 } }, "invalid_settings"],
     ["a lot break too long", { settings: { lotBreakMs: 60_001 } }, "invalid_settings"],
+    [
+      "an unknown tier order",
+      { settings: { tierOrder: "sideways" as TierOrder } },
+      "invalid_settings",
+    ],
     [
       "a duplicate artist ID",
       { pool: [...makePool(30), { id: "a000", name: "Again", popularity: 1 }] },
@@ -339,6 +349,18 @@ describe("a draft driven by ticks only", () => {
   test("every player opens once per tier, in draft order", () => {
     expect(started(all).map((e) => e.openerId)).toEqual(Array(5).fill(first.order).flat());
     expect(started(all).map((e) => e.tier)).toEqual([5, 4, 3, 2, 1].flatMap((t) => [t, t, t, t]));
+  });
+
+  test("top down, the same draft visits the tiers the other way round", () => {
+    const { state, events } = start({
+      players: [ana, ben, cal, dee],
+      pool: makePool(40),
+      settings: { tierOrder: "topDown" },
+    });
+    const rest = tickToEnd(state).events;
+    expect(started([...events, ...rest]).map((e) => e.tier)).toEqual(
+      [1, 2, 3, 4, 5].flatMap((t) => [t, t, t, t]),
+    );
   });
 
   test("one very late tick gives the same result as ticking on time", () => {

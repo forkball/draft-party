@@ -715,6 +715,7 @@ describeWithDatabase("room service", () => {
           budget: 50,
           openTimeoutSec: 20,
           skipsPerPlayer: 1,
+          tierOrder: "topDown",
         }),
       );
       // The change cleared their ready.
@@ -730,10 +731,11 @@ describeWithDatabase("room service", () => {
         openTimeoutMs: 20_000,
         bidTimeoutMs: 10_000,
         lotBreakMs: LOT_BREAK_MS,
+        tierOrder: "topDown",
       });
       expect(Object.values(state.players).map((p) => p.budget)).toEqual([50, 50, 50]);
       expect(Object.values(state.players).map((p) => p.skipsLeft)).toEqual([1, 1, 1]);
-      expect(state.lot).toMatchObject({ openerId: state.order[0], phase: "opening", tier: 5 });
+      expect(state.lot).toMatchObject({ openerId: state.order[0], phase: "opening", tier: 1 });
       expect(state.lot!.deadline).toBe(NOW + 20_000);
 
       const rows = await saved(code);
@@ -769,6 +771,7 @@ describeWithDatabase("room service", () => {
                 bidTimeoutMs: 10_000,
                 skipsPerPlayer: 1,
                 lotBreakMs: LOT_BREAK_MS,
+                tierOrder: "topDown",
               },
               seed: expect.any(Number),
               now: NOW,
