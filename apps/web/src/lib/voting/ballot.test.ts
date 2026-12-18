@@ -1,26 +1,9 @@
 import type { Pick } from "@draft/api";
 import { describe, expect, test } from "vitest";
-import {
-  move,
-  pointsFor,
-  pointsRule,
-  scoreLabel,
-  tiebreakNote,
-  timeLeft,
-  voteCount,
-} from "./ballot.ts";
+import { move, pointsFor, scoreLabel, tiebreakNote, timeLeft, voteCount } from "./ballot.ts";
 
 test("points go 1 for last place, then up", () => {
   expect([0, 1, 2].map((i) => pointsFor(i, 3))).toEqual([3, 2, 1]);
-});
-
-test.each([
-  { lineups: 3, rule: "Your 1st choice gets 3 points, your 2nd 2 and your 3rd 1." },
-  // Past 3 places, it stops listing them.
-  { lineups: 4, rule: "Your 1st choice gets 4 points, your 2nd 3, and so on down to 1." },
-  { lineups: 8, rule: "Your 1st choice gets 8 points, your 2nd 7, and so on down to 1." },
-])("explains the points on a ballot of $lineups", ({ lineups, rule }) => {
-  expect(pointsRule(lineups)).toBe(rule);
 });
 
 test("counts votes", () => {

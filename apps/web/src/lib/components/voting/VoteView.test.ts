@@ -304,7 +304,6 @@ test("ranked: reorders with the arrow keys on a handle, and your own lineup's pl
     expect.stringMatching(/2\s*Ben\s*2 pts/),
     expect.stringMatching(/3\s*Cal\s*1 pt/),
   ]);
-  expect(screen.getByText(/Your own lineup's place gives no points/)).toBeTruthy();
   // No arrow buttons: the drag handle moves its lineup with the arrow keys.
   expect(screen.queryByRole("button", { name: /Move/ })).toBeNull();
 

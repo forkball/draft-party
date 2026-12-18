@@ -9,7 +9,7 @@ import type {
   VotesResponse,
   VotingView,
 } from "@draft/api";
-import { plural, listOf, ordinal } from "../format.ts";
+import { plural } from "../format.ts";
 import type { VoteWatchHandlers } from "./watch.ts";
 
 /** What the vote page talks to, for one room. Tests pass fakes. */
@@ -38,22 +38,6 @@ export interface VoteApi {
  */
 export function pointsFor(index: number, lineups: number): number {
   return lineups - index;
-}
-
-/**
- * How a ranked ballot of `lineups` scores, in words: "Your 1st choice gets 3 points,
- * your 2nd 2 and your 3rd 1." Past 3 places it stops listing them.
- */
-export function pointsRule(lineups: number): string {
-  if (lineups > 3) {
-    const [first, second, last] = [0, 1, lineups - 1].map((i) => pointsFor(i, lineups));
-    return `Your 1st choice gets ${first} points, your 2nd ${second}, and so on down to ${last}.`;
-  }
-  const rest = Array.from(
-    { length: lineups - 1 },
-    (_, i) => `your ${ordinal(i + 2)} ${pointsFor(i + 1, lineups)}`,
-  );
-  return `Your 1st choice gets ${pointsFor(0, lineups)} points, ${listOf(rest)}.`;
 }
 
 /** The number of ballots in, as voters read it: "1 vote", "4 votes". */

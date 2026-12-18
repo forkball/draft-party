@@ -2,7 +2,6 @@
   import type { Snippet } from "svelte";
   import type { Ballot, BallotFormat, BallotLineup, VoterKind } from "@draft/api";
   import { errorMessage } from "#lib/errors.ts";
-  import { pointsRule } from "#lib/voting/ballot.ts";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import PlayerSwatch from "../players/PlayerSwatch.svelte";
   import { Button } from "../ui/button/index.ts";
@@ -92,17 +91,17 @@
 {/snippet}
 
 <div class="flex flex-col gap-4">
-  <p class="text-sm text-muted-foreground">
-    {#if concession}
-      Voting is optional. If you think {concession.displayName}'s lineup beats yours, you can
-      concede.
-    {:else if format === "head_to_head"}
-      Pick the better lineup.
-    {:else}
-      Drag the lineups from best to worst. {pointsRule(candidates.length)}
-      {#if own}Your own lineup's place gives no points, so the lineups below it get fewer.{/if}
-    {/if}
-  </p>
+  <!-- A ranked ballot needs no instructions: each row shows its points, and its handle says how to move it. -->
+  {#if format === "head_to_head"}
+    <p class="text-sm text-muted-foreground">
+      {#if concession}
+        Voting is optional. If you think {concession.displayName}'s lineup beats yours, you can
+        concede.
+      {:else}
+        Pick the better lineup.
+      {/if}
+    </p>
+  {/if}
   {#if step === "choose"}
     {#if concession}
       <Button
