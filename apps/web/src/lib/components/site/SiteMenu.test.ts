@@ -41,13 +41,12 @@ test("gives a signed-in player their account, feedback and signing out", async (
   ]);
 });
 
-test("offers a guest feedback, signing in and signing up", async () => {
+test("offers a guest feedback and login", async () => {
   await open({ account: null });
 
   expect(items()).toEqual([
     ["Feedback", "/submissions"],
-    ["Sign in", "/sign-in"],
-    ["Create an account", "/sign-up"],
+    ["Login", "/sign-in"],
   ]);
 });
 

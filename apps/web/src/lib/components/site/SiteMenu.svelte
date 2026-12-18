@@ -59,14 +59,9 @@
         <DropdownMenu.Separator class="-mx-1 my-1 h-px bg-border" />
         <DropdownMenu.Item class={item} onSelect={() => void signOut()}>Sign out</DropdownMenu.Item>
       {:else if loaded}
-        <!-- Nothing about the account until it's known, rather than "Sign in" flashing for a signed-in player. -->
+        <!-- Nothing about the account until it's known, rather than "Login" flashing for a signed-in player. -->
         <DropdownMenu.Item class={item}>
-          {#snippet child({ props })}<a {...props} href={resolve("/sign-in")}>Sign in</a>{/snippet}
-        </DropdownMenu.Item>
-        <DropdownMenu.Item class={item}>
-          {#snippet child({ props })}
-            <a {...props} href={resolve("/sign-up")}>Create an account</a>
-          {/snippet}
+          {#snippet child({ props })}<a {...props} href={resolve("/sign-in")}>Login</a>{/snippet}
         </DropdownMenu.Item>
       {/if}
     </DropdownMenu.Content>
