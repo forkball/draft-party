@@ -45,9 +45,9 @@
           <p class="text-sm text-muted-foreground">{tierLabel(lot.tier)}</p>
         </div>
         {#if lot.highBid}
-          <!-- Just the amount: the crown on the player cards shows who holds it. -->
-          <p class="shrink-0">
-            <span class="sr-only">High bid</span>
+          <!-- Labelled, so it doesn't read as a budget beside the player cards' amounts;
+               the crown on the player cards shows who holds it. -->
+          <p class="flex shrink-0 flex-col items-end">
             <!-- Keyed by the amount, so it pops with every new bid. -->
             {#key lot.highBid.amount}
               <span
@@ -57,7 +57,9 @@
                 >{lot.highBid.amount}</span
               >
             {/key}
-            <span class="sr-only">, {name(lot.highBid.playerId)}</span>
+            <span class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+              >High bid</span
+            ><span class="sr-only">, {name(lot.highBid.playerId)}</span>
           </p>
         {/if}
       </div>

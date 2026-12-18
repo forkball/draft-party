@@ -108,9 +108,10 @@ test("the last opener after everyone else skipped can claim the artist for free"
 test("bidding: the high bid, and a bid $1 over it", () => {
   renderScenario("Bidding");
 
-  // Only the amount shows. Who holds it is for screen readers, and the crown for everyone else.
+  // Labelled, so it isn't taken for a budget. Who holds it is for screen readers, and the crown
+  // for everyone else.
   const highBid = within(lot()).getByText("High bid").parentElement!;
-  expect(highBid.textContent?.replace(/\s+/g, " ")).toMatch(/High bid \$3 , Ana/);
+  expect(highBid.textContent?.replace(/\s+/g, " ")).toMatch(/\$3 High bid, Ana/);
   expect(
     bidButtons().map((button) => [button.getAttribute("aria-label"), button.disabled]),
   ).toEqual([["Bid $4", false]]);
