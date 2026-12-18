@@ -3,6 +3,8 @@
 declare global {
   /** Whether this build has the draft fixtures page. Set in `vite.config.ts`. */
   const __DRAFT_FIXTURES__: boolean;
+  /** The production site's origin, like `https://example.com`. Set in `vite.config.ts`. */
+  const __SITE_ORIGIN__: string;
 
   namespace App {
     interface Error {

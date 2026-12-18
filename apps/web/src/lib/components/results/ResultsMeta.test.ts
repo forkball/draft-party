@@ -4,6 +4,7 @@ import { render } from "svelte/server";
 import { describe, expect, test } from "vitest";
 import ResultsMeta from "./ResultsMeta.svelte";
 import ResultsView from "./ResultsView.svelte";
+import { SITE_DESCRIPTION } from "../../site/meta.ts";
 import { resultsResponse } from "../../fixtures/api.ts";
 
 // What the results page sends with JavaScript off, or to a chat app fetching a
@@ -45,10 +46,10 @@ test("noindex for link rooms, not for public ones", () => {
   expect(page({ access: "public", results: results("public") }).head).not.toContain("noindex");
 });
 
-test("a players-only room renders a shell, with noindex and no lineups", () => {
+test("a players-only room renders a shell, with noindex and the site's description", () => {
   const { head, body } = page({ access: "players_only", results: null });
   expect(head).toContain('<meta name="robots" content="noindex"');
-  expect(head).not.toContain("og:description");
+  expect(head).toContain(`property="og:description" content="${SITE_DESCRIPTION}"`);
   expect(body).toContain("Loading the lineups");
   expect(body).not.toContain("Radiohead");
 });

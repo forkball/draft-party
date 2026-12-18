@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ResultsResponse } from "@draft/api";
   import { isIndexable, resultsDescription, resultsTitle } from "#lib/results/meta.ts";
+  import PageMeta from "../site/PageMeta.svelte";
 
   let {
     code,
@@ -13,17 +14,11 @@
     /** Defaults to the results page's title. */
     title?: string;
   } = $props();
-  const title = $derived(customTitle ?? resultsTitle(code));
 </script>
 
-<svelte:head>
-  <title>{title}</title>
-  <meta property="og:title" content={title} />
-  {#if results}
-    <meta property="og:description" content={resultsDescription(results)} />
-    <meta name="description" content={resultsDescription(results)} />
-  {/if}
-  {#if !isIndexable(results)}
-    <meta name="robots" content="noindex" />
-  {/if}
-</svelte:head>
+<!-- A players-only room's lineups are private: its preview gets the site's description. -->
+<PageMeta
+  title={customTitle ?? resultsTitle(code)}
+  description={results ? resultsDescription(results) : undefined}
+  noindex={!isIndexable(results)}
+/>
