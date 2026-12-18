@@ -39,11 +39,15 @@
 
   // Dragging uses pointer events, so it works the same with a finger, a mouse or
   // a pen. Each move swaps the lineup into whichever row the pointer is over.
+  // The window follows the pointer, not the handle: moving a row in the page
+  // can drop the handle's pointer capture, which would end the drag after one swap.
   function startDrag(event: PointerEvent, playerId: string) {
     if (event.button !== 0) return;
     event.preventDefault();
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     dragging = playerId;
+    window.addEventListener("pointermove", drag);
+    window.addEventListener("pointerup", endDrag);
+    window.addEventListener("pointercancel", endDrag);
   }
 
   function drag(event: PointerEvent) {
@@ -59,7 +63,13 @@
 
   function endDrag() {
     dragging = null;
+    window.removeEventListener("pointermove", drag);
+    window.removeEventListener("pointerup", endDrag);
+    window.removeEventListener("pointercancel", endDrag);
   }
+
+  // A drag the page leaves mid-way, as when the vote closes, stops listening.
+  $effect(() => endDrag);
 </script>
 
 <ol bind:this={list} class="flex flex-col gap-1.5" aria-label="Your ranking, best first">
@@ -84,9 +94,6 @@
         aria-describedby="{uid}-hint"
         data-handle={lineup.playerId}
         onpointerdown={(event) => startDrag(event, lineup.playerId)}
-        onpointermove={drag}
-        onpointerup={endDrag}
-        onpointercancel={endDrag}
         onkeydown={(event) => {
           const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
           if (step === undefined) return;

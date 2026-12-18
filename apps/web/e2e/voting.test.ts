@@ -32,6 +32,9 @@ async function dragToTop(page: Page, name: string) {
   const handle = ranking(page).getByRole("button", {
     name: new RegExp(`^${name}(?: \\(you\\))?, number`),
   });
+  // Rows slide into place after each move, so measure them once they've stopped.
+  await handle.hover({ trial: true });
+  await rows.first().hover({ trial: true });
   const from = (await handle.boundingBox())!;
   const to = (await rows.first().boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -73,11 +76,13 @@ test("three players and an outsider vote, the owner closes voting, and the resul
   await vote(anaPage);
   await expect(anaPage.getByRole("heading", { name: "Live standings" })).toBeVisible();
 
-  // Ben drags Cal to the top, then puts Ana over himself. Cal: 3, Ana: 2.
+  // Ben drags Cal from the bottom to the top, across two rows, then puts Ana over
+  // himself. Cal: 3, Ana: 2.
   const benPage = await browserFor(browser, ben);
   await benPage.goto(`/vote/${code}`);
   await expect(ranking(benPage)).toBeVisible();
-  if ((await rowNames(benPage))[0] !== "Cal") await dragToTop(benPage, "Cal");
+  await arrange(benPage, ["Ana", "Ben", "Cal"]);
+  await dragToTop(benPage, "Cal");
   expect((await rowNames(benPage))[0]).toBe("Cal");
   await arrange(benPage, ["Cal", "Ana", "Ben"]);
   await vote(benPage);
