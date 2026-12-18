@@ -94,11 +94,9 @@ export class VotePage {
     this.results = options.results;
   }
 
-  /** A lineup's artists, in billing order. */
+  /** A lineup's artists, as billed. */
   artistsOf = (playerId: string) =>
-    this.results?.players
-      .find((player) => player.playerId === playerId)
-      ?.lineup.map((entry) => entry.name) ?? [];
+    this.results?.players.find((player) => player.playerId === playerId)?.lineup ?? [];
 
   private lineupOf(playerId: string) {
     return this.ballot?.lineups.find((lineup) => lineup.playerId === playerId);

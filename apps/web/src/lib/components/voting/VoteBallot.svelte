@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import type { Ballot, BallotFormat, BallotLineup, VoterKind } from "@draft/api";
+  import type { Ballot, BallotFormat, BallotLineup, ResultsEntry, VoterKind } from "@draft/api";
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import PlayerSwatch from "../players/PlayerSwatch.svelte";
@@ -27,7 +27,7 @@
     /** Your own lineup, as a player. Its place on a ranked ballot scores nothing. */
     own?: string | null;
     /** A lineup's artists, shown on a ranked ballot. */
-    artistsOf?: (playerId: string) => string[];
+    artistsOf?: (playerId: string) => ResultsEntry[];
     /** Casts the ballot: player IDs, best first. */
     submit: (ranking: string[]) => Promise<Ballot>;
     onvoted: (ballot: Ballot) => void;

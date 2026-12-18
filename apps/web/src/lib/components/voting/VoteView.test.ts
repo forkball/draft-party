@@ -784,6 +784,16 @@ describe("puts the lineups", () => {
     const ranking = await screen.findByRole("list", { name: "Your ranking, best first" });
     expect(lineupsFirst()).toBe(false);
     await waitFor(() => expect(within(ranking).getByText("Harry Styles")).toBeTruthy());
+
+    // Tapping a lineup opens its artists in full, and tapping it again closes them.
+    const user = userEvent.setup();
+    const row = within(ranking).getByRole("button", { name: /^Ben/, expanded: false });
+    await user.click(row);
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    const artists = within(ranking).getByRole("list", { name: "Ben's artists" });
+    expect(within(artists).getByRole("link", { name: /Harry Styles/ })).toBeTruthy();
+    await user.click(row);
+    expect(within(ranking).queryByRole("list", { name: "Ben's artists" })).toBeNull();
   });
 
   test("after the standings once they've voted", async () => {

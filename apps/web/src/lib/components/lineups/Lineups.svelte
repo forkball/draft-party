@@ -1,22 +1,15 @@
 <script lang="ts">
-  import { spotifySearchUrl } from "@draft/festival";
   import type { PlayerResults } from "@draft/api";
   import { money } from "#lib/format.ts";
   import { samplePlayer } from "#lib/samples/player.svelte.ts";
-  import ExternalLink from "../ui/ExternalLink.svelte";
   import PlayerSwatch from "../players/PlayerSwatch.svelte";
-  import SampleButton from "../samples/SampleButton.svelte";
-  import SampleStatus from "../samples/SampleStatus.svelte";
   import * as Card from "../ui/card/index.ts";
-  import LineupEntry from "./LineupEntry.svelte";
+  import LineupArtists from "./LineupArtists.svelte";
 
   let { players }: { players: PlayerResults[] } = $props();
 
   // The player outlives the page, so a sample stops when the lineups go.
   $effect(() => () => samplePlayer.stop());
-
-  // The catalog has no Spotify IDs, so the link searches by name. For most acts the artist is
-  // the top result.
 </script>
 
 <ul class="flex flex-col gap-4">
@@ -34,25 +27,7 @@
           </Card.Description>
         </Card.Header>
         <Card.Content>
-          <ol class="flex flex-col divide-y" aria-label="{player.displayName}'s lineup">
-            {#each player.lineup as entry (entry.artistId)}
-              <li class="flex flex-wrap items-center gap-x-3 py-2 first:pt-0 last:pb-0">
-                <SampleButton artistId={entry.artistId} name={entry.name} />
-                <LineupEntry tier={entry.tier} price={entry.price}>
-                  <ExternalLink
-                    href={spotifySearchUrl(entry.name)}
-                    label="on Spotify (opens in a new tab)"
-                    class="font-medium underline-offset-4 [overflow-wrap:anywhere] hover:underline"
-                    >{entry.name}</ExternalLink
-                  >
-                </LineupEntry>
-                <!-- Under the name, past the button (2rem) and the gap. -->
-                <SampleStatus artistId={entry.artistId} class="basis-full pl-11" />
-              </li>
-            {:else}
-              <li class="text-sm text-muted-foreground italic">No artists</li>
-            {/each}
-          </ol>
+          <LineupArtists lineup={player.lineup} label="{player.displayName}'s lineup" />
         </Card.Content>
       </Card.Root>
     </li>
