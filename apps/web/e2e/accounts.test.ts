@@ -13,7 +13,8 @@ test("a guest signs up and keeps their room, signs out, and signs back in", asyn
   const code = page.url().split("/r/")[1]!;
 
   // They sign up, and the room comes with them.
-  await fromMenu(page, "Create an account");
+  await fromMenu(page, "Login");
+  await page.getByRole("link", { name: "Create an account" }).click();
   await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
   await page.getByLabel("Username", { exact: true }).fill(username);
   await page.getByLabel("Email", { exact: true }).fill(`${username}@example.com`);
@@ -28,7 +29,7 @@ test("a guest signs up and keeps their room, signs out, and signs back in", asyn
   await expect(page.getByText(code)).toHaveCount(0);
 
   // A wrong password says so; the right one, with the email, brings the room back.
-  await fromMenu(page, "Sign in");
+  await fromMenu(page, "Login");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await page.getByLabel("Username or email").fill(username);
   await page.getByLabel("Password").fill("wrong password");
