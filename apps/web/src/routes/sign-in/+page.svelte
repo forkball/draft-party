@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { resolve } from "$app/paths";
   import { accountState } from "#lib/session/account.svelte.ts";
   import { account } from "#lib/api/endpoints.ts";
   import AuthPage from "#lib/components/account/AuthPage.svelte";
@@ -35,6 +36,9 @@
         if (!roomsLeftBehind) void goto(afterSignIn(room));
       }}
     />
+    <p class="text-sm text-muted-foreground">
+      <a href={resolve("/forgot-password")}>Forgot your password?</a>
+    </p>
     <p class="text-sm text-muted-foreground">
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- authPage uses resolve(), with ?room= added -->
       New here? <a href={authPage("/sign-up", room)}>Create an account</a> to play as the same player

@@ -10,6 +10,8 @@ export const ERROR_STATUS = {
   // 400 rather than 401: a 401 tells the web app its token was rejected.
   invalid_credentials: 400,
   unauthorized: 401,
+  // A "Forgot your password?" link that's used, expired or was never sent.
+  reset_link_expired: 410,
   not_owner: 403,
   not_signed_in: 403,
   not_admin: 403,

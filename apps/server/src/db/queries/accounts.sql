@@ -91,3 +91,41 @@ SET payload = replace(payload::text, '"' || :from! || '"', '"' || :to! || '"')::
 WHERE room_id = ANY(:room_ids!) AND strpos(payload::text, :from!) > 0;
 
 
+
+/* @name CountRecentResets */
+-- Links sent to the account since :since. Only links actually sent are rows, so
+-- asking for accounts that don't exist counts toward nothing.
+SELECT count(*)::int AS sent
+FROM password_reset_tokens
+WHERE player_id = :player_id! AND created_at >= :since!;
+
+/* @name InsertResetToken */
+INSERT INTO password_reset_tokens (player_id, token_hash, created_at, expires_at)
+VALUES (:player_id!, :token_hash!, :created_at!, :expires_at!)
+RETURNING id;
+
+/* @name IsResetUsable */
+SELECT 1 AS usable
+FROM password_reset_tokens
+WHERE token_hash = :token_hash! AND used_at IS NULL AND expires_at > :now!;
+
+/* @name ClaimResetToken */
+-- Spends the link, if it's still good. The conditional update is what holds when
+-- the same link is submitted twice at once: only one of them gets a row back.
+UPDATE password_reset_tokens
+SET used_at = :now!
+WHERE token_hash = :token_hash! AND used_at IS NULL AND expires_at > :now!
+RETURNING player_id;
+
+/* @name ResetPassword */
+-- Sets the password and spends every other link still out for the account, so an
+-- older email can't undo the change.
+WITH spent AS (
+  UPDATE password_reset_tokens
+  SET used_at = :now!
+  WHERE player_id = :player_id! AND used_at IS NULL
+)
+UPDATE accounts
+SET password_hash = :password_hash!
+WHERE player_id = :player_id!
+RETURNING player_id, username, email, password_hash, display_name, color, is_admin;

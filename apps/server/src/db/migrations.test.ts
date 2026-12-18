@@ -12,6 +12,7 @@ const TABLES = [
   "ballots",
   "catalog_imports",
   "lineup_picks",
+  "password_reset_tokens",
   "pgmigrations",
   "room_artists",
   "room_events",

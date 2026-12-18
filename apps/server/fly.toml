@@ -21,9 +21,11 @@ kill_timeout = "30s"
   # anywhere else: a client could pick its own address.
   BEHIND_FLY_PROXY = "true"
   # CORS: the production web app, and its preview deployments. Secrets
-  # (DATABASE_URL, GUEST_TOKEN_SECRET) are set with `fly secrets`, not here.
+  # (DATABASE_URL, GUEST_TOKEN_SECRET, and the rest in .env.example) are set with `fly secrets`, not here.
   ALLOWED_ORIGINS = "https://draft-party-topaz.vercel.app,https://draft-party.forkball.ca"
   ALLOWED_ORIGIN_PATTERN = '^https://draft-party-[a-z0-9-]+-forkballs-projects\.vercel\.app$'
+  # Where links in emails point. RESEND_API_KEY and MAIL_FROM are secrets.
+  WEB_URL = "https://draft-party.forkball.ca"
 
 [http_service]
   internal_port = 8080

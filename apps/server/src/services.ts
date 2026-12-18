@@ -1,3 +1,7 @@
+import {
+  createPasswordResetService,
+  type PasswordResetService,
+} from "./accounts/password-reset.ts";
 import { createAccountService, type AccountService } from "./accounts/service.ts";
 import { createArtistAdminService, type ArtistAdminService } from "./artists/admin.ts";
 import { createCatalog, type Catalog } from "./artists/catalog.ts";
@@ -20,6 +24,7 @@ import type { LiveRooms } from "./live/registry.ts";
 import { realScheduler, type Scheduler } from "./live/room.ts";
 import { createDraftStore, type DraftStore } from "./live/store.ts";
 import { createOriginCheck } from "./origins.ts";
+import { createMailer, type SendMail } from "./shared/mail.ts";
 import { RoomEvents } from "./shared/room-events.ts";
 import { createResultsService, type ResultsService } from "./results/service.ts";
 import { createRoomService, type RoomService } from "./rooms/service.ts";
@@ -40,6 +45,8 @@ export interface Services {
   tokens: GuestTokens;
   /** Signing up, signing in, and players' accounts. */
   accounts: AccountService;
+  /** Emailing "Forgot your password?" links. */
+  passwordResets: PasswordResetService;
   /** Whether a browser on this origin may call the API: CORS, and the socket handshake. */
   isAllowedOrigin: (origin: string | undefined) => boolean;
   /** The artists drafts start from: the `artists` table, kept up to date with `artists.yml`. */
@@ -80,6 +87,8 @@ export interface ServiceOptions {
   lookUpArtist?: LookUpArtist;
   /** Looks up their years, on Deezer and MusicBrainz. Tests pass a fake one. */
   lookUpYears?: LookUpYears;
+  /** Sends email. Tests pass a fake one. */
+  sendMail?: SendMail;
 }
 
 /** MusicBrainz requests from every lookup, spaced under its limit together. */
@@ -94,6 +103,7 @@ export function createServices(
     deezerFetch = fetch,
     lookUpArtist = createArtistLookup({ apiKey: config.lastfmApiKey, musicbrainz }),
     lookUpYears = createYearsLookup({ musicbrainz }),
+    sendMail,
   }: ServiceOptions = {},
 ): Services {
   // The pool connects lazily, so the API starts even while the database is down.
@@ -107,7 +117,19 @@ export function createServices(
     scheduler,
     db,
     tokens: createGuestTokens(config.guestTokenSecret, clock),
-    accounts: createAccountService({ db, events: roomEvents }),
+    accounts: createAccountService({ db, events: roomEvents, clock }),
+    passwordResets: createPasswordResetService({
+      db,
+      clock,
+      webUrl: config.webUrl,
+      send:
+        sendMail ??
+        createMailer({
+          apiKey: config.resendApiKey,
+          from: config.mailFrom,
+          nodeEnv: config.nodeEnv,
+        }),
+    }),
     isAllowedOrigin: createOriginCheck(config),
     catalog,
     artists: createArtistService({ db, catalog, lookUp: lookUpArtist }),

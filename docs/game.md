@@ -196,13 +196,13 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 - Shareable lineup page and voting
 - Browsing the artist catalog, suggesting tier changes, new artists, removals and genre changes, and applying accepted ones
 - Opening voting beyond the group, if the room owner chooses (set before the draft, can change after)
-- Playing as a guest, or creating an account (username, email and password) to be the same player on any device
+- Playing as a guest, or creating an account (username, email and password) to be the same player on any device, and resetting a forgotten password by email
 - A draft history for accounts: every room drafted in, with lineups and wins
 
 **Out (for now)**
 
 - Themes other than music
 - Player nomination of artists
-- Resetting a forgotten password (it needs a way to send email), and signing in with Google or other providers
+- Signing in with Google or other providers
 - Leagues and seasons, and public profiles
 - A scheduled Last.fm import (see [Planned](festival.md#planned))
