@@ -22,13 +22,13 @@ Every artist in the pool belongs to one of 5 tiers, one for each lineup slot:
 
 ### How artists are picked
 
-1. The draft starts in **tier 1**. The system keeps putting up **headliners only** until **every player has at least 1 artist**.
-2. Then it drops to **tier 2** and keeps going until every player has at least 2 artists.
-3. It repeats this at each tier until every lineup has 5 artists.
+1. The draft starts in **tier 5**. The system keeps putting up **openers only** until **every player has at least 1 artist**.
+2. Then it moves up to **tier 4** and keeps going until every player has at least 2 artists.
+3. It repeats this at each tier, ending with the **headliners**, until every lineup has 5 artists.
 
-Within a tier, the system picks at random from the artists that match the room's settings. If a tier runs out of artists, it moves on to the next tier down.
+Within a tier, the system picks at random from the artists that match the room's settings. If a tier runs out of artists, it moves on to the next tier up.
 
-Every player with an open lineup slot can bid in every tier, even if they already have an artist from that tier. A player can win as many artists from the same tier as they can afford, such as two or three headliners. The tier still doesn't drop until everyone else has caught up.
+Every player with an open lineup slot can bid in every tier, even if they already have an artist from that tier. A player can win as many artists from the same tier as they can afford, such as two or three openers. The tier still doesn't move up until everyone else has caught up.
 
 ### Pool depth
 

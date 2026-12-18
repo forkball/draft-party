@@ -330,16 +330,17 @@ function startNextLot(
 }
 
 /**
- * The first tier, at or below `(fewest artists any player has) + 1`, that still
- * has artists. So the draft stays in a tier until everyone has caught up, and
- * moves down when a tier runs out. If every tier below has run out too, the
- * nearest tier above.
+ * The draft builds lineups from the bottom of the bill up: the openers first,
+ * the headliners last. The tier for `(fewest artists any player has) + 1` steps
+ * up from the last tier, or the nearest tier above it that still has artists.
+ * So the draft stays in a tier until everyone has caught up, and moves up when
+ * a tier runs out. If every tier above has run out too, the nearest tier below.
  */
 function nextTierIndex(state: DraftState): number {
   const fewest = Math.min(...Object.values(state.players).map((p) => p.lineup.length));
-  const required = Math.min(fewest, TIER_COUNT - 1);
+  const required = TIER_COUNT - 1 - Math.min(fewest, TIER_COUNT - 1);
   const tiers = state.pool.map((_, i) => i);
-  const nearest = [...tiers.slice(required), ...tiers.slice(0, required).reverse()];
+  const nearest = [...tiers.slice(0, required + 1).reverse(), ...tiers.slice(required + 1)];
   const index = nearest.find((i) => state.pool[i]!.length > 0);
   // The pool depth check leaves more artists than lots.
   if (index === undefined) throw new Error("The pool ran out of artists before the draft ended");

@@ -47,7 +47,7 @@ describe("toDraftView", () => {
       openerIndex: 1,
       lot: {
         artistId: state.lot!.artistId,
-        tier: 1,
+        tier: 5,
         openerId: BEN,
         phase: "opening",
         passed: [],
@@ -56,8 +56,8 @@ describe("toDraftView", () => {
         offerField: 0,
       },
       nextLotAt: null,
-      // The 40 test artists are 8 per tier, and two headliners have come up.
-      artistsLeftByTier: [6, 8, 8, 8, 8],
+      // The 40 test artists are 8 per tier, and two openers have come up.
+      artistsLeftByTier: [8, 8, 8, 8, 6],
     });
     expect(view.players[ANA]!.lineup).toHaveLength(1);
   });
