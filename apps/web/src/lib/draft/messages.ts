@@ -15,6 +15,7 @@ export const BID_REASONS: Record<RejectionReason, string> = {
   lineup_full: "Your lineup is full.",
   lot_closed: "Bidding on this artist is over.",
   passed: "You passed on this artist.",
+  skipped: "You skipped opening this artist, so you're out of it.",
   no_skips_left: "You've used all your skips, so you have to open.",
   last_artist: "Everyone else skipped, and there's no other artist left, so you have to open.",
   unknown_player: "You're not playing in this draft.",

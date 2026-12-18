@@ -1,4 +1,4 @@
-import { LINEUP_SIZE } from "./rules.ts";
+import { LINEUP_SIZE, MIN_OPENING } from "./rules.ts";
 import type { Action, ApplyResult, GameEvent, GameState, Lot, Player, PlayerId } from "./types.ts";
 
 // The rules for auctioning one lot. They're generic over the state, so a draft
@@ -14,17 +14,26 @@ export function startLot<S extends GameState>(
   lot: Pick<Lot, "artistId" | "tier" | "openerId">,
   at: number,
 ): S {
-  return {
-    ...state,
-    lot: {
-      ...lot,
-      phase: "opening",
-      offerField: 0,
-      passed: [],
-      skipped: [],
-      deadline: at + state.settings.openTimeoutMs,
-    },
+  const next: Lot = {
+    ...lot,
+    phase: "opening",
+    offerField: 0,
+    passed: [],
+    skipped: [],
+    deadline: at + state.settings.openTimeoutMs,
   };
+  return { ...state, lot: { ...next, offerField: minOpening(state, next) } };
+}
+
+/**
+ * The lowest opening offer the opener can make: `MIN_OPENING`, unless they
+ * can't afford it, or nobody else could bid on the artist, so it's theirs to
+ * claim for $0.
+ */
+export function minOpening(state: GameState, lot: Pick<Lot, "openerId" | "passed" | "skipped">) {
+  const opener = getPlayer(state, lot.openerId);
+  if (!opener || opener.budget < MIN_OPENING) return 0;
+  return canOutbid(state, lot, lot.openerId, 0) ? MIN_OPENING : 0;
 }
 
 /**
@@ -83,14 +92,15 @@ export function act<S extends GameState>(
       events.push({ type: "bidAccepted", playerId, amount, deadline });
       const next = { ...lot, highBid: { playerId, amount }, deadline };
       state = { ...state, lot: next };
-      if (!anyoneCanOutbid(state, next)) state = award(state, next, events);
+      if (!canOutbid(state, next, playerId, amount)) state = award(state, next, events);
       break;
     }
     case "pass": {
       const next = { ...lot, passed: [...lot.passed, playerId] };
       events.push({ type: "passed", playerId });
       state = { ...state, lot: next };
-      if (!anyoneCanOutbid(state, next)) state = award(state, next, events);
+      const high = next.highBid!; // passing needs a high bid
+      if (!canOutbid(state, next, high.playerId, high.amount)) state = award(state, next, events);
       break;
     }
   }
@@ -98,17 +108,22 @@ export function act<S extends GameState>(
 }
 
 /**
- * Whether anyone besides the high bidder could still raise: they haven't passed,
- * their lineup has room, and they can afford more than the high bid.
+ * Whether anyone besides `holderId` could bid more than `amount`: they haven't
+ * passed or skipped, their lineup has room, and they can afford it.
  */
-function anyoneCanOutbid(state: GameState, lot: Lot): boolean {
-  const high = lot.highBid!; // passing needs a high bid
+function canOutbid(
+  state: GameState,
+  lot: Pick<Lot, "passed" | "skipped">,
+  holderId: PlayerId,
+  amount: number,
+): boolean {
   return Object.entries(state.players).some(
     ([id, player]) =>
-      id !== high.playerId &&
+      id !== holderId &&
       !lot.passed.includes(id) &&
+      !lot.skipped.includes(id) &&
       player.lineup.length < LINEUP_SIZE &&
-      player.budget > high.amount,
+      player.budget > amount,
   );
 }
 
@@ -132,8 +147,9 @@ function resolveDeadlines<S extends GameState>(state: S, now: number, events: Ga
 /** Ends the lot's current countdown, at its deadline: the lot opens, or it's awarded. */
 export function resolveDeadline<S extends GameState>(state: S, events: GameEvent[]): S {
   const lot = state.lot!; // callers only resolve a lot that exists
+  // `max` for a lot saved before the opening minimum, whose field may be lower.
   return lot.phase === "opening"
-    ? open(state, lot, lot.offerField, lot.deadline, events)
+    ? open(state, lot, Math.max(lot.offerField, minOpening(state, lot)), lot.deadline, events)
     : award(state, lot, events);
 }
 
@@ -155,23 +171,8 @@ function open<S extends GameState>(
     deadline,
   };
   state = { ...state, lot: next };
-  // Nobody left to outbid the opener, or nobody else wants the artist, so
-  // there's nothing to wait for.
-  return anyoneCanOutbid(state, next) && !othersSkipped(state, next)
-    ? state
-    : award(state, next, events);
-}
-
-/**
- * Whether every other player with room in their lineup has skipped the lot.
- * The last opener then has it to claim: a skip would drop the artist, so the
- * players who skipped have already said they don't want it.
- */
-function othersSkipped(state: GameState, lot: Lot): boolean {
-  return Object.entries(state.players).every(
-    ([id, player]) =>
-      id === lot.openerId || player.lineup.length >= LINEUP_SIZE || lot.skipped.includes(id),
-  );
+  // Nobody left to outbid the opener, so there's nothing to wait for.
+  return canOutbid(state, next, playerId, amount) ? state : award(state, next, events);
 }
 
 function award<S extends GameState>(state: S, lot: Lot, events: GameEvent[]): S {
@@ -200,7 +201,7 @@ function offerRejection(state: GameState, playerId: PlayerId, amount: number) {
   if (!Number.isSafeInteger(amount)) return "invalid_amount";
   if (playerId !== lot.openerId) return "not_opener";
   if (lot.phase !== "opening") return "wrong_phase";
-  if (amount < 0) return "too_low";
+  if (amount < minOpening(state, lot)) return "too_low";
   if (amount > player.budget) return "over_budget";
   return undefined;
 }
@@ -215,6 +216,7 @@ export function bidRejection(state: GameState, playerId: PlayerId, amount: numbe
   if (player.lineup.length >= LINEUP_SIZE) return "lineup_full";
   if (playerId === lot.highBid.playerId) return "already_high_bidder";
   if (lot.passed.includes(playerId)) return "passed";
+  if (lot.skipped.includes(playerId)) return "skipped";
   if (amount <= lot.highBid.amount) return "too_low";
   if (amount > player.budget) return "over_budget";
   return undefined;
@@ -230,6 +232,7 @@ export function passRejection(state: GameState, playerId: PlayerId) {
   if (player.lineup.length >= LINEUP_SIZE) return "lineup_full";
   if (playerId === lot.highBid.playerId) return "already_high_bidder";
   if (lot.passed.includes(playerId)) return "passed";
+  if (lot.skipped.includes(playerId)) return "skipped";
   return undefined;
 }
 

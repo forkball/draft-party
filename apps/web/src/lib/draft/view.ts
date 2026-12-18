@@ -5,6 +5,7 @@ import {
   canSkip,
   LINEUP_SIZE,
   lineupFor,
+  minOpening,
   type DraftState,
   type LineupEntry,
   type PlayerId,
@@ -79,14 +80,20 @@ export function lineupOf(view: DraftView, playerId: PlayerId): LineupEntry[] {
 /**
  * Why the opener has no auction to run, only the artist to claim for free (or
  * skip): nobody else could bid, with a full lineup or no money (`"alone"`), or
- * everyone else with room has skipped it, so a skip would drop it (`"skipped"`). `null` when there's an auction to run.
+ * everyone else who could has skipped it, which takes them out of it (`"skipped"`).
+ * `null` when there's an auction to run.
  */
 export function claimOnly(view: DraftView, playerId: PlayerId): "skipped" | "alone" | null {
   const others = Object.entries(view.players).filter(
-    ([id, player]) => id !== playerId && player.lineup.length < LINEUP_SIZE,
+    ([id, player]) => id !== playerId && player.lineup.length < LINEUP_SIZE && player.budget > 0,
   );
   const skipped = view.lot?.skipped ?? [];
-  if (others.every(([, player]) => player.budget <= 0)) return "alone";
+  if (others.length === 0) return "alone";
   if (others.every(([id]) => skipped.includes(id))) return "skipped";
   return null;
+}
+
+/** The lowest opening offer this view's opener can make, as `@draft/game` has it. */
+export function openingMinimum(view: DraftView): number {
+  return view.lot ? minOpening(asState(view), view.lot) : 0;
 }
