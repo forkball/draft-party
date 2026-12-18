@@ -29,6 +29,12 @@ export const AUCTION_SETTINGS = {
   skipsPerPlayer: { min: 0, max: 10, default: 3 },
 } as const;
 
+/**
+ * The lowest opening offer, so nobody wins an artist for free while anyone else wants them.
+ * A broke opener, or one nobody else can bid against, opens at $0.
+ */
+export const MIN_OPENING = 1;
+
 /** The pool splits into this many popularity tiers, one per lineup slot. Tier 1 is the headliners. */
 export const TIER_COUNT = 5;
 

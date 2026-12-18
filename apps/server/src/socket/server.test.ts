@@ -445,7 +445,7 @@ describeWithDatabase("room server", () => {
       const opener = forAna!.draft.view.lot!.openerId;
       const [openerView, otherView] =
         opener === ana.playerId ? [forAna!, forBen!] : [forBen!, forAna!];
-      expect(openerView.draft.view.lot!.offerField).toBe(0);
+      expect(openerView.draft.view.lot!.offerField).toBe(1);
       expect(otherView.draft.view.lot).not.toHaveProperty("offerField");
 
       // The live room holds the saved state.

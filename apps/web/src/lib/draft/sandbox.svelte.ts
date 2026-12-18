@@ -6,6 +6,7 @@ import {
   apply,
   canBid,
   canSkip,
+  minOpening,
   nextDeadline,
   type Action,
   type ApplyResult,
@@ -113,7 +114,9 @@ export class SandboxDraft {
       if (openerId === this.you) return;
       // Now and then a bot doesn't want the artist, so skips show up too.
       const skip = Math.random() < 0.2 && canSkip(this.state, openerId, Date.now()) === "ok";
-      const amount = Math.floor(Math.random() * 4);
+      const lowest = minOpening(this.state, lot);
+      const budget = this.state.players[openerId]!.budget;
+      const amount = Math.min(lowest + Math.floor(Math.random() * 4), budget);
       this.botTimer = setTimeout(
         () =>
           this.apply(

@@ -132,9 +132,9 @@ describeWithDatabase("restart recovery", () => {
     expect(live.version).toBe(2);
 
     second.time.advance(1);
-    // The opener never acted, so they open at $0.
+    // The opener never acted, so they open at the $1 minimum.
     await vi.waitFor(() =>
-      expect(live.state.lot).toMatchObject({ phase: "bidding", highBid: { amount: 0 } }),
+      expect(live.state.lot).toMatchObject({ phase: "bidding", highBid: { amount: 1 } }),
     );
   });
 

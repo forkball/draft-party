@@ -50,6 +50,8 @@
         return "You're winning";
       case "passed":
         return "You passed";
+      case "skipped":
+        return "You skipped";
       case "over_budget":
         return `Can't beat ${money(high)}`;
       case "lot_closed":

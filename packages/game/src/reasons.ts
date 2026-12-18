@@ -9,6 +9,8 @@ export const REJECTION_REASONS = [
   "lot_closed",
   // A player who passed is out of this lot for good.
   "passed",
+  // A player who skipped opening a lot is out of it too.
+  "skipped",
   // Everyone else skipped this artist and no other artist is left, so the last
   // opener can't skip too.
   "last_artist",
