@@ -12,8 +12,8 @@ export type ResultsAccess =
   | "not_finished";
 
 /**
- * A finished room's lineups, for a page's server `load`, so shared links get a
- * real title and preview. Unknown rooms are a 404.
+ * A finished room's lineups, for a page's server `load`, so the page works without
+ * JavaScript and public rooms can be indexed. Unknown rooms are a 404.
  */
 export async function loadResults(
   fetch: typeof globalThis.fetch,

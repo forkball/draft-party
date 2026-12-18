@@ -87,7 +87,7 @@
 </script>
 
 {#snippet lineups()}
-  <!-- Outside the vote's loading state, so the server renders the lineups for link previews and no-JS readers. -->
+  <!-- Outside the vote's loading state, so the server renders the lineups for search engines and no-JS readers. -->
   {#if access !== "not_finished" && results}
     <section class="flex flex-col gap-3" aria-labelledby="lineups-heading">
       <h2 id="lineups-heading" class="text-xl font-semibold">The lineups</h2>

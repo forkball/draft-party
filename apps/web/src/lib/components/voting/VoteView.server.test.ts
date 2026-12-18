@@ -33,7 +33,7 @@ test("a link room's vote page has the lineups and og tags in its HTML", () => {
 
   expect(head).toContain(`<title>${title}</title>`);
   expect(head).toContain(`property="og:title" content="${cardTitle}"`);
-  expect(head).toContain('property="og:description" content="Headliners: Radiohead and Blur."');
+  expect(head).not.toContain("Radiohead");
   expect(head).toContain('<meta name="robots" content="noindex"');
   expect(body).toContain("Vote on room K7MPQ2");
   expect(body).toContain("Radiohead");

@@ -35,8 +35,10 @@ describe.each(["link", "public"] as const)("a %s room", (audience) => {
   test("has a title and og tags", () => {
     expect(head).toContain("<title>Lineups · Room K7MPQ2 · Draft Party</title>");
     expect(head).toContain('property="og:title" content="The lineups are in · Draft Party"');
-    expect(head).toContain('property="og:description" content="Headliners: Radiohead and Blur."');
+    expect(head).toContain(`property="og:description" content="${SITE_DESCRIPTION}"`);
+    // Neither players nor artists: outside voters mustn't see whose lineup is whose.
     expect(head).not.toContain("Ana");
+    expect(head).not.toContain("Radiohead");
   });
 });
 
