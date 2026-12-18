@@ -29,7 +29,7 @@ export interface Lot {
   tier: number;
   openerId: PlayerId;
   phase: LotPhase;
-  /** The opener's draft offer, submitted automatically at the open deadline. */
+  /** The opener's draft offer, submitted automatically at the open deadline. Starts at `minOpening`. */
   offerField: number;
   /** Set when the lot opens: the opening offer is the first high bid. */
   highBid?: { playerId: PlayerId; amount: number };
@@ -37,7 +37,7 @@ export interface Lot {
   passed: PlayerId[];
   /**
    * Who skipped opening this artist, in order. Each skip hands the opening to
-   * the next player in draft order. Skipping doesn't stop them bidding later.
+   * the next player in draft order, and takes the skipper out of the lot, like a pass.
    */
   skipped: PlayerId[];
   /** The open deadline, then the bid deadline. */

@@ -13,6 +13,7 @@
 
   let {
     offerField,
+    min,
     budget,
     setOffer,
     open,
@@ -23,6 +24,8 @@
   }: {
     /** The offer field as the server has it, so a reload picks up where it was. */
     offerField: number;
+    /** The lowest opening offer allowed, as `openingMinimum` says. */
+    min: number;
     budget: number;
     setOffer: (amount: number) => Promise<DraftActionResult>;
     open: (amount: number) => Promise<DraftActionResult>;
@@ -41,7 +44,7 @@
     claim?: "skipped" | "alone" | null;
   } = $props();
 
-  let amount = $state(untrack(() => Math.min(Math.max(offerField, 0), budget)));
+  let amount = $state(untrack(() => Math.min(Math.max(offerField, min), budget)));
   let pending = $state(false);
   let error = $state("");
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -82,7 +85,7 @@
     <div class="flex">
       <AmountControl
         bind:amount
-        min={0}
+        {min}
         max={budget}
         {budget}
         label="Your opening offer"
