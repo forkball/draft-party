@@ -178,12 +178,12 @@ describe("pass", () => {
 // With no bid to make, an amount would read like an offer, so the control says why instead.
 describe("when there's no bid to make", () => {
   test.each([
-    ["holding the high bid", holding, ANA, "You're winning"],
-    ["after passing", passedOn, BEN, "You passed"],
-  ])("%s, it says so, with no amount to drag", (_, build, viewer, text) => {
+    ["holding the high bid", holding, ANA, "You're winning", /^\$27 left if you win$/],
+    ["after passing", passedOn, BEN, "You passed", /^\$30 left$/],
+  ])("%s, it says so, with no amount to drag", (_, build, viewer, text, left) => {
     renderPanel(build, viewer);
     expect(screen.getByTestId("amount-status").textContent).toMatch(text);
-    expect(screen.getByTestId("amount-left").textContent).toBe("$30 left");
+    expect(screen.getByTestId("amount-left").textContent).toMatch(left);
     expect(screen.queryByRole("slider")).toBeNull();
     expect(submit().getAttribute("aria-label")).toBe("Bid");
   });

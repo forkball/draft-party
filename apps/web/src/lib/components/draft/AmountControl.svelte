@@ -9,6 +9,7 @@
     budget,
     label,
     status = null,
+    holding = 0,
     disabled = false,
     onchange,
     children,
@@ -25,6 +26,11 @@
      * there would read like an offer you're making.
      */
     status?: string | null;
+    /**
+     * The high bid you hold, which winning would take from your budget: shown
+     * with the status, so it says what you'd have left and not what you have.
+     */
+    holding?: number;
     disabled?: boolean;
     /** Called when the player moves the amount, not when the parent sets it. */
     onchange?: (amount: number) => void;
@@ -87,7 +93,9 @@
     <div class="flex flex-1 items-center justify-between gap-2 px-3" data-testid="amount-status">
       <span class="truncate text-base font-semibold">{status}</span>
       <span class="shrink-0 text-sm text-muted-foreground tabular-nums" data-testid="amount-left"
-        >{money(budget)} left</span
+        >{holding > 0
+          ? `${money(budget - holding)} left if you win`
+          : `${money(budget)} left`}</span
       >
     </div>
   {:else}

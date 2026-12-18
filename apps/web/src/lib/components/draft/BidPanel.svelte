@@ -79,7 +79,16 @@
 
 <section aria-label="Bid" class="flex flex-col gap-2">
   <div class="flex">
-    <AmountControl bind:amount {min} {max} {budget} label="Your bid" {status} disabled={pending}>
+    <AmountControl
+      bind:amount
+      {min}
+      {max}
+      {budget}
+      label="Your bid"
+      {status}
+      holding={reason === "already_high_bidder" ? high : 0}
+      disabled={pending}
+    >
       <Button
         class="h-full rounded-none border-0 px-6 text-base active:not-aria-[haspopup]:translate-y-0"
         aria-label={status ? "Bid" : `Bid ${money(amount)}`}
