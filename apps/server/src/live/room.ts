@@ -43,7 +43,21 @@ export interface LiveRoomDeps {
   broadcast: (room: LiveRoom, events: GameEvent[], serverNow: number) => void;
   /** Called once, after the change that completes the draft is saved and broadcast. */
   onComplete: (room: LiveRoom) => void;
-  log: Pick<Logger, "error">;
+  /**
+   * Milliseconds from any fixed point, never going back, for how long steps take. Not
+   * `clock`, which can jump when the system time is corrected.
+   */
+  stopwatch: () => number;
+  /** A step that takes at least this long, from queued to answered, is logged with its timings. */
+  slowStepMs: number;
+  log: Pick<Logger, "warn" | "error">;
+}
+
+/** Where a step's time went, in milliseconds. A part the step never reached is left out. */
+interface StepTiming {
+  queuedMs: number;
+  saveMs?: number;
+  broadcastMs?: number;
 }
 
 export type ActionResult =
@@ -160,16 +174,19 @@ export class LiveRoom {
   }
 
   #enqueue(action: Action): Promise<ActionResult> {
-    const step = this.#queue.then(() => this.#step(action));
+    const queuedAt = this.deps.stopwatch();
+    const step = this.#queue.then(() => this.#step(action, queuedAt));
     // A step never rejects, but the queue must keep going even if one did.
     this.#queue = step.catch(() => {});
     return step;
   }
 
   /** Never rejects: whatever fails is logged here, for every caller, timers included. */
-  async #step(action: Action): Promise<ActionResult> {
+  async #step(action: Action, queuedAt: number): Promise<ActionResult> {
+    const timing: StepTiming = { queuedMs: this.deps.stopwatch() - queuedAt };
+    let result: ActionResult;
     try {
-      return await this.#run(action);
+      result = await this.#run(action, timing);
     } catch (error) {
       this.deps.log.error(
         { err: error, code: this.code, version: this.#version, action: action.type },
@@ -177,12 +194,31 @@ export class LiveRoom {
       );
       // Retried like a failed save, so a draft never stalls on one bad tick.
       if (action.type === "tick" || action.type === "resume") this.#arm(SAVE_RETRY_MS);
-      return { ok: false, code: "server_error" };
+      result = { ok: false, code: "server_error" };
     }
+    this.#reportIfSlow(action, queuedAt, timing, result);
+    return result;
   }
 
-  async #run(action: Action): Promise<ActionResult> {
-    const { clock, store, broadcast, onComplete, log } = this.deps;
+  /** So a laggy draft shows whether the time went to the queue, the save or the broadcast. */
+  #reportIfSlow(action: Action, queuedAt: number, timing: StepTiming, result: ActionResult) {
+    const totalMs = this.deps.stopwatch() - queuedAt;
+    if (totalMs < this.deps.slowStepMs) return;
+    this.deps.log.warn(
+      {
+        code: this.code,
+        version: this.#version,
+        action: action.type,
+        result: result.ok ? "ok" : result.code,
+        totalMs,
+        ...timing,
+      },
+      "slow draft step",
+    );
+  }
+
+  async #run(action: Action, timing: StepTiming): Promise<ActionResult> {
+    const { clock, stopwatch, store, broadcast, onComplete, log } = this.deps;
     if (this.#ended) return { ok: false, code: "draft_not_running" };
     if (this.#resumeGraceMs !== undefined && action.type !== "resume") {
       return { ok: false, code: "server_error" };
@@ -200,9 +236,12 @@ export class LiveRoom {
     }
 
     const version = this.#version + 1;
+    const saveStarted = stopwatch();
     try {
       await store.save({ roomId: this.roomId, version, action, now, state, events });
+      timing.saveMs = stopwatch() - saveStarted;
     } catch (error) {
+      timing.saveMs = stopwatch() - saveStarted;
       // Nothing changed and nobody was told. The timer retries a failed tick.
       log.error({ err: error, code: this.code, version, action: action.type }, "draft save failed");
       this.#arm(automatic ? SAVE_RETRY_MS : 0);
@@ -212,12 +251,14 @@ export class LiveRoom {
     if (action.type === "resume") this.#resumeGraceMs = undefined;
     this.#state = state;
     this.#version = version;
+    const broadcastStarted = stopwatch();
     try {
       broadcast(this, events, clock());
     } catch (error) {
       // Saved is saved: players catch up with the next update, or by rejoining.
       log.error({ err: error, code: this.code, version }, "draft broadcast failed");
     }
+    timing.broadcastMs = stopwatch() - broadcastStarted;
     this.#arm();
     if (isComplete(state)) onComplete(this);
     return { ok: true };

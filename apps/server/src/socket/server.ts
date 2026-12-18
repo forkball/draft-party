@@ -85,7 +85,7 @@ const failure = (code: SocketErrorCode) => ({ ok: false, code }) as const;
 export function createRoomServer(
   httpServer: HttpServer,
   services: Services,
-  log: Pick<Logger, "info" | "error">,
+  log: Pick<Logger, "info" | "warn" | "error">,
 ): RoomServer {
   const { config, rooms, voting, liveRooms, roomEvents, clock, scheduler, draftStore } = services;
   const io: RoomIo = new Server(httpServer, {
@@ -151,6 +151,8 @@ export function createRoomServer(
         if (liveRooms.get(live.code) === live) liveRooms.delete(live.code);
         roomEvents.emit("roomChanged", live.code);
       },
+      stopwatch: () => performance.now(),
+      slowStepMs: config.slowDraftStepMs,
       log,
     });
   }

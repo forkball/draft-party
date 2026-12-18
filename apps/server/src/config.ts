@@ -79,6 +79,9 @@ const EnvSchema = z
     GUEST_RATE_LIMIT: z.coerce.number().int().min(1).default(10),
     // After a restart, a countdown that ran out while the server was down gets this long.
     RESUME_GRACE_MS: z.coerce.number().int().min(0).max(60_000).default(5_000),
+    // A draft step that takes this long, from queued to answered, is logged with where the time
+    // went. 0 logs every step.
+    SLOW_DRAFT_STEP_MS: z.coerce.number().int().min(0).default(250),
     // The break between lots in new drafts. The end-to-end tests shorten it.
     LOT_BREAK_MS: z.coerce.number().int().min(0).max(MAX_LOT_BREAK_MS).default(LOT_BREAK_MS),
   })
@@ -127,6 +130,8 @@ export interface Config {
   guestRateLimit: number;
   /** After a restart, how long players get before a countdown that ran out ends. */
   resumeGraceMs: number;
+  /** A draft step that takes at least this long is logged with its timings. */
+  slowDraftStepMs: number;
   /** The break between lots in drafts that start from now on. */
   lotBreakMs: number;
 }
@@ -171,6 +176,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     webUrl: data.WEB_URL ?? "http://localhost:5173",
     guestRateLimit: data.GUEST_RATE_LIMIT,
     resumeGraceMs: data.RESUME_GRACE_MS,
+    slowDraftStepMs: data.SLOW_DRAFT_STEP_MS,
     lotBreakMs: data.LOT_BREAK_MS,
   };
 }
