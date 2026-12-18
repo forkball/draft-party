@@ -7,16 +7,20 @@
   import { cn } from "#lib/components/ui/shadcn.ts";
   import { move, pointsFor } from "#lib/voting/ballot.ts";
   import PlayerSwatch from "../players/PlayerSwatch.svelte";
+  import { Badge } from "../ui/badge/index.ts";
   import { Button } from "../ui/button/index.ts";
 
   let {
     ranking = $bindable(),
-    lineupCount,
+    own = null,
+    artistsOf = () => [],
   }: {
-    /** The lineups in ranked order, best first. Reordering updates it. */
+    /** The lineups in ranked order, best first, yours included. Reordering updates it. */
     ranking: BallotLineup[];
-    /** Every lineup in the room, your own included: it sets what each place is worth. */
-    lineupCount: number;
+    /** Your own lineup, whose place scores nothing. */
+    own?: string | null;
+    /** A lineup's artists in billing order, so it can be judged right on the ballot. */
+    artistsOf?: (playerId: string) => string[];
   } = $props();
 
   const uid = $props.id();
@@ -29,7 +33,8 @@
     if (to < 0 || to >= ranking.length || to === from) return;
     ranking = move(ranking, from, to);
     const moved = ranking[to]!;
-    announcement = `${moved.displayName} is now number ${to + 1} of ${ranking.length}`;
+    const who = moved.playerId === own ? `${moved.displayName} (you)` : moved.displayName;
+    announcement = `${who} is now number ${to + 1} of ${ranking.length}`;
   }
 
   // Dragging uses pointer events, so it works the same with a finger, a mouse or
@@ -57,13 +62,15 @@
   }
 </script>
 
-<ol bind:this={list} class="flex flex-col gap-2" aria-label="Your ranking, best first">
+<ol bind:this={list} class="flex flex-col gap-1.5" aria-label="Your ranking, best first">
   {#each ranking as lineup, index (lineup.playerId)}
-    {@const points = pointsFor(index, lineupCount)}
+    {@const yours = lineup.playerId === own}
+    {@const artists = artistsOf(lineup.playerId)}
     <li
       animate:flip={{ duration: 200 }}
       class={cn(
-        "flex items-center gap-2 rounded-lg border bg-card p-2 transition-shadow",
+        "flex items-center gap-1.5 rounded-lg border bg-card py-1 pr-3 pl-1 transition-shadow",
+        yours && "border-dashed bg-muted/60",
         dragging === lineup.playerId && "shadow-lg ring-2 ring-primary",
       )}
     >
@@ -73,7 +80,7 @@
         variant="ghost"
         size="icon"
         class="size-9 shrink-0 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
-        aria-label="{lineup.displayName}, number {index + 1}"
+        aria-label="{lineup.displayName}{yours ? ' (you)' : ''}, number {index + 1}"
         aria-describedby="{uid}-hint"
         data-handle={lineup.playerId}
         onpointerdown={(event) => startDrag(event, lineup.playerId)}
@@ -93,11 +100,20 @@
       >
         <GripVerticalIcon class="size-5" />
       </Button>
-      <span class="w-6 shrink-0 text-center font-mono font-semibold tabular-nums">{index + 1}</span>
-      <PlayerSwatch color={lineup.color} />
-      <span class="flex-1 font-medium [overflow-wrap:anywhere]">{lineup.displayName}</span>
+      <span class="w-5 shrink-0 text-center font-mono font-semibold tabular-nums">{index + 1}</span>
+      <span class="flex min-w-0 flex-1 flex-col">
+        <span class="flex items-center gap-2 font-medium">
+          <PlayerSwatch color={lineup.color} />
+          <span class="[overflow-wrap:anywhere]">{lineup.displayName}</span>
+          {#if yours}<Badge variant="outline">You</Badge>{/if}
+        </span>
+        <!-- The artists, so the ranking can be judged without scrolling to the lineups. -->
+        {#if artists.length > 0}
+          <span class="truncate text-xs text-muted-foreground">{artists.join(" · ")}</span>
+        {/if}
+      </span>
       <span class="shrink-0 text-xs text-muted-foreground tabular-nums">
-        {plural(points, "pt")}
+        {yours ? "No points" : plural(pointsFor(index, ranking.length), "pt")}
       </span>
     </li>
   {/each}

@@ -36,6 +36,7 @@ export function ballotResponse(
     you: {
       voterKind: "player",
       candidates: [],
+      lineup: null,
       ballot: null,
       abstained: false,
       opponentConceded: false,

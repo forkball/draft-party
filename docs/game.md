@@ -138,7 +138,7 @@ The format depends on how many players are in the room:
 | **2**   | **Head-to-head** | Pick the better of the two lineups. The lineup with more votes wins.                                                                                                                 |
 | **3–8** | **Ranked**       | Drag the lineups into order from best to worst. Points go by position: 1st gets as many points as there are lineups, 2nd one fewer, and so on. The lineup with the most points wins. |
 
-On a ranked ballot, players rank **every lineup except their own**. Each place is worth the same on every ballot, so with 3 lineups a player's 1st choice gets 3 points and their 2nd gets 2, the same as an outside voter's.
+On a ranked ballot, players rank **every lineup, their own included**, and their own lineup's place **scores nothing**. Each place is worth the same on every ballot, so with 4 lineups a player who ranks themselves 2nd gives their 1st choice 4 points, their 3rd 2 and their 4th 1: the 3 points for 2nd go to nobody. Ranking yourself low gives the others more.
 
 ### When voting ends
 
@@ -160,7 +160,7 @@ There's **one result**: every ballot counts the same, the players' and outside v
 
 In every voting mode:
 
-- **You can never vote for your own lineup.**
+- **Your vote never counts for your own lineup.** On a ranked ballot you place it among the others, and its place scores nothing. Head-to-head, you can only vote for your opponent.
 - **Voting is optional for players.** If you think an opponent's lineup is better than yours, you can give them your vote. Otherwise, you can **abstain**, or just not vote.
 - **Head-to-head (2 players):** you can vote for your opponent, or abstain. Abstaining isn't conceding: your opponent can still vote.
 - **Abstaining** shows you the live standings, like voting does, and it's final too: once you abstain, you can't vote in that room. Abstentions aren't ballots: they give no points and aren't counted. Only players abstain; the crowd just doesn't vote.

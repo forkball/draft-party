@@ -73,7 +73,7 @@ describeWithDatabase("watching a vote over sockets", () => {
 
     const heard = [next(player, "voting:changed"), next(outsider, "voting:changed")];
     const cast = await call(app, ben, "POST", `/api/rooms/${code}/ballot`, {
-      ranking: [cal.playerId, ana.playerId],
+      ranking: [cal.playerId, ana.playerId, ben.playerId],
     });
     expect(cast.statusCode).toBe(201);
     // Only that something changed: each client reads what it may see over HTTP.

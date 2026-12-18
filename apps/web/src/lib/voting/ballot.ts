@@ -41,17 +41,16 @@ export function pointsFor(index: number, lineups: number): number {
 }
 
 /**
- * How a ranked ballot of `places` lineups scores in a room of `lineups`, in words:
- * "Your 1st choice gets 3 points, your 2nd 2 and your 3rd 1." A player's ballot
- * has one place fewer, without their own lineup. Past 3 places it stops listing them.
+ * How a ranked ballot of `lineups` scores, in words: "Your 1st choice gets 3 points,
+ * your 2nd 2 and your 3rd 1." Past 3 places it stops listing them.
  */
-export function pointsRule(places: number, lineups: number): string {
-  if (places > 3) {
-    const [first, second, last] = [0, 1, places - 1].map((i) => pointsFor(i, lineups));
+export function pointsRule(lineups: number): string {
+  if (lineups > 3) {
+    const [first, second, last] = [0, 1, lineups - 1].map((i) => pointsFor(i, lineups));
     return `Your 1st choice gets ${first} points, your 2nd ${second}, and so on down to ${last}.`;
   }
   const rest = Array.from(
-    { length: places - 1 },
+    { length: lineups - 1 },
     (_, i) => `your ${ordinal(i + 2)} ${pointsFor(i + 1, lineups)}`,
   );
   return `Your 1st choice gets ${pointsFor(0, lineups)} points, ${listOf(rest)}.`;

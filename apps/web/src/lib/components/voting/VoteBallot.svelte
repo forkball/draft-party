@@ -14,7 +14,8 @@
     format,
     voterKind,
     candidates,
-    lineupCount,
+    own = null,
+    artistsOf,
     submit,
     onvoted,
     abstain,
@@ -22,10 +23,12 @@
   }: {
     format: BallotFormat;
     voterKind: VoterKind;
-    /** The lineups this voter can put on their ballot, never their own. */
+    /** The lineups on this voter's ballot: on a ranked one, their own too. */
     candidates: BallotLineup[];
-    /** Every lineup in the room, your own included: it sets what each place is worth. */
-    lineupCount: number;
+    /** Your own lineup, as a player. Its place on a ranked ballot scores nothing. */
+    own?: string | null;
+    /** A lineup's artists, shown on a ranked ballot. */
+    artistsOf?: (playerId: string) => string[];
     /** Casts the ballot: player IDs, best first. */
     submit: (ranking: string[]) => Promise<Ballot>;
     onvoted: (ballot: Ballot) => void;
@@ -52,8 +55,10 @@
   const chosen = $derived(
     format === "ranked" ? ranking.map((lineup) => lineup.playerId) : pick ? [pick] : [],
   );
-  const nameOf = (playerId: string) =>
-    candidates.find((lineup) => lineup.playerId === playerId)?.displayName ?? "";
+  const nameOf = (playerId: string) => {
+    const name = candidates.find((lineup) => lineup.playerId === playerId)?.displayName ?? "";
+    return playerId === own ? `${name} (you)` : name;
+  };
 
   async function confirm() {
     submitting = true;
@@ -94,10 +99,8 @@
     {:else if format === "head_to_head"}
       Pick the better lineup.
     {:else}
-      Rank the lineups from best to worst by dragging them. {pointsRule(
-        candidates.length,
-        lineupCount,
-      )}
+      Drag the lineups from best to worst. {pointsRule(candidates.length)}
+      {#if own}Your own lineup's place gives no points, so the lineups below it get fewer.{/if}
     {/if}
   </p>
   {#if step === "choose"}
@@ -133,7 +136,7 @@
         Vote
       </Button>
     {:else}
-      <RankedBallot bind:ranking {lineupCount} />
+      <RankedBallot bind:ranking {own} {artistsOf} />
       <Button size="lg" class="h-12 w-full text-base" onclick={() => (step = "confirm")}>
         Vote
       </Button>

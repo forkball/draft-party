@@ -62,6 +62,15 @@ export class VotePage {
   readonly yourColor = $derived(
     this.you?.voterKind === "player" && this.yourPlayerId ? this.colorOf(this.yourPlayerId) : null,
   );
+  /** Your own lineup, as a player: on a ranked ballot, its place scores nothing. */
+  readonly yourLineup = $derived(this.you?.lineup ?? null);
+  /**
+   * Your ballot, to mark in the standings where you placed each lineup. Your own
+   * lineup's place scored nothing, so it isn't marked.
+   */
+  readonly yourMarks = $derived(
+    (this.you?.ballot?.ranking ?? []).map((id) => (id === this.yourLineup ? null : id)),
+  );
   readonly ballotCount = $derived(this.votes?.ballots ?? 0);
   readonly candidates = $derived(
     (this.you?.candidates ?? []).map(
@@ -84,6 +93,12 @@ export class VotePage {
     this.now = this.clock();
     this.results = options.results;
   }
+
+  /** A lineup's artists, in billing order. */
+  artistsOf = (playerId: string) =>
+    this.results?.players
+      .find((player) => player.playerId === playerId)
+      ?.lineup.map((entry) => entry.name) ?? [];
 
   private lineupOf(playerId: string) {
     return this.ballot?.lineups.find((lineup) => lineup.playerId === playerId);

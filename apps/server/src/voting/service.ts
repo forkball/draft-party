@@ -136,7 +136,10 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     const rows = await listBallots.run({ room_id: roomId }, client);
     return tallyVotes(
       lineups,
-      rows.map((ballot) => ({ ranking: ballot.ranking as string[] })),
+      rows.map((ballot) => ({
+        ranking: ballot.ranking as string[],
+        voter: ballot.voter_player_id,
+      })),
     );
   }
 
@@ -281,6 +284,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
           candidates: voterKind
             ? ballotCandidates(ids, voterKind === "player" ? viewerId : null)
             : [],
+          lineup: plays(lineups, viewerId) ? viewerId : null,
           ballot: await ballotOf(db, row.id, viewerId),
           abstained: await abstainedIn(db, row.id, viewerId),
           opponentConceded: conceded,
