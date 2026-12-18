@@ -1,7 +1,7 @@
 import type { BallotResponse, Pick, ResultsResponse, VotesResponse } from "@draft/api";
-import { render, screen, waitFor, within } from "@testing-library/svelte";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import type { VoteApi } from "#lib/voting/ballot.ts";
 import { apiError } from "../../fixtures/api.ts";
 import {
@@ -743,6 +743,24 @@ describe("names while voting is open", () => {
 });
 
 describe("puts the lineups", () => {
+  // jsdom has no Web Animations, which Svelte's transitions run on: these finish at once.
+  beforeAll(() => {
+    Element.prototype.animate = function () {
+      const animation = {
+        playState: "running",
+        effect: null,
+        cancel() {},
+        set onfinish(done: () => void) {
+          setTimeout(done);
+        },
+      };
+      return animation as unknown as Animation;
+    };
+  });
+  afterAll(() => {
+    delete (Element.prototype as Partial<Element>).animate;
+  });
+
   const results = async (): Promise<ResultsResponse> => ({
     code: "K7MPQ2",
     status: "voting",
@@ -793,7 +811,21 @@ describe("puts the lineups", () => {
     const artists = within(ranking).getByRole("list", { name: "Ben's artists" });
     expect(within(artists).getByRole("link", { name: /Harry Styles/ })).toBeTruthy();
     await user.click(row);
-    expect(within(ranking).queryByRole("list", { name: "Ben's artists" })).toBeNull();
+    await waitFor(() =>
+      expect(within(ranking).queryByRole("list", { name: "Ben's artists" })).toBeNull(),
+    );
+
+    // Starting a drag shuts every open lineup, so the rows are short to drag past.
+    await user.click(row);
+    expect(within(ranking).getByRole("list", { name: "Ben's artists" })).toBeTruthy();
+    await fireEvent.pointerDown(within(ranking).getByRole("button", { name: /^Ana, number/ }), {
+      button: 0,
+    });
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+    await waitFor(() =>
+      expect(within(ranking).queryByRole("list", { name: "Ben's artists" })).toBeNull(),
+    );
+    await fireEvent.pointerUp(window);
   });
 
   test("after the standings once they've voted", async () => {

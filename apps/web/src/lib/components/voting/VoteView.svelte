@@ -3,6 +3,7 @@
   import { tick } from "svelte";
   import { resolve } from "$app/paths";
   import { errorMessage } from "#lib/errors.ts";
+  import { prefersReducedMotion } from "#lib/motion.ts";
   import { authPage } from "#lib/session/return-room.ts";
   import { AUDIENCE_LABELS, VISIBILITY_LABELS } from "#lib/rooms/settings.ts";
   import { timeLeft, type VoteApi } from "#lib/voting/ballot.ts";
@@ -70,8 +71,7 @@
    */
   async function showCard() {
     await tick();
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    window.scrollTo?.({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    window.scrollTo?.({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
     cardHeading?.focus({ preventScroll: true });
   }
 

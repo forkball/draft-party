@@ -4,6 +4,8 @@
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import GripVerticalIcon from "@lucide/svelte/icons/grip-vertical";
   import { SvelteSet } from "svelte/reactivity";
+  import { slide } from "svelte/transition";
+  import { prefersReducedMotion } from "#lib/motion.ts";
   import { tick } from "svelte";
   import { flip } from "svelte/animate";
   import { cn } from "#lib/components/ui/shadcn.ts";
@@ -47,6 +49,17 @@
     announcement = `${who} is now number ${to + 1} of ${ranking.length}`;
   }
 
+  /** How long an open lineup takes to slide open or shut. */
+  const slideMs = () => (prefersReducedMotion() ? 0 : 200);
+  /**
+   * How far the grabbed row ended up from the finger when the open lineups shut
+   * and the page couldn't scroll far enough to keep it there: rows are matched
+   * against the point on the row that was grabbed, not the finger.
+   */
+  let drift = 0;
+  /** The open lineups are still shutting, so the rows aren't where they'll stay. */
+  let settling = false;
+
   // Dragging uses pointer events, so it works the same with a finger, a mouse or
   // a pen. Each move swaps the lineup into whichever row the pointer is over.
   // The window follows the pointer, not the handle: moving a row in the page
@@ -55,24 +68,63 @@
     if (event.button !== 0) return;
     event.preventDefault();
     dragging = playerId;
+    drift = 0;
+    // An open lineup makes a tall row to drag, or to drag past, so they all shut.
+    if (open.size > 0) {
+      open.clear();
+      keepUnderFinger(playerId);
+    }
     window.addEventListener("pointermove", drag);
     window.addEventListener("pointerup", endDrag);
     window.addEventListener("pointercancel", endDrag);
   }
 
+  /**
+   * While the open lineups slide shut, the page scrolls by however far the grabbed
+   * row moves, frame by frame, so it stays under the finger instead of jumping.
+   */
+  function keepUnderFinger(playerId: string) {
+    const top = () =>
+      list?.querySelector(`[data-row="${playerId}"]`)?.getBoundingClientRect().top ?? 0;
+    let last = top();
+    const until = performance.now() + slideMs() + 50;
+    settling = true;
+    // The browser's own scroll anchoring would move the page too, and overshoot.
+    const page = document.documentElement;
+    page.style.overflowAnchor = "none";
+    const follow = () => {
+      const moved = top() - last;
+      const before = window.scrollY;
+      if (moved !== 0) window.scrollBy({ top: moved, behavior: "instant" });
+      const scrolled = window.scrollY - before;
+      drift += moved - scrolled;
+      last += moved - scrolled;
+      if (dragging === playerId && performance.now() < until) {
+        requestAnimationFrame(follow);
+      } else {
+        settling = false;
+        page.style.overflowAnchor = "";
+      }
+    };
+    requestAnimationFrame(follow);
+  }
+
   function drag(event: PointerEvent) {
-    if (!dragging || !list) return;
+    if (!dragging || !list || settling) return;
+    // Where each row sits in the list, not where its slide to a new place has got
+    // to: a row still sliding would otherwise be swapped with the wrong one.
+    const y = event.clientY + drift - list.getBoundingClientRect().top;
     const rows = [...list.querySelectorAll<HTMLElement>(":scope > li")];
-    const over = rows.findIndex((row) => {
-      const { top, bottom } = row.getBoundingClientRect();
-      return event.clientY >= top && event.clientY < bottom;
-    });
+    const over = rows.findIndex(
+      (row) => y >= row.offsetTop && y < row.offsetTop + row.offsetHeight,
+    );
     const from = ranking.findIndex((lineup) => lineup.playerId === dragging);
     if (over !== -1 && over !== from) moveTo(from, over);
   }
 
   function endDrag() {
     dragging = null;
+    settling = false;
     window.removeEventListener("pointermove", drag);
     window.removeEventListener("pointerup", endDrag);
     window.removeEventListener("pointercancel", endDrag);
@@ -100,12 +152,14 @@
   </span>
 {/snippet}
 
-<ol bind:this={list} class="flex flex-col gap-1.5" aria-label="Your ranking, best first">
+<!-- Relative, so each row's offsetTop is measured from the list. -->
+<ol bind:this={list} class="relative flex flex-col gap-1.5" aria-label="Your ranking, best first">
   {#each ranking as lineup, index (lineup.playerId)}
     {@const yours = lineup.playerId === own}
     {@const artists = artistsOf(lineup.playerId)}
     {@const expanded = open.has(lineup.playerId)}
     <li
+      data-row={lineup.playerId}
       animate:flip={{ duration: 200 }}
       class={cn(
         "flex flex-col rounded-lg border bg-card py-1 pr-1 pl-1 transition-shadow",
@@ -161,7 +215,11 @@
         {/if}
       </div>
       {#if expanded}
-        <div id="{uid}-{lineup.playerId}" class="px-3 pt-2 pb-2">
+        <div
+          id="{uid}-{lineup.playerId}"
+          class="px-3 pt-2 pb-2"
+          transition:slide={{ duration: slideMs() }}
+        >
           <LineupArtists lineup={artists} label="{lineup.displayName}'s artists" />
         </div>
       {/if}
