@@ -144,7 +144,7 @@ On the API, a route that needs a player adds `preHandler: auth` (see `apps/serve
 - **Signing up** (`POST /api/auth/sign-up`, with the guest token) creates the account with the **guest's player ID**, so their rooms and lineups come with them, without moving any data. A player who's already signed in gets a new player ID instead.
 - **Signing in** (`POST /api/auth/sign-in`) works without a token. With a guest token, whose player isn't an account, the guest's rooms in the **lobby** or **finished** (voting or closed) move to the account's player ID, in one transaction (`keepGuestRooms` in `apps/server/src/accounts/service.ts`). Each room moves whole: the seat and lineup (`lineup_picks` follows its seat with `on update cascade`), ownership, the guest's ballots and abstentions, the guest's player ID in everyone's rankings, and in the draft's `room_state` and `room_events`. The guest's artist suggestions stay with the guest. If the move fails, the sign-in still succeeds: the rooms stay with the guest, the failure is logged with both player IDs, and the response says `guestRoomsMoved: false`, so the sign-in page tells the player (retrying is #127). Some rooms stay with the guest:
   - Rooms mid-draft, because the room server holds those in memory by player ID.
-  - Rooms the account is already in, as a player or as a voter: two seats or two ballots don't merge into one, and a player's ballot can't rank their own lineup. That includes the guest's crowd ballot in a room the account plays in.
+  - Rooms the account is already in, as a player or as a voter: two seats or two ballots don't merge into one, and a player's ballot gives their own lineup no points. That includes the guest's crowd ballot in a room the account plays in.
 
   After the move, each lobby room that moved is announced as changed, so the room server pushes it to its players and drops any connection still open as the old guest. A lobby change or a draft starting at the same time is ordered by the room's row lock: a draft that starts first keeps its room with the guest.
 
@@ -270,7 +270,7 @@ Ballots are stored in `ballots`, whose primary key is `(room_id, voter_player_id
 
 | Error                | Status | When                                                                                                       |
 | -------------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
-| `own_lineup`         | 400    | A player's ballot includes their own lineup                                                                |
+| `own_lineup`         | 400    | A player's head-to-head vote is for their own lineup                                                       |
 | `incomplete_ranking` | 400    | A ranking with lineups missing, repeated or not in the room                                                |
 | `not_eligible`       | 403    | An outsider voting when only the players vote, or abstaining, or a signed-out player voting with the crowd |
 | `not_owner`          | 403    | Someone other than the owner changed or closed voting                                                      |

@@ -32,7 +32,7 @@
       format={page.voting.format}
       {nameOf}
       {colorOf}
-      yours={page.you?.ballot?.ranking}
+      yours={page.yourMarks}
       yourColor={page.yourColor}
       live={!page.closed}
     />

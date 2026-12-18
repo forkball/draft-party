@@ -1,7 +1,7 @@
 import type { BallotResponse, Pick, ResultsResponse, VotesResponse } from "@draft/api";
-import { render, screen, waitFor, within } from "@testing-library/svelte";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import type { VoteApi } from "#lib/voting/ballot.ts";
 import { apiError } from "../../fixtures/api.ts";
 import {
@@ -285,10 +285,11 @@ test("head-to-head: a crowd voter picks a lineup, and can go back before confirm
   expect(await screen.findByRole("heading", { name: "Live standings" })).toBeTruthy();
 });
 
-test("ranked: reorders with the arrow keys on a handle, shows the points, and never offers your own lineup", async () => {
+test("ranked: reorders with the arrow keys on a handle, and your own lineup's place scores nothing", async () => {
   const user = userEvent.setup();
   const api = fakeVoteApi({
-    ballot: async () => ballotResponse({ voterKind: "player", candidates: ["ben", "cal"] }),
+    ballot: async () =>
+      ballotResponse({ voterKind: "player", candidates: ["ana", "ben", "cal"], lineup: "ana" }),
   });
   show(api);
 
@@ -298,37 +299,44 @@ test("ranked: reorders with the arrow keys on a handle, shows the points, and ne
       .getAllByRole("listitem")
       .map((row) => row.textContent);
   expect(rows()).toEqual([
-    // A player's places are worth what everyone's are: 3 lineups, so 3 and 2.
-    expect.stringMatching(/1\s*Ben\s*3 pts/),
-    expect.stringMatching(/2\s*Cal\s*2 pts/),
+    // Every place is worth what it is on anyone's ballot, and yours goes to nobody.
+    expect.stringMatching(/1\s*Ana\s*You\s*No points/),
+    expect.stringMatching(/2\s*Ben\s*2 pts/),
+    expect.stringMatching(/3\s*Cal\s*1 pt/),
   ]);
-  expect(within(ranking).queryByText("Ana")).toBeNull();
   // No arrow buttons: the drag handle moves its lineup with the arrow keys.
   expect(screen.queryByRole("button", { name: /Move/ })).toBeNull();
 
   // The top lineup can't go higher.
-  screen.getByRole("button", { name: "Ben, number 1" }).focus();
+  screen.getByRole("button", { name: "Ana (you), number 1" }).focus();
   await user.keyboard("{ArrowUp}");
-  expect(rows()).toEqual([expect.stringMatching(/Ben/), expect.stringMatching(/Cal/)]);
+  expect(rows()[0]).toMatch(/Ana/);
 
-  screen.getByRole("button", { name: "Cal, number 2" }).focus();
+  screen.getByRole("button", { name: "Cal, number 3" }).focus();
   await user.keyboard("{ArrowUp}");
-  expect(rows()).toEqual([expect.stringMatching(/Cal/), expect.stringMatching(/Ben/)]);
+  expect(rows()).toEqual([
+    expect.stringMatching(/Ana/),
+    expect.stringMatching(/Cal\s*2 pts/),
+    expect.stringMatching(/Ben\s*1 pt/),
+  ]);
   expect(screen.getAllByRole("status").map((status) => status.textContent)).toContainEqual(
-    expect.stringMatching(/Cal is now number 1 of 2/),
+    expect.stringMatching(/Cal is now number 2 of 3/),
   );
   // The focus stays on the handle that moved, so the keys keep working.
-  expect(document.activeElement?.getAttribute("aria-label")).toBe("Cal, number 1");
-  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Cal, number 2");
   await user.keyboard("{ArrowUp}");
-  expect(rows()).toEqual([expect.stringMatching(/Cal/), expect.stringMatching(/Ben/)]);
+  expect(rows()).toEqual([
+    expect.stringMatching(/Cal\s*3 pts/),
+    expect.stringMatching(/Ana\s*You\s*No points/),
+    expect.stringMatching(/Ben\s*1 pt/),
+  ]);
 
   await user.click(screen.getByRole("button", { name: "Vote" }));
   expect(screen.getByRole("group", { name: "Confirm your vote" }).textContent).toMatch(
-    /1\. Cal, 2\. Ben/,
+    /1\. Cal, 2\. Ana \(you\), 3\. Ben/,
   );
   await user.click(screen.getByRole("button", { name: "Confirm vote" }));
-  expect(api.submit).toHaveBeenCalledWith(["cal", "ben"]);
+  expect(api.submit).toHaveBeenCalledWith(["cal", "ana", "ben"]);
 });
 
 test("shows why a ballot was refused, and lets the voter try again", async () => {
@@ -735,6 +743,24 @@ describe("names while voting is open", () => {
 });
 
 describe("puts the lineups", () => {
+  // jsdom has no Web Animations, which Svelte's transitions run on: these finish at once.
+  beforeAll(() => {
+    Element.prototype.animate = function () {
+      const animation = {
+        playState: "running",
+        effect: null,
+        cancel() {},
+        set onfinish(done: () => void) {
+          setTimeout(done);
+        },
+      };
+      return animation as unknown as Animation;
+    };
+  });
+  afterAll(() => {
+    delete (Element.prototype as Partial<Element>).animate;
+  });
+
   const results = async (): Promise<ResultsResponse> => ({
     code: "K7MPQ2",
     status: "voting",
@@ -757,10 +783,49 @@ describe("puts the lineups", () => {
         ) & Node.DOCUMENT_POSITION_FOLLOWING
     );
 
-  test("before the ballot while it's still to fill in", async () => {
-    show(fakeVoteApi({ results }));
-    await screen.findByRole("heading", { name: "The lineups" });
-    expect(lineupsFirst()).toBe(true);
+  test("after the ballot, which lists each lineup's artists", async () => {
+    const withArtists = async () => {
+      const loaded = await results();
+      const entry = { artistId: "a1", name: "Harry Styles", tier: 1, price: 5 };
+      return {
+        ...loaded,
+        players: loaded.players.map((p) => (p.playerId === "ben" ? { ...p, lineup: [entry] } : p)),
+      };
+    };
+    show(
+      fakeVoteApi({
+        results: withArtists,
+        ballot: async () =>
+          ballotResponse({ voterKind: "crowd", candidates: ["ana", "ben", "cal"] }),
+      }),
+    );
+    const ranking = await screen.findByRole("list", { name: "Your ranking, best first" });
+    expect(lineupsFirst()).toBe(false);
+    await waitFor(() => expect(within(ranking).getByText("Harry Styles")).toBeTruthy());
+
+    // Tapping a lineup opens its artists in full, and tapping it again closes them.
+    const user = userEvent.setup();
+    const row = within(ranking).getByRole("button", { name: /^Ben/, expanded: false });
+    await user.click(row);
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    const artists = within(ranking).getByRole("list", { name: "Ben's artists" });
+    expect(within(artists).getByRole("link", { name: /Harry Styles/ })).toBeTruthy();
+    await user.click(row);
+    await waitFor(() =>
+      expect(within(ranking).queryByRole("list", { name: "Ben's artists" })).toBeNull(),
+    );
+
+    // Starting a drag shuts every open lineup, so the rows are short to drag past.
+    await user.click(row);
+    expect(within(ranking).getByRole("list", { name: "Ben's artists" })).toBeTruthy();
+    await fireEvent.pointerDown(within(ranking).getByRole("button", { name: /^Ana, number/ }), {
+      button: 0,
+    });
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+    await waitFor(() =>
+      expect(within(ranking).queryByRole("list", { name: "Ben's artists" })).toBeNull(),
+    );
+    await fireEvent.pointerUp(window);
   });
 
   test("after the standings once they've voted", async () => {

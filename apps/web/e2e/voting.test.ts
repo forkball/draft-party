@@ -8,7 +8,7 @@ import { browserFor, guest, lobby, playDraft } from "./helpers.ts";
 const ranking = (page: Page) => page.getByRole("list", { name: "Your ranking, best first" });
 const rowNames = async (page: Page) =>
   (await ranking(page).getByRole("listitem").allTextContents()).map(
-    // "1 Ana 2 pts" or "1 Lineup A 3 pts": the position, then the name or label.
+    // "1 Ana You No points" or "1 Lineup A 3 pts": the position, then the name or label.
     (text) => text.match(/^\s*\d+\s*(Lineup [A-Z]|[A-Za-z]+)/)![1]!,
   );
 
@@ -18,7 +18,7 @@ async function arrange(page: Page, order: string[]) {
   for (const [target, name] of order.entries()) {
     const index = (await rowNames(page)).indexOf(name);
     if (index <= target) continue;
-    await page.getByRole("button", { name: new RegExp(`^${name}, number`) }).focus();
+    await page.getByRole("button", { name: new RegExp(`^${name}(?: \\(you\\))?, number`) }).focus();
     for (let i = index; i > target; i--) await page.keyboard.press("ArrowUp");
     expect((await rowNames(page))[target]).toBe(name);
   }
@@ -26,10 +26,15 @@ async function arrange(page: Page, order: string[]) {
 
 /** Drags `name`'s row by its handle onto the first row, as a finger would. */
 async function dragToTop(page: Page, name: string) {
-  // The ballot comes after the lineups, so it can start below the fold; the mouse only works on screen.
+  // The mouse only works on screen.
   await ranking(page).scrollIntoViewIfNeeded();
   const rows = ranking(page).getByRole("listitem");
-  const handle = ranking(page).getByRole("button", { name: new RegExp(`^${name}, number`) });
+  const handle = ranking(page).getByRole("button", {
+    name: new RegExp(`^${name}(?: \\(you\\))?, number`),
+  });
+  // Rows slide into place after each move, so measure them once they've stopped.
+  await handle.hover({ trial: true });
+  await rows.first().hover({ trial: true });
   const from = (await handle.boundingBox())!;
   const to = (await rows.first().boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -62,20 +67,24 @@ test("three players and an outsider vote, the owner closes voting, and the resul
   const code = await lobby(request, [ana!, ben!, cal!], { votingAudience: "link" });
   await playDraft(code, [ana!, ben!, cal!]);
 
-  // Ana ranks Cal over Ben, from the keyboard. Cal: 3 points, Ben: 2, as on anyone's ballot.
+  // Ana ranks Cal over Ben, and herself last, from the keyboard. Cal: 3 points, Ben: 2,
+  // as on anyone's ballot.
   const anaPage = await browserFor(browser, ana);
   await anaPage.goto(`/vote/${code}`);
   await expect(anaPage.getByRole("button", { name: "Abstain" })).toBeVisible();
-  await arrange(anaPage, ["Cal", "Ben"]);
+  await arrange(anaPage, ["Cal", "Ben", "Ana"]);
   await vote(anaPage);
   await expect(anaPage.getByRole("heading", { name: "Live standings" })).toBeVisible();
 
-  // Ben drags Cal to the top. Cal: 3, Ana: 2.
+  // Ben drags Cal from the bottom to the top, across two rows, then puts Ana over
+  // himself. Cal: 3, Ana: 2.
   const benPage = await browserFor(browser, ben);
   await benPage.goto(`/vote/${code}`);
   await expect(ranking(benPage)).toBeVisible();
-  if ((await rowNames(benPage))[0] !== "Cal") await dragToTop(benPage, "Cal");
-  expect(await rowNames(benPage)).toEqual(["Cal", "Ana"]);
+  await arrange(benPage, ["Ana", "Ben", "Cal"]);
+  await dragToTop(benPage, "Cal");
+  expect((await rowNames(benPage))[0]).toBe("Cal");
+  await arrange(benPage, ["Cal", "Ana", "Ben"]);
   await vote(benPage);
   // Ana's page shows Ben's ballot as it comes in, sooner than a poll would.
   // Cal: 3 from Ana and 3 from Ben.
@@ -86,7 +95,7 @@ test("three players and an outsider vote, the owner closes voting, and the resul
   // Cal ranks Ana over Ben. Ana: 3, Ben: 2.
   const calPage = await browserFor(browser, cal);
   await calPage.goto(`/vote/${code}`);
-  await arrange(calPage, ["Ana", "Ben"]);
+  await arrange(calPage, ["Ana", "Ben", "Cal"]);
   await vote(calPage);
 
   // An outsider with the link sees labels, not names, and ranks all three: Ana 3, Ben 2, Cal 1.

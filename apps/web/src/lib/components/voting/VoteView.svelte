@@ -3,6 +3,7 @@
   import { tick } from "svelte";
   import { resolve } from "$app/paths";
   import { errorMessage } from "#lib/errors.ts";
+  import { prefersReducedMotion } from "#lib/motion.ts";
   import { authPage } from "#lib/session/return-room.ts";
   import { AUDIENCE_LABELS, VISIBILITY_LABELS } from "#lib/rooms/settings.ts";
   import { timeLeft, type VoteApi } from "#lib/voting/ballot.ts";
@@ -16,7 +17,7 @@
   import { Badge } from "../ui/badge/index.ts";
   import * as Card from "../ui/card/index.ts";
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";
-  import VoteFact from "./VoteFact.svelte";
+  import GroupTitle from "../ui/GroupTitle.svelte";
   import VoteProgress from "./VoteProgress.svelte";
   import VoteBallot from "./VoteBallot.svelte";
   import PageHeading from "../ui/PageHeading.svelte";
@@ -65,13 +66,12 @@
   let cardHeading = $state<HTMLElement | null>(null);
 
   /**
-   * The card moves from below the lineups to the top once you've voted, so the
-   * page follows it there, and focus moves with it for screen readers.
+   * The card is at the top, above the lineups a voter may have scrolled down to,
+   * so the page goes back up to it, and focus moves with it for screen readers.
    */
   async function showCard() {
     await tick();
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    window.scrollTo?.({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    window.scrollTo?.({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
     cardHeading?.focus({ preventScroll: true });
   }
 
@@ -102,9 +102,6 @@
 
 <PageHeading>Vote on room {code}</PageHeading>
 
-<!-- Lineups first while there's a ballot to fill in, so voters judge them before ranking; the standings or results first after. -->
-{#if !settled}{@render lineups()}{/if}
-
 {#if access === "not_finished"}
   <p>Voting opens when the draft ends.</p>
   <p><a href={resolve("/r/[code]", { code })}>Back to the room</a></p>
@@ -133,14 +130,15 @@
           {/if}
         </span>
       </Card.Description>
-    </Card.Header>
-    <Card.Content class="flex flex-col gap-5">
       {#if !closed}
-        <!-- Its own section, so the clock isn't buried in a sentence. -->
-        <VoteFact title="Time left">
-          <p class="text-xl font-semibold tabular-nums">{timeLeft(voting.closesAt, page.now)}</p>
-        </VoteFact>
+        <!-- Beside the title, so the clock stands out without a row of its own. -->
+        <Card.Action class="text-right">
+          <GroupTitle as="p">Time left</GroupTitle>
+          <p class="font-semibold tabular-nums">{timeLeft(voting.closesAt, page.now)}</p>
+        </Card.Action>
       {/if}
+    </Card.Header>
+    <Card.Content class="flex flex-col gap-4">
       {#if ranking && you.voterKind}
         <!-- Next to the ranking, where the lineups get judged. -->
         <DraftSettings
@@ -152,7 +150,8 @@
           format={voting.format}
           voterKind={you.voterKind}
           candidates={page.candidates}
-          lineupCount={ballot.lineups.length}
+          own={page.yourLineup}
+          artistsOf={page.artistsOf}
           submit={page.submit}
           onvoted={voted}
           abstain={page.abstain}
@@ -200,4 +199,5 @@
   {/if}
 {/if}
 
-{#if settled}{@render lineups()}{/if}
+<!-- After the vote, so it's the first thing on the page: a ranked ballot lists each lineup's artists to judge them by. -->
+{@render lineups()}

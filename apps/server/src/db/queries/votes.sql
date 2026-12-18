@@ -32,7 +32,7 @@ VALUES (:room_id!, :player_id!, :created_at!)
 ON CONFLICT (room_id, player_id) DO NOTHING;
 
 /* @name ListBallots */
-SELECT voter_kind, ranking
+SELECT voter_player_id, voter_kind, ranking
 FROM ballots
 WHERE room_id = :room_id!;
 

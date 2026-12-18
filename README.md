@@ -13,7 +13,7 @@ What gets drafted depends on the **theme**. The first theme is **music festivals
 1. **Create a room.** One player creates a room, picks the settings (budget, timers, player limit, which artists are in play, who can vote) and shares a link or code. Friends join, and the draft starts once everyone is ready.
 2. **Draft.** Each round the game puts up a new item. Players take turns making the opening offer, then anyone can bid. Every bid resets a short countdown, and the highest bid when it runs out wins. A player can skip an item they don't want, and pass on one that's getting too expensive.
 3. **Finish.** The draft goes on until every player's set is full. Festival lineups start with the headliners and work down, so every lineup is built from the top.
-4. **Vote.** Each lineup becomes a shareable festival poster. The players vote, and the room owner can also open voting to anyone with the link or to the public, who see the lineups without names until voting ends. Every vote counts the same, nobody can vote for their own lineup, and ties go to whoever spent less.
+4. **Vote.** Each lineup becomes a shareable festival poster. The players vote, and the room owner can also open voting to anyone with the link or to the public, who see the lineups without names until voting ends. Every vote counts the same, nobody's vote counts for their own lineup, and ties go to whoever spent less.
 
 Guests can play without signing up. An account keeps the same player on every device, with a history of every draft.
 

@@ -14,7 +14,7 @@ export function ballotFormat(lineupCount: number): BallotFormat {
 
 /** Every reason `checkBallot` can reject a ballot with. */
 export const BALLOT_REJECTION_REASONS = [
-  // A player put their own lineup on their ballot.
+  // A player picked their own lineup head-to-head.
   "own_lineup",
   // Lineups missing, repeated or unknown, or the wrong number of them for the format.
   "incomplete_ranking",
@@ -23,10 +23,12 @@ export const BALLOT_REJECTION_REASONS = [
 export type BallotRejectionReason = (typeof BALLOT_REJECTION_REASONS)[number];
 
 /**
- * The lineups a voter puts on their ballot. Players never get their own. A
- * head-to-head ballot picks one of them, and a ranked ballot orders all of them.
+ * The lineups a voter puts on their ballot. A head-to-head ballot picks one of
+ * them, so a player's leaves out their own. A ranked ballot orders all of them,
+ * a player's own included: its place scores nothing (see `tallyVotes`).
  */
 export function ballotCandidates(lineupIds: readonly PlayerId[], voterId: PlayerId | null) {
+  if (ballotFormat(lineupIds.length) === "ranked") return [...lineupIds];
   return lineupIds.filter((id) => id !== voterId);
 }
 
@@ -40,9 +42,10 @@ export function checkBallot(
   voterId: PlayerId | null,
   ranking: readonly PlayerId[],
 ): "ok" | BallotRejectionReason {
-  if (voterId !== null && ranking.includes(voterId)) return "own_lineup";
+  const ranked = ballotFormat(lineupIds.length) === "ranked";
+  if (!ranked && voterId !== null && ranking.includes(voterId)) return "own_lineup";
   const candidates = new Set(ballotCandidates(lineupIds, voterId));
-  const size = ballotFormat(lineupIds.length) === "head_to_head" ? 1 : candidates.size;
+  const size = ranked ? candidates.size : 1;
   const unique = new Set(ranking);
   if (ranking.length !== size || unique.size !== size) return "incomplete_ranking";
   if (ranking.some((id) => !candidates.has(id))) return "incomplete_ranking";
@@ -58,6 +61,8 @@ export interface TallyLineup {
 export interface TallyBallot {
   /** Best first, as `checkBallot` accepted it. */
   ranking: readonly PlayerId[];
+  /** Who cast it. A player's own lineup on it scores nothing. */
+  voter: PlayerId | null;
 }
 
 export interface Standing extends TallyLineup {
@@ -93,8 +98,9 @@ export interface Pick {
  * Counts every ballot, the players' and the crowd's alike, into one result. A
  * head-to-head ballot is one vote for its pick. On a ranked ballot, 1st place
  * gets as many points as there are lineups, 2nd one fewer, and so on, so a place
- * is worth the same on every ballot: a player's leaves out their own lineup and
- * stops a place early. Entries that aren't lineups are ignored, so the ballots
+ * is worth the same on every ballot. A player ranks their own lineup too, and
+ * that place's points go to nobody: ranking yourself 1st gives the next lineup
+ * the 2nd place's points. Entries that aren't lineups are ignored, so the ballots
  * should have passed `checkBallot`.
  *
  * The highest score wins. On a tie, the lineup that spent less wins, and
@@ -156,8 +162,9 @@ function pick(lineups: readonly TallyLineup[], ballots: readonly TallyBallot[]):
   const places = new Map(
     lineups.map((lineup) => [lineup.playerId, Array<number>(lineups.length).fill(0)]),
   );
-  for (const { ranking } of ballots) {
+  for (const { ranking, voter } of ballots) {
     for (const [index, id] of ranking.entries()) {
+      if (id === voter) continue;
       const score = scores.get(id);
       if (score === undefined) continue;
       scores.set(id, score + (ranked ? lineups.length - index : 1));

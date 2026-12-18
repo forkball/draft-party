@@ -23,7 +23,7 @@ ORDER BY rp.room_id, rp.draft_position NULLS LAST, rp.joined_at, rp.player_id;
 
 /* @name ListBallotsInRoomsOfPlayer */
 -- Every ballot in those rooms, the players' and the crowd's: they count together.
-SELECT b.room_id, b.ranking
+SELECT b.room_id, b.voter_player_id, b.ranking
 FROM room_players me
 JOIN rooms r ON r.id = me.room_id
 JOIN ballots b ON b.room_id = me.room_id
