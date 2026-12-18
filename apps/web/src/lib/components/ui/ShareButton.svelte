@@ -4,15 +4,13 @@
   import { Button, type ButtonVariant } from "./button/index.ts";
 
   let {
-    code,
     url,
-    text = `Join my Draft Party room: ${code}`,
+    text = "Join my Draft Party room",
     label = "Share link",
     variant = "secondary",
     compact = false,
     class: className,
   }: {
-    code: string;
     url: string;
     /** What the share sheet says with the link. */
     text?: string;

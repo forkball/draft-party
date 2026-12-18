@@ -9,6 +9,15 @@ import { defineConfig } from "vite";
  */
 const DRAFT_FIXTURES = process.env.VERCEL_ENV === "preview";
 
+/**
+ * The production site's origin, for the absolute URLs link previews need. Vercel sets
+ * `VERCEL_PROJECT_PRODUCTION_URL` (a custom domain when there is one) in every build, previews
+ * included.
+ */
+const SITE_ORIGIN = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : "http://localhost:5173";
+
 export default defineConfig({
   // SvelteKit finds src/ and tsconfig.json from here, even when Vitest runs from the repo root.
   root: import.meta.dirname,
@@ -28,5 +37,6 @@ export default defineConfig({
   ],
   define: {
     __DRAFT_FIXTURES__: JSON.stringify(DRAFT_FIXTURES),
+    __SITE_ORIGIN__: JSON.stringify(SITE_ORIGIN),
   },
 });

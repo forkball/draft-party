@@ -20,14 +20,12 @@
   import Field from "../ui/Field.svelte";
 
   let {
-    code,
     voting,
     shareUrl,
     update,
     onchange,
     now,
   }: {
-    code: string;
     voting: VotingView;
     shareUrl: string;
     /** Epoch milliseconds, from the vote page's clock. */
@@ -169,9 +167,8 @@
           onfocus={(e) => e.currentTarget.select()}
         />
         <ShareButton
-          {code}
           url={shareUrl}
-          text={voteShareText(code, voting.audience)}
+          text={voteShareText(voting.audience)}
           label="Copy link"
           variant="default"
           compact

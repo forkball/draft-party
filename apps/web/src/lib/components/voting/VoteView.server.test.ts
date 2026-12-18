@@ -25,14 +25,15 @@ const api: VoteApi = {
 
 test("a link room's vote page has the lineups and og tags in its HTML", () => {
   const title = "Vote on room K7MPQ2 · Draft Party";
-  const { head } = render(ResultsMeta, { props: { code: "K7MPQ2", results, title } });
+  const cardTitle = "Vote on the best lineup · Draft Party";
+  const { head } = render(ResultsMeta, { props: { code: "K7MPQ2", results, title, cardTitle } });
   const { body } = render(VoteView, {
     props: { code: "K7MPQ2", access: "public", results, shareUrl: "x", api },
   });
 
   expect(head).toContain(`<title>${title}</title>`);
-  expect(head).toContain(`property="og:title" content="${title}"`);
-  expect(head).toContain('property="og:description" content="Ana: Radiohead · Ben: Blur"');
+  expect(head).toContain(`property="og:title" content="${cardTitle}"`);
+  expect(head).not.toContain("Radiohead");
   expect(head).toContain('<meta name="robots" content="noindex"');
   expect(body).toContain("Vote on room K7MPQ2");
   expect(body).toContain("Radiohead");

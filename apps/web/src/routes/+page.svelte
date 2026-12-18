@@ -9,6 +9,7 @@
   import HomeRooms from "#lib/components/rooms/HomeRooms.svelte";
   import HowItWorks from "#lib/components/site/HowItWorks.svelte";
   import { accountState } from "#lib/session/account.svelte.ts";
+  import PageMeta from "#lib/components/site/PageMeta.svelte";
   import SiteMenu from "#lib/components/site/SiteMenu.svelte";
   import { buttonVariants } from "#lib/components/ui/button/index.ts";
   import * as Dialog from "#lib/components/ui/dialog/index.ts";
@@ -29,9 +30,7 @@
   });
 </script>
 
-<svelte:head>
-  <title>Draft Party</title>
-</svelte:head>
+<PageMeta title="Draft Party" />
 
 <header class="pt-4 pb-2">
   <div class="flex items-center justify-between gap-4">

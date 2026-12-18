@@ -35,6 +35,7 @@
   code={data.code}
   results={data.results}
   title="Vote on room {data.code} · Draft Party"
+  cardTitle="Vote on the best lineup · Draft Party"
 />
 
 {#key data.code}

@@ -9,7 +9,6 @@
   import GroupTitle from "../ui/GroupTitle.svelte";
 
   let {
-    code,
     voting,
     shareUrl,
     update,
@@ -17,7 +16,6 @@
     onchange,
     now,
   }: {
-    code: string;
     voting: VotingView;
     shareUrl: string;
     update: (patch: UpdateVotingRequest) => Promise<VotingView>;
@@ -58,7 +56,7 @@
   <GroupTitle as="h2" id="{uid}-heading">Owner controls</GroupTitle>
   <!-- Matching buttons in one row, at every width. -->
   <div class="grid grid-cols-2 gap-2">
-    <VoteShareDialog {code} {voting} {shareUrl} {update} {onchange} {now} />
+    <VoteShareDialog {voting} {shareUrl} {update} {onchange} {now} />
 
     <Dialog.Root bind:open={confirmingClose} onOpenChange={opened}>
       <Dialog.Trigger class={buttonVariants({ variant: "outline", class: "w-full" })}>

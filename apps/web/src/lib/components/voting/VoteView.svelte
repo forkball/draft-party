@@ -87,7 +87,7 @@
 </script>
 
 {#snippet lineups()}
-  <!-- Outside the vote's loading state, so the server renders the lineups for link previews and no-JS readers. -->
+  <!-- Outside the vote's loading state, so the server renders the lineups for search engines and no-JS readers. -->
   {#if access !== "not_finished" && results}
     <section class="flex flex-col gap-3" aria-labelledby="lineups-heading">
       <h2 id="lineups-heading" class="text-xl font-semibold">The lineups</h2>
@@ -180,7 +180,6 @@
 
   {#if page.isOwner && !closed}
     <OwnerVotingPanel
-      {code}
       {voting}
       {shareUrl}
       update={api.update}
@@ -192,9 +191,8 @@
     <!-- Anyone with the link can vote, so anyone here can pass it on. -->
     <div class="flex flex-wrap items-center gap-2">
       <ShareButton
-        {code}
         url={shareUrl}
-        text={voteShareText(code, voting.audience)}
+        text={voteShareText(voting.audience)}
         label="Share the vote"
         variant="outline"
       />

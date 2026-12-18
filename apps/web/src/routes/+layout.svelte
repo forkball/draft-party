@@ -2,7 +2,7 @@
   import "../app.css";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import { resolve } from "$app/paths";
+  import { asset, resolve } from "$app/paths";
   import { page } from "$app/state";
   import { accountState } from "#lib/session/account.svelte.ts";
   import favicon from "#lib/assets/favicon.svg";
@@ -18,6 +18,7 @@
 
 <svelte:head>
   <link rel="icon" href={favicon} />
+  <link rel="apple-touch-icon" href={asset("apple-touch-icon.png")} />
 </svelte:head>
 
 <!-- The home page is the title itself, so it doesn't need the header. -->

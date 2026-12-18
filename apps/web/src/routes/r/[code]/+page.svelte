@@ -13,9 +13,12 @@
   import { codeMessage, errorMessage } from "#lib/errors.ts";
   import { colorsById } from "#lib/players/colors.ts";
   import { RoomPage } from "#lib/rooms/room.svelte.ts";
+  import PageMeta from "#lib/components/site/PageMeta.svelte";
   import { loadPlayerColor } from "#lib/session/player-color.ts";
   import PageHeading from "#lib/components/ui/PageHeading.svelte";
 
+  // The server renders the head, so an invite link gets a preview, and "Loading room…":
+  // the room is driven by a socket, so it loads in the browser, once `start()` runs.
   const code = $derived(page.params.code!.toUpperCase());
   const api = rooms();
 
@@ -40,9 +43,7 @@
   const leaveDeleted = () => goto(resolve("/"));
 </script>
 
-<svelte:head>
-  <title>Room {code} · Draft Party</title>
-</svelte:head>
+<PageMeta title="Room {code} · Draft Party" cardTitle="You're invited to a Draft Party" noindex />
 
 {#if live?.status === "reconnecting"}
   <p role="status" class="rounded-lg bg-muted px-3 py-2 text-center text-sm">Reconnecting…</p>
