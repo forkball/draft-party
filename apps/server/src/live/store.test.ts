@@ -61,7 +61,7 @@ describeWithDatabase("createDraftStore", () => {
     );
   });
 
-  test("completing the draft moves the room to voting and opens the voting window", async () => {
+  test("completing the draft moves the room to voting, opens the voting window and fixes the ballot format", async () => {
     const { roomId, state } = await started({ votingWindowHours: 6 });
     const store = createDraftStore(db.pool);
     // The store trusts the events it's given, so a lone draftCompleted is enough.
@@ -75,7 +75,8 @@ describeWithDatabase("createDraftStore", () => {
     });
 
     const { rows } = await db.pool.query(
-      "select status, draft_completed_at, voting_closes_at, voting_closed_at from rooms where id = $1",
+      `select status, draft_completed_at, voting_closes_at, voting_closed_at, ballot_format
+       from rooms where id = $1`,
       [roomId],
     );
     expect(rows[0]).toEqual({
@@ -83,6 +84,8 @@ describeWithDatabase("createDraftStore", () => {
       draft_completed_at: new Date(NOW),
       voting_closes_at: new Date(NOW + 6 * 3_600_000),
       voting_closed_at: null,
+      // Ana and Ben: two lineups.
+      ballot_format: "head_to_head",
     });
   });
 });

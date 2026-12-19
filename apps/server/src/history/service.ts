@@ -1,5 +1,5 @@
 import type { HistoryResponse, HistoryRoom, PickOutcome } from "@draft/api";
-import { tallyVotes, type Standing } from "@draft/game";
+import { tallyVotes, type BallotFormat, type Standing } from "@draft/game";
 import type { Pool } from "../db/pool.ts";
 import {
   listBallotsInRoomsOfPlayer,
@@ -58,6 +58,8 @@ export function createHistoryService({ db, clock }: HistoryServiceOptions) {
         // Tallies only count once they're final, so a win can't be taken back.
         if (status === "closed") {
           const tally = tallyVotes(
+            // The column's check allows only the formats.
+            room.ballot_format as BallotFormat,
             roomLineups,
             (ballotsByRoom.get(room.id) ?? []).map((ballot) => ({
               ranking: ballot.ranking as string[],

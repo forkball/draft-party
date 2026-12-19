@@ -135,7 +135,7 @@ describeWithDatabase("room service", () => {
       const { owner, stranger, code } = await lobby();
       // The window is long past NOW only for closed rooms: this one is still open.
       await db.pool.query(
-        `update rooms set status = 'voting', draft_completed_at = $2,
+        `update rooms set status = 'voting', ballot_format = 'ranked', draft_completed_at = $2,
           voting_closes_at = $2::timestamptz + interval '1 day' where code = $1`,
         [code, new Date(NOW)],
       );

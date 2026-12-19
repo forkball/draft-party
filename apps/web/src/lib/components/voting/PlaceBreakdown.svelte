@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { BallotFormat, Pick, PlayerColor } from "@draft/api";
+  import { ballotSize } from "@draft/game";
   import { money, ordinal } from "#lib/format.ts";
   import { colorMarkStyle } from "#lib/players/colors.ts";
   import { cn } from "#lib/components/ui/shadcn.ts";
@@ -7,7 +8,7 @@
   import WinnerTrophy from "./WinnerTrophy.svelte";
 
   // The standings, with how many ballots put each lineup in each place on a
-  // ranked vote, or its votes on a head-to-head one. While voting is open
+  // ranked or top-picks vote, or its votes on a head-to-head one. While voting is open
   // (`live`) it's the order so far, with no winner, tiebreak or spend: spend
   // only matters to break a tie in the final result.
   let {
@@ -33,8 +34,8 @@
   } = $props();
 
   // A head-to-head ballot is one pick, not a ranking: its score is the votes, with no places.
-  const ranked = $derived(format === "ranked");
-  const places = $derived(ranked ? pick.standings.length : 0);
+  const byPlace = $derived(format !== "head_to_head");
+  const places = $derived(byPlace ? ballotSize(format, pick.standings.length) : 0);
   const note = $derived(live ? null : tiebreakNote(pick));
   /** On a tie at the top, what the tied lineups spent decides it, so they show it. */
   const topScore = $derived(pick.standings[0]?.score);
@@ -85,7 +86,7 @@
             <th scope="col" class="min-w-9 py-1 text-center font-medium">{ordinal(index + 1)}</th>
           {/each}
           <th scope="col" class="sticky right-0 z-10 bg-card py-1 pl-3 text-right font-medium">
-            {ranked ? "Points" : "Votes"}
+            {byPlace ? "Points" : "Votes"}
           </th>
         </tr>
       </thead>
@@ -116,7 +117,7 @@
               class="sticky right-0 z-10 bg-card py-1 pl-3 text-right font-medium"
               class:font-semibold={winner}
             >
-              {#if ranked}{standing.score}{:else}{@render count(standing.score, mine === 0)}{/if}
+              {#if byPlace}{standing.score}{:else}{@render count(standing.score, mine === 0)}{/if}
             </td>
           </tr>
         {/each}

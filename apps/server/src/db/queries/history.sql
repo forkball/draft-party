@@ -1,7 +1,7 @@
 /* @name ListDraftedRoomsForPlayer */
 -- Every room the player drafted in, newest draft first. A cancelled draft
 -- deletes its room, so every room past 'drafting' has finished lineups.
-SELECT r.id, r.code, r.status, r.settings,
+SELECT r.id, r.code, r.status, r.settings, r.ballot_format AS "ballot_format!",
   r.draft_completed_at AS "draft_completed_at!", voting_ended_at(r) AS voting_ended_at
 FROM room_players me
 JOIN rooms r ON r.id = me.room_id

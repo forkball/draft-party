@@ -54,6 +54,15 @@ async function vote(page: Page) {
 const lineupOf = (page: Page, name: string) =>
   page.getByRole("list", { name: `${name}'s lineup` }).textContent();
 
+/** What a lineup on the ballot holds, opened from its row and shut again. */
+async function ballotLineupOf(page: Page, name: string) {
+  const row = ranking(page).locator("button[aria-expanded]", { hasText: name });
+  await row.click();
+  const artists = await page.getByRole("list", { name: `${name}'s artists` }).textContent();
+  await row.click();
+  return artists;
+}
+
 test("three players and an outsider vote, the owner closes voting, and the result counts them all", async ({
   browser,
   request,
@@ -101,14 +110,18 @@ test("three players and an outsider vote, the owner closes voting, and the resul
   // An outsider with the link sees labels, not names, and ranks all three: Ana 3, Ben 2, Cal 1.
   const fan = await browserFor(browser);
   await fan.goto(`/vote/${code}`);
-  await expect(fan.getByRole("heading", { name: "Lineup A" })).toBeVisible();
-  await expect(fan.getByRole("list", { name: "Ana's lineup" })).toHaveCount(0);
+  await expect(ranking(fan).getByText("Lineup A")).toBeVisible();
+  await expect(fan.getByText("Ana", { exact: true })).toHaveCount(0);
+  // The full list waits for the ballot: the rows open each lineup instead.
+  await expect(fan.getByRole("heading", { name: "The lineups" })).toHaveCount(0);
   const labelOf: Record<string, string> = {};
-  for (const name of ["Ana", "Ben", "Cal"]) {
-    for (const label of ["Lineup A", "Lineup B", "Lineup C"]) {
-      if ((await lineupOf(fan, label)) === (await lineupOf(anaPage, name))) labelOf[name] = label;
+  for (const label of ["Lineup A", "Lineup B", "Lineup C"]) {
+    const artists = await ballotLineupOf(fan, label);
+    for (const name of ["Ana", "Ben", "Cal"]) {
+      if (artists === (await lineupOf(anaPage, name))) labelOf[name] = label;
     }
   }
+  expect(Object.keys(labelOf)).toHaveLength(3);
   await arrange(
     fan,
     ["Ana", "Ben", "Cal"].map((name) => labelOf[name]!),
@@ -144,4 +157,42 @@ test("three players and an outsider vote, the owner closes voting, and the resul
   await expect(fan.getByRole("table", { name: "Standings" }).getByRole("row").nth(1)).toHaveText(
     /Ana\s*2, including your vote\s*1\s*0\s*8/,
   );
+});
+
+test("in a room of five, a player taps their top 3, and the result scores them 3, 2 and 1", async ({
+  browser,
+  request,
+}) => {
+  // 25 lots, each followed by the break, which the config shortens.
+  test.setTimeout(150_000);
+
+  const players = await Promise.all(
+    ["Ana", "Ben", "Cal", "Dee", "Eve"].map((name) => guest(request, name)),
+  );
+  const code = await lobby(request, players, { maxPlayers: 5, votingAudience: "link" });
+  await playDraft(code, players);
+
+  const anaPage = await browserFor(browser, players[0]);
+  await anaPage.goto(`/vote/${code}`);
+  const picks = anaPage.getByRole("list", { name: "Your top 3" });
+  // Everyone but Ana, who can't pick herself.
+  await expect(picks.getByRole("listitem")).toHaveCount(4);
+  await expect(anaPage.getByRole("button", { name: "Pick Ana" })).toHaveCount(0);
+  const voteButton = anaPage.getByRole("button", { name: "Vote", exact: true });
+  await expect(voteButton).toBeDisabled();
+  for (const name of ["Cal", "Ben", "Dee"]) {
+    await anaPage.getByRole("button", { name: `Pick ${name}` }).click();
+  }
+  await expect(anaPage.getByRole("button", { name: "Pick Eve" })).toBeDisabled();
+  await expect(anaPage.getByRole("button", { name: "Cal, your 1st pick" })).toBeVisible();
+  await vote(anaPage);
+
+  await anaPage.getByRole("button", { name: "End voting", exact: true }).click();
+  await anaPage.getByRole("button", { name: "End voting now" }).click();
+  await expect(anaPage.getByRole("heading", { name: "Results" })).toBeVisible();
+  const rows = anaPage.getByRole("table", { name: "Standings" }).getByRole("row");
+  await expect(rows.first()).toHaveText(/Lineup\s*1st\s*2nd\s*3rd\s*Points/);
+  await expect(rows.nth(1)).toHaveText(/Cal\s*1, including your vote\s*0\s*0\s*3/);
+  await expect(rows.nth(2)).toHaveText(/Ben\s*0\s*1, including your vote\s*0\s*2/);
+  await expect(rows.nth(3)).toHaveText(/Dee\s*0\s*0\s*1, including your vote\s*1/);
 });

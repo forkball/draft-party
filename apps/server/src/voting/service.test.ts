@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type { RoomSettingsPatch } from "@draft/api";
+import type { BallotFormat, RoomSettingsPatch } from "@draft/api";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
 import type { RoomService } from "../rooms/service.ts";
 import { RoomEvents } from "../shared/room-events.ts";
+import { testCatalog } from "../test/catalog.ts";
 import { finishDraft, votingServices } from "../test/voting.ts";
 import type { VotingError } from "./errors.ts";
 import { FINISHED_ROOMS_LIMIT, type VotingService } from "./service.ts";
@@ -27,27 +28,32 @@ describeWithDatabase("voting service", () => {
     const events = new RoomEvents();
     events.on("roomChanged", (code) => changed.push(code));
     const clock = () => now;
-    ({ rooms, voting } = votingServices(db.pool, clock, events));
+    // 10 artists a tier, enough for a room of 5.
+    ({ rooms, voting } = votingServices(db.pool, clock, events, testCatalog(50)));
   });
   beforeEach(() => {
     now = DONE + HOUR;
   });
 
   /**
-   * A room of 2–4 players whose draft has finished: Ana (the owner), Ben, Cal
-   * and Dee, in that draft order's IDs. Each spent the amount given, by name.
+   * A room of 2–5 players whose draft has finished: Ana (the owner), Ben, Cal,
+   * Dee and Eve, in that draft order's IDs. Each spent the amount given, by name.
+   * `format` stands in for a room whose format was fixed under earlier rules.
    */
   async function voted(
-    count: 2 | 3 | 4,
+    count: 2 | 3 | 4 | 5,
     settings: RoomSettingsPatch = {},
-    spent: Partial<Record<"ana" | "ben" | "cal" | "dee", number>> = {},
+    spent: Partial<Record<"ana" | "ben" | "cal" | "dee" | "eve", number>> = {},
+    format?: BallotFormat,
   ) {
-    const names = (["ana", "ben", "cal", "dee"] as const).slice(0, count);
+    const names = (["ana", "ben", "cal", "dee", "eve"] as const).slice(0, count);
     const ids = Object.fromEntries(names.map((name) => [name, randomUUID()])) as Record<
       (typeof names)[number],
       string
     >;
-    const { code } = value(await rooms.createRoom(ids.ana, "Ana", settings));
+    const { code } = value(
+      await rooms.createRoom(ids.ana, "Ana", { maxPlayers: Math.max(count, 4), ...settings }),
+    );
     for (const name of names.slice(1)) {
       value(await rooms.joinRoom(code, ids[name], name[0]!.toUpperCase() + name.slice(1)));
     }
@@ -56,6 +62,7 @@ describeWithDatabase("voting service", () => {
       ownerId: ids.ana,
       spent: Object.fromEntries(names.map((name) => [ids[name], spent[name] ?? 20])),
       completedAt: DONE,
+      format,
     });
     changed = [];
     return { code, ...ids, outsider: randomUUID() };
@@ -249,6 +256,65 @@ describeWithDatabase("voting service", () => {
         { playerId: ben, score: 1 },
         { playerId: ana, score: 0, places: [0, 0, 0] },
       ]);
+    });
+
+    test("5 players: each picks their top 3 of the others, scored 3, 2, 1", async () => {
+      const { code, ana, ben, cal, dee, eve, outsider } = await voted(
+        5,
+        { votingAudience: "link" },
+        // Dee and Eve tie on points, and Dee spent less.
+        { dee: 18, eve: 19 },
+      );
+      const ballot = value(await voting.getBallot(code, ana));
+      expect(ballot.voting.format).toBe("top_picks");
+      expect([...ballot.you.candidates].sort()).toEqual([ben, cal, dee, eve].sort());
+      expect(value(await voting.getBallot(code, outsider)).you.candidates).toHaveLength(5);
+
+      value(await voting.submitBallot(code, ana, [cal, ben, eve]));
+      value(await voting.submitBallot(code, outsider, [ana, cal, dee]));
+      value(await voting.closeVoting(code, ana));
+      expect(value(await voting.getVotes(code, ana)).tally?.standings).toMatchObject([
+        { playerId: cal, score: 5, places: [1, 1, 0] },
+        { playerId: ana, score: 3, places: [1, 0, 0] },
+        { playerId: ben, score: 2, places: [0, 1, 0] },
+        { playerId: dee, score: 1, places: [0, 0, 1] },
+        { playerId: eve, score: 1, places: [0, 0, 1] },
+      ]);
+    });
+
+    test.each([
+      {
+        name: "their own lineup",
+        ranking: (ids: Ids5) => [ids.ana, ids.ben, ids.cal],
+        error: "own_lineup",
+      },
+      {
+        name: "only two lineups",
+        ranking: (ids: Ids5) => [ids.ben, ids.cal],
+        error: "incomplete_ranking",
+      },
+      {
+        name: "every lineup ranked",
+        ranking: (ids: Ids5) => [ids.ben, ids.cal, ids.dee, ids.eve],
+        error: "incomplete_ranking",
+      },
+    ] as const)("top picks: rejects a player's ballot with $name", async ({ ranking, error }) => {
+      const ids = await voted(5);
+      expect(await voting.submitBallot(ids.code, ids.ana, ranking(ids))).toEqual(failure(error));
+    });
+
+    test("a big room whose vote was fixed as ranked is still ranked in full", async () => {
+      const { code, ana, ben, cal, dee, eve } = await voted(5, {}, {}, "ranked");
+      expect(value(await voting.getBallot(code, ana)).voting.format).toBe("ranked");
+      expect(await voting.submitBallot(code, ana, [ben, cal, dee])).toEqual(
+        failure("incomplete_ranking"),
+      );
+      value(await voting.submitBallot(code, ana, [eve, dee, cal, ben, ana]));
+      value(await voting.closeVoting(code, ana));
+      expect(value(await voting.getVotes(code, ana)).tally?.standings[0]).toMatchObject({
+        playerId: eve,
+        score: 5,
+      });
     });
 
     test("head-to-head: rejects a player's vote for their own lineup", async () => {
@@ -475,8 +541,8 @@ describeWithDatabase("voting service", () => {
         tally: {
           ballots: 1,
           standings: [
-            { playerId: ben, spent: 20, score: 1, places: [1, 0] },
-            { playerId: ana, spent: 25, score: 0, places: [0, 0] },
+            { playerId: ben, spent: 20, score: 1, places: [1] },
+            { playerId: ana, spent: 25, score: 0, places: [0] },
           ],
           winners: [ben],
           tiebreak: "none",
@@ -541,8 +607,8 @@ describeWithDatabase("voting service", () => {
       expect(value(await voting.getVotes(code, ana)).tally).toEqual({
         ballots: 0,
         standings: [
-          { playerId: ben, spent: 27, score: 0, places: [0, 0] },
-          { playerId: ana, spent: 30, score: 0, places: [0, 0] },
+          { playerId: ben, spent: 27, score: 0, places: [0] },
+          { playerId: ana, spent: 30, score: 0, places: [0] },
         ],
         winners: [ben],
         tiebreak: "spend",
@@ -753,3 +819,4 @@ describeWithDatabase("voting service", () => {
 });
 
 type Ids = Record<"ana" | "ben" | "cal" | "outsider", string>;
+type Ids5 = Record<"ana" | "ben" | "cal" | "dee" | "eve", string>;

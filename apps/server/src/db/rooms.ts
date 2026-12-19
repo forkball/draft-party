@@ -24,6 +24,8 @@ export interface RoomRow {
   voting_closes_at: Date | null;
   /** From the database's `voting_ended_at(rooms)`: see `VotingWindow`. */
   voting_ended_at: Date | null;
+  /** Set when the draft ends, to one of `BallotFormat`'s values, which the column's check allows. */
+  ballot_format: string | null;
 }
 
 /** A player in a room, from any query that reads their `room_players` row. */

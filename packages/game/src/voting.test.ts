@@ -2,11 +2,13 @@ import { describe, expect, test } from "vitest";
 import {
   ballotCandidates,
   ballotFormat,
+  ballotSize,
   checkBallot,
   hidesNames,
   anonymize,
   anonymousLabel,
   anonymousOrder,
+  placePoints,
   tallyVotes,
   type Pick,
   type TallyBallot,
@@ -23,6 +25,10 @@ const lineups = (spent: Record<string, number | undefined>): TallyLineup[] =>
     value === undefined ? [] : [{ playerId, spent: value }],
   );
 
+/** The tally in the format a room of these lineups gets. */
+const tally = (lineups: readonly TallyLineup[], ballots: readonly TallyBallot[]) =>
+  tallyVotes(ballotFormat(lineups.length), lineups, ballots);
+
 /** A pick's scores by lineup, best first, and how it was won. */
 const summary = ({ standings, winners, tiebreak, ballots }: Pick) => ({
   scores: standings.map((s) => `${s.playerId}:${s.score}`).join(" "),
@@ -36,20 +42,42 @@ describe("ballotFormat", () => {
     { count: 2, format: "head_to_head" },
     { count: 3, format: "ranked" },
     { count: 4, format: "ranked" },
+    { count: 5, format: "top_picks" },
+    { count: 8, format: "top_picks" },
   ])("$count lineups are $format", ({ count, format }) => {
     expect(ballotFormat(count)).toBe(format);
   });
 });
 
+describe("ballotSize and placePoints", () => {
+  test.each([
+    { format: "head_to_head", count: 2, size: 1, points: [1] },
+    { format: "ranked", count: 4, size: 4, points: [4, 3, 2, 1] },
+    { format: "ranked", count: 6, size: 6, points: [6, 5, 4, 3, 2, 1] },
+    { format: "top_picks", count: 8, size: 3, points: [3, 2, 1] },
+  ] as const)("$format with $count lineups", ({ format, count, size, points }) => {
+    expect(ballotSize(format, count)).toBe(size);
+    expect(points.map((_, index) => placePoints(format, index, count))).toEqual(points);
+  });
+});
+
 describe("ballotCandidates", () => {
+  const five = ["ana", "ben", "cal", "dee", "eve"];
+
   test("head-to-head: players get their opponent; the crowd gets both", () => {
-    expect(ballotCandidates(["ana", "ben"], "ben")).toEqual(["ana"]);
-    expect(ballotCandidates(["ana", "ben"], null)).toEqual(["ana", "ben"]);
+    expect(ballotCandidates("head_to_head", ["ana", "ben"], "ben")).toEqual(["ana"]);
+    expect(ballotCandidates("head_to_head", ["ana", "ben"], null)).toEqual(["ana", "ben"]);
   });
 
   test("ranked: everyone ranks every lineup, players their own included", () => {
-    expect(ballotCandidates(["ana", "ben", "cal"], "ben")).toEqual(["ana", "ben", "cal"]);
-    expect(ballotCandidates(["ana", "ben", "cal"], null)).toEqual(["ana", "ben", "cal"]);
+    const three = ["ana", "ben", "cal"];
+    expect(ballotCandidates("ranked", three, "ben")).toEqual(three);
+    expect(ballotCandidates("ranked", three, null)).toEqual(three);
+  });
+
+  test("top picks: players pick from the others; the crowd from every lineup", () => {
+    expect(ballotCandidates("top_picks", five, "cal")).toEqual(["ana", "ben", "dee", "eve"]);
+    expect(ballotCandidates("top_picks", five, null)).toEqual(five);
   });
 });
 
@@ -57,6 +85,7 @@ describe("checkBallot", () => {
   const two = ["ana", "ben"];
   const three = ["ana", "ben", "cal"];
   const four = ["ana", "ben", "cal", "dee"];
+  const six = ["ana", "ben", "cal", "dee", "eve", "fay"];
 
   test.each([
     // Head-to-head: one pick.
@@ -84,8 +113,16 @@ describe("checkBallot", () => {
       ranking: ["dee", "cal", "ben", "ben"],
       result: "incomplete_ranking",
     },
+    // Top picks: three lineups, never your own.
+    { lineups: six, voter: "ana", ranking: ["fay", "ben", "cal"], result: "ok" },
+    { lineups: six, voter: null, ranking: ["ana", "fay", "dee"], result: "ok" },
+    { lineups: six, voter: "ana", ranking: ["ana", "ben", "cal"], result: "own_lineup" },
+    { lineups: six, voter: null, ranking: ["ana", "fay"], result: "incomplete_ranking" },
+    { lineups: six, voter: null, ranking: ["ana", "fay", "fay"], result: "incomplete_ranking" },
+    { lineups: six, voter: null, ranking: ["ana", "fay", "zed"], result: "incomplete_ranking" },
+    { lineups: six, voter: null, ranking: six, result: "incomplete_ranking" },
   ])("$voter ranking $ranking of $lineups: $result", ({ lineups, voter, ranking, result }) => {
-    expect(checkBallot(lineups, voter, ranking)).toBe(result);
+    expect(checkBallot(ballotFormat(lineups.length), lineups, voter, ranking)).toBe(result);
   });
 });
 
@@ -127,16 +164,16 @@ describe("tallyVotes", () => {
       crowd: { scores: "cal:7 dee:7 ana:3 ben:3", winners: ["cal"], tiebreak: "spend", ballots: 2 },
     },
   ])("$name", ({ lineups: spent, ballots, crowd }) => {
-    expect(summary(tallyVotes(lineups(spent), ballots))).toEqual(crowd);
+    expect(summary(tally(lineups(spent), ballots))).toEqual(crowd);
   });
 
   test("ranked, 3 lineups: players' ballots score by place, like the crowd's, and their own place scores nothing", () => {
-    const tally = tallyVotes(lineups({ ana: 20, ben: 18, cal: 19 }), [
+    const result = tally(lineups({ ana: 20, ben: 18, cal: 19 }), [
       player("ana", "cal", "ben", "ana"),
       player("ben", "cal", "ana", "ben"),
       player("cal", "ana", "ben", "cal"),
     ]);
-    expect(summary(tally)).toEqual({
+    expect(summary(result)).toEqual({
       scores: "cal:6 ana:5 ben:4",
       winners: ["cal"],
       tiebreak: "none",
@@ -145,12 +182,12 @@ describe("tallyVotes", () => {
   });
 
   test("counts how many ballots put each lineup in each place", () => {
-    const tally = tallyVotes(lineups({ ana: 20, ben: 18, cal: 19 }), [
+    const result = tally(lineups({ ana: 20, ben: 18, cal: 19 }), [
       player("ana", "cal", "ben", "ana"),
       player("ben", "cal", "ana", "ben"),
       crowd("ben", "cal", "ana"),
     ]);
-    expect(Object.fromEntries(tally.standings.map((s) => [s.playerId, s.places]))).toEqual({
+    expect(Object.fromEntries(result.standings.map((s) => [s.playerId, s.places]))).toEqual({
       cal: [2, 1, 0],
       ben: [1, 1, 0],
       ana: [0, 1, 1],
@@ -158,13 +195,13 @@ describe("tallyVotes", () => {
   });
 
   test("ranked, 4 lineups: players' ballots score 4, 3, 2 with their own lineup last", () => {
-    const tally = tallyVotes(lineups({ ana: 20, ben: 20, cal: 20, dee: 20 }), [
+    const result = tally(lineups({ ana: 20, ben: 20, cal: 20, dee: 20 }), [
       player("ana", "ben", "cal", "dee", "ana"),
       player("ben", "ana", "dee", "cal", "ben"),
       player("cal", "ben", "dee", "ana", "cal"),
       player("dee", "ben", "cal", "ana", "dee"),
     ]);
-    expect(summary(tally)).toEqual({
+    expect(summary(result)).toEqual({
       scores: "ben:12 ana:8 cal:8 dee:8",
       winners: ["ben"],
       tiebreak: "none",
@@ -174,26 +211,54 @@ describe("tallyVotes", () => {
 
   test("ranked: the points of a player's own place go to nobody", () => {
     // Ana ranks herself 2nd, so Cal gets 3rd place's 2 points, and Dee 4th's 1.
-    const tally = tallyVotes(lineups({ ana: 20, ben: 21, cal: 22, dee: 23 }), [
+    const result = tally(lineups({ ana: 20, ben: 21, cal: 22, dee: 23 }), [
       player("ana", "ben", "ana", "cal", "dee"),
     ]);
-    expect(summary(tally).scores).toBe("ben:4 cal:2 dee:1 ana:0");
-    expect(tally.standings.find((s) => s.playerId === "ana")!.places).toEqual([0, 0, 0, 0]);
+    expect(summary(result).scores).toBe("ben:4 cal:2 dee:1 ana:0");
+    expect(result.standings.find((s) => s.playerId === "ana")!.places).toEqual([0, 0, 0, 0]);
   });
 
   test("ranked: a player's ballot without their own lineup scores as if it were last", () => {
-    const tally = tallyVotes(lineups({ ana: 20, ben: 21, cal: 22 }), [player("ana", "cal", "ben")]);
-    expect(summary(tally).scores).toBe("cal:3 ben:2 ana:0");
+    const result = tally(lineups({ ana: 20, ben: 21, cal: 22 }), [player("ana", "cal", "ben")]);
+    expect(summary(result).scores).toBe("cal:3 ben:2 ana:0");
+  });
+
+  test("top picks: ballots score 3, 2, 1, and the lineups left off score nothing", () => {
+    const result = tally(lineups({ ana: 20, ben: 21, cal: 22, dee: 23, eve: 24 }), [
+      player("ana", "cal", "ben", "eve"),
+      player("ben", "cal", "ana", "dee"),
+      crowd("ben", "cal", "ana"),
+    ]);
+    expect(summary(result)).toEqual({
+      scores: "cal:8 ben:5 ana:3 dee:1 eve:1",
+      winners: ["cal"],
+      tiebreak: "none",
+      ballots: 3,
+    });
+    expect(Object.fromEntries(result.standings.map((s) => [s.playerId, s.places]))).toEqual({
+      cal: [2, 1, 0],
+      ben: [1, 1, 0],
+      ana: [0, 1, 1],
+      dee: [0, 0, 1],
+      eve: [0, 0, 1],
+    });
+  });
+
+  test("a big room voted in full keeps its ranked scores", () => {
+    const five = lineups({ ana: 20, ben: 21, cal: 22, dee: 23, eve: 24 });
+    const result = tallyVotes("ranked", five, [crowd("eve", "dee", "cal", "ben", "ana")]);
+    expect(summary(result).scores).toBe("eve:5 dee:4 cal:3 ben:2 ana:1");
+    expect(result.standings[0]!.places).toEqual([1, 0, 0, 0, 0]);
   });
 
   test("counts the players' and the crowd's ballots together", () => {
-    const tally = tallyVotes(lineups({ ana: 20, ben: 20 }), [
+    const result = tally(lineups({ ana: 20, ben: 20 }), [
       player("ana", "ben"),
       crowd("ana"),
       crowd("ana"),
       crowd("ben"),
     ]);
-    expect(summary(tally)).toEqual({
+    expect(summary(result)).toEqual({
       scores: "ana:2 ben:2",
       winners: ["ana", "ben"],
       tiebreak: "shared",
@@ -202,8 +267,8 @@ describe("tallyVotes", () => {
   });
 
   test("two players who both skip is a tie, decided by spend", () => {
-    const tally = tallyVotes(lineups({ ana: 30, ben: 27 }), []);
-    expect(summary(tally)).toEqual({
+    const result = tally(lineups({ ana: 30, ben: 27 }), []);
+    expect(summary(result)).toEqual({
       scores: "ben:0 ana:0",
       winners: ["ben"],
       tiebreak: "spend",
@@ -212,30 +277,30 @@ describe("tallyVotes", () => {
   });
 
   test("two players who both skip, having spent the same, share the win", () => {
-    const tally = tallyVotes(lineups({ ana: 30, ben: 30 }), []);
-    expect(tally.winners).toEqual(["ana", "ben"]);
-    expect(tally.tiebreak).toBe("shared");
+    const result = tally(lineups({ ana: 30, ben: 30 }), []);
+    expect(result.winners).toEqual(["ana", "ben"]);
+    expect(result.tiebreak).toBe("shared");
   });
 
   test("a spend tiebreak only counts lineups tied on the top score", () => {
     // Ben spent least of all, but he isn't tied for the lead.
-    const tally = tallyVotes(lineups({ ana: 25, ben: 5, cal: 20 }), [
+    const result = tally(lineups({ ana: 25, ben: 5, cal: 20 }), [
       crowd("ana", "cal", "ben"),
       crowd("cal", "ana", "ben"),
     ]);
-    expect(summary(tally)).toMatchObject({ winners: ["cal"], tiebreak: "spend" });
+    expect(summary(result)).toMatchObject({ winners: ["cal"], tiebreak: "spend" });
   });
 
   test("ignores entries that aren't lineups", () => {
-    const tally = tallyVotes(lineups({ ana: 20, ben: 20 }), [crowd("zed"), crowd("ana")]);
-    expect(summary(tally)).toMatchObject({ scores: "ana:1 ben:0", winners: ["ana"] });
+    const result = tally(lineups({ ana: 20, ben: 20 }), [crowd("zed"), crowd("ana")]);
+    expect(summary(result)).toMatchObject({ scores: "ana:1 ben:0", winners: ["ana"] });
   });
 
   test("standings carry each lineup's spend", () => {
-    const tally = tallyVotes(lineups({ ana: 12, ben: 9 }), [crowd("ana")]);
-    expect(tally.standings).toEqual([
-      { playerId: "ana", spent: 12, score: 1, places: [1, 0] },
-      { playerId: "ben", spent: 9, score: 0, places: [0, 0] },
+    const result = tally(lineups({ ana: 12, ben: 9 }), [crowd("ana")]);
+    expect(result.standings).toEqual([
+      { playerId: "ana", spent: 12, score: 1, places: [1] },
+      { playerId: "ben", spent: 9, score: 0, places: [0] },
     ]);
   });
 
@@ -244,7 +309,7 @@ describe("tallyVotes", () => {
       lineups: lineups({ ana: 20, ben: 20, cal: 20 }),
       ballots: [player("ana", "cal", "ben", "ana"), crowd("ben", "ana", "cal")],
     });
-    expect(() => tallyVotes(input.lineups, input.ballots)).not.toThrow();
+    expect(() => tally(input.lineups, input.ballots)).not.toThrow();
   });
 });
 

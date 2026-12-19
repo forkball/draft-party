@@ -1,20 +1,41 @@
 import { shuffle } from "./random.ts";
-import { MIN_PLAYERS } from "./rules.ts";
+import { MIN_PLAYERS, TOP_PICKS, TOP_PICKS_FROM } from "./rules.ts";
 import type { PlayerId } from "./types.ts";
 
-/** Two lineups are voted on head-to-head. Three or more are ranked. */
-export type BallotFormat = "head_to_head" | "ranked";
+/**
+ * Two lineups are voted on head-to-head. A few are ranked in full. From
+ * `TOP_PICKS_FROM`, a voter names only their top `TOP_PICKS`. A room's format is
+ * fixed when its draft ends, so changing these leaves earlier votes as they were.
+ */
+export type BallotFormat = "head_to_head" | "ranked" | "top_picks";
 
 /** Who's voting: a player in the room, or anyone else (the crowd). Every ballot counts the same. */
 export type VoterKind = "player" | "crowd";
 
 export function ballotFormat(lineupCount: number): BallotFormat {
-  return lineupCount <= MIN_PLAYERS ? "head_to_head" : "ranked";
+  if (lineupCount <= MIN_PLAYERS) return "head_to_head";
+  return lineupCount < TOP_PICKS_FROM ? "ranked" : "top_picks";
+}
+
+/** How many lineups a ballot names, and so how many places it has. */
+export function ballotSize(format: BallotFormat, lineupCount: number): number {
+  if (format === "head_to_head") return 1;
+  return format === "ranked" ? lineupCount : TOP_PICKS;
+}
+
+/**
+ * What the place at `index` on a ballot is worth: a head-to-head pick is one vote.
+ * A ranked 1st gets as many points as there are lineups, a top-picks 1st gets
+ * `TOP_PICKS`, and each place after gets one fewer, on every ballot alike.
+ */
+export function placePoints(format: BallotFormat, index: number, lineupCount: number): number {
+  if (format === "head_to_head") return 1;
+  return ballotSize(format, lineupCount) - index;
 }
 
 /** Every reason `checkBallot` can reject a ballot with. */
 export const BALLOT_REJECTION_REASONS = [
-  // A player picked their own lineup head-to-head.
+  // A player picked their own lineup head-to-head or among their top picks.
   "own_lineup",
   // Lineups missing, repeated or unknown, or the wrong number of them for the format.
   "incomplete_ranking",
@@ -23,12 +44,16 @@ export const BALLOT_REJECTION_REASONS = [
 export type BallotRejectionReason = (typeof BALLOT_REJECTION_REASONS)[number];
 
 /**
- * The lineups a voter puts on their ballot. A head-to-head ballot picks one of
- * them, so a player's leaves out their own. A ranked ballot orders all of them,
- * a player's own included: its place scores nothing (see `tallyVotes`).
+ * The lineups a voter chooses from. A ranked ballot orders all of them, a
+ * player's own included: its place scores nothing (see `tallyVotes`). The other
+ * formats pick from them, so a player's leaves out their own.
  */
-export function ballotCandidates(lineupIds: readonly PlayerId[], voterId: PlayerId | null) {
-  if (ballotFormat(lineupIds.length) === "ranked") return [...lineupIds];
+export function ballotCandidates(
+  format: BallotFormat,
+  lineupIds: readonly PlayerId[],
+  voterId: PlayerId | null,
+) {
+  if (format === "ranked") return [...lineupIds];
   return lineupIds.filter((id) => id !== voterId);
 }
 
@@ -38,14 +63,14 @@ export function ballotCandidates(lineupIds: readonly PlayerId[], voterId: Player
  * entry: the pick.
  */
 export function checkBallot(
+  format: BallotFormat,
   lineupIds: readonly PlayerId[],
   voterId: PlayerId | null,
   ranking: readonly PlayerId[],
 ): "ok" | BallotRejectionReason {
-  const ranked = ballotFormat(lineupIds.length) === "ranked";
-  if (!ranked && voterId !== null && ranking.includes(voterId)) return "own_lineup";
-  const candidates = new Set(ballotCandidates(lineupIds, voterId));
-  const size = ranked ? candidates.size : 1;
+  if (format !== "ranked" && voterId !== null && ranking.includes(voterId)) return "own_lineup";
+  const candidates = new Set(ballotCandidates(format, lineupIds, voterId));
+  const size = ballotSize(format, lineupIds.length);
   const unique = new Set(ranking);
   if (ranking.length !== size || unique.size !== size) return "incomplete_ranking";
   if (ranking.some((id) => !candidates.has(id))) return "incomplete_ranking";
@@ -66,11 +91,11 @@ export interface TallyBallot {
 }
 
 export interface Standing extends TallyLineup {
-  /** Votes, for head-to-head. Points, for ranked. */
+  /** Votes, for head-to-head. Points, for the other formats. */
   score: number;
   /**
    * How many ballots put it in each place: `places[0]` is how many put it 1st.
-   * One entry per lineup, since a crowd ballot ranks them all.
+   * One entry per place on a ballot (`ballotSize`).
    */
   places: number[];
 }
@@ -95,20 +120,22 @@ export interface Pick {
 }
 
 /**
- * Counts every ballot, the players' and the crowd's alike, into one result. A
- * head-to-head ballot is one vote for its pick. On a ranked ballot, 1st place
- * gets as many points as there are lineups, 2nd one fewer, and so on, so a place
- * is worth the same on every ballot. A player ranks their own lineup too, and
- * that place's points go to nobody: ranking yourself 1st gives the next lineup
- * the 2nd place's points. Entries that aren't lineups are ignored, so the ballots
- * should have passed `checkBallot`.
+ * Counts every ballot, the players' and the crowd's alike, into one result, each
+ * place worth `placePoints`. A player ranks their own lineup too on a ranked
+ * ballot, and that place's points go to nobody: ranking yourself 1st gives the
+ * next lineup the 2nd place's points. Entries that aren't lineups are ignored, so
+ * the ballots should have passed `checkBallot`.
  *
  * The highest score wins. On a tie, the lineup that spent less wins, and
  * exactly equal spending shares the win. With no ballots, every lineup scores
  * 0, so spending alone decides.
  */
-export function tallyVotes(lineups: readonly TallyLineup[], ballots: readonly TallyBallot[]): Pick {
-  return pick(lineups, ballots);
+export function tallyVotes(
+  format: BallotFormat,
+  lineups: readonly TallyLineup[],
+  ballots: readonly TallyBallot[],
+): Pick {
+  return pick(format, lineups, ballots);
 }
 
 /**
@@ -156,18 +183,20 @@ export function anonymize<
   }));
 }
 
-function pick(lineups: readonly TallyLineup[], ballots: readonly TallyBallot[]): Pick {
-  const ranked = ballotFormat(lineups.length) === "ranked";
+function pick(
+  format: BallotFormat,
+  lineups: readonly TallyLineup[],
+  ballots: readonly TallyBallot[],
+): Pick {
+  const size = ballotSize(format, lineups.length);
   const scores = new Map(lineups.map((lineup) => [lineup.playerId, 0]));
-  const places = new Map(
-    lineups.map((lineup) => [lineup.playerId, Array<number>(lineups.length).fill(0)]),
-  );
+  const places = new Map(lineups.map((lineup) => [lineup.playerId, Array<number>(size).fill(0)]));
   for (const { ranking, voter } of ballots) {
-    for (const [index, id] of ranking.entries()) {
+    for (const [index, id] of ranking.slice(0, size).entries()) {
       if (id === voter) continue;
       const score = scores.get(id);
       if (score === undefined) continue;
-      scores.set(id, score + (ranked ? lineups.length - index : 1));
+      scores.set(id, score + placePoints(format, index, lineups.length));
       places.get(id)![index]! += 1;
     }
   }

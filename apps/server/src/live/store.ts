@@ -1,5 +1,12 @@
 import { DEFAULT_ROOM_SETTINGS } from "@draft/api";
-import type { Action, DraftState, GameEvent, LineupEntry, PlayerId } from "@draft/game";
+import {
+  ballotFormat,
+  type Action,
+  type DraftState,
+  type GameEvent,
+  type LineupEntry,
+  type PlayerId,
+} from "@draft/game";
 import { toJson } from "../db/json.ts";
 import type { Pool } from "../db/pool.ts";
 import {
@@ -102,6 +109,7 @@ export function createDraftStore(db: Pool): DraftStore {
           await markRoomVoting.run(
             {
               id: room_id,
+              ballot_format: ballotFormat(Object.keys(state.players).length),
               draft_completed_at: new Date(now),
               default_window_hours: DEFAULT_ROOM_SETTINGS.votingWindowHours,
             },

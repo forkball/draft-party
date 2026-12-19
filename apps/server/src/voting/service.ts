@@ -14,10 +14,10 @@ import {
 import {
   anonymize,
   ballotCandidates,
-  ballotFormat,
   checkBallot,
   hidesNames,
   tallyVotes,
+  type BallotFormat,
   type VoterKind,
 } from "@draft/game";
 import type { PoolClient } from "pg";
@@ -50,6 +50,8 @@ export const FINISHED_ROOMS_LIMIT = 5;
 /** A room whose draft has finished, so it has lineups and a voting window. */
 interface VotingRoom {
   row: RoomRow;
+  /** Fixed when the draft ended. */
+  format: BallotFormat;
   settings: RoomSettings;
   draftCompletedAt: Date;
   closesAt: Date;
@@ -79,12 +81,14 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
   /** The room's vote, or `voting_not_open` while it's still in the lobby or drafting. */
   function votingRoom(row: RoomRow): Result<VotingRoom, "voting_not_open"> {
     if (row.status !== "voting" && row.status !== "closed") return fail("voting_not_open");
-    // Both are set when the draft completes.
-    if (!row.draft_completed_at || !row.voting_closes_at) {
+    // All three are set when the draft completes.
+    if (!row.draft_completed_at || !row.voting_closes_at || !row.ballot_format) {
       throw new Error(`room ${row.id} is ${row.status} without its draft's end or voting window`);
     }
     return ok({
       row,
+      // The column's check allows only the formats.
+      format: row.ballot_format as BallotFormat,
       settings: readSettings(row.settings),
       draftCompletedAt: row.draft_completed_at,
       closesAt: row.voting_closes_at,
@@ -95,9 +99,9 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     return isVotingClosed(room.row, now);
   }
 
-  function votingView(room: VotingRoom, lineups: Lineup[], now: number): VotingView {
+  function votingView(room: VotingRoom, now: number): VotingView {
     return {
-      format: ballotFormat(lineups.length),
+      format: room.format,
       audience: room.settings.votingAudience,
       visibility: room.settings.visibility,
       windowHours: room.settings.votingWindowHours,
@@ -132,9 +136,15 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
   }
 
   /** The result so far, from every ballot in, the players' and the crowd's alike. */
-  async function tallyOf(client: Pool | PoolClient, roomId: string, lineups: Lineup[]) {
+  async function tallyOf(
+    client: Pool | PoolClient,
+    roomId: string,
+    format: BallotFormat,
+    lineups: Lineup[],
+  ) {
     const rows = await listBallots.run({ room_id: roomId }, client);
     return tallyVotes(
+      format,
       lineups,
       rows.map((ballot) => ({
         ranking: ballot.ranking as string[],
@@ -163,14 +173,14 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
    */
   async function opponentConceded(
     client: Pool | PoolClient,
-    roomId: string,
+    room: VotingRoom,
     lineups: Lineup[],
     playerId: string | null,
   ) {
-    if (ballotFormat(lineups.length) !== "head_to_head") return false;
+    if (room.format !== "head_to_head") return false;
     if (!lineups.some((lineup) => lineup.playerId === playerId)) return false;
     const opponent = lineups.find((lineup) => lineup.playerId !== playerId)!;
-    return (await ballotOf(client, roomId, opponent.playerId)) !== null;
+    return (await ballotOf(client, room.row.id, opponent.playerId)) !== null;
   }
 
   /**
@@ -191,7 +201,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     if (room.closesAt.getTime() <= deadline) return;
     const [counts] = await countPlayersDone.run({ room_id: room.row.id }, client);
     const { ballots, abstentions } = counts!;
-    const conceded = ballotFormat(lineups.length) === "head_to_head" && ballots > 0;
+    const conceded = room.format === "head_to_head" && ballots > 0;
     if (!conceded && ballots + abstentions < lineups.length) return;
     await updateVoting.run(
       { id: room.row.id, settings: room.settings, voting_closes_at: new Date(deadline) },
@@ -233,7 +243,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       if (isClosed(room, now)) return fail("voting_closed");
       const changed = await change(client, room, now);
       if (!changed.ok) return changed;
-      return ok(votingView(changed.value, await lineupsOf(client, room.row.id), now));
+      return ok(votingView(changed.value, now));
     });
     // The room's settings or status changed: the room server pushes it to players.
     if (result.ok) {
@@ -262,8 +272,8 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       const { row } = room;
       const lineups = await lineupsOf(db, row.id);
       const voterKind = voterKindOf(room, lineups, viewerId, signedOutOf);
-      const conceded = await opponentConceded(db, row.id, lineups, viewerId);
-      const voting = votingView(room, lineups, clock());
+      const conceded = await opponentConceded(db, room, lineups, viewerId);
+      const voting = votingView(room, clock());
       const anonymous = hidesNames({
         votingOpen: !voting.closed,
         isPlayer: plays(lineups, viewerId),
@@ -282,7 +292,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
         you: {
           voterKind,
           candidates: voterKind
-            ? ballotCandidates(ids, voterKind === "player" ? viewerId : null)
+            ? ballotCandidates(room.format, ids, voterKind === "player" ? viewerId : null)
             : [],
           lineup: plays(lineups, viewerId) ? viewerId : null,
           ballot: await ballotOf(db, row.id, viewerId),
@@ -311,12 +321,13 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
         if (!voterKind) return fail("not_eligible");
         if (await ballotOf(client, room.row.id, voterId)) return fail("already_voted");
         if (await abstainedIn(client, room.row.id, voterId)) return fail("already_abstained");
-        if (await opponentConceded(client, room.row.id, lineups, voterId)) {
+        if (await opponentConceded(client, room, lineups, voterId)) {
           return fail("opponent_conceded");
         }
 
         const ids = lineups.map((lineup) => lineup.playerId);
-        const check = checkBallot(ids, voterKind === "player" ? voterId : null, ranking);
+        const voter = voterKind === "player" ? voterId : null;
+        const check = checkBallot(room.format, ids, voter, ranking);
         if (check !== "ok") return fail(check);
 
         const [inserted] = await insertBallot.run(
@@ -349,7 +360,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
         const lineups = await lineupsOf(client, room.row.id);
         if (voterKindOf(room, lineups, playerId) !== "player") return fail("not_eligible");
         if (await ballotOf(client, room.row.id, playerId)) return fail("already_voted");
-        if (await opponentConceded(client, room.row.id, lineups, playerId)) {
+        if (await opponentConceded(client, room, lineups, playerId)) {
           return fail("opponent_conceded");
         }
         await insertAbstention.run(
@@ -386,10 +397,10 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
         visible =
           ballot.length > 0 ||
           (await abstainedIn(db, row.id, viewerId)) ||
-          (await opponentConceded(db, row.id, lineups, viewerId));
+          (await opponentConceded(db, room, lineups, viewerId));
       }
       if (!visible) return ok({ final, ballots, tally: null });
-      return ok({ final, ballots, tally: await tallyOf(db, row.id, lineups) });
+      return ok({ final, ballots, tally: await tallyOf(db, row.id, room.format, lineups) });
     },
 
     /**
@@ -454,7 +465,9 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       return Promise.all(
         rows.map(async (row) => {
           const lineups = await lineupsOf(db, row.id);
-          const { winners } = await tallyOf(db, row.id, lineups);
+          // The column's check allows only the formats.
+          const format = row.ballot_format as BallotFormat;
+          const { winners } = await tallyOf(db, row.id, format, lineups);
           return {
             code: row.code,
             players: row.player_count,
