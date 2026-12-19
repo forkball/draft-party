@@ -9,6 +9,8 @@
   import type { PlayerColor } from "@draft/api";
   import { tierLabel } from "@draft/festival";
   import CheckIcon from "@lucide/svelte/icons/check";
+  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
+  import { slide } from "svelte/transition";
 
   type Done = { artist: string; price?: number; color?: PlayerColor; dropped?: boolean };
   type Frame = { title: string; done: Done[]; artist: string; bid: number; tier: number };
@@ -71,6 +73,8 @@
       ];
 
   // Which lot's artist shows, per frame. One starts open, to show what a tap does.
+  // Whether each frame shows its round's lots. Closed until tapped; one starts open to show it.
+  let results = $state<Record<string, boolean>>({ "Mid-card, running out": true });
   let expanded = $state<Record<string, number | null>>({ "Mid-card, running out": 6 });
 
   // The players as they'd stand after the round's wins so far.
@@ -109,9 +113,6 @@
                   class="flex size-7 items-center justify-center rounded-full border bg-secondary"
                   aria-label="Play a sample"><PlayIcon class="ml-0.5 size-3 fill-current" /></span
                 >
-                <span class="rounded-full bg-primary/12 px-2 py-0.5 text-xs font-bold text-primary"
-                  >{tierLabel(f.tier)}</span
-                >
               </div>
             </div>
             <p class="flex shrink-0 flex-col items-end">
@@ -124,76 +125,88 @@
               >
             </p>
           </div>
-          <PlayerStrip view={viewAfter(f.done)} you={viewer} {colors} />
-          <!-- The round on one line: its tier, every lot in it, and how far in. -->
-          <!-- The draft's rounds, opener to headliner: done, this one, to come. -->
-          <div class="-mt-0.5 flex items-center gap-1 border-t pt-2.5" aria-hidden="true">
+          <!-- The draft's rounds, opener to headliner. This one opens its lots. -->
+          <div class="flex items-center gap-1">
             {#each [5, 4, 3, 2, 1] as t (t)}
               {#if t > f.tier}
                 <span
-                  class="flex h-5 flex-1 items-center justify-center rounded-full bg-muted-foreground/20"
+                  class="flex h-6 flex-1 items-center justify-center rounded-full bg-muted-foreground/20"
                   ><CheckIcon class="size-3 text-muted-foreground" /></span
                 >
               {:else if t === f.tier}
-                <span
-                  class="flex h-5 flex-[2.5] items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground"
-                  >{tierLabel(t)}</span
+                <button
+                  type="button"
+                  onclick={() => (results[f.title] = !results[f.title])}
+                  aria-expanded={!!results[f.title]}
+                  class="flex h-6 flex-[3] items-center justify-center gap-1.5 rounded-full text-[11px] font-bold text-primary-foreground {last
+                    ? 'bg-destructive'
+                    : 'bg-primary'}"
                 >
+                  {tierLabel(t)}
+                  <span class="font-mono font-semibold tabular-nums opacity-80"
+                    >{now + 1}/{LOTS}</span
+                  >
+                  <ChevronDownIcon
+                    class="size-3.5 transition-transform {results[f.title] ? 'rotate-180' : ''}"
+                  />
+                </button>
               {:else}
                 <span
-                  class="h-5 flex-1 rounded-full border border-dashed border-muted-foreground/30"
+                  class="h-6 flex-1 rounded-full border border-dashed border-muted-foreground/30"
                 ></span>
               {/if}
             {/each}
           </div>
-          <div class="flex items-center gap-2">
-            <!-- Scrolls sideways when the round outgrows the card; tap a lot for its artist. -->
-            <div
-              class="flex flex-1 [scrollbar-width:none] gap-1 overflow-x-auto [mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-12px),transparent)] px-2"
-              {@attach (el: HTMLElement) => {
-                const current = el.querySelector<HTMLElement>("[data-current]");
-                if (current)
-                  el.scrollLeft =
-                    current.offsetLeft - el.offsetLeft - (el.clientWidth - current.offsetWidth) / 2;
-              }}
-            >
-              {#each { length: LOTS }, i (i)}
-                {@const d = f.done[i]}
-                {@const open = expanded[f.title] === i}
-                {#if d}
-                  <button
-                    type="button"
-                    onclick={() => (expanded[f.title] = open ? null : i)}
-                    class="flex h-7 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded border bg-card px-1.5 text-[11px] font-semibold tabular-nums transition-all {d.dropped
-                      ? 'border-dashed opacity-50'
-                      : ''} {open ? 'bg-muted' : ''}"
-                    style:border-bottom={d.color ? `3px solid ${colorValue(d.color)}` : undefined}
-                    aria-expanded={open}
-                  >
-                    {#if open}<span class="font-sans whitespace-nowrap">{d.artist}</span>{/if}
-                    {#if d.dropped}<XIcon class="size-3 text-muted-foreground" />{:else}<span
-                        class="font-mono">${d.price}</span
-                      >{/if}
-                  </button>
-                {:else if i === now}
-                  <span
-                    data-current
-                    class="flex h-7 min-w-10 shrink-0 items-center justify-center rounded border-2 px-1.5 font-mono text-[11px] font-bold tabular-nums {last
-                      ? 'border-destructive bg-destructive/10 text-destructive'
-                      : 'border-primary bg-primary/10 text-primary'}">${f.bid}</span
-                  >
-                {:else}
-                  <span
-                    class="h-7 min-w-10 shrink-0 rounded border border-dashed border-muted-foreground/30"
-                  ></span>
-                {/if}
-              {/each}
+          {#if results[f.title]}
+            <div class="-mt-1 flex" transition:slide={{ duration: 200 }}>
+              <!-- Scrolls sideways when the round outgrows the card; tap a lot for its artist. -->
+              <div
+                class="flex flex-1 [scrollbar-width:none] gap-1 overflow-x-auto [mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-12px),transparent)] px-2"
+                {@attach (el: HTMLElement) => {
+                  const current = el.querySelector<HTMLElement>("[data-current]");
+                  if (current)
+                    el.scrollLeft =
+                      current.offsetLeft -
+                      el.offsetLeft -
+                      (el.clientWidth - current.offsetWidth) / 2;
+                }}
+              >
+                {#each { length: LOTS }, i (i)}
+                  {@const d = f.done[i]}
+                  {@const open = expanded[f.title] === i}
+                  {#if d}
+                    <button
+                      type="button"
+                      onclick={() => (expanded[f.title] = open ? null : i)}
+                      class="flex h-7 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded border bg-card px-1.5 text-[11px] font-semibold tabular-nums transition-all {d.dropped
+                        ? 'border-dashed opacity-50'
+                        : ''} {open ? 'bg-muted' : ''}"
+                      style:border-bottom={d.color ? `3px solid ${colorValue(d.color)}` : undefined}
+                      aria-expanded={open}
+                    >
+                      {#if open}<span class="font-sans whitespace-nowrap">{d.artist}</span>{/if}
+                      {#if d.dropped}<XIcon class="size-3 text-muted-foreground" />{:else}<span
+                          class="font-mono">${d.price}</span
+                        >{/if}
+                    </button>
+                  {:else if i === now}
+                    <span
+                      data-current
+                      class="flex h-7 min-w-10 shrink-0 items-center justify-center rounded border-2 px-1.5 font-mono text-[11px] font-bold tabular-nums {last
+                        ? 'border-destructive bg-destructive/10 text-destructive'
+                        : 'border-primary bg-primary/10 text-primary'}">${f.bid}</span
+                    >
+                  {:else}
+                    <span
+                      class="h-7 min-w-10 shrink-0 rounded border border-dashed border-muted-foreground/30"
+                    ></span>
+                  {/if}
+                {/each}
+              </div>
             </div>
-            <span
-              class="shrink-0 font-mono text-xs font-semibold tabular-nums {last
-                ? 'text-destructive'
-                : 'text-muted-foreground'}">{now + 1}/{LOTS}</span
-            >
+          {/if}
+          <div class="border-t pt-3">
+            <PlayerStrip view={viewAfter(f.done)} you={viewer} {colors} />
           </div>
         </Card.Content>
       </Card.Root>
