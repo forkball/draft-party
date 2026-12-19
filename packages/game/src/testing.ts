@@ -1,10 +1,12 @@
 // Helpers shared by the tests. Not exported from the package.
 import type { LotAction } from "./auction.ts";
+import { AUCTION_SETTINGS } from "./rules.ts";
 import type { PlayerId } from "./types.ts";
 
 export const T0 = 1_000_000;
-export const OPEN_MS = 15_000;
-export const BID_MS = 10_000;
+/** The default countdowns, which a draft started without settings gets. */
+export const OPEN_MS = AUCTION_SETTINGS.openTimeoutSec.default * 1000;
+export const BID_MS = AUCTION_SETTINGS.bidTimeoutSec.default * 1000;
 
 export const tick: LotAction = { type: "tick" };
 export const setOffer = (playerId: string, amount: number): LotAction => ({

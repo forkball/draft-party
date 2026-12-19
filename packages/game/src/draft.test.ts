@@ -132,8 +132,8 @@ describe("startDraft", () => {
       skipsLeft: 3,
     });
     expect(state.settings).toEqual({
-      openTimeoutMs: 15_000,
-      bidTimeoutMs: 10_000,
+      openTimeoutMs: OPEN_MS,
+      bidTimeoutMs: BID_MS,
       lotBreakMs: LOT_BREAK_MS,
       tierOrder: "bottomUp",
     });
@@ -341,7 +341,7 @@ describe("a draft driven by ticks only", () => {
     expect(nextDeadline(state)).toBeUndefined();
   });
 
-  test("each lot starts 5 seconds after the last one was won", () => {
+  test("each lot starts the break after the last one was won", () => {
     // A lot takes OPEN_MS to time out and BID_MS to award, then the break.
     const lot = OPEN_MS + BID_MS + LOT_BREAK_MS;
     expect(started(all).map((e) => e.deadline)).toEqual(
@@ -387,7 +387,7 @@ describe("the break between lots", () => {
   const { state: inBreak } = must(must(opening, open("ana", 3), T0 + 1_000).state, tick, awardAt);
   const breakEnds = awardAt + LOT_BREAK_MS;
 
-  test("after a lot is won there's no lot, and the next one is due 5 seconds later", () => {
+  test("after a lot is won there's no lot, and the next one is due after the break", () => {
     expect(inBreak.lot).toBeNull();
     expect(inBreak.nextLotAt).toBe(breakEnds);
     expect(nextDeadline(inBreak)).toBe(breakEnds);
@@ -440,7 +440,7 @@ describe("the break between lots", () => {
   });
 
   test("the time comes from the deadline, not the tick", () => {
-    const { state } = must(opening, tick, T0 + OPEN_MS + BID_MS + 3_000);
+    const { state } = must(opening, tick, T0 + OPEN_MS + BID_MS + LOT_BREAK_MS / 2);
     expect(state.nextLotAt).toBe(T0 + OPEN_MS + BID_MS + LOT_BREAK_MS);
   });
 });

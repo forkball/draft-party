@@ -38,11 +38,11 @@ Each round:
 1. The **system picks** the next artist from the pool and puts them up for auction (see [How artists are picked](festival.md#how-artists-are-picked)).
 2. The next player in the draft order is the **auction opener**. They **make the opening offer**, which can be any amount from **$1** up to their whole remaining budget. An opener with $0 left opens at $0.
 3. **The auction opener can skip** instead, if they don't want the artist (see Skipping, below).
-4. **The countdown doesn't start until the opening offer is made.** The auction opener has a time limit to open (default 15 seconds). If it runs out, **whatever amount is in their offer field is submitted as the opening offer**. If the field was never changed, that's the $1 minimum.
+4. **The countdown doesn't start until the opening offer is made.** The auction opener has a time limit to open (default 13 seconds). If it runs out, **whatever amount is in their offer field is submitted as the opening offer**. If the field was never changed, that's the $1 minimum.
 5. Then bidding is **live and open**: any player can bid at any time, as long as their bid is higher than the current high bid.
 6. Every new bid **resets the countdown** (default 10 seconds).
 7. When the countdown reaches zero, the highest bidder wins the artist, and the price comes out of their budget. If nobody beats the opening offer, the auction opener wins the artist at that price. The lot can also end sooner, when everyone else passes (see below).
-8. After a **5-second break**, the next artist comes up.
+8. After a **3-second break**, the next artist comes up.
 
 Bidding rules:
 
