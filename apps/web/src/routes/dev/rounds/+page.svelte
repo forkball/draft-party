@@ -78,57 +78,47 @@
       <p class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{f.title}</p>
       <Card.Root size="sm">
         <Card.Content class="flex flex-col gap-3">
-          <!-- The round: its tier, and every lot in it. -->
-          <div class="flex items-center justify-between">
-            <span class="rounded-full bg-primary/12 px-2.5 py-0.5 text-sm font-bold text-primary"
+          <!-- The round on one line: its tier, every lot in it, and how far in. -->
+          <div class="flex items-center gap-2">
+            <span
+              class="shrink-0 rounded-full bg-primary/12 px-2 py-0.5 text-xs font-bold text-primary"
               >Openers</span
             >
+            <div class="flex flex-1 gap-1">
+              {#each { length: LOTS }, i (i)}
+                {@const d = f.done[i]}
+                {#if d}
+                  <span
+                    class="flex h-6 flex-1 items-center justify-center rounded border bg-card font-mono text-[11px] font-semibold tabular-nums {d.dropped
+                      ? 'border-dashed opacity-50'
+                      : ''}"
+                    style:border-bottom={d.color ? `3px solid ${colorValue(d.color)}` : undefined}
+                    title={d.artist}
+                  >
+                    {#if d.dropped}<XIcon
+                        class="size-3 text-muted-foreground"
+                      />{:else}${d.price}{/if}
+                  </span>
+                {:else if i === now}
+                  <span
+                    class="flex h-6 flex-1 items-center justify-center rounded border-2 font-mono text-[11px] font-bold tabular-nums {last
+                      ? 'border-destructive bg-destructive/10 text-destructive'
+                      : 'border-primary bg-primary/10 text-primary'}">${f.bid}</span
+                  >
+                {:else}
+                  <span class="h-6 flex-1 rounded border border-dashed border-muted-foreground/30"
+                  ></span>
+                {/if}
+              {/each}
+            </div>
             <span
-              class="font-mono text-sm font-semibold tabular-nums {last
+              class="shrink-0 font-mono text-xs font-semibold tabular-nums {last
                 ? 'text-destructive'
                 : 'text-muted-foreground'}">{now + 1}/{LOTS}</span
             >
           </div>
-          <div class="grid grid-cols-6 gap-1">
-            {#each { length: LOTS }, i (i)}
-              {@const d = f.done[i]}
-              {#if d}
-                <div
-                  class="flex h-12 flex-col justify-between rounded-md border bg-card p-1 {d.dropped
-                    ? 'border-dashed opacity-50'
-                    : ''}"
-                  style:border-bottom={d.color ? `3px solid ${colorValue(d.color)}` : undefined}
-                  title={d.artist}
-                >
-                  <span class="truncate text-[10px] leading-tight text-muted-foreground"
-                    >{d.artist}</span
-                  >
-                  {#if d.dropped}
-                    <XIcon class="size-3.5 self-center text-muted-foreground" />
-                  {:else}
-                    <span class="font-mono text-xs font-semibold tabular-nums">${d.price}</span>
-                  {/if}
-                </div>
-              {:else if i === now}
-                <div
-                  class="flex h-12 flex-col justify-between rounded-md border-2 p-1 {last
-                    ? 'border-destructive bg-destructive/10'
-                    : 'border-primary bg-primary/10'}"
-                >
-                  <span class="truncate text-[10px] leading-tight font-semibold">{f.artist}</span>
-                  <span
-                    class="font-mono text-xs font-bold tabular-nums {last
-                      ? 'text-destructive'
-                      : 'text-primary'}">${f.bid}</span
-                  >
-                </div>
-              {:else}
-                <div class="h-12 rounded-md border border-dashed border-muted-foreground/30"></div>
-              {/if}
-            {/each}
-          </div>
 
-          <div class="flex items-center justify-between gap-3 border-t pt-3">
+          <div class="flex items-center justify-between gap-3">
             <h2 class="text-3xl leading-tight font-bold tracking-tight">{f.artist}</h2>
             <p class="flex shrink-0 flex-col items-end">
               <span
