@@ -15,6 +15,7 @@ Before the draft starts, the room owner configures:
 - **Budget:** how much each player can spend (default: **$30**)
 - **Timers:** the opening time limit (default **15s**) and the bidding countdown (default **10s**)
 - **Skips per player:** how many times each player can skip opening over the whole draft, from **0 to 10** (default **3**). See Skipping, below
+- **Running order:** which end of the bill the draft starts from, **openers first** (default) or **headliners first**. See [How artists are picked](festival.md#how-artists-are-picked)
 - **Genres:** which genres the artists come from (default: **any genre**, the whole catalog). See [Room settings](festival.md#room-settings)
 - **Decades:** which decades the artists' best-known songs come from, such as the 1980s (default: **any decade**). Together with genres, 1980s and rock is 80s rock. See [Room settings](festival.md#room-settings)
 - **Voting audience:** whether voting is for players only, or also open to people outside the group (see [Voting](#voting)). The room owner can change this when the draft ends.

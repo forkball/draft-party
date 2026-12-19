@@ -1,4 +1,5 @@
 import type { RejectionReason, StartRejectionReason } from "./reasons.ts";
+import type { TierOrder } from "./rules.ts";
 
 export type PlayerId = string;
 
@@ -9,6 +10,8 @@ export interface GameSettings {
   bidTimeoutMs: number;
   /** The break between a lot ending and the next one starting. */
   lotBreakMs: number;
+  /** Which end of the bill the draft starts from. */
+  tierOrder: TierOrder;
 }
 
 export interface LineupEntry {
@@ -99,6 +102,7 @@ export interface DraftOptions {
     bidTimeoutMs?: number;
     skipsPerPlayer?: number;
     lotBreakMs?: number;
+    tierOrder?: TierOrder;
   };
   /** Seeds the random generator, as a 32-bit unsigned integer. */
   seed: number;

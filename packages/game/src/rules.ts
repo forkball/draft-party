@@ -38,6 +38,14 @@ export const MIN_OPENING = 1;
 /** The pool splits into this many popularity tiers, one per lineup slot. Tier 1 is the headliners. */
 export const TIER_COUNT = 5;
 
+/**
+ * Which end of the bill the draft starts from: `bottomUp` puts the last tier up first and
+ * the top tier last, `topDown` the other way round.
+ */
+export const TIER_ORDERS = ["bottomUp", "topDown"] as const;
+export type TierOrder = (typeof TIER_ORDERS)[number];
+export const DEFAULT_TIER_ORDER: TierOrder = "bottomUp";
+
 /** Every tier, 1 (the headliners) first. */
 export const TIERS: readonly number[] = Array.from({ length: TIER_COUNT }, (_, i) => i + 1);
 

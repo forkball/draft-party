@@ -43,7 +43,8 @@ test("the owner starts the draft, and both players see the same first lot", asyn
   // Both screens switch to the draft as the start is broadcast, without a reload.
   for (const page of [ana, ben]) {
     await expect(lot(page)).toBeVisible();
-    await expect(lot(page)).toContainText("Headliner");
+    // The tier, not the badge on the player who opens.
+    await expect(lot(page).locator("p", { hasText: /^Opener$/ })).toBeVisible();
     await expect(page.getByRole("timer")).toBeVisible();
   }
   const artist = await lot(ana).getByRole("heading").textContent();

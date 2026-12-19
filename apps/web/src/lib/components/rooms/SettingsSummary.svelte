@@ -3,7 +3,9 @@
   import { plural, money } from "#lib/format.ts";
   import {
     AUDIENCE_LABELS,
+    TIER_ORDER_LABELS,
     VISIBILITY_LABELS,
+    tierOrderOf,
     decadesLabel,
     genresLabel,
   } from "#lib/rooms/settings.ts";
@@ -36,6 +38,10 @@
     <GroupTitle class="mb-2">Decades</GroupTitle>
     <!-- An API older than the web app (a preview against production) sends no decades. -->
     <p>{decadesLabel(settings.decades ?? [])}</p>
+  </section>
+  <section>
+    <GroupTitle class="mb-2">Running order</GroupTitle>
+    <p>{TIER_ORDER_LABELS[tierOrderOf(settings)]}</p>
   </section>
   <section>
     <GroupTitle class="mb-2">Auction</GroupTitle>

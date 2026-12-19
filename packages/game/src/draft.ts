@@ -3,6 +3,7 @@ import { randomInt, seedState, shuffle } from "./random.ts";
 import type { RejectionReason } from "./reasons.ts";
 import {
   AUCTION_SETTINGS,
+  DEFAULT_TIER_ORDER,
   LINEUP_SIZE,
   LOT_BREAK_MS,
   MAX_LOT_BREAK_MS,
@@ -10,6 +11,7 @@ import {
   MIN_PLAYERS,
   POOL_DEPTH_PER_PLAYER,
   TIER_COUNT,
+  TIER_ORDERS,
 } from "./rules.ts";
 import type {
   Action,
@@ -330,16 +332,19 @@ function startNextLot(
 }
 
 /**
- * The first tier, at or below `(fewest artists any player has) + 1`, that still
- * has artists. So the draft stays in a tier until everyone has caught up, and
- * moves down when a tier runs out. If every tier below has run out too, the
- * nearest tier above.
+ * The tier for `(fewest artists any player has) + 1`, counted from the end of
+ * the bill the room starts from, or the nearest tier after it in that direction
+ * that still has artists. So the draft stays in a tier until everyone has caught
+ * up, and moves on when a tier runs out. If every tier after it has run out too,
+ * the nearest one before it.
  */
 function nextTierIndex(state: DraftState): number {
   const fewest = Math.min(...Object.values(state.players).map((p) => p.lineup.length));
-  const required = Math.min(fewest, TIER_COUNT - 1);
+  const step = Math.min(fewest, TIER_COUNT - 1);
   const tiers = state.pool.map((_, i) => i);
-  const nearest = [...tiers.slice(required), ...tiers.slice(0, required).reverse()];
+  // Tier indexes in the order the draft visits them.
+  const visits = state.settings.tierOrder === "topDown" ? tiers : [...tiers].reverse();
+  const nearest = [...visits.slice(step), ...visits.slice(0, step).reverse()];
   const index = nearest.find((i) => state.pool[i]!.length > 0);
   // The pool depth check leaves more artists than lots.
   if (index === undefined) throw new Error("The pool ran out of artists before the draft ended");
@@ -367,16 +372,18 @@ function readSettings(input: NonNullable<DraftOptions["settings"]>) {
     max: MAX_LOT_BREAK_MS,
     default: LOT_BREAK_MS,
   });
+  const tierOrder = input.tierOrder ?? DEFAULT_TIER_ORDER;
   if (
     budget === undefined ||
     openTimeoutMs === undefined ||
     bidTimeoutMs === undefined ||
     skipsPerPlayer === undefined ||
-    lotBreakMs === undefined
+    lotBreakMs === undefined ||
+    !TIER_ORDERS.includes(tierOrder)
   ) {
     return;
   }
-  return { budget, openTimeoutMs, bidTimeoutMs, skipsPerPlayer, lotBreakMs };
+  return { budget, openTimeoutMs, bidTimeoutMs, skipsPerPlayer, lotBreakMs, tierOrder };
 }
 
 type Range = { min: number; max: number; default: number };

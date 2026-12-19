@@ -390,4 +390,19 @@ test("explains how the draft works, with the room's own numbers", () => {
   expect(text).toMatch(/20s to name a starting price/);
   expect(text).toMatch(/resets the 8s countdown/);
   expect(text).toMatch(/plays at their peak/);
+  expect(text).toMatch(
+    /openers first\. Once everyone has an opener, .* next tier up, all the way to the headliners\./,
+  );
+});
+
+test("the rundown follows the room's running order", () => {
+  const room = roomView({ you: { playerId: "p2", joined: true, isOwner: false } });
+  renderLobby({ ...room, settings: { ...room.settings, tierOrder: "topDown" } });
+
+  const rundown = screen
+    .getByRole("heading", { name: "How the draft works" })
+    .closest("[data-slot=card]");
+  expect(rundown!.textContent).toMatch(
+    /headliners first\. Once everyone has a headliner, .* next tier down, all the way to the openers\./,
+  );
 });

@@ -15,12 +15,14 @@ import {
   openerAfterSkip,
   splitTiers,
   startDraft,
+  TIER_COUNT,
   type Action,
   type DraftOptions,
   type DraftState,
   type GameEvent,
   type PoolArtist,
   type StartRejectionReason,
+  type TierOrder,
 } from "./index.ts";
 import {
   BID_MS,
@@ -98,22 +100,22 @@ const started = (events: GameEvent[]) =>
 const won = (events: GameEvent[]) => events.flatMap((e) => (e.type === "lotWon" ? [e] : []));
 
 describe("startDraft", () => {
-  test("puts the first lot up in opening, from tier 1, for the first player in the order", () => {
+  test("puts the first lot up in opening, from the openers' tier, for the first player in the order", () => {
     const { state, events } = start({ order: ["cal", "ana", "ben"] });
     expect(state.phase).toBe("drafting");
     expect(state.order).toEqual(["cal", "ana", "ben"]);
     expect(state.lot).toMatchObject({
-      tier: 1,
+      tier: TIER_COUNT,
       openerId: "cal",
       phase: "opening",
       deadline: T0 + OPEN_MS,
     });
-    expect(state.pool[0]).not.toContain(state.lot!.artistId);
+    expect(state.pool.at(-1)).not.toContain(state.lot!.artistId);
     expect(events).toEqual([
       {
         type: "lotStarted",
         artistId: state.lot!.artistId,
-        tier: 1,
+        tier: TIER_COUNT,
         openerId: "cal",
         deadline: T0 + OPEN_MS,
       },
@@ -133,6 +135,7 @@ describe("startDraft", () => {
       openTimeoutMs: 15_000,
       bidTimeoutMs: 10_000,
       lotBreakMs: LOT_BREAK_MS,
+      tierOrder: "bottomUp",
     });
   });
 
@@ -144,6 +147,7 @@ describe("startDraft", () => {
         bidTimeoutMs: 60_000,
         skipsPerPlayer: 0,
         lotBreakMs: 0,
+        tierOrder: "topDown",
       },
     });
     expect(state.players.ben?.budget).toBe(500);
@@ -152,7 +156,9 @@ describe("startDraft", () => {
       openTimeoutMs: 5_000,
       bidTimeoutMs: 60_000,
       lotBreakMs: 0,
+      tierOrder: "topDown",
     });
+    expect(state.lot?.tier).toBe(1);
     expect(state.lot?.deadline).toBe(T0 + 5_000);
   });
 
@@ -192,6 +198,11 @@ describe("startDraft", () => {
     ["a negative skip count", { settings: { skipsPerPlayer: -1 } }, "invalid_settings"],
     ["a negative lot break", { settings: { lotBreakMs: -1 } }, "invalid_settings"],
     ["a lot break too long", { settings: { lotBreakMs: 60_001 } }, "invalid_settings"],
+    [
+      "an unknown tier order",
+      { settings: { tierOrder: "sideways" as TierOrder } },
+      "invalid_settings",
+    ],
     [
       "a duplicate artist ID",
       { pool: [...makePool(30), { id: "a000", name: "Again", popularity: 1 }] },
@@ -266,8 +277,8 @@ describe("tiers", () => {
   test("startDraft keeps the split, minus the first lot's artist", () => {
     const pool = makePool(30);
     const { state } = start({ pool });
-    expect([...state.pool[0]!, state.lot!.artistId].sort()).toEqual(splitTiers(pool)[0]);
-    expect(state.pool.slice(1)).toEqual(splitTiers(pool).slice(1));
+    expect([...state.pool.at(-1)!, state.lot!.artistId].sort()).toEqual(splitTiers(pool).at(-1));
+    expect(state.pool.slice(0, -1)).toEqual(splitTiers(pool).slice(0, -1));
   });
 });
 
@@ -301,8 +312,8 @@ describe("the docs/game.md example", () => {
       );
       expect(table).toEqual(after);
     }
-    // Lot 5 is the first one after everyone has a headliner.
-    expect(tiers).toEqual([1, 1, 1, 1, 2]);
+    // Lot 5 is the first one after everyone has an opener.
+    expect(tiers).toEqual([5, 5, 5, 5, 4]);
     expect(state.lot?.openerId).toBe("cal");
   });
 });
@@ -340,7 +351,19 @@ describe("a draft driven by ticks only", () => {
 
   test("every player opens once per tier, in draft order", () => {
     expect(started(all).map((e) => e.openerId)).toEqual(Array(5).fill(first.order).flat());
-    expect(started(all).map((e) => e.tier)).toEqual([1, 2, 3, 4, 5].flatMap((t) => [t, t, t, t]));
+    expect(started(all).map((e) => e.tier)).toEqual([5, 4, 3, 2, 1].flatMap((t) => [t, t, t, t]));
+  });
+
+  test("top down, the same draft visits the tiers the other way round", () => {
+    const { state, events } = start({
+      players: [ana, ben, cal, dee],
+      pool: makePool(40),
+      settings: { tierOrder: "topDown" },
+    });
+    const rest = tickToEnd(state).events;
+    expect(started([...events, ...rest]).map((e) => e.tier)).toEqual(
+      [1, 2, 3, 4, 5].flatMap((t) => [t, t, t, t]),
+    );
   });
 
   test("one very late tick gives the same result as ticking on time", () => {
@@ -647,7 +670,7 @@ describe("skipping the opening", () => {
 
     const next = must(last.state, tick, last.state.nextLotAt!);
     const [lot] = started(next.events);
-    expect(lot).toMatchObject({ tier: 1, openerId: "ben" });
+    expect(lot).toMatchObject({ tier: TIER_COUNT, openerId: "ben" });
     expect(lot!.artistId).not.toBe(artistId);
     expect(next.state.pool.flat()).not.toContain(artistId);
   });
@@ -750,12 +773,12 @@ describe("tiers and openers over a draft", () => {
   }
   const { state, events } = draft();
 
-  test("lots stay in tier 1 until everyone has an artist, even after one player wins several", () => {
+  test("lots stay in the openers' tier until everyone has an artist, even after one player wins several", () => {
     expect(
       started(events)
         .slice(0, 6)
         .map((e) => e.tier),
-    ).toEqual([1, 1, 1, 1, 1, 1]);
+    ).toEqual([5, 5, 5, 5, 5, 5]);
     expect(
       won(events)
         .slice(0, 5)
@@ -763,10 +786,10 @@ describe("tiers and openers over a draft", () => {
     ).toEqual(Array(5).fill("ben"));
   });
 
-  test("a tier that runs out moves to the next tier down, then each tier waits for everyone", () => {
-    // Tier 1 has 6 artists: after lot 6 only Cal has one, but tier 1 is empty.
+  test("a tier that runs out moves to the next tier up, then each tier waits for everyone", () => {
+    // Tier 5 has 6 artists: after lot 6 only Cal has one, but tier 5 is empty.
     expect(started(events).map((e) => e.tier)).toEqual([
-      1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 5,
+      5, 5, 5, 5, 5, 5, 4, 4, 4, 3, 3, 2, 2, 1, 1,
     ]);
   });
 

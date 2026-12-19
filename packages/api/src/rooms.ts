@@ -2,9 +2,11 @@ import { DECADES, GENRES } from "@draft/festival";
 import {
   AUCTION_SETTINGS,
   DEFAULT_MAX_PLAYERS,
+  DEFAULT_TIER_ORDER,
   DISPLAY_NAME_MAX,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  TIER_ORDERS,
 } from "@draft/game";
 import { z } from "zod";
 
@@ -110,6 +112,8 @@ export const RoomSettingsSchema = z.object({
   bidTimeoutSec: z.int().min(bidTimeoutSec.min).max(bidTimeoutSec.max),
   /** How many times each player can skip opening over the whole draft. */
   skipsPerPlayer: z.int().min(skipsPerPlayer.min).max(skipsPerPlayer.max),
+  /** Which end of the bill the draft starts from. */
+  tierOrder: z.enum(TIER_ORDERS),
   /** Who can vote on the lineups. */
   votingAudience: z.enum(["players", "link", "public"]),
   /** How long voting stays open. */
@@ -137,6 +141,7 @@ export const DEFAULT_ROOM_SETTINGS: Readonly<RoomSettings> = Object.freeze({
   openTimeoutSec: openTimeoutSec.default,
   bidTimeoutSec: bidTimeoutSec.default,
   skipsPerPlayer: skipsPerPlayer.default,
+  tierOrder: DEFAULT_TIER_ORDER,
   votingAudience: "players",
   votingWindowHours: VOTING_WINDOW_HOURS.default,
   visibility: "private",

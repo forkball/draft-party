@@ -14,6 +14,7 @@
   import {
     AUDIENCE_OPTIONS,
     PLAYERS_ONLY_EARLY_END,
+    TIER_ORDER_LABELS,
     VISIBILITY_LABELS,
     playersFor,
   } from "#lib/rooms/settings.ts";
@@ -48,6 +49,7 @@
   onMount(() => void roomFilters.load());
 
   type Visibility = RoomSettings["visibility"];
+  type TierOrder = RoomSettings["tierOrder"];
   type Audience = RoomSettings["votingAudience"];
 
   // An API older than the web app (a preview against production) sends no decades.
@@ -101,27 +103,44 @@
   }
 </script>
 
+<!-- A setting picked from a few labelled values, laid out in a row. -->
+{#snippet choice(
+  name: string,
+  title: string,
+  labels: Record<string, string>,
+  get: () => string,
+  set: (value: string) => void,
+)}
+  <fieldset class="min-w-0">
+    <GroupTitle as="legend" id="{uid}-{name}" class="mb-3">{title}</GroupTitle>
+    <RadioGroup.Root
+      {disabled}
+      class="flex gap-6"
+      aria-labelledby="{uid}-{name}"
+      bind:value={get, set}
+    >
+      {#each Object.entries(labels) as [value, label] (value)}
+        <div class="flex items-center gap-2">
+          <RadioGroup.Item {value} id="{uid}-{name}-{value}" />
+          <Label for="{uid}-{name}-{value}" class="font-normal">{label}</Label>
+        </div>
+      {/each}
+    </RadioGroup.Root>
+  </fieldset>
+{/snippet}
+
 <!-- Paired fields share a row at every width, so their labels stay short and their units sit inside the inputs.
      A field with no partner takes the whole row. -->
 <fieldset class="flex min-w-0 flex-col gap-6" {disabled}>
   <legend class="sr-only">Room settings</legend>
 
-  <fieldset class="min-w-0">
-    <GroupTitle as="legend" id="{uid}-visibility" class="mb-3">Visibility</GroupTitle>
-    <RadioGroup.Root
-      {disabled}
-      class="flex gap-6"
-      aria-labelledby="{uid}-visibility"
-      bind:value={() => settings.visibility, (v) => (settings.visibility = v as Visibility)}
-    >
-      {#each Object.entries(VISIBILITY_LABELS) as [value, label] (value)}
-        <div class="flex items-center gap-2">
-          <RadioGroup.Item {value} id="{uid}-{value}" />
-          <Label for="{uid}-{value}" class="font-normal">{label}</Label>
-        </div>
-      {/each}
-    </RadioGroup.Root>
-  </fieldset>
+  {@render choice(
+    "visibility",
+    "Visibility",
+    VISIBILITY_LABELS,
+    () => settings.visibility,
+    (v) => (settings.visibility = v as Visibility),
+  )}
 
   <fieldset class="min-w-0">
     <GroupTitle as="legend" class="mb-3">Players</GroupTitle>
@@ -170,6 +189,17 @@
         </p>
       {/if}
     </fieldset>
+  {/if}
+
+  <!-- An API older than the web app (a preview against production) has no such setting, and would reject it. -->
+  {#if settings.tierOrder}
+    {@render choice(
+      "tier-order",
+      "Running order",
+      TIER_ORDER_LABELS,
+      () => settings.tierOrder,
+      (v) => (settings.tierOrder = v as TierOrder),
+    )}
   {/if}
 
   <fieldset class="flex min-w-0 flex-col gap-4">

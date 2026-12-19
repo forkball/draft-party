@@ -21,8 +21,9 @@ export function readSnapshot(saved: unknown, now: number): DraftState {
   if (typeof snapshot !== "object" || snapshot === null || snapshot.phase !== "drafting") {
     throw new Error("the snapshot isn't a running draft");
   }
-  // Snapshots saved before the break was a setting don't have it, and ones saved
-  // before skips were limited don't have each player's skips left.
+  // Snapshots saved before the break was a setting don't have it, ones saved
+  // before skips were limited don't have each player's skips left, and ones saved
+  // before the tier order was a setting started from the headliners.
   const savedSettings: Partial<GameSettings> = snapshot.settings;
   const players = Object.fromEntries(
     Object.entries(snapshot.players).map(([id, player]) => {
@@ -37,7 +38,11 @@ export function readSnapshot(saved: unknown, now: number): DraftState {
     ...snapshot,
     lot: snapshot.lot && withoutFolds(snapshot.lot),
     players,
-    settings: { ...snapshot.settings, lotBreakMs: savedSettings.lotBreakMs ?? LOT_BREAK_MS },
+    settings: {
+      ...snapshot.settings,
+      lotBreakMs: savedSettings.lotBreakMs ?? LOT_BREAK_MS,
+      tierOrder: savedSettings.tierOrder ?? "topDown",
+    },
   };
   toDraftArtists(state);
   for (const playerId of state.order) {
