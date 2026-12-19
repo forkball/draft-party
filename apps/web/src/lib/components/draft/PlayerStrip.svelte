@@ -45,7 +45,7 @@
 <!-- In draft order, which is the order openers take turns in.
      One line a card, so even a full room leaves the bid buttons on a small phone's screen. -->
 <ol class="grid grid-cols-2 gap-1.5" aria-label="Players, in draft order">
-  {#each view.order as playerId (playerId)}
+  {#each view.order as playerId, rank (playerId)}
     {@const player = view.players[playerId]!}
     {@const out = outOfLot(playerId)}
     {@const away = online && !online.has(playerId)}
@@ -72,6 +72,10 @@
             ></span>
           {/if}
         {/if}
+        <!-- Their place in the draft order, which is the order openers take turns in. -->
+        <span class="w-3 shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums"
+          >{rank + 1}</span
+        >
         <span class="truncate text-sm font-medium">
           {player.name}{#if playerId === you}<span class="sr-only"> (you)</span>{/if}
         </span>

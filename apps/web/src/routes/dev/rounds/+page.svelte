@@ -101,9 +101,15 @@
           <div class="flex items-center justify-between gap-3">
             <div class="flex min-w-0 flex-col items-start gap-1">
               <h2 class="text-3xl leading-tight font-bold tracking-tight">{f.artist}</h2>
-              <span class="rounded-full bg-primary/12 px-2 py-0.5 text-xs font-bold text-primary"
-                >Openers</span
-              >
+              <div class="flex items-center gap-2">
+                <span
+                  class="flex size-7 items-center justify-center rounded-full border bg-secondary"
+                  aria-label="Play a sample"><PlayIcon class="ml-0.5 size-3 fill-current" /></span
+                >
+                <span class="rounded-full bg-primary/12 px-2 py-0.5 text-xs font-bold text-primary"
+                  >Openers</span
+                >
+              </div>
             </div>
             <p class="flex shrink-0 flex-col items-end">
               <span
@@ -115,13 +121,9 @@
               >
             </p>
           </div>
-          <span
-            class="inline-flex w-fit items-center gap-1.5 rounded-md border bg-secondary px-3 py-1.5 text-sm"
-            ><PlayIcon class="size-3.5 fill-current" />Sample</span
-          >
           <PlayerStrip view={viewAfter(f.done)} you={viewer} {colors} />
           <!-- The round on one line: its tier, every lot in it, and how far in. -->
-          <div class="flex items-center gap-2">
+          <div class="-mt-0.5 flex items-center gap-2 border-t pt-2.5">
             <!-- Scrolls sideways when the round outgrows the card; tap a lot for its artist. -->
             <div
               class="flex flex-1 [scrollbar-width:none] gap-1 overflow-x-auto [mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-12px),transparent)] px-2"
