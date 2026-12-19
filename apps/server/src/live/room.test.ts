@@ -1,92 +1,9 @@
-import {
-  AUCTION_SETTINGS,
-  LINEUP_SIZE,
-  LOT_BREAK_MS,
-  startDraft,
-  type DraftState,
-  type GameEvent,
-} from "@draft/game";
-import { describe, expect, test, vi } from "vitest";
-import { testCatalog } from "../test/catalog.ts";
-import { FakeTime } from "../test/time.ts";
-import { LiveRoom, SAVE_RETRY_MS, type LiveRoomDeps } from "./room.ts";
-import { picksOf, type DraftChange, type DraftStore } from "./store.ts";
+import { LINEUP_SIZE, LOT_BREAK_MS } from "@draft/game";
+import { describe, expect, test } from "vitest";
+import { ANA, BEN, BID_MS, CAL, flush, OPEN_MS, setup, started, T0 } from "../test/live-room.ts";
+import { SAVE_RETRY_MS } from "./room.ts";
+import { picksOf } from "./store.ts";
 import { toDraftArtists, toDraftView } from "./view.ts";
-
-const T0 = 1_000_000;
-const OPEN_MS = AUCTION_SETTINGS.openTimeoutSec.default * 1000;
-const BID_MS = AUCTION_SETTINGS.bidTimeoutSec.default * 1000;
-const [ANA, BEN, CAL] = ["ana", "ben", "cal"];
-
-function started(players = [ANA, BEN, CAL]): DraftState {
-  const result = startDraft({
-    players: players.map((id) => ({ id, name: id.toUpperCase() })),
-    pool: testCatalog().artists,
-    seed: 42,
-    now: T0,
-    order: players,
-  });
-  if (!result.ok) throw new Error(result.reason);
-  return result.state;
-}
-
-/** A store that keeps changes in memory. `fail` makes saves throw; `hold` makes them wait. */
-class FakeStore implements DraftStore {
-  saved: DraftChange[] = [];
-  fail = false;
-  #held: (() => void)[] = [];
-  hold = false;
-
-  async save(change: DraftChange) {
-    if (this.hold) await new Promise<void>((resolve) => this.#held.push(resolve));
-    if (this.fail) throw new Error("the database is down");
-    this.saved.push(change);
-  }
-
-  release() {
-    this.hold = false;
-    for (const resolve of this.#held.splice(0)) resolve();
-  }
-}
-
-interface Broadcast {
-  version: number;
-  events: GameEvent[];
-  serverNow: number;
-  /** What was saved when it went out. */
-  savedVersions: number[];
-}
-
-function setup(state = started(), { resuming = false } = {}) {
-  const time = new FakeTime(T0);
-  const store = new FakeStore();
-  const broadcasts: Broadcast[] = [];
-  const order: string[] = [];
-  const deps: LiveRoomDeps = {
-    clock: time.clock,
-    scheduler: time,
-    store,
-    broadcast: (room, events, serverNow) => {
-      order.push(`broadcast ${room.version}`);
-      broadcasts.push({
-        version: room.version,
-        events,
-        serverNow,
-        savedVersions: store.saved.map((c) => c.version),
-      });
-    },
-    onComplete: vi.fn(),
-    log: { error: vi.fn() },
-  };
-  const room = new LiveRoom("K7MPQ2", "room-id", state, 1, deps);
-  if (!resuming) room.start();
-  return { room, time, store, broadcasts, order, deps };
-}
-
-/** Lets queued steps run: the fake store resolves at once, so a few turns are enough. */
-async function flush() {
-  for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve));
-}
 
 describe("LiveRoom", () => {
   test("snapshots the state for a viewer, with its version and the server's clock", () => {

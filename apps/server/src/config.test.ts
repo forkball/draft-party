@@ -24,6 +24,7 @@ describe("loadConfig", () => {
       webUrl: "http://localhost:5173",
       guestRateLimit: 10,
       resumeGraceMs: 5_000,
+      slowDraftStepMs: 250,
       lotBreakMs: 3_000,
     });
   });
@@ -46,6 +47,7 @@ describe("loadConfig", () => {
         WEB_URL: "https://draft.example.com",
         GUEST_RATE_LIMIT: "100",
         RESUME_GRACE_MS: "0",
+        SLOW_DRAFT_STEP_MS: "0",
         LOT_BREAK_MS: "500",
       }),
     ).toEqual({
@@ -64,6 +66,7 @@ describe("loadConfig", () => {
       webUrl: "https://draft.example.com",
       guestRateLimit: 100,
       resumeGraceMs: 0,
+      slowDraftStepMs: 0,
       lotBreakMs: 500,
     });
   });
@@ -110,6 +113,7 @@ describe("loadConfig", () => {
     { env: { GUEST_RATE_LIMIT: "0" }, variable: "GUEST_RATE_LIMIT" },
     { env: { RESUME_GRACE_MS: "-1" }, variable: "RESUME_GRACE_MS" },
     { env: { RESUME_GRACE_MS: "60001" }, variable: "RESUME_GRACE_MS" },
+    { env: { SLOW_DRAFT_STEP_MS: "-1" }, variable: "SLOW_DRAFT_STEP_MS" },
     { env: { LOT_BREAK_MS: "-1" }, variable: "LOT_BREAK_MS" },
     { env: { LOT_BREAK_MS: "60001" }, variable: "LOT_BREAK_MS" },
     { env: { PORT: "80.5" }, variable: "PORT" },
