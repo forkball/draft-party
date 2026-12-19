@@ -827,6 +827,21 @@ describe("puts the lineups", () => {
     expect(lineupsFirst()).toBe(false);
   });
 
+  test("under a head-to-head ballot, which shows no artists to judge them by", async () => {
+    show(
+      fakeVoteApi({
+        results,
+        ballot: async () =>
+          ballotResponse(
+            { voterKind: "crowd", candidates: ["ana", "ben"] },
+            { format: "head_to_head" },
+          ),
+      }),
+    );
+    await screen.findByRole("radiogroup", { name: "The better lineup" });
+    expect(screen.getByRole("heading", { name: "The lineups" })).toBeTruthy();
+  });
+
   test("for someone who can't vote, who has no ballot to judge them on", async () => {
     show(fakeVoteApi({ results, ballot: async () => ballotResponse({ voterKind: null }) }));
     await screen.findByText("Only the players in this room can vote.");

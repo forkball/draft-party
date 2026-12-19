@@ -88,8 +88,9 @@
 
 {#snippet lineups()}
   <!-- Outside the vote's loading state, so the server renders the lineups for search engines and no-JS readers.
-       Not while the ballot is to fill in: each row on it opens its lineup, so the full list would only repeat them. -->
-  {#if access !== "not_finished" && results && !ranking}
+       Not while a ranked or top-picks ballot is to fill in: each row on it opens its lineup, so the full
+       list would only repeat them. A head-to-head ballot has no artists, so it keeps the list. -->
+  {#if access !== "not_finished" && results && !(ranking && voting?.format !== "head_to_head")}
     <section class="flex flex-col gap-3" aria-labelledby="lineups-heading">
       <h2 id="lineups-heading" class="text-xl font-semibold">The lineups</h2>
       <!-- Waits for the ballot, so it doesn't show here and then jump into the ballot. -->
