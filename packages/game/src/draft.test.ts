@@ -291,7 +291,8 @@ describe("the docs/game.md example", () => {
       { ana: [30, 0], ben: [8, 1], cal: [30, 0] },
     ],
     ["ben", [open("ben", 1), bid("cal", 15)], { ana: [30, 0], ben: [8, 1], cal: [15, 1] }],
-    ["cal", [open("cal", 2), bid("ben", 8)], { ana: [30, 0], ben: [0, 2], cal: [15, 1] }],
+    // Ana alone has no opener, so she opens the rest of the round.
+    ["ana", [open("ana", 2), bid("ben", 8)], { ana: [30, 0], ben: [0, 2], cal: [15, 1] }],
     [
       "ana",
       [open("ana", 1), bid("cal", 10), bid("ana", 11)],
@@ -312,7 +313,7 @@ describe("the docs/game.md example", () => {
       );
       expect(table).toEqual(after);
     }
-    // Lot 5 is the first one after everyone has an opener.
+    // Lot 5 starts the next round: everyone has an opener.
     expect(tiers).toEqual([5, 5, 5, 5, 4]);
     expect(state.lot?.openerId).toBe("cal");
   });
@@ -773,7 +774,7 @@ describe("tiers and openers over a draft", () => {
   }
   const { state, events } = draft();
 
-  test("lots stay in the openers' tier until everyone has an artist, even after one player wins several", () => {
+  test("lots stay in the openers' tier while the round waits on someone, even after one player wins several", () => {
     expect(
       started(events)
         .slice(0, 6)
@@ -786,18 +787,21 @@ describe("tiers and openers over a draft", () => {
     ).toEqual(Array(5).fill("ben"));
   });
 
-  test("a tier that runs out moves to the next tier up, then each tier waits for everyone", () => {
-    // Tier 5 has 6 artists: after lot 6 only Cal has one, but tier 5 is empty.
-    expect(started(events).map((e) => e.tier)).toEqual([
-      5, 5, 5, 5, 5, 5, 4, 4, 4, 3, 3, 2, 2, 1, 1,
-    ]);
+  test("a round puts up at most 3 more lots than players, and whoever misses out has an empty slot", () => {
+    // Ben fills up on openers, Cal wins the round's 6th and last lot, and Ana gets none.
+    expect(started(events).map((e) => e.tier)).toEqual([5, 5, 5, 5, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1]);
+    expect(isComplete(state)).toBe(true);
+    expect(lineupFor(state, "ana").map((e) => e.tier)).toEqual([1, 2, 3, 4]);
+    expect(lineupFor(state, "cal").map((e) => e.tier)).toEqual([1, 2, 3, 4, 5]);
   });
 
-  test("the opener rotates one player per lot, wraps around and skips full lineups", () => {
+  test("the opener rotates one player per lot, skips full lineups, and a round's last holdout opens the rest of it", () => {
     expect(started(events).map((e) => e.openerId)).toEqual([
       ...["ana", "ben", "cal", "ana", "ben"],
       // Ben is full from here on.
-      ...["cal", "ana", "cal", "ana", "cal", "ana", "cal", "ana", "cal", "ana"],
+      "cal",
+      // Each round, once Ana has an artist, Cal is the only one waiting, and opens.
+      ...["ana", "cal", "ana", "cal", "ana", "cal", "ana", "cal"],
     ]);
   });
 
@@ -826,6 +830,55 @@ describe("tiers and openers over a draft", () => {
     // compareBilling is the same order, for lineups saved outside a DraftState.
     const saved = [...custom.players.ana!.lineup].sort(compareBilling);
     expect(saved).toEqual(lineupFor(custom, "ana"));
+  });
+});
+
+describe("rounds", () => {
+  test("a draft starts in round 0 with no results", () => {
+    expect(start().state.round).toEqual({ index: 0, results: [] });
+  });
+
+  test("each lot that ends joins the round's results, a dropped one with nobody", () => {
+    let { state } = start({ order: ["ana", "ben", "cal"] });
+    const first = state.lot!.artistId;
+    state = playLot(state, () => [open("ana", 3)]).state;
+    const second = state.lot!.artistId;
+    state = playLot(state, () => [skip("ben"), skip("cal"), skip("ana")]).state;
+    expect(state.round).toEqual({
+      index: 0,
+      results: [
+        { artistId: first, playerId: "ana", price: 3 },
+        { artistId: second, playerId: null, price: 0 },
+      ],
+    });
+  });
+
+  test("a round ends when its tier runs out, and the next round starts with no results", () => {
+    // 20 artists make tiers of 4, fewer than a two-player round's 5 lots. Ben wins them all.
+    let { state } = start({ players: [ana, ben], pool: makePool(20), order: ["ana", "ben"] });
+    const tiers: number[] = [];
+    for (let lot = 0; lot < 5; lot++) {
+      tiers.push(state.lot!.tier);
+      state = playLot(state, (opener) =>
+        opener === "ben" ? [open("ben", 1)] : [open("ana", 1), bid("ben", 2)],
+      ).state;
+    }
+    expect(tiers).toEqual([5, 5, 5, 5, 4]);
+    expect(state.round.index).toBe(1);
+    expect(state.round.results).toHaveLength(1);
+  });
+
+  test("the draft ends after the last round, with an empty slot for a round someone missed", () => {
+    // Ben outbids Ana on every lot of the openers' round, which fills his lineup.
+    let { state } = start({ players: [ana, ben], order: ["ana", "ben"] });
+    while (!isComplete(state)) {
+      const benFull = state.players.ben!.lineup.length >= LINEUP_SIZE;
+      state = playLot(state, (opener) =>
+        opener === "ben" ? [open("ben", 1)] : benFull ? [] : [open("ana", 1), bid("ben", 2)],
+      ).state;
+    }
+    expect(lineupFor(state, "ben").map((e) => e.tier)).toEqual([5, 5, 5, 5, 5]);
+    expect(lineupFor(state, "ana").map((e) => e.tier)).toEqual([1, 2, 3, 4]);
   });
 });
 

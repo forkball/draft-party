@@ -31,9 +31,9 @@ Every other player clicks **I'm ready** when they're happy with the settings, an
 
 ## 2. Live auction
 
-Every lineup has **5 artists**.
+Every lineup has room for **5 artists**, one from each tier if you win them.
 
-Each round:
+The draft goes in **rounds**, one per tier (see [Rounds](#rounds)). Each lot:
 
 1. The **system picks** the next artist from the pool and puts them up for auction (see [How artists are picked](festival.md#how-artists-are-picked)).
 2. The next player in the draft order is the **auction opener**. They **make the opening offer**, which can be any amount from **$1** up to their whole remaining budget. An opener with $0 left opens at $0.
@@ -69,9 +69,22 @@ Skipping:
 - The last player who could open can't skip if no other artist is left anywhere in the pool.
 - **Each player has a set number of skips for the whole draft**, the room's skips per player (3 unless the owner changes it). Every skip uses one, including the last one that drops an artist. With none left, a player has to open when it's their turn. The Skip button shows how many they have left.
 
+## Rounds
+
+Each round puts up artists from **one tier**, in the room's running order (see [How artists are picked](festival.md#how-artists-are-picked)). A round has **at most 3 more lots than there are players**: 6 with 3 players, 11 with 8.
+
+- **Everyone can bid in every round**, as long as their lineup has room, even if they already have an artist from that tier.
+- A round **ends early** once every player with room in their lineup has an artist from its tier, or when the tier runs out of artists.
+- Once **one player alone** still has no artist from the round's tier, they're the auction opener for **every lot left in the round**.
+- If you don't win an artist in a round, **that slot stays empty**. The draft moves on to the next tier either way.
+
+On the draft screen, the round's tiers sit above the player cards: done, this one with how many of its lots have come up, and those still to come. Tapping this one shows its lots so far, who won each and for how much, and tapping a lot shows the artist.
+
 ## Draft order
 
-The draft order is **randomized** at the start of each game. It moves **one player down for each new artist** and wraps around at the end. Players whose lineups are already full are skipped.
+The draft order is **randomized** at the start of each game. It moves **one player down for each new artist** and wraps around at the end. Players whose lineups are already full are skipped. Each player card shows their place in it.
+
+When a round is waiting on one player alone, they open instead (see [Rounds](#rounds)), and the rotation carries on after them once the round ends.
 
 The draft order only decides who opens: the auction opener makes the opening offer, and that offer starts the countdown. It doesn't break ties between bids: bids are processed in the order the server receives them, so the first bid at a given amount takes the lead, and an equal bid that arrives after it is rejected as too low.
 
@@ -85,22 +98,22 @@ If a player disconnects, the draft **keeps going without pausing**:
 
 ## 3. Finish the draft
 
-The draft **continues until every lineup has 5 artists**. Every artist that comes up goes to someone, unless every player skips it. Each player ends up with a festival lineup, and the price they paid for each artist is recorded.
+The draft **ends after the last round**, or sooner if every lineup has 5 artists. Every artist that comes up goes to someone, unless every player skips it. Each player ends up with a festival lineup, with an empty slot for each round they didn't win an artist in, and the price they paid for each artist is recorded.
 
 Unused money only matters as a **tie-breaker** in voting (see [Results](#results)).
 
 ## Example
 
-There are 3 players with $30 each. The draft order is **Ana → Ben → Cal**, so the auction opener rotates each item.
+There are 3 players with $30 each, so each round has up to 6 lots. The draft order is **Ana → Ben → Cal**, so the auction opener rotates each item, until a round is waiting on one player alone.
 
-| #   | What happens                                                                                                                     | After the item                           |
-| --- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| 1   | **Ana opens** at $5, which starts the countdown. Cal bids $10, then Ben bids $22. **Ben wins for $22.**                          | Ana $30 · 0<br>Ben $8 · 1<br>Cal $30 · 0 |
-| 2   | **Ben opens** at $1. Cal outbids him and **wins for $15.**                                                                       | Ana $30 · 0<br>Ben $8 · 1<br>Cal $15 · 1 |
-| 3   | **Cal opens** at $2. Ben goes all-in at $8 and nobody tops it. **Ben wins for $8.**                                              | Ana $30 · 0<br>Ben $0 · 2<br>Cal $15 · 1 |
-| 4   | **Ana opens** at $1. Cal bids $10, then Ana bids $11. **Ana wins for $11.**                                                      | Ana $19 · 1<br>Ben $0 · 2<br>Cal $15 · 1 |
-| 5   | **Ben opens** at $0 because he's broke. Nobody bids. **Ben wins for $0.**                                                        | Ana $19 · 1<br>Ben $0 · 3<br>Cal $15 · 1 |
-| …   | Bidding continues until all three players have 5 artists. Ben can only add artists when he's the auction opener and nobody bids. |                                          |
+| #   | What happens                                                                                                                         | After the item                           |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| 1   | **Ana opens** at $5, which starts the countdown. Cal bids $10, then Ben bids $22. **Ben wins for $22.**                              | Ana $30 · 0<br>Ben $8 · 1<br>Cal $30 · 0 |
+| 2   | **Ben opens** at $1. Cal outbids him and **wins for $15.**                                                                           | Ana $30 · 0<br>Ben $8 · 1<br>Cal $15 · 1 |
+| 3   | Ana is the only one without an opener, so **Ana opens** again, at $2. Ben goes all-in at $8 and nobody tops it. **Ben wins for $8.** | Ana $30 · 0<br>Ben $0 · 2<br>Cal $15 · 1 |
+| 4   | **Ana opens** again, at $1. Cal bids $10, then Ana bids $11. **Ana wins for $11.** Everyone has an opener, so the round ends.        | Ana $19 · 1<br>Ben $0 · 2<br>Cal $15 · 1 |
+| 5   | The tier 4 round starts. **Ben opens** at $0 because he's broke. Nobody bids. **Ben wins for $0.**                                   | Ana $19 · 1<br>Ben $0 · 3<br>Cal $15 · 1 |
+| …   | The rounds go on up to the headliners. Ben can only add artists when he's the auction opener and nobody bids.                        |                                          |
 
 "After the item" shows each player's money left · artists won.
 
@@ -178,7 +191,8 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 | **Draft order**    | The rotation that decides who is the auction opener for each artist                        |
 | **Auction opener** | The player who makes the opening offer (which starts the countdown) for the current artist |
 | **Pool**           | The set of artists that can be auctioned in this room                                      |
-| **Lot**            | One artist up for auction in one round                                                     |
+| **Round**          | The lots from one tier, at most 3 more than there are players                              |
+| **Lot**            | One artist up for auction in a round                                                       |
 | **Bid**            | A player's offer on the current lot                                                        |
 | **Lineup**         | The 5 artists a player wins                                                                |
 | **Ballot**         | One voter's head-to-head picks or ranking                                                  |
@@ -192,7 +206,7 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 - Room settings: visibility, genres, decades, budget, timers, skips per player, voting audience, voting window
 - Live auction with countdown timers and real-time bid updates
 - A random, rotating draft order that decides who makes the opening offer and who wins ties
-- Budget enforcement, and continuing the draft until every lineup has 5 artists
+- Budget enforcement, and a round per tier with a set number of lots
 - End-of-draft lineup results
 - Shareable lineup page and voting
 - Browsing the artist catalog, suggesting tier changes, new artists, removals and genre changes, and applying accepted ones

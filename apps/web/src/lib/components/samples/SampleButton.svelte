@@ -6,13 +6,13 @@
     artistId,
     name,
     player = samplePlayer,
-    labelled = false,
+    round = false,
   }: {
     artistId: string;
     name: string;
     player?: SamplePlayer;
-    /** Says "Sample" beside the icon, where there's room and the icon alone would be missed. */
-    labelled?: boolean;
+    /** A bordered circle, to stand out on its own without a label. */
+    round?: boolean;
   } = $props();
 
   const active = $derived(player.current === artistId);
@@ -20,9 +20,9 @@
 
 <!-- Inline icons rather than Lucide's: the lineups render on the server, where those break. -->
 <Button
-  variant={labelled ? "outline" : "ghost"}
-  size={labelled ? "sm" : "icon-sm"}
-  class="shrink-0"
+  variant={round ? "secondary" : "ghost"}
+  size="icon-sm"
+  class={round ? "shrink-0 rounded-full border" : "shrink-0"}
   aria-label={active ? `Stop the sample of ${name}` : `Play a sample of ${name}`}
   onclick={() => player.toggle(artistId)}
 >
@@ -44,5 +44,4 @@
       <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" />
     {/if}
   </svg>
-  {#if labelled}{active ? "Stop" : "Sample"}{/if}
 </Button>

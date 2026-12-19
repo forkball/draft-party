@@ -44,11 +44,8 @@ export const TIER_ORDER_LABELS: Record<TierOrder, string> = {
 /** How the draft moves through the tiers, for the rundown in the lobby. */
 export function tierOrderRule(order: TierOrder): string {
   const [first, last] = tierEnds(order);
-  const one = tierLabel(first).toLowerCase();
-  const article = /^[aeiou]/.test(one) ? "an" : "a";
   const [firsts, lasts] = [first, last].map((tier) => pluralTier(tier).toLowerCase());
-  const direction = order === "topDown" ? "down" : "up";
-  return `Artists come up one at a time, ${firsts} first. Once everyone has ${article} ${one}, it's on to the next tier ${direction}, all the way to the ${lasts}.`;
+  return `Artists come up in ${TIER_COUNT} rounds, ${firsts} first and ${lasts} last. Each round has a set number of artists, so win one before it ends or that slot stays empty.`;
 }
 
 export const VISIBILITY_LABELS: Record<RoomSettings["visibility"], string> = {

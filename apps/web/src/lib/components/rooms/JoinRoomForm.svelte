@@ -51,7 +51,7 @@
   <form class="contents" onsubmit={submit} aria-labelledby="join-room-heading">
     <Card.Header>
       <Card.Title><h2 id="join-room-heading">Join this room</h2></Card.Title>
-      <!-- Just what decides whether to join: the rest is in "How the draft works" below,
+      <!-- Just what decides whether to join: the rest is in "How the draft works" above,
            and in the lobby once they've joined. Each part stays whole when a phone wraps it. -->
       <Card.Description class="flex flex-wrap gap-x-1.5" data-testid="join-summary">
         {#each summary as part, i (i)}

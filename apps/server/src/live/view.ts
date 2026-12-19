@@ -29,6 +29,14 @@ export function toDraftView(code: string, state: DraftState, viewerId: PlayerId)
       ]),
     ),
     order: [...state.order],
+    round: {
+      index: state.round.index,
+      results: state.round.results.map(({ artistId, playerId, price }) => ({
+        artistId,
+        playerId,
+        price,
+      })),
+    },
     openerIndex: state.openerIndex,
     lot: state.lot && toLotView(state.lot, viewerId),
     nextLotAt: state.nextLotAt,

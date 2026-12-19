@@ -22,7 +22,7 @@
     you: string;
     /** Why the opener can only claim the artist, as `claimOnly` says. */
     claim?: "skipped" | "alone" | null;
-    /** Shown under the lot's details: the players. */
+    /** Shown under the lot's details: the round and the players. */
     children?: Snippet;
   } = $props();
 
@@ -36,13 +36,11 @@
       <!-- The high bid sits to the right of the artist rather than on its own
            line, so short screens keep room for the bid controls. -->
       <div class="flex items-center justify-between gap-3">
-        <div class="flex min-w-0 flex-col items-start">
-          <h2
-            class="text-3xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere] short:text-2xl"
-          >
-            {artistName}
+        <div class="flex min-w-0 flex-col items-start gap-1">
+          <h2 class="text-2xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere]">
+            {artistName}<span class="sr-only">, {tierLabel(lot.tier)}</span>
           </h2>
-          <p class="text-sm text-muted-foreground">{tierLabel(lot.tier)}</p>
+          <SampleButton artistId={lot.artistId} name={artistName} round />
         </div>
         {#if lot.highBid}
           <!-- Labelled, so it doesn't read as a budget beside the player cards' amounts;
@@ -51,10 +49,9 @@
             <!-- Keyed by the amount, so it pops with every new bid. -->
             {#key lot.highBid.amount}
               <span
-                class="inline-flex items-start text-7xl leading-none font-black tracking-tighter text-primary tabular-nums motion-safe:animate-in motion-safe:duration-300 motion-safe:zoom-in-110 short:text-6xl"
-                ><span class="mt-2 mr-0.5 text-4xl font-extrabold short:mt-1.5 short:text-3xl"
-                  >$</span
-                >{lot.highBid.amount}</span
+                class="inline-flex items-start text-5xl leading-none font-black tracking-tighter text-primary tabular-nums motion-safe:animate-in motion-safe:duration-300 motion-safe:zoom-in-110"
+                ><span class="mt-1 mr-0.5 text-2xl font-extrabold">$</span>{lot.highBid
+                  .amount}</span
               >
             {/key}
             <span class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
@@ -63,12 +60,8 @@
           </p>
         {/if}
       </div>
-      <!-- Across the card rather than under the name, so the high bid doesn't squeeze what's
-           playing under the button. -->
-      <div class="flex items-center gap-2">
-        <SampleButton artistId={lot.artistId} name={artistName} labelled />
-        <SampleStatus artistId={lot.artistId} class="min-w-0" />
-      </div>
+      <!-- Across the card rather than under the button, so the high bid doesn't squeeze it. -->
+      <SampleStatus artistId={lot.artistId} class="min-w-0" />
       {#if !lot.highBid}
         <p class="text-muted-foreground">
           {lot.openerId === you && claim === "skipped"

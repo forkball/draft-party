@@ -65,8 +65,8 @@ test("opener during opening: the offer field and Open, no bidding", () => {
   const { state } = renderScenario("Opener during opening");
 
   expect(within(lot()).getByText(ARTISTS[state.lot!.artistId]!.name)).toBeTruthy();
-  // The tier, not the badge on the player who opens.
-  expect(within(lot()).getByText("Opener", { selector: "p" })).toBeTruthy();
+  // The tier, on the round, not the badge on the player who opens.
+  expect(within(lot()).getByRole("button", { name: "Opener round, lot 1 of 6" })).toBeTruthy();
   expect(within(lot()).queryByText("You open")).toBeNull();
   expect(screen.getByLabelText("Your opening offer")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Open at $1" })).toBeTruthy();
