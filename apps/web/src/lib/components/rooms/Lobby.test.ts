@@ -393,7 +393,6 @@ test("explains how the draft works, with the room's own numbers", () => {
   expect(text).toMatch(
     /openers first\. Once everyone has an opener, .* next tier up, all the way to the headliners\./,
   );
-  expect(text).toMatch(/Who comes up is down to luck/);
 });
 
 test("the rundown follows the room's running order", () => {

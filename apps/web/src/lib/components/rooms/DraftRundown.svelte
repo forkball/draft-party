@@ -17,7 +17,6 @@
 
   // Side rules, kept apart so the steps above stay a simple walkthrough.
   const extras = [
-    "Who comes up is down to luck, from the room's genres and decades. Win two from one tier and you'll wait while everyone else catches up.",
     "Every artist plays at their peak, so legends who've died or split up are fair game.",
   ];
 </script>
