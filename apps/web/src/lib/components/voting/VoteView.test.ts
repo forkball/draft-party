@@ -1,7 +1,8 @@
 import type { BallotResponse, Pick, ResultsResponse, VotesResponse } from "@draft/api";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+import { finishAnimationsAtOnce } from "#lib/fixtures/animations.ts";
 import type { VoteApi } from "#lib/voting/ballot.ts";
 import { apiError } from "../../fixtures/api.ts";
 import {
@@ -14,6 +15,8 @@ import {
   votingView,
 } from "../../fixtures/voting.ts";
 import VoteView from "./VoteView.svelte";
+
+finishAnimationsAtOnce();
 
 const pick = (scores: Record<string, number>, overrides: Partial<Pick> = {}): Pick => {
   const standings = Object.entries(scores).map(([playerId, score]) => ({
@@ -743,24 +746,6 @@ describe("names while voting is open", () => {
 });
 
 describe("puts the lineups", () => {
-  // jsdom has no Web Animations, which Svelte's transitions run on: these finish at once.
-  beforeAll(() => {
-    Element.prototype.animate = function () {
-      const animation = {
-        playState: "running",
-        effect: null,
-        cancel() {},
-        set onfinish(done: () => void) {
-          setTimeout(done);
-        },
-      };
-      return animation as unknown as Animation;
-    };
-  });
-  afterAll(() => {
-    delete (Element.prototype as Partial<Element>).animate;
-  });
-
   const results = async (): Promise<ResultsResponse> => ({
     code: "K7MPQ2",
     status: "voting",

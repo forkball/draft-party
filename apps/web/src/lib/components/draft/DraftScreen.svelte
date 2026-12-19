@@ -18,6 +18,7 @@
   import MyLineup from "./MyLineup.svelte";
   import OpenPanel from "./OpenPanel.svelte";
   import PlayerStrip from "./PlayerStrip.svelte";
+  import RoundTrack from "./RoundTrack.svelte";
   import Checkbox from "../ui/Checkbox.svelte";
 
   /** How often the bid controls recheck the clock, so they turn off when the countdown ends. */
@@ -108,6 +109,13 @@
   });
 </script>
 
+{#snippet roundAndPlayers()}
+  <RoundTrack {view} {artists} {colors} />
+  <div class="border-t pt-3">
+    <PlayerStrip {view} {you} {online} {colors} />
+  </div>
+{/snippet}
+
 <!-- Read out politely, so new high bids and wins don't cut each other off. -->
 <div aria-live="polite" aria-atomic="true" class="sr-only" data-testid="announcer">
   {feedback?.announcements.join(" ")}
@@ -133,9 +141,7 @@
   <Card.Root>
     <Card.Header>
       <Card.Title><h2>The draft is over</h2></Card.Title>
-      <Card.Description
-        >Every lineup has {LINEUP_SIZE} artists. Taking you to voting…</Card.Description
-      >
+      <Card.Description>Every round is done. Taking you to voting…</Card.Description>
     </Card.Header>
     <Card.Content class="flex flex-col gap-3">
       <Button href={votingHref} size="lg" class="h-12 w-full text-base">Go to voting</Button>
@@ -154,7 +160,7 @@
           label="Next artist in"
         />
       {/if}
-      <PlayerStrip {view} {you} {online} {colors} />
+      {@render roundAndPlayers()}
     </Card.Content>
   </Card.Root>
 {:else}
@@ -165,47 +171,55 @@
     {you}
     claim={claimOnly(view, you)}
   >
-    <PlayerStrip {view} {you} {online} {colors} />
+    {@render roundAndPlayers()}
   </LotCard>
-  <Countdown
-    deadline={lot.deadline}
-    {serverOffset}
-    durationMs={lot.phase === "opening" ? view.settings.openTimeoutMs : view.settings.bidTimeoutMs}
-    label={lot.phase === "opening" ? "Opening offer due in" : "Bidding ends in"}
-  >
-    <!-- What you can spend sits on the countdown's row while you're waiting. When
-         you're bidding or opening, the amount control says what you'd have left instead. -->
-    {#if me && !full && lot.phase === "opening" && lot.openerId !== you}
-      <p class="flex items-baseline gap-2" data-testid="your-budget">
-        <span class="text-sm text-muted-foreground">You have</span>
-        <span class="text-3xl leading-none font-black tracking-tight tabular-nums short:text-2xl"
-          >{money(me.budget)}</span
-        >
-      </p>
-    {:else}
-      <span class="text-sm text-muted-foreground">
-        {lot.phase === "opening" ? "Opening offer due in" : "Bidding ends in"}
-      </span>
-    {/if}
-  </Countdown>
+  <!-- In a card of its own, so the controls read apart from the players above. -->
+  <Card.Root size="sm" class="py-3">
+    <Card.Content class="gap-2 px-3">
+      <Countdown
+        deadline={lot.deadline}
+        {serverOffset}
+        durationMs={lot.phase === "opening"
+          ? view.settings.openTimeoutMs
+          : view.settings.bidTimeoutMs}
+        label={lot.phase === "opening" ? "Opening offer due in" : "Bidding ends in"}
+      >
+        <!-- What you can spend sits on the countdown's row while you're waiting. When
+             you're bidding or opening, the amount control says what you'd have left instead. -->
+        {#if me && !full && lot.phase === "opening" && lot.openerId !== you}
+          <p class="flex items-baseline gap-2" data-testid="your-budget">
+            <span class="text-sm text-muted-foreground">You have</span>
+            <span
+              class="text-3xl leading-none font-black tracking-tight tabular-nums short:text-2xl"
+              >{money(me.budget)}</span
+            >
+          </p>
+        {:else}
+          <span class="text-sm text-muted-foreground">
+            {lot.phase === "opening" ? "Opening offer due in" : "Bidding ends in"}
+          </span>
+        {/if}
+      </Countdown>
 
-  {#if lot.phase === "opening" && lot.openerId === you && me}
-    {#key lot.artistId}
-      <OpenPanel
-        offerField={lot.offerField ?? 0}
-        min={openingMinimum(view)}
-        budget={me.budget}
-        setOffer={actions.setOffer}
-        open={actions.open}
-        skip={actions.skip}
-        {skipTo}
-        skipsLeft={me.skipsLeft}
-        claim={claimOnly(view, you)}
-      />
-    {/key}
-  {:else if lot.phase === "bidding" && me && !full}
-    <BidPanel {view} {you} {now} bid={actions.bid} pass={actions.pass} />
-  {/if}
+      {#if lot.phase === "opening" && lot.openerId === you && me}
+        {#key lot.artistId}
+          <OpenPanel
+            offerField={lot.offerField ?? 0}
+            min={openingMinimum(view)}
+            budget={me.budget}
+            setOffer={actions.setOffer}
+            open={actions.open}
+            skip={actions.skip}
+            {skipTo}
+            skipsLeft={me.skipsLeft}
+            claim={claimOnly(view, you)}
+          />
+        {/key}
+      {:else if lot.phase === "bidding" && me && !full}
+        <BidPanel {view} {you} {now} bid={actions.bid} pass={actions.pass} />
+      {/if}
+    </Card.Content>
+  </Card.Root>
 {/if}
 
 {#if view.phase !== "complete" && full}

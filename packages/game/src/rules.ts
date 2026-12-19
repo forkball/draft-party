@@ -46,6 +46,22 @@ export const TIER_ORDERS = ["bottomUp", "topDown"] as const;
 export type TierOrder = (typeof TIER_ORDERS)[number];
 export const DEFAULT_TIER_ORDER: TierOrder = "bottomUp";
 
+/**
+ * A round puts up one tier's artists, at most one lot per player plus this many. Whoever hasn't
+ * won one by then has an empty slot, so nobody can sit a round out waiting for the rest.
+ */
+export const ROUND_EXTRA_LOTS = 3;
+
+/** The most lots a round puts up, for a draft of `players`. */
+export function roundLength(players: number): number {
+  return players + ROUND_EXTRA_LOTS;
+}
+
+/** The tier round `index` draws from: round 0 is the end of the bill the room starts from. */
+export function roundTier(tierOrder: TierOrder, index: number): number {
+  return tierOrder === "topDown" ? index + 1 : TIER_COUNT - index;
+}
+
 /** Every tier, 1 (the headliners) first. */
 export const TIERS: readonly number[] = Array.from({ length: TIER_COUNT }, (_, i) => i + 1);
 

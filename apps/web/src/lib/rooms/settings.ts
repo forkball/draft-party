@@ -7,7 +7,13 @@ import {
   type RoomSettingsPatch,
 } from "@draft/api";
 import { decadeLabel, GENRE_LABELS, tierLabel } from "@draft/festival";
-import { inPool, maxPlayersForPoolSize, TIER_COUNT, type TierOrder } from "@draft/game";
+import {
+  inPool,
+  maxPlayersForPoolSize,
+  ROUND_EXTRA_LOTS,
+  TIER_COUNT,
+  type TierOrder,
+} from "@draft/game";
 
 /**
  * The most players a room with these genres and decades has enough artists for, counted the
@@ -44,11 +50,8 @@ export const TIER_ORDER_LABELS: Record<TierOrder, string> = {
 /** How the draft moves through the tiers, for the rundown in the lobby. */
 export function tierOrderRule(order: TierOrder): string {
   const [first, last] = tierEnds(order);
-  const one = tierLabel(first).toLowerCase();
-  const article = /^[aeiou]/.test(one) ? "an" : "a";
   const [firsts, lasts] = [first, last].map((tier) => pluralTier(tier).toLowerCase());
-  const direction = order === "topDown" ? "down" : "up";
-  return `Artists come up one at a time, ${firsts} first. Once everyone has ${article} ${one}, it's on to the next tier ${direction}, all the way to the ${lasts}.`;
+  return `Each tier gets a round, ${firsts} first, all the way to the ${lasts}. A round puts up ${ROUND_EXTRA_LOTS} more artists than there are players, and a slot you don't fill stays empty.`;
 }
 
 export const VISIBILITY_LABELS: Record<RoomSettings["visibility"], string> = {
