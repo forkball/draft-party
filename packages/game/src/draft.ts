@@ -10,6 +10,8 @@ import {
   MAX_PLAYERS,
   MIN_PLAYERS,
   POOL_DEPTH_PER_PLAYER,
+  roundLength,
+  roundTier,
   TIER_COUNT,
   TIER_ORDERS,
 } from "./rules.ts";
@@ -70,12 +72,13 @@ export function startDraft(options: DraftOptions): StartResult {
     order: [...order],
     pool: tiers,
     artists: Object.fromEntries(pool.map((artist) => [artist.id, { ...artist }])),
+    round: { index: 0, results: [] },
     openerIndex: 0,
     nextLotAt: null,
     rngState,
   };
   const events: GameEvent[] = [];
-  return { ok: true, state: startNextLot(state, 0, now, events), events };
+  return { ok: true, state: startNextLot(state, now, events, 0), events };
 }
 
 /**
@@ -92,11 +95,11 @@ export function apply(state: DraftState, action: Action, now: number): ApplyResu
   state = advance(state, now, events);
   if (action.type === "tick") return { ok: true, state, events };
   if (action.type === "skip") return skip(state, action.playerId, now, events);
-  const hadLot = state.lot !== null;
+  const lot = state.lot;
   const result = auction.act(state, action, now, events);
   // A pass can end the lot early: then the break starts now.
-  if (result.ok && hadLot && !result.state.lot) {
-    return { ok: true, state: afterLot(result.state, now, events), events };
+  if (result.ok && lot && !result.state.lot) {
+    return { ok: true, state: afterLot(result.state, lot, now, events), events };
   }
   return result;
 }
@@ -235,7 +238,7 @@ function skip(
   const openerId = openerAfterSkip(state);
   if (!openerId) {
     events.push({ type: "lotDiscarded", playerId, artistId: lot.artistId });
-    return { ok: true, state: afterLot({ ...state, lot: null }, now, events), events };
+    return { ok: true, state: afterLot({ ...state, lot: null }, lot, now, events), events };
   }
   const deadline = now + state.settings.openTimeoutMs;
   events.push({ type: "skipped", playerId, openerId, deadline });
@@ -282,32 +285,55 @@ function advance(state: DraftState, now: number, events: GameEvent[]): DraftStat
     const { lot, nextLotAt } = state;
     if (lot && lot.deadline <= now) {
       state = auction.resolveDeadline(state, events);
-      if (!state.lot) state = afterLot(state, lot.deadline, events);
+      if (!state.lot) state = afterLot(state, lot, lot.deadline, events);
     } else if (!lot && nextLotAt !== null && nextLotAt <= now) {
-      state = startNextLot(state, nextOpener(state), nextLotAt, events);
+      state = startNextLot(state, nextLotAt, events);
     } else {
       return state;
     }
   }
 }
 
-/** After a lot is won or discarded at `at`: the draft ends, or the break before the next lot starts. */
-function afterLot(state: DraftState, at: number, events: GameEvent[]): DraftState {
-  if (Object.values(state.players).every((p) => p.lineup.length >= LINEUP_SIZE)) {
+/**
+ * After `lot` is won or discarded at `at`: it joins the round's results, then the
+ * draft ends, or the break before the next lot starts. The draft ends once every
+ * lineup is full, or after the last round, with empty slots for whoever missed one.
+ */
+function afterLot(state: DraftState, lot: Lot, at: number, events: GameEvent[]): DraftState {
+  const winner = state.order.find((id) =>
+    state.players[id]!.lineup.some((entry) => entry.artistId === lot.artistId),
+  );
+  const price =
+    winner === undefined
+      ? 0
+      : state.players[winner]!.lineup.find((entry) => entry.artistId === lot.artistId)!.price;
+  const result = { artistId: lot.artistId, playerId: winner ?? null, price };
+  state = { ...state, round: { ...state.round, results: [...state.round.results, result] } };
+  const full = Object.values(state.players).every((p) => p.lineup.length >= LINEUP_SIZE);
+  if (full || (roundOver(state) && nextRound(state) === undefined)) {
     events.push({ type: "draftCompleted" });
     return { ...state, phase: "complete", nextLotAt: null };
   }
   return { ...state, nextLotAt: at + state.settings.lotBreakMs };
 }
 
-/** Picks the next artist at random from the right tier and puts them up at `at`. */
+/**
+ * Picks the next artist at random from the round's tier and puts them up at `at`,
+ * moving on to the next round first if this one is over. The opener is
+ * `openerIndex` if given, or else `nextOpener`'s.
+ */
 function startNextLot(
   state: DraftState,
-  openerIndex: number,
   at: number,
   events: GameEvent[],
+  openerIndex?: number,
 ): DraftState {
-  const tierIndex = nextTierIndex(state);
+  if (roundOver(state)) {
+    // `afterLot` ends the draft when there's no round left.
+    state = { ...state, round: { index: nextRound(state)!, results: [] } };
+  }
+  openerIndex ??= nextOpener(state);
+  const tierIndex = roundTier(state.settings.tierOrder, state.round.index) - 1;
   const tier = state.pool[tierIndex]!;
   const [pick, rngState] = randomInt(state.rngState, tier.length);
   const artistId = tier[pick]!;
@@ -332,28 +358,47 @@ function startNextLot(
 }
 
 /**
- * The tier for `(fewest artists any player has) + 1`, counted from the end of
- * the bill the room starts from, or the nearest tier after it in that direction
- * that still has artists. So the draft stays in a tier until everyone has caught
- * up, and moves on when a tier runs out. If every tier after it has run out too,
- * the nearest one before it.
+ * Who the round is waiting on: the players with room in their lineup who have no
+ * artist from its tier yet, in draft order.
  */
-function nextTierIndex(state: DraftState): number {
-  const fewest = Math.min(...Object.values(state.players).map((p) => p.lineup.length));
-  const step = Math.min(fewest, TIER_COUNT - 1);
-  const tiers = state.pool.map((_, i) => i);
-  // Tier indexes in the order the draft visits them.
-  const visits = state.settings.tierOrder === "topDown" ? tiers : [...tiers].reverse();
-  const nearest = [...visits.slice(step), ...visits.slice(0, step).reverse()];
-  const index = nearest.find((i) => state.pool[i]!.length > 0);
-  // The pool depth check leaves more artists than lots.
-  if (index === undefined) throw new Error("The pool ran out of artists before the draft ended");
-  return index;
+function holdouts(state: Pick<DraftState, "order" | "players" | "round" | "settings">): PlayerId[] {
+  const tier = roundTier(state.settings.tierOrder, state.round.index);
+  return state.order.filter((id) => {
+    const { lineup } = state.players[id]!;
+    return lineup.length < LINEUP_SIZE && !lineup.some((entry) => entry.tier === tier);
+  });
 }
 
-/** The next player in the draft order, after the last opener, whose lineup isn't full. */
+/**
+ * Whether the round has put up its last lot: it has had `roundLength` lots, its
+ * tier has run out, or everyone it was waiting on has an artist from it.
+ */
+function roundOver(state: DraftState): boolean {
+  const tier = roundTier(state.settings.tierOrder, state.round.index);
+  return (
+    state.round.results.length >= roundLength(state.order.length) ||
+    state.pool[tier - 1]!.length === 0 ||
+    holdouts(state).length === 0
+  );
+}
+
+/** The next round with artists left in its tier, or `undefined` after the last one. */
+function nextRound(state: DraftState): number | undefined {
+  for (let index = state.round.index + 1; index < TIER_COUNT; index++) {
+    if (state.pool[roundTier(state.settings.tierOrder, index) - 1]!.length > 0) return index;
+  }
+  return undefined;
+}
+
+/**
+ * Who opens the next lot. While the round waits on one player alone, they open
+ * every lot left in it. Otherwise, the next player in the draft order after the
+ * last opener whose lineup isn't full.
+ */
 function nextOpener(state: DraftState): number {
   const { order, openerIndex } = state;
+  const waiting = holdouts(state);
+  if (waiting.length === 1) return order.indexOf(waiting[0]!);
   for (let step = 1; step <= order.length; step++) {
     const index = (openerIndex + step) % order.length;
     if (state.players[order[index]!]!.lineup.length < LINEUP_SIZE) return index;
