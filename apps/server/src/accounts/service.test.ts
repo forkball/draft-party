@@ -113,10 +113,10 @@ describeWithDatabase("account service", () => {
       const { login, playerId } = await newAccount();
       const [guest, ben, cal] = [randomUUID(), randomUUID(), randomUUID()];
       const code = await finished([guest, ben, cal]);
-      value(await voting.submitBallot(code, guest, [ben, cal]));
-      value(await voting.submitBallot(code, ben, [guest, cal]));
+      value(await voting.submitBallot(code, guest, [ben, cal, guest]));
+      value(await voting.submitBallot(code, ben, [guest, cal, ben]));
       const before = await footprint(guest);
-      expect(before).toMatchObject({ owner: 1, seats: 1, picks: 1, ballots: 1, rankings: 1 });
+      expect(before).toMatchObject({ owner: 1, seats: 1, picks: 1, ballots: 1, rankings: 2 });
       expect(before.states).toBe(1);
       expect(before.events).toBeGreaterThan(0);
 
@@ -129,8 +129,12 @@ describeWithDatabase("account service", () => {
       const view = value(await rooms.getRoom(code, playerId));
       expect(view.you).toEqual({ playerId, joined: true, isOwner: true });
       const ballot = value(await voting.getBallot(code, playerId));
-      expect(ballot.you.ballot?.ranking).toEqual([ben, cal]);
-      expect(value(await voting.getBallot(code, ben)).you.ballot?.ranking).toEqual([playerId, cal]);
+      expect(ballot.you.ballot?.ranking).toEqual([ben, cal, playerId]);
+      expect(value(await voting.getBallot(code, ben)).you.ballot?.ranking).toEqual([
+        playerId,
+        cal,
+        ben,
+      ]);
       const votes = value(await voting.getVotes(code, playerId));
       expect(votes.ballots).toBe(2);
     });
@@ -213,7 +217,7 @@ describeWithDatabase("account service", () => {
       const { login, playerId } = await newAccount();
       const [guest, cal] = [randomUUID(), randomUUID()];
       const code = await finished([guest, playerId, cal]);
-      value(await voting.submitBallot(code, guest, [playerId, cal]));
+      value(await voting.submitBallot(code, guest, [playerId, cal, guest]));
       value(await voting.abstain(code, playerId));
       const before = { guest: await footprint(guest), account: await footprint(playerId) };
 

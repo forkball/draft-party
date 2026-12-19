@@ -239,10 +239,10 @@ function skip(
   }
   const deadline = now + state.settings.openTimeoutMs;
   events.push({ type: "skipped", playerId, openerId, deadline });
-  const skipped = [...lot.skipped, playerId];
+  const next: Lot = { ...lot, openerId, skipped: [...lot.skipped, playerId], deadline };
   return {
     ok: true,
-    state: { ...state, lot: { ...lot, openerId, offerField: 0, skipped, deadline } },
+    state: { ...state, lot: { ...next, offerField: auction.minOpening(state, next) } },
     events,
   };
 }

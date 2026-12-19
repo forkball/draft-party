@@ -11,6 +11,7 @@ import {
   opening,
   passedOn,
   skipped,
+  skippedThenOpened,
   viewOf,
   type Moment,
 } from "#lib/fixtures/draft.ts";
@@ -45,6 +46,11 @@ test("a player who passed says so", () => {
 
 test("a player who skipped opening says so", () => {
   renderStrip(skipped, BEN);
+  expect(card("Ana").textContent).toMatch(/Skipped/);
+});
+
+test("a player who skipped stays out once the lot opens", () => {
+  renderStrip(skippedThenOpened, CAL);
   expect(card("Ana").textContent).toMatch(/Skipped/);
 });
 

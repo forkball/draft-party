@@ -79,10 +79,9 @@ test("two players play a lot, and both screens show the same winner, price and b
   const [opener, bidder] = anaOpens ? [ana, ben] : [ben, ana];
   const bidderName = anaOpens ? "Ben" : "Ana";
 
-  // The opener moves the offer to $2 with the arrow keys and opens. The other
+  // The opener moves the offer up from the $1 minimum to $2 and opens. The other
   // player bids $3, where their bid control starts.
   await opener.getByLabel("Your opening offer").focus();
-  await opener.keyboard.press("ArrowRight");
   await opener.keyboard.press("ArrowRight");
   await opener.getByRole("button", { name: "Open at $2" }).click();
   await expect(lot(bidder)).toContainText("$2");

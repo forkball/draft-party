@@ -68,7 +68,7 @@ test("opener during opening: the offer field and Open, no bidding", () => {
   expect(within(lot()).getByText("Opener", { selector: "p" })).toBeTruthy();
   expect(within(lot()).queryByText("You open")).toBeNull();
   expect(screen.getByLabelText("Your opening offer")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Open at $0" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Open at $1" })).toBeTruthy();
   expect(screen.getByRole("timer").textContent).toBe("12s");
   expect(bidButtons()).toHaveLength(0);
 });

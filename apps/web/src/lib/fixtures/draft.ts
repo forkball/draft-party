@@ -5,6 +5,7 @@ import type { DraftArtists, DraftView } from "@draft/api";
 import {
   apply,
   MAX_PLAYERS,
+  minOpening,
   POOL_DEPTH_PER_PLAYER,
   tierById,
   startDraft,
@@ -150,7 +151,11 @@ function playLot(moment: Moment, winner: PlayerId, price: number): Moment {
   if (winner === opener) {
     moment = act(moment, open(opener, price), moment.now + 1000);
   } else {
-    moment = act(moment, open(opener, 0), moment.now + 1000);
+    moment = act(
+      moment,
+      open(opener, minOpening(moment.state, moment.state.lot!)),
+      moment.now + 1000,
+    );
     moment = act(moment, bid(winner, price), moment.now + 1000);
   }
   // A lot nobody can outbid is already awarded.
@@ -179,6 +184,10 @@ export const passedOn = (t0 = FIXTURE_T0): Moment =>
 export const skipped = (t0 = FIXTURE_T0): Moment =>
   act(opening(t0), { type: "skip", playerId: ANA }, t0 + 4000);
 
+/** Ana skipped lot 1, and Ben opened it at $1, so Ana is out of it. */
+export const skippedThenOpened = (t0 = FIXTURE_T0): Moment =>
+  act(skipped(t0), open(BEN, 1), t0 + 5000);
+
 /** Ana and Ben skipped lot 1, so Cal is the last who could open: it's hers to claim. */
 export const lastOpener = (t0 = FIXTURE_T0): Moment =>
   act(skipped(t0), { type: "skip", playerId: BEN }, t0 + 5000);
@@ -205,10 +214,10 @@ function broke(t0 = FIXTURE_T0): Moment {
   return act(moment, open(BEN, 2), moment.now + 2000);
 }
 
-/** Ana won 5 openers for $1 each, so her lineup is full. Then the next lot opened at $2. */
+/** Ana won 5 openers for $2 each, so her lineup is full. Then the next lot opened at $2. */
 export function fullLineup(t0 = FIXTURE_T0): Moment {
   let moment = start(t0);
-  for (let i = 0; i < 5; i++) moment = playLot(moment, ANA, 1);
+  for (let i = 0; i < 5; i++) moment = playLot(moment, ANA, 2);
   return act(moment, open(moment.state.lot!.openerId, 2), moment.now + 2000);
 }
 
@@ -253,6 +262,7 @@ export const SCENARIOS = {
   "Opener during opening": { build: opening, viewer: ANA },
   "Waiting for the opener": { build: opening, viewer: BEN },
   "Opener after a skip": { build: skipped, viewer: BEN },
+  "Skipped, then opened": { build: skippedThenOpened, viewer: ANA },
   "Last opener after skips": { build: lastOpener, viewer: CAL },
   "Out of skips": { build: outOfSkips, viewer: ANA },
   "Holding the high bid": { build: holding, viewer: ANA },

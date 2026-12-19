@@ -89,8 +89,13 @@ export interface BallotResponse {
      * only the players vote. Without a token, it's what a new guest would get.
      */
     voterKind: VoterKind | null;
-    /** The player IDs your ballot ranks: every lineup but your own. Empty when you can't vote. */
+    /**
+     * The player IDs on your ballot: every lineup on a ranked one, your own included,
+     * and on a head-to-head one every lineup but yours. Empty when you can't vote.
+     */
     candidates: string[];
+    /** Your own lineup's player ID, when you play in this room. Its place on a ranked ballot scores nothing. */
+    lineup: string | null;
     /**
      * Head-to-head only: your opponent, your one candidate, conceded to you. You
      * have nothing left to vote on, and see the live standings as if you'd voted.

@@ -14,9 +14,8 @@ import {
 } from "./index.ts";
 import { deepFreeze } from "./testing.ts";
 
-// The tally doesn't know who voted: these only name the ballots for the reader.
-const player = (...ranking: string[]): TallyBallot => ({ ranking });
-const crowd = (...ranking: string[]): TallyBallot => ({ ranking });
+const player = (voter: string, ...ranking: string[]): TallyBallot => ({ ranking, voter });
+const crowd = (...ranking: string[]): TallyBallot => ({ ranking, voter: null });
 
 /** Lineups from `name: spent` pairs, in that order. */
 const lineups = (spent: Record<string, number | undefined>): TallyLineup[] =>
@@ -43,8 +42,13 @@ describe("ballotFormat", () => {
 });
 
 describe("ballotCandidates", () => {
-  test("players get everyone but themselves; the crowd gets everyone", () => {
-    expect(ballotCandidates(["ana", "ben", "cal"], "ben")).toEqual(["ana", "cal"]);
+  test("head-to-head: players get their opponent; the crowd gets both", () => {
+    expect(ballotCandidates(["ana", "ben"], "ben")).toEqual(["ana"]);
+    expect(ballotCandidates(["ana", "ben"], null)).toEqual(["ana", "ben"]);
+  });
+
+  test("ranked: everyone ranks every lineup, players their own included", () => {
+    expect(ballotCandidates(["ana", "ben", "cal"], "ben")).toEqual(["ana", "ben", "cal"]);
     expect(ballotCandidates(["ana", "ben", "cal"], null)).toEqual(["ana", "ben", "cal"]);
   });
 });
@@ -62,14 +66,14 @@ describe("checkBallot", () => {
     { lineups: two, voter: null, ranking: [], result: "incomplete_ranking" },
     { lineups: two, voter: null, ranking: ["ana", "ben"], result: "incomplete_ranking" },
     { lineups: two, voter: null, ranking: ["zed"], result: "incomplete_ranking" },
-    // Ranked: players rank everyone else.
-    { lineups: three, voter: "ana", ranking: ["cal", "ben"], result: "ok" },
-    { lineups: three, voter: "ana", ranking: ["cal", "ana", "ben"], result: "own_lineup" },
-    { lineups: three, voter: "ana", ranking: ["cal"], result: "incomplete_ranking" },
-    { lineups: three, voter: "ana", ranking: ["cal", "cal"], result: "incomplete_ranking" },
-    { lineups: three, voter: "ana", ranking: ["cal", "zed"], result: "incomplete_ranking" },
-    { lineups: four, voter: "dee", ranking: ["ben", "ana", "cal"], result: "ok" },
-    { lineups: four, voter: "dee", ranking: ["ben", "ana"], result: "incomplete_ranking" },
+    // Ranked: players rank every lineup, their own included.
+    { lineups: three, voter: "ana", ranking: ["cal", "ana", "ben"], result: "ok" },
+    { lineups: three, voter: "ana", ranking: ["ana", "cal", "ben"], result: "ok" },
+    { lineups: three, voter: "ana", ranking: ["cal", "ben"], result: "incomplete_ranking" },
+    { lineups: three, voter: "ana", ranking: ["cal", "cal", "ana"], result: "incomplete_ranking" },
+    { lineups: three, voter: "ana", ranking: ["cal", "zed", "ana"], result: "incomplete_ranking" },
+    { lineups: four, voter: "dee", ranking: ["ben", "dee", "ana", "cal"], result: "ok" },
+    { lineups: four, voter: "dee", ranking: ["ben", "ana", "cal"], result: "incomplete_ranking" },
     // Ranked: the crowd ranks every lineup.
     { lineups: three, voter: null, ranking: ["cal", "ana", "ben"], result: "ok" },
     { lineups: three, voter: null, ranking: ["cal", "ana"], result: "incomplete_ranking" },
@@ -126,11 +130,11 @@ describe("tallyVotes", () => {
     expect(summary(tallyVotes(lineups(spent), ballots))).toEqual(crowd);
   });
 
-  test("ranked, 3 lineups: players' ballots score 3, 2, like the crowd's, without their own lineup", () => {
+  test("ranked, 3 lineups: players' ballots score by place, like the crowd's, and their own place scores nothing", () => {
     const tally = tallyVotes(lineups({ ana: 20, ben: 18, cal: 19 }), [
-      player("cal", "ben"), // ana
-      player("cal", "ana"), // ben
-      player("ana", "ben"), // cal
+      player("ana", "cal", "ben", "ana"),
+      player("ben", "cal", "ana", "ben"),
+      player("cal", "ana", "ben", "cal"),
     ]);
     expect(summary(tally)).toEqual({
       scores: "cal:6 ana:5 ben:4",
@@ -142,8 +146,8 @@ describe("tallyVotes", () => {
 
   test("counts how many ballots put each lineup in each place", () => {
     const tally = tallyVotes(lineups({ ana: 20, ben: 18, cal: 19 }), [
-      player("cal", "ben"), // ana
-      player("cal", "ana"), // ben
+      player("ana", "cal", "ben", "ana"),
+      player("ben", "cal", "ana", "ben"),
       crowd("ben", "cal", "ana"),
     ]);
     expect(Object.fromEntries(tally.standings.map((s) => [s.playerId, s.places]))).toEqual({
@@ -153,12 +157,12 @@ describe("tallyVotes", () => {
     });
   });
 
-  test("ranked, 4 lineups: players' ballots score 4, 3, 2", () => {
+  test("ranked, 4 lineups: players' ballots score 4, 3, 2 with their own lineup last", () => {
     const tally = tallyVotes(lineups({ ana: 20, ben: 20, cal: 20, dee: 20 }), [
-      player("ben", "cal", "dee"), // ana
-      player("ana", "dee", "cal"), // ben
-      player("ben", "dee", "ana"), // cal
-      player("ben", "cal", "ana"), // dee
+      player("ana", "ben", "cal", "dee", "ana"),
+      player("ben", "ana", "dee", "cal", "ben"),
+      player("cal", "ben", "dee", "ana", "cal"),
+      player("dee", "ben", "cal", "ana", "dee"),
     ]);
     expect(summary(tally)).toEqual({
       scores: "ben:12 ana:8 cal:8 dee:8",
@@ -168,9 +172,23 @@ describe("tallyVotes", () => {
     });
   });
 
+  test("ranked: the points of a player's own place go to nobody", () => {
+    // Ana ranks herself 2nd, so Cal gets 3rd place's 2 points, and Dee 4th's 1.
+    const tally = tallyVotes(lineups({ ana: 20, ben: 21, cal: 22, dee: 23 }), [
+      player("ana", "ben", "ana", "cal", "dee"),
+    ]);
+    expect(summary(tally).scores).toBe("ben:4 cal:2 dee:1 ana:0");
+    expect(tally.standings.find((s) => s.playerId === "ana")!.places).toEqual([0, 0, 0, 0]);
+  });
+
+  test("ranked: a player's ballot without their own lineup scores as if it were last", () => {
+    const tally = tallyVotes(lineups({ ana: 20, ben: 21, cal: 22 }), [player("ana", "cal", "ben")]);
+    expect(summary(tally).scores).toBe("cal:3 ben:2 ana:0");
+  });
+
   test("counts the players' and the crowd's ballots together", () => {
     const tally = tallyVotes(lineups({ ana: 20, ben: 20 }), [
-      player("ben"),
+      player("ana", "ben"),
       crowd("ana"),
       crowd("ana"),
       crowd("ben"),
@@ -224,7 +242,7 @@ describe("tallyVotes", () => {
   test("doesn't mutate its input", () => {
     const input = deepFreeze({
       lineups: lineups({ ana: 20, ben: 20, cal: 20 }),
-      ballots: [player("cal", "ben"), crowd("ben", "ana", "cal")],
+      ballots: [player("ana", "cal", "ben", "ana"), crowd("ben", "ana", "cal")],
     });
     expect(() => tallyVotes(input.lineups, input.ballots)).not.toThrow();
   });

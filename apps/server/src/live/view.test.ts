@@ -53,7 +53,7 @@ describe("toDraftView", () => {
         passed: [],
         skipped: [],
         deadline: state.lot!.deadline,
-        offerField: 0,
+        offerField: 1,
       },
       nextLotAt: null,
       // The 40 test artists are 8 per tier, and two openers have come up.

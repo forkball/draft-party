@@ -24,8 +24,8 @@
     nameOf: (playerId: string) => string;
     /** The player's color, for the winner's trophy. `null` while names are hidden. */
     colorOf?: (playerId: string) => PlayerColor | null;
-    /** Your ballot, best first, to highlight where you placed each lineup. */
-    yours?: readonly string[];
+    /** Your ballot, best first, to highlight where you placed each lineup. `null` marks no lineup. */
+    yours?: readonly (string | null)[];
     /** Your color, for the circles that mark your vote. The accent without one, as for the crowd. */
     yourColor?: PlayerColor | null;
     /** Voting is still open. */

@@ -36,9 +36,9 @@ Every lineup has **5 artists**.
 Each round:
 
 1. The **system picks** the next artist from the pool and puts them up for auction (see [How artists are picked](festival.md#how-artists-are-picked)).
-2. The next player in the draft order is the **auction opener**. They **make the opening offer**, which can be any amount from $0 up to their whole remaining budget.
+2. The next player in the draft order is the **auction opener**. They **make the opening offer**, which can be any amount from **$1** up to their whole remaining budget. An opener with $0 left opens at $0.
 3. **The auction opener can skip** instead, if they don't want the artist (see Skipping, below).
-4. **The countdown doesn't start until the opening offer is made.** The auction opener has a time limit to open (default 15 seconds). If it runs out, **whatever amount is in their offer field is submitted as the opening offer**. If the field was never changed, that's $0.
+4. **The countdown doesn't start until the opening offer is made.** The auction opener has a time limit to open (default 15 seconds). If it runs out, **whatever amount is in their offer field is submitted as the opening offer**. If the field was never changed, that's the $1 minimum.
 5. Then bidding is **live and open**: any player can bid at any time, as long as their bid is higher than the current high bid.
 6. Every new bid **resets the countdown** (default 10 seconds).
 7. When the countdown reaches zero, the highest bidder wins the artist, and the price comes out of their budget. If nobody beats the opening offer, the auction opener wins the artist at that price. The lot can also end sooner, when everyone else passes (see below).
@@ -49,23 +49,23 @@ Bidding rules:
 - A bid must beat the current high bid by at least **$1**.
 - **You can't bid against yourself.** While you hold the high bid, including the opening offer, you can't bid again until someone outbids you.
 - **You can bid as much as you want**, up to all of your remaining budget. There's no money held back for empty lineup slots.
-- Going all-in is a real gamble. With **$0 left**, the only way to win an artist is to open at $0 when you're the auction opener, and then **no one else can bid**.
+- Going all-in is a real gamble. With **$0 left**, the only way to win an artist is to open at $0 when you're the auction opener, and then have **no one else bid**.
 - A player whose lineup is full stops bidding.
 
 Passing:
 
 - **Pass** takes you out of this artist for good, whatever anyone bids next.
 - The high bidder can't pass, and neither can anyone during the opening offer.
-- As soon as **nobody but the high bidder can still bid** (everyone else has passed, can't afford more than the high bid, or has a full lineup), the high bidder wins at once, without waiting for the countdown. With 2 players, that means a pass ends the lot.
+- As soon as **nobody but the high bidder can still bid** (everyone else has passed, skipped, can't afford more than the high bid, or has a full lineup), the high bidder wins at once, without waiting for the countdown. With 2 players, that means a pass ends the lot.
 
 Skipping:
 
 - The auction opener can **Skip** instead of opening. The next player in draft order (skipping full lineups) becomes the auction opener for the same artist, with a fresh opening time limit. They can open or skip too.
 - If **everyone skips**, nobody wants the artist. They're dropped from the draft for good, and after the break a different artist comes up. The draft order moves on as usual: the player after the artist's first auction opener opens the next one.
-- If nobody else could bid (everyone else has a full lineup or no money), the opener has no offer to make. They get **Claim for free**, which wins the artist at $0 at once, or **Skip**.
+- If nobody else could bid (everyone else has a full lineup or no money), the opener has no offer to make. They get **Claim for free**, which wins the artist at $0 at once, or **Skip**. This is the one time an opener with money can open below $1.
 - The same goes for the last player who could open, once **everyone else has skipped** the artist: a skip would drop them, so nobody else wants them. They get **Claim for free**, or **Skip** to drop the artist.
-- Skipping only gives up the opening. A player who skipped can still bid once someone opens, unless every other player skipped too.
-- If the time limit runs out, the offer field is submitted as usual, so a player who's away still opens.
+- **Skipping takes you out of the artist**, like a pass: once someone opens, you can't bid on them. So when everyone who could bid against the opener has skipped, the opener wins at their opening offer at once.
+- If the time limit runs out, the offer field is submitted as usual, so a player who's away still opens, at $1 if they never changed it.
 - The last player who could open can't skip if no other artist is left anywhere in the pool.
 - **Each player has a set number of skips for the whole draft**, the room's skips per player (3 unless the owner changes it). Every skip uses one, including the last one that drops an artist. With none left, a player has to open when it's their turn. The Skip button shows how many they have left.
 
@@ -80,7 +80,7 @@ The draft order only decides who opens: the auction opener makes the opening off
 If a player disconnects, the draft **keeps going without pausing**:
 
 - They don't place any bids while they're gone.
-- When they're the auction opener, the opening time limit runs out and whatever is in their offer field is submitted. If they never changed it, that's $0.
+- When they're the auction opener, the opening time limit runs out and whatever is in their offer field is submitted. If they never changed it, that's the $1 minimum ($0 if they have no money left).
 - They can rejoin at any time and pick up where they left off, with the same budget and lineup.
 
 ## 3. Finish the draft
@@ -139,7 +139,7 @@ The format depends on how many players are in the room:
 | **2**   | **Head-to-head** | Pick the better of the two lineups. The lineup with more votes wins.                                                                                                                 |
 | **3–8** | **Ranked**       | Drag the lineups into order from best to worst. Points go by position: 1st gets as many points as there are lineups, 2nd one fewer, and so on. The lineup with the most points wins. |
 
-On a ranked ballot, players rank **every lineup except their own**. Each place is worth the same on every ballot, so with 3 lineups a player's 1st choice gets 3 points and their 2nd gets 2, the same as an outside voter's.
+On a ranked ballot, players rank **every lineup, their own included**, and their own lineup's place **scores nothing**. Each place is worth the same on every ballot, so with 4 lineups a player who ranks themselves 2nd gives their 1st choice 4 points, their 3rd 2 and their 4th 1: the 3 points for 2nd go to nobody. Ranking yourself low gives the others more.
 
 ### When voting ends
 
@@ -161,7 +161,7 @@ There's **one result**: every ballot counts the same, the players' and outside v
 
 In every voting mode:
 
-- **You can never vote for your own lineup.**
+- **Your vote never counts for your own lineup.** On a ranked ballot you place it among the others, and its place scores nothing. Head-to-head, you can only vote for your opponent.
 - **Voting is optional for players.** If you think an opponent's lineup is better than yours, you can give them your vote. Otherwise, you can **abstain**, or just not vote.
 - **Head-to-head (2 players):** you can vote for your opponent, or abstain. Abstaining isn't conceding: your opponent can still vote.
 - **Abstaining** shows you the live standings, like voting does, and it's final too: once you abstain, you can't vote in that room. Abstentions aren't ballots: they give no points and aren't counted. Only players abstain; the crowd just doesn't vote.

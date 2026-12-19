@@ -180,6 +180,7 @@ export interface IListBallotsParams {
 export interface IListBallotsResult {
   ranking: Json;
   voter_kind: string;
+  voter_player_id: string;
 }
 
 /** 'ListBallots' query type */
@@ -188,12 +189,12 @@ export interface IListBallotsQuery {
   result: IListBallotsResult;
 }
 
-const listBallotsIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":56,"b":64}]}],"statement":"SELECT voter_kind, ranking\nFROM ballots\nWHERE room_id = :room_id!"};
+const listBallotsIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":73,"b":81}]}],"statement":"SELECT voter_player_id, voter_kind, ranking\nFROM ballots\nWHERE room_id = :room_id!"};
 
 /**
  * Query generated from SQL:
  * ```
- * SELECT voter_kind, ranking
+ * SELECT voter_player_id, voter_kind, ranking
  * FROM ballots
  * WHERE room_id = :room_id!
  * ```

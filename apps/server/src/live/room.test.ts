@@ -258,7 +258,7 @@ describe("LiveRoom", () => {
       await flush();
       expect(room.state.lot).toMatchObject({
         phase: "bidding",
-        highBid: { playerId: ANA, amount: 0 },
+        highBid: { playerId: ANA, amount: 1 },
       });
       expect(broadcasts.map((b) => b.version)).toEqual([2]);
     });
@@ -342,16 +342,16 @@ describe("LiveRoom", () => {
       expect(time.pending).toEqual([T0 + 5_000 + BID_MS]);
     });
 
-    test("an opener who never acts opens at $0 when the opening countdown runs out", async () => {
+    test("an opener who never acts opens at $1 when the opening countdown runs out", async () => {
       const { room, time, broadcasts } = setup();
       time.runNext();
       await flush();
       expect(room.state.lot).toMatchObject({
         phase: "bidding",
-        highBid: { playerId: ANA, amount: 0 },
+        highBid: { playerId: ANA, amount: 1 },
       });
       expect(broadcasts[0]!.events).toEqual([
-        { type: "opened", playerId: ANA, amount: 0, deadline: T0 + OPEN_MS + BID_MS },
+        { type: "opened", playerId: ANA, amount: 1, deadline: T0 + OPEN_MS + BID_MS },
       ]);
     });
 

@@ -8,7 +8,8 @@ afterEach(() => vi.useRealTimers());
 
 function renderPanel(overrides: Record<string, unknown> = {}) {
   const props = {
-    offerField: 0,
+    offerField: 1,
+    min: 1,
     budget: 30,
     setOffer: vi.fn(async () => ({ ok: true as const })),
     open: vi.fn(async () => ({ ok: true as const })),
@@ -32,11 +33,11 @@ test("the offer starts where the server has it, and says what it would leave you
   expect(screen.getByRole("button", { name: "Open at $4" })).toBeTruthy();
 });
 
-test("the offer runs from $0 to everything you have", async () => {
+test("the offer runs from the minimum to everything you have", async () => {
   renderPanel({ budget: 10 });
   slider().focus();
   await user().keyboard("{ArrowLeft}");
-  expect(slider().getAttribute("aria-valuenow")).toBe("0");
+  expect(slider().getAttribute("aria-valuenow")).toBe("1");
   await user().keyboard("{End}{ArrowRight}");
   expect(slider().getAttribute("aria-valuenow")).toBe("10");
 });
@@ -50,7 +51,7 @@ test("moving the offer sends the offer field once, after it comes to rest", asyn
 
   await vi.advanceTimersByTimeAsync(OFFER_DEBOUNCE_MS);
   expect(props.setOffer).toHaveBeenCalledOnce();
-  expect(props.setOffer).toHaveBeenCalledWith(7);
+  expect(props.setOffer).toHaveBeenCalledWith(8);
 });
 
 test("dragging moves the offer too", async () => {
@@ -60,10 +61,10 @@ test("dragging moves the offer too", async () => {
   await fireEvent.pointerDown(slider(), { pointerId: 1, clientX: 100 });
   await fireEvent.pointerMove(slider(), { pointerId: 1, clientX: 130 });
   await fireEvent.pointerUp(slider(), { pointerId: 1 });
-  expect(slider().getAttribute("aria-valuenow")).toBe("5");
+  expect(slider().getAttribute("aria-valuenow")).toBe("6");
 
   await vi.advanceTimersByTimeAsync(OFFER_DEBOUNCE_MS);
-  expect(props.setOffer).toHaveBeenCalledWith(5);
+  expect(props.setOffer).toHaveBeenCalledWith(6);
 });
 
 test("Open sends the amount and waits for the server", async () => {
@@ -87,17 +88,17 @@ test("opening right after moving the offer doesn't send the offer field too", as
   const props = renderPanel();
   slider().focus();
   await user().keyboard("{ArrowRight}");
-  await user().click(screen.getByRole("button", { name: "Open at $1" }));
+  await user().click(screen.getByRole("button", { name: "Open at $2" }));
 
   await vi.advanceTimersByTimeAsync(OFFER_DEBOUNCE_MS);
-  expect(props.open).toHaveBeenCalledWith(1);
+  expect(props.open).toHaveBeenCalledWith(2);
   expect(props.setOffer).not.toHaveBeenCalled();
 });
 
 test("a refused opening shows the reason", async () => {
   renderPanel({ open: vi.fn(async () => ({ ok: false, code: "lot_closed" })) });
 
-  await user().click(screen.getByRole("button", { name: "Open at $0" }));
+  await user().click(screen.getByRole("button", { name: "Open at $1" }));
 
   expect((await screen.findByRole("alert")).textContent).toMatch(/countdown already ran out/);
 });

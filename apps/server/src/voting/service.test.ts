@@ -90,6 +90,7 @@ describeWithDatabase("voting service", () => {
         you: {
           voterKind: "player",
           candidates: [ben],
+          lineup: ana,
           ballot: null,
           abstained: false,
           opponentConceded: false,
@@ -148,11 +149,12 @@ describeWithDatabase("voting service", () => {
       ]);
     });
 
-    test("a player in a bigger room ranks everyone else", async () => {
+    test("a player in a bigger room ranks every lineup, their own included", async () => {
       const { code, ana, ben, cal, dee } = await voted(4);
       const ballot = value(await voting.getBallot(code, cal));
       expect(ballot.voting.format).toBe("ranked");
-      expect([...ballot.you.candidates].sort()).toEqual([ana, ben, dee].sort());
+      expect([...ballot.you.candidates].sort()).toEqual([ana, ben, cal, dee].sort());
+      expect(ballot.you.lineup).toBe(cal);
     });
 
     test("outsiders can't vote when only the players do", async () => {
@@ -160,6 +162,7 @@ describeWithDatabase("voting service", () => {
       expect(value(await voting.getBallot(code, outsider)).you).toEqual({
         voterKind: null,
         candidates: [],
+        lineup: null,
         ballot: null,
         abstained: false,
         opponentConceded: false,
@@ -196,6 +199,7 @@ describeWithDatabase("voting service", () => {
       expect(value(await voting.getBallot(code, ben)).you).toEqual({
         voterKind: "player",
         candidates: [ana],
+        lineup: ben,
         ballot: null,
         abstained: false,
         opponentConceded: true,
@@ -206,10 +210,10 @@ describeWithDatabase("voting service", () => {
 
     test("a concession only settles head-to-head rooms", async () => {
       const { code, ana, ben, cal } = await voted(3);
-      value(await voting.submitBallot(code, ana, [ben, cal]));
+      value(await voting.submitBallot(code, ana, [ben, cal, ana]));
       const { you } = value(await voting.getBallot(code, ben));
       expect(you.opponentConceded).toBe(false);
-      expect([...you.candidates].sort()).toEqual([ana, cal].sort());
+      expect([...you.candidates].sort()).toEqual([ana, ben, cal].sort());
     });
 
     test("says when voting has closed", async () => {
@@ -235,27 +239,38 @@ describeWithDatabase("voting service", () => {
       expect(await ballotCount(code)).toBe(1);
     });
 
-    test("a player ranks everyone else", async () => {
+    test("a player ranks every lineup, and their own place scores nothing", async () => {
       const { code, ana, ben, cal } = await voted(3);
-      expect((await voting.submitBallot(code, ana, [cal, ben])).ok).toBe(true);
+      expect((await voting.submitBallot(code, ana, [ana, cal, ben])).ok).toBe(true);
+      value(await voting.closeVoting(code, ana));
+      // Ana ranked herself 1st, so Cal gets 2nd place's 2 points and Ben 3rd's 1.
+      expect(value(await voting.getVotes(code, ana)).tally?.standings).toMatchObject([
+        { playerId: cal, score: 2 },
+        { playerId: ben, score: 1 },
+        { playerId: ana, score: 0, places: [0, 0, 0] },
+      ]);
+    });
+
+    test("head-to-head: rejects a player's vote for their own lineup", async () => {
+      const { code, ana } = await voted(2);
+      expect(await voting.submitBallot(code, ana, [ana])).toEqual(failure("own_lineup"));
     });
 
     test.each([
-      { name: "their own lineup alone", ranking: (ids: Ids) => [ids.ana], error: "own_lineup" },
       {
-        name: "their own lineup among others",
-        ranking: (ids: Ids) => [ids.ben, ids.ana, ids.cal],
-        error: "own_lineup",
+        name: "their own lineup left out",
+        ranking: (ids: Ids) => [ids.ben, ids.cal],
+        error: "incomplete_ranking",
       },
       { name: "too few lineups", ranking: (ids: Ids) => [ids.ben], error: "incomplete_ranking" },
       {
         name: "a lineup twice",
-        ranking: (ids: Ids) => [ids.ben, ids.ben],
+        ranking: (ids: Ids) => [ids.ben, ids.ben, ids.ana],
         error: "incomplete_ranking",
       },
       {
         name: "someone who isn't in the room",
-        ranking: (ids: Ids) => [ids.ben, ids.outsider],
+        ranking: (ids: Ids) => [ids.ben, ids.outsider, ids.ana],
         error: "incomplete_ranking",
       },
     ] as const)("rejects a player's ballot with $name", async ({ ranking, error }) => {
@@ -295,16 +310,18 @@ describeWithDatabase("voting service", () => {
 
     test("ballots are final: a second one fails and leaves the first", async () => {
       const { code, ana, ben, cal } = await voted(3);
-      value(await voting.submitBallot(code, ana, [cal, ben]));
-      expect(await voting.submitBallot(code, ana, [ben, cal])).toEqual(failure("already_voted"));
-      expect(value(await voting.getBallot(code, ana)).you.ballot?.ranking).toEqual([cal, ben]);
+      value(await voting.submitBallot(code, ana, [cal, ben, ana]));
+      expect(await voting.submitBallot(code, ana, [ben, cal, ana])).toEqual(
+        failure("already_voted"),
+      );
+      expect(value(await voting.getBallot(code, ana)).you.ballot?.ranking).toEqual([cal, ben, ana]);
     });
 
     test("two ballots from the same voter at once store exactly one", async () => {
       const { code, ana, ben, cal } = await voted(3);
       const results = await Promise.all([
-        voting.submitBallot(code, ana, [cal, ben]),
-        voting.submitBallot(code, ana, [ben, cal]),
+        voting.submitBallot(code, ana, [cal, ben, ana]),
+        voting.submitBallot(code, ana, [ben, cal, ana]),
       ]);
       expect(results.filter((result) => result.ok)).toHaveLength(1);
       expect(results.filter((result) => !result.ok)).toEqual([failure("already_voted")]);
@@ -337,7 +354,7 @@ describeWithDatabase("voting service", () => {
   describe("abstain", () => {
     test("a player abstains: they see the live tallies, and it isn't counted", async () => {
       const { code, ana, ben, cal } = await voted(3);
-      value(await voting.submitBallot(code, ben, [ana, cal]));
+      value(await voting.submitBallot(code, ben, [ana, cal, ben]));
       value(await voting.abstain(code, cal));
 
       expect(value(await voting.getBallot(code, cal)).you).toMatchObject({
@@ -360,7 +377,7 @@ describeWithDatabase("voting service", () => {
     test("is final: a player who abstained can't vote afterwards", async () => {
       const { code, ana, ben, cal } = await voted(3);
       value(await voting.abstain(code, ana));
-      expect(await voting.submitBallot(code, ana, [cal, ben])).toEqual(
+      expect(await voting.submitBallot(code, ana, [cal, ben, ana])).toEqual(
         failure("already_abstained"),
       );
       expect(value(await voting.getBallot(code, ana)).you).toMatchObject({
@@ -372,7 +389,7 @@ describeWithDatabase("voting service", () => {
 
     test("a player who has voted can't abstain, since ballots are final", async () => {
       const { code, ana, ben, cal } = await voted(3);
-      value(await voting.submitBallot(code, ana, [cal, ben]));
+      value(await voting.submitBallot(code, ana, [cal, ben, ana]));
       expect(await voting.abstain(code, ana)).toEqual(failure("already_voted"));
       expect(value(await voting.getBallot(code, ana)).you.abstained).toBe(false);
     });
@@ -434,7 +451,7 @@ describeWithDatabase("voting service", () => {
   describe("getVotes", () => {
     test("while voting is open, a player who hasn't voted only gets the ballot count", async () => {
       const { code, ana, ben, cal } = await voted(3);
-      value(await voting.submitBallot(code, ana, [ben, cal]));
+      value(await voting.submitBallot(code, ana, [ben, cal, ana]));
       expect(value(await voting.getVotes(code, ben))).toEqual({
         final: false,
         ballots: 1,
@@ -493,8 +510,8 @@ describeWithDatabase("voting service", () => {
         { votingAudience: "public" },
         { ana: 20, ben: 18, cal: 22 },
       );
-      value(await voting.submitBallot(code, ana, [cal, ben]));
-      value(await voting.submitBallot(code, ben, [ana, cal]));
+      value(await voting.submitBallot(code, ana, [cal, ben, ana]));
+      value(await voting.submitBallot(code, ben, [ana, cal, ben]));
       value(await voting.submitBallot(code, outsider, [ben, cal, ana]));
       value(await voting.closeVoting(code, ana));
 
@@ -607,10 +624,10 @@ describeWithDatabase("voting service", () => {
 
     test("a players-only vote ends 10 seconds later", async () => {
       const { code, ana, ben, cal } = await voted(3);
-      value(await voting.submitBallot(code, ana, [ben, cal]));
+      value(await voting.submitBallot(code, ana, [ben, cal, ana]));
       value(await voting.abstain(code, cal));
       expect(await closesAt(code)).toBe(new Date(DONE + 24 * HOUR).toISOString());
-      value(await voting.submitBallot(code, ben, [ana, cal]));
+      value(await voting.submitBallot(code, ben, [ana, cal, ben]));
       expect(await closesAt(code)).toBe(new Date(now + 10_000).toISOString());
     });
 

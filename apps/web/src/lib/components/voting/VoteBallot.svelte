@@ -1,8 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import type { Ballot, BallotFormat, BallotLineup, VoterKind } from "@draft/api";
+  import type { Ballot, BallotFormat, BallotLineup, ResultsEntry, VoterKind } from "@draft/api";
   import { errorMessage } from "#lib/errors.ts";
-  import { pointsRule } from "#lib/voting/ballot.ts";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import PlayerSwatch from "../players/PlayerSwatch.svelte";
   import { Button } from "../ui/button/index.ts";
@@ -14,7 +13,8 @@
     format,
     voterKind,
     candidates,
-    lineupCount,
+    own = null,
+    artistsOf,
     submit,
     onvoted,
     abstain,
@@ -22,10 +22,12 @@
   }: {
     format: BallotFormat;
     voterKind: VoterKind;
-    /** The lineups this voter can put on their ballot, never their own. */
+    /** The lineups on this voter's ballot: on a ranked one, their own too. */
     candidates: BallotLineup[];
-    /** Every lineup in the room, your own included: it sets what each place is worth. */
-    lineupCount: number;
+    /** Your own lineup, as a player. Its place on a ranked ballot scores nothing. */
+    own?: string | null;
+    /** A lineup's artists, shown on a ranked ballot. */
+    artistsOf?: (playerId: string) => ResultsEntry[];
     /** Casts the ballot: player IDs, best first. */
     submit: (ranking: string[]) => Promise<Ballot>;
     onvoted: (ballot: Ballot) => void;
@@ -52,8 +54,10 @@
   const chosen = $derived(
     format === "ranked" ? ranking.map((lineup) => lineup.playerId) : pick ? [pick] : [],
   );
-  const nameOf = (playerId: string) =>
-    candidates.find((lineup) => lineup.playerId === playerId)?.displayName ?? "";
+  const nameOf = (playerId: string) => {
+    const name = candidates.find((lineup) => lineup.playerId === playerId)?.displayName ?? "";
+    return playerId === own ? `${name} (you)` : name;
+  };
 
   async function confirm() {
     submitting = true;
@@ -87,19 +91,17 @@
 {/snippet}
 
 <div class="flex flex-col gap-4">
-  <p class="text-sm text-muted-foreground">
-    {#if concession}
-      Voting is optional. If you think {concession.displayName}'s lineup beats yours, you can
-      concede.
-    {:else if format === "head_to_head"}
-      Pick the better lineup.
-    {:else}
-      Rank the lineups from best to worst by dragging them. {pointsRule(
-        candidates.length,
-        lineupCount,
-      )}
-    {/if}
-  </p>
+  <!-- A ranked ballot needs no instructions: each row shows its points, and its handle says how to move it. -->
+  {#if format === "head_to_head"}
+    <p class="text-sm text-muted-foreground">
+      {#if concession}
+        Voting is optional. If you think {concession.displayName}'s lineup beats yours, you can
+        concede.
+      {:else}
+        Pick the better lineup.
+      {/if}
+    </p>
+  {/if}
   {#if step === "choose"}
     {#if concession}
       <Button
@@ -133,7 +135,7 @@
         Vote
       </Button>
     {:else}
-      <RankedBallot bind:ranking {lineupCount} />
+      <RankedBallot bind:ranking {own} {artistsOf} />
       <Button size="lg" class="h-12 w-full text-base" onclick={() => (step = "confirm")}>
         Vote
       </Button>

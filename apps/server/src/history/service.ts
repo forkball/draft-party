@@ -61,6 +61,7 @@ export function createHistoryService({ db, clock }: HistoryServiceOptions) {
             roomLineups,
             (ballotsByRoom.get(room.id) ?? []).map((ballot) => ({
               ranking: ballot.ranking as string[],
+              voter: ballot.voter_player_id,
             })),
           );
           // With no ballots, every score is 0 and spend alone decides, as the

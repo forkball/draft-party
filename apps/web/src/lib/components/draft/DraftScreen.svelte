@@ -6,7 +6,7 @@
   import { serverTime } from "#lib/live/clock.ts";
   import type { UpdateFeedback } from "#lib/draft/feedback.ts";
   import type { DraftActions } from "#lib/live/live-draft-events.ts";
-  import { claimOnly, skipCheck } from "#lib/draft/view.ts";
+  import { claimOnly, openingMinimum, skipCheck } from "#lib/draft/view.ts";
   import { samplePlayer } from "#lib/samples/player.svelte.ts";
   import { headerState } from "#lib/session/header.svelte.ts";
   import { Button } from "../ui/button/index.ts";
@@ -193,6 +193,7 @@
     {#key lot.artistId}
       <OpenPanel
         offerField={lot.offerField ?? 0}
+        min={openingMinimum(view)}
         budget={me.budget}
         setOffer={actions.setOffer}
         open={actions.open}

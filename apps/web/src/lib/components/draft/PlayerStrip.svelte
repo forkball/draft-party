@@ -4,6 +4,7 @@
   import { LINEUP_SIZE } from "@draft/game";
   import CrownIcon from "@lucide/svelte/icons/crown";
   import { scale } from "svelte/transition";
+  import { prefersReducedMotion } from "#lib/motion.ts";
   import { cn } from "#lib/components/ui/shadcn.ts";
   import { colorValue } from "#lib/players/colors.ts";
 
@@ -32,14 +33,13 @@
     if (player.lineup.length >= LINEUP_SIZE) return "Full";
     if (!lot || playerId === highBidder) return undefined;
     if (lot.passed.includes(playerId)) return "Passed";
-    if (lot.phase === "opening" && lot.skipped.includes(playerId)) return "Skipped";
+    if (lot.skipped.includes(playerId)) return "Skipped";
     if (lot.highBid && player.budget <= lot.highBid.amount) return "Can't afford";
     return undefined;
   }
 
   // A budget pops when it changes, unless the player prefers less motion.
-  const reduceMotion =
-    typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduceMotion = prefersReducedMotion();
 </script>
 
 <!-- In draft order, which is the order openers take turns in.

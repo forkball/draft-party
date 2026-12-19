@@ -87,13 +87,13 @@ describe("purity", () => {
 });
 
 describe("startLot", () => {
-  test("starts in opening with an empty offer and the open deadline", () => {
+  test("starts in opening with the minimum offer and the open deadline", () => {
     expect(opening.lot).toEqual({
       artistId: "artist-1",
       tier: 2,
       openerId: "ana",
       phase: "opening",
-      offerField: 0,
+      offerField: 1,
       passed: [],
       skipped: [],
       deadline: OPEN_DEADLINE,
@@ -114,9 +114,23 @@ describe("opening", () => {
     ]);
   });
 
-  test("the opener can open with their whole budget, or $0", () => {
+  test("the opener can open with their whole budget, or $1", () => {
     expect(apply(opening, open("ana", 30), T0).ok).toBe(true);
-    expect(apply(opening, open("ana", 0), T0).ok).toBe(true);
+    expect(apply(opening, open("ana", 1), T0).ok).toBe(true);
+    expect(apply(opening, open("ana", 0), T0)).toEqual({ ok: false, reason: "too_low" });
+  });
+
+  test("an opener nobody else can bid against claims the artist for $0", () => {
+    const alone: GameState = {
+      ...initial,
+      players: { ana: initial.players.ana!, full: initial.players.full! },
+    };
+    const claim = startLot(alone, { artistId: "artist-1", tier: 2, openerId: "ana" }, T0);
+    expect(claim.lot?.offerField).toBe(0);
+    expect(run(claim, [[open("ana", 0), T0]]).events.map((e) => e.type)).toEqual([
+      "opened",
+      "lotWon",
+    ]);
   });
 
   test("setOffer updates the offer field without starting the countdown", () => {
@@ -129,6 +143,7 @@ describe("opening", () => {
     ["a non-opener", opening, "ben", 5, "not_opener"],
     ["an amount over budget", opening, "ana", 31, "over_budget"],
     ["a negative amount", opening, "ana", -1, "too_low"],
+    ["$0", opening, "ana", 0, "too_low"],
     ["a fractional amount", opening, "ana", 1.5, "invalid_amount"],
     ["NaN", opening, "ana", NaN, "invalid_amount"],
     ["an unknown player", opening, "zed", 5, "unknown_player"],
@@ -175,9 +190,15 @@ describe("open timeout", () => {
     });
   });
 
-  test("with no setOffer, $0 is submitted", () => {
+  test("with no setOffer, the $1 minimum is submitted", () => {
     const { state } = run(opening, [[tick, OPEN_DEADLINE]]);
-    expect(state.lot?.highBid).toEqual({ playerId: "ana", amount: 0 });
+    expect(state.lot?.highBid).toEqual({ playerId: "ana", amount: 1 });
+  });
+
+  test("an offer field below the minimum, from before there was one, opens at the minimum", () => {
+    const old = { ...opening, lot: { ...opening.lot!, offerField: 0 } };
+    const { state } = run(old, [[tick, OPEN_DEADLINE]]);
+    expect(state.lot?.highBid).toEqual({ playerId: "ana", amount: 1 });
   });
 
   test("a late tick counts the bid deadline from the open deadline, not from now", () => {
@@ -189,7 +210,7 @@ describe("open timeout", () => {
     const { state, events } = run(opening, [[tick, OPEN_DEADLINE + BID_MS]]);
     expect(events.map((e) => e.type)).toEqual(["opened", "lotWon"]);
     expect(state.lot).toBeNull();
-    expect(state.players.ana?.lineup).toEqual([{ artistId: "artist-1", tier: 2, price: 0 }]);
+    expect(state.players.ana?.lineup).toEqual([{ artistId: "artist-1", tier: 2, price: 1 }]);
   });
 
   test("an open after the deadline is too late, but a bid then is accepted", () => {
@@ -197,7 +218,7 @@ describe("open timeout", () => {
       ok: false,
       reason: "wrong_phase",
     });
-    const { events } = run(opening, [[bid("ben", 1), OPEN_DEADLINE + 1]]);
+    const { events } = run(opening, [[bid("ben", 2), OPEN_DEADLINE + 1]]);
     expect(events.map((e) => e.type)).toEqual(["opened", "bidAccepted"]);
   });
 });
@@ -295,6 +316,7 @@ describe("outcomes", () => {
 
   test("a broke player can open at $0 and wins if nobody bids", () => {
     const lot = lotFor("broke");
+    expect(lot.lot?.offerField).toBe(0);
     expect(apply(lot, open("broke", 1), T0)).toEqual({ ok: false, reason: "over_budget" });
     const { state } = run(lot, [
       [open("broke", 0), T0],
@@ -307,10 +329,10 @@ describe("outcomes", () => {
   });
 
   test("every bid a broke player tries is rejected", () => {
-    const atZero = run(lotFor("ben"), [[open("ben", 0), T0]]).state;
+    const atOne = run(lotFor("ben"), [[open("ben", 1), T0]]).state;
     for (const amount of [0, 1, 2, 30]) {
-      expect(canBid(atZero, "broke", amount, T0 + 1)).not.toBe("ok");
-      expect(apply(atZero, bid("broke", amount), T0 + 1).ok).toBe(false);
+      expect(canBid(atOne, "broke", amount, T0 + 1)).not.toBe("ok");
+      expect(apply(atOne, bid("broke", amount), T0 + 1).ok).toBe(false);
     }
   });
 
