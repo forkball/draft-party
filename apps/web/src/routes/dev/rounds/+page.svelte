@@ -127,7 +127,7 @@
         <Card.Content class="flex flex-col gap-3">
           <div class="flex items-center justify-between gap-3">
             <div class="flex min-w-0 flex-col items-start gap-1">
-              <h2 class="text-3xl leading-tight font-bold tracking-tight">{f.artist}</h2>
+              <h2 class="text-2xl leading-tight font-bold tracking-tight">{f.artist}</h2>
               <div class="flex items-center gap-2">
                 <span
                   class="flex size-7 items-center justify-center rounded-full border bg-secondary"
@@ -137,8 +137,8 @@
             </div>
             <p class="flex shrink-0 flex-col items-end">
               <span
-                class="inline-flex items-start text-7xl leading-none font-black tracking-tighter text-primary tabular-nums"
-                ><span class="mt-2 mr-0.5 text-4xl font-extrabold">$</span>{f.bid}</span
+                class="inline-flex items-start text-5xl leading-none font-black tracking-tighter text-primary tabular-nums"
+                ><span class="mt-1 mr-0.5 text-2xl font-extrabold">$</span>{f.bid}</span
               >
               <span class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
                 >High bid</span
