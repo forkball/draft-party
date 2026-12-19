@@ -24,7 +24,7 @@ export const LINEUP_SIZE = 5;
  */
 export const AUCTION_SETTINGS = {
   budget: { min: 5, max: 500, default: 30 },
-  openTimeoutSec: { min: 5, max: 60, default: 15 },
+  openTimeoutSec: { min: 5, max: 60, default: 13 },
   bidTimeoutSec: { min: 5, max: 60, default: 10 },
   skipsPerPlayer: { min: 0, max: 10, default: 3 },
 } as const;
@@ -37,6 +37,30 @@ export const MIN_OPENING = 1;
 
 /** The pool splits into this many popularity tiers, one per lineup slot. Tier 1 is the headliners. */
 export const TIER_COUNT = 5;
+
+/**
+ * Which end of the bill the draft starts from: `bottomUp` puts the last tier up first and
+ * the top tier last, `topDown` the other way round.
+ */
+export const TIER_ORDERS = ["bottomUp", "topDown"] as const;
+export type TierOrder = (typeof TIER_ORDERS)[number];
+export const DEFAULT_TIER_ORDER: TierOrder = "bottomUp";
+
+/**
+ * A round puts up one tier's artists, at most one lot per player plus this many. Whoever hasn't
+ * won one by then has an empty slot, so nobody can sit a round out waiting for the rest.
+ */
+export const ROUND_EXTRA_LOTS = 3;
+
+/** The most lots a round puts up, for a draft of `players`. */
+export function roundLength(players: number): number {
+  return players + ROUND_EXTRA_LOTS;
+}
+
+/** The tier round `index` draws from: round 0 is the end of the bill the room starts from. */
+export function roundTier(tierOrder: TierOrder, index: number): number {
+  return tierOrder === "topDown" ? index + 1 : TIER_COUNT - index;
+}
 
 /** Every tier, 1 (the headliners) first. */
 export const TIERS: readonly number[] = Array.from({ length: TIER_COUNT }, (_, i) => i + 1);
@@ -68,7 +92,7 @@ export function isDeepEnough(pool: readonly unknown[], players = MAX_PLAYERS): b
 }
 
 /** The break between a lot being won and the next lot starting. */
-export const LOT_BREAK_MS = 5_000;
+export const LOT_BREAK_MS = 3_000;
 
 /**
  * The longest break a server can set instead. Only the server sets it, not room

@@ -214,7 +214,7 @@ function broke(t0 = FIXTURE_T0): Moment {
   return act(moment, open(BEN, 2), moment.now + 2000);
 }
 
-/** Ana won 5 headliners for $2 each, so her lineup is full. Then the next lot opened at $2. */
+/** Ana won 5 openers for $2 each, so her lineup is full. Then the next lot opened at $2. */
 export function fullLineup(t0 = FIXTURE_T0): Moment {
   let moment = start(t0);
   for (let i = 0; i < 5; i++) moment = playLot(moment, ANA, 2);

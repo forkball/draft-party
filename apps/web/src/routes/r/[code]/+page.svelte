@@ -115,12 +115,13 @@
   <p><a href={resolve("/vote/[code]", { code: room.code })}>Go to voting</a></p>
 {:else if room.status === "lobby"}
   <PageHeading>Room {room.code}</PageHeading>
+  <!-- The rules first, so someone opening a link knows what they're joining before they pick a name. -->
+  <DraftRundown settings={room.settings} />
   <JoinRoomForm
     {room}
     join={(displayName) => api.join(code, { displayName, color: loadPlayerColor() })}
     onjoined={(updated) => roomPage.received(updated)}
   />
-  <DraftRundown settings={room.settings} />
 {:else}
   <PageHeading>Room {room.code}</PageHeading>
   <p>This draft is already in progress, so nobody new can join.</p>

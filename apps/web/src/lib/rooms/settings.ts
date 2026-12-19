@@ -6,8 +6,8 @@ import {
   type RoomSettings,
   type RoomSettingsPatch,
 } from "@draft/api";
-import { decadeLabel, GENRE_LABELS } from "@draft/festival";
-import { inPool, maxPlayersForPoolSize } from "@draft/game";
+import { decadeLabel, GENRE_LABELS, tierLabel } from "@draft/festival";
+import { inPool, maxPlayersForPoolSize, TIER_COUNT, type TierOrder } from "@draft/game";
 
 /**
  * The most players a room with these genres and decades has enough artists for, counted the
@@ -21,6 +21,31 @@ export function playersFor(
   return maxPlayersForPoolSize(
     artists.filter((artist) => inPool(artist, { genres, decades })).length,
   );
+}
+
+/**
+ * The room's tier order, as it reads on the settings form. An API older than the web app (a
+ * preview against production) sends none, and drafts from the headliners.
+ */
+export const tierOrderOf = (settings: { tierOrder?: TierOrder }): TierOrder =>
+  settings.tierOrder ?? "topDown";
+
+/** The first and the last tier a draft with this order puts up. */
+const tierEnds = (order: TierOrder): [first: number, last: number] =>
+  order === "topDown" ? [1, TIER_COUNT] : [TIER_COUNT, 1];
+
+const pluralTier = (tier: number) => `${tierLabel(tier)}s`;
+
+export const TIER_ORDER_LABELS: Record<TierOrder, string> = {
+  bottomUp: `${pluralTier(tierEnds("bottomUp")[0])} first`,
+  topDown: `${pluralTier(tierEnds("topDown")[0])} first`,
+};
+
+/** How the draft moves through the tiers, for the rundown in the lobby. */
+export function tierOrderRule(order: TierOrder): string {
+  const [first, last] = tierEnds(order);
+  const [firsts, lasts] = [first, last].map((tier) => pluralTier(tier).toLowerCase());
+  return `Artists come up in ${TIER_COUNT} rounds, ${firsts} first and ${lasts} last. Each round has a set number of artists, so win one before it ends or that slot stays empty.`;
 }
 
 export const VISIBILITY_LABELS: Record<RoomSettings["visibility"], string> = {

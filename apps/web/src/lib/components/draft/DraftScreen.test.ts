@@ -2,6 +2,7 @@ import type { ArtistSample } from "@draft/api";
 import { render, screen, waitFor, within } from "@testing-library/svelte";
 import { flushSync } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
+import { LOT_BREAK_MS } from "@draft/game";
 import { describeUpdate } from "#lib/draft/feedback.ts";
 import { ARTISTS, SCENARIOS, viewOf, type ScenarioName } from "#lib/fixtures/draft.ts";
 import { BID_REASONS } from "#lib/draft/messages.ts";
@@ -64,7 +65,8 @@ test("opener during opening: the offer field and Open, no bidding", () => {
   const { state } = renderScenario("Opener during opening");
 
   expect(within(lot()).getByText(ARTISTS[state.lot!.artistId]!.name)).toBeTruthy();
-  expect(within(lot()).getByText("Headliner")).toBeTruthy();
+  // The tier, on the round, not the badge on the player who opens.
+  expect(within(lot()).getByRole("button", { name: "Opener round, lot 1 of 6" })).toBeTruthy();
   expect(within(lot()).queryByText("You open")).toBeNull();
   expect(screen.getByLabelText("Your opening offer")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Open at $1" })).toBeTruthy();
@@ -103,6 +105,21 @@ test("the last opener after everyone else skipped can claim the artist for free"
   expect(within(lot()).getByText("Everyone else skipped, so they're yours to claim.")).toBeTruthy();
   expect(screen.queryByLabelText("Your opening offer")).toBeNull();
   expect(screen.getByRole("button", { name: "Claim for free" })).toBeTruthy();
+});
+
+test("someone else's skip flashes who opens instead", () => {
+  renderScenario("Opener after a skip");
+  // The announcer says it too; this is the toast.
+  const toast = () =>
+    screen.queryByText("Ana skipped. You open.", {
+      ignore: "script, style, [data-testid=announcer]",
+    });
+
+  expect(toast()).toBeTruthy();
+
+  vi.advanceTimersByTime(3000);
+  flushSync();
+  expect(toast()).toBeNull();
 });
 
 test("bidding: the high bid, and a bid $1 over it", () => {
@@ -156,7 +173,8 @@ test("the break between lots counts down to the next artist", () => {
 
   const region = screen.getByRole("region", { name: "Between artists" });
   expect(within(region).getByText(/^Ben won .* for \$6\.$/)).toBeTruthy();
-  expect(screen.getByRole("timer").textContent).toBe("4s");
+  // The fixture is a second into the break.
+  expect(screen.getByRole("timer").textContent).toBe(`${LOT_BREAK_MS / 1000 - 1}s`);
   expect(bidButtons()).toHaveLength(0);
 });
 

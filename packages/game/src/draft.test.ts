@@ -15,12 +15,14 @@ import {
   openerAfterSkip,
   splitTiers,
   startDraft,
+  TIER_COUNT,
   type Action,
   type DraftOptions,
   type DraftState,
   type GameEvent,
   type PoolArtist,
   type StartRejectionReason,
+  type TierOrder,
 } from "./index.ts";
 import {
   BID_MS,
@@ -98,22 +100,22 @@ const started = (events: GameEvent[]) =>
 const won = (events: GameEvent[]) => events.flatMap((e) => (e.type === "lotWon" ? [e] : []));
 
 describe("startDraft", () => {
-  test("puts the first lot up in opening, from tier 1, for the first player in the order", () => {
+  test("puts the first lot up in opening, from the openers' tier, for the first player in the order", () => {
     const { state, events } = start({ order: ["cal", "ana", "ben"] });
     expect(state.phase).toBe("drafting");
     expect(state.order).toEqual(["cal", "ana", "ben"]);
     expect(state.lot).toMatchObject({
-      tier: 1,
+      tier: TIER_COUNT,
       openerId: "cal",
       phase: "opening",
       deadline: T0 + OPEN_MS,
     });
-    expect(state.pool[0]).not.toContain(state.lot!.artistId);
+    expect(state.pool.at(-1)).not.toContain(state.lot!.artistId);
     expect(events).toEqual([
       {
         type: "lotStarted",
         artistId: state.lot!.artistId,
-        tier: 1,
+        tier: TIER_COUNT,
         openerId: "cal",
         deadline: T0 + OPEN_MS,
       },
@@ -130,9 +132,10 @@ describe("startDraft", () => {
       skipsLeft: 3,
     });
     expect(state.settings).toEqual({
-      openTimeoutMs: 15_000,
-      bidTimeoutMs: 10_000,
+      openTimeoutMs: OPEN_MS,
+      bidTimeoutMs: BID_MS,
       lotBreakMs: LOT_BREAK_MS,
+      tierOrder: "bottomUp",
     });
   });
 
@@ -144,6 +147,7 @@ describe("startDraft", () => {
         bidTimeoutMs: 60_000,
         skipsPerPlayer: 0,
         lotBreakMs: 0,
+        tierOrder: "topDown",
       },
     });
     expect(state.players.ben?.budget).toBe(500);
@@ -152,7 +156,9 @@ describe("startDraft", () => {
       openTimeoutMs: 5_000,
       bidTimeoutMs: 60_000,
       lotBreakMs: 0,
+      tierOrder: "topDown",
     });
+    expect(state.lot?.tier).toBe(1);
     expect(state.lot?.deadline).toBe(T0 + 5_000);
   });
 
@@ -192,6 +198,11 @@ describe("startDraft", () => {
     ["a negative skip count", { settings: { skipsPerPlayer: -1 } }, "invalid_settings"],
     ["a negative lot break", { settings: { lotBreakMs: -1 } }, "invalid_settings"],
     ["a lot break too long", { settings: { lotBreakMs: 60_001 } }, "invalid_settings"],
+    [
+      "an unknown tier order",
+      { settings: { tierOrder: "sideways" as TierOrder } },
+      "invalid_settings",
+    ],
     [
       "a duplicate artist ID",
       { pool: [...makePool(30), { id: "a000", name: "Again", popularity: 1 }] },
@@ -266,8 +277,8 @@ describe("tiers", () => {
   test("startDraft keeps the split, minus the first lot's artist", () => {
     const pool = makePool(30);
     const { state } = start({ pool });
-    expect([...state.pool[0]!, state.lot!.artistId].sort()).toEqual(splitTiers(pool)[0]);
-    expect(state.pool.slice(1)).toEqual(splitTiers(pool).slice(1));
+    expect([...state.pool.at(-1)!, state.lot!.artistId].sort()).toEqual(splitTiers(pool).at(-1));
+    expect(state.pool.slice(0, -1)).toEqual(splitTiers(pool).slice(0, -1));
   });
 });
 
@@ -280,7 +291,8 @@ describe("the docs/game.md example", () => {
       { ana: [30, 0], ben: [8, 1], cal: [30, 0] },
     ],
     ["ben", [open("ben", 1), bid("cal", 15)], { ana: [30, 0], ben: [8, 1], cal: [15, 1] }],
-    ["cal", [open("cal", 2), bid("ben", 8)], { ana: [30, 0], ben: [0, 2], cal: [15, 1] }],
+    // Ana alone has no opener, so she opens the rest of the round.
+    ["ana", [open("ana", 2), bid("ben", 8)], { ana: [30, 0], ben: [0, 2], cal: [15, 1] }],
     [
       "ana",
       [open("ana", 1), bid("cal", 10), bid("ana", 11)],
@@ -301,8 +313,8 @@ describe("the docs/game.md example", () => {
       );
       expect(table).toEqual(after);
     }
-    // Lot 5 is the first one after everyone has a headliner.
-    expect(tiers).toEqual([1, 1, 1, 1, 2]);
+    // Lot 5 starts the next round: everyone has an opener.
+    expect(tiers).toEqual([5, 5, 5, 5, 4]);
     expect(state.lot?.openerId).toBe("cal");
   });
 });
@@ -330,7 +342,7 @@ describe("a draft driven by ticks only", () => {
     expect(nextDeadline(state)).toBeUndefined();
   });
 
-  test("each lot starts 5 seconds after the last one was won", () => {
+  test("each lot starts the break after the last one was won", () => {
     // A lot takes OPEN_MS to time out and BID_MS to award, then the break.
     const lot = OPEN_MS + BID_MS + LOT_BREAK_MS;
     expect(started(all).map((e) => e.deadline)).toEqual(
@@ -340,7 +352,19 @@ describe("a draft driven by ticks only", () => {
 
   test("every player opens once per tier, in draft order", () => {
     expect(started(all).map((e) => e.openerId)).toEqual(Array(5).fill(first.order).flat());
-    expect(started(all).map((e) => e.tier)).toEqual([1, 2, 3, 4, 5].flatMap((t) => [t, t, t, t]));
+    expect(started(all).map((e) => e.tier)).toEqual([5, 4, 3, 2, 1].flatMap((t) => [t, t, t, t]));
+  });
+
+  test("top down, the same draft visits the tiers the other way round", () => {
+    const { state, events } = start({
+      players: [ana, ben, cal, dee],
+      pool: makePool(40),
+      settings: { tierOrder: "topDown" },
+    });
+    const rest = tickToEnd(state).events;
+    expect(started([...events, ...rest]).map((e) => e.tier)).toEqual(
+      [1, 2, 3, 4, 5].flatMap((t) => [t, t, t, t]),
+    );
   });
 
   test("one very late tick gives the same result as ticking on time", () => {
@@ -364,7 +388,7 @@ describe("the break between lots", () => {
   const { state: inBreak } = must(must(opening, open("ana", 3), T0 + 1_000).state, tick, awardAt);
   const breakEnds = awardAt + LOT_BREAK_MS;
 
-  test("after a lot is won there's no lot, and the next one is due 5 seconds later", () => {
+  test("after a lot is won there's no lot, and the next one is due after the break", () => {
     expect(inBreak.lot).toBeNull();
     expect(inBreak.nextLotAt).toBe(breakEnds);
     expect(nextDeadline(inBreak)).toBe(breakEnds);
@@ -417,7 +441,7 @@ describe("the break between lots", () => {
   });
 
   test("the time comes from the deadline, not the tick", () => {
-    const { state } = must(opening, tick, T0 + OPEN_MS + BID_MS + 3_000);
+    const { state } = must(opening, tick, T0 + OPEN_MS + BID_MS + LOT_BREAK_MS / 2);
     expect(state.nextLotAt).toBe(T0 + OPEN_MS + BID_MS + LOT_BREAK_MS);
   });
 });
@@ -647,7 +671,7 @@ describe("skipping the opening", () => {
 
     const next = must(last.state, tick, last.state.nextLotAt!);
     const [lot] = started(next.events);
-    expect(lot).toMatchObject({ tier: 1, openerId: "ben" });
+    expect(lot).toMatchObject({ tier: TIER_COUNT, openerId: "ben" });
     expect(lot!.artistId).not.toBe(artistId);
     expect(next.state.pool.flat()).not.toContain(artistId);
   });
@@ -750,12 +774,12 @@ describe("tiers and openers over a draft", () => {
   }
   const { state, events } = draft();
 
-  test("lots stay in tier 1 until everyone has an artist, even after one player wins several", () => {
+  test("lots stay in the openers' tier while the round waits on someone, even after one player wins several", () => {
     expect(
       started(events)
         .slice(0, 6)
         .map((e) => e.tier),
-    ).toEqual([1, 1, 1, 1, 1, 1]);
+    ).toEqual([5, 5, 5, 5, 5, 5]);
     expect(
       won(events)
         .slice(0, 5)
@@ -763,18 +787,21 @@ describe("tiers and openers over a draft", () => {
     ).toEqual(Array(5).fill("ben"));
   });
 
-  test("a tier that runs out moves to the next tier down, then each tier waits for everyone", () => {
-    // Tier 1 has 6 artists: after lot 6 only Cal has one, but tier 1 is empty.
-    expect(started(events).map((e) => e.tier)).toEqual([
-      1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 5,
-    ]);
+  test("a round puts up at most 3 more lots than players, and whoever misses out has an empty slot", () => {
+    // Ben fills up on openers, Cal wins the round's 6th and last lot, and Ana gets none.
+    expect(started(events).map((e) => e.tier)).toEqual([5, 5, 5, 5, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1]);
+    expect(isComplete(state)).toBe(true);
+    expect(lineupFor(state, "ana").map((e) => e.tier)).toEqual([1, 2, 3, 4]);
+    expect(lineupFor(state, "cal").map((e) => e.tier)).toEqual([1, 2, 3, 4, 5]);
   });
 
-  test("the opener rotates one player per lot, wraps around and skips full lineups", () => {
+  test("the opener rotates one player per lot, skips full lineups, and a round's last holdout opens the rest of it", () => {
     expect(started(events).map((e) => e.openerId)).toEqual([
       ...["ana", "ben", "cal", "ana", "ben"],
       // Ben is full from here on.
-      ...["cal", "ana", "cal", "ana", "cal", "ana", "cal", "ana", "cal", "ana"],
+      "cal",
+      // Each round, once Ana has an artist, Cal is the only one waiting, and opens.
+      ...["ana", "cal", "ana", "cal", "ana", "cal", "ana", "cal"],
     ]);
   });
 
@@ -803,6 +830,55 @@ describe("tiers and openers over a draft", () => {
     // compareBilling is the same order, for lineups saved outside a DraftState.
     const saved = [...custom.players.ana!.lineup].sort(compareBilling);
     expect(saved).toEqual(lineupFor(custom, "ana"));
+  });
+});
+
+describe("rounds", () => {
+  test("a draft starts in round 0 with no results", () => {
+    expect(start().state.round).toEqual({ index: 0, results: [] });
+  });
+
+  test("each lot that ends joins the round's results, a dropped one with nobody", () => {
+    let { state } = start({ order: ["ana", "ben", "cal"] });
+    const first = state.lot!.artistId;
+    state = playLot(state, () => [open("ana", 3)]).state;
+    const second = state.lot!.artistId;
+    state = playLot(state, () => [skip("ben"), skip("cal"), skip("ana")]).state;
+    expect(state.round).toEqual({
+      index: 0,
+      results: [
+        { artistId: first, playerId: "ana", price: 3 },
+        { artistId: second, playerId: null, price: 0 },
+      ],
+    });
+  });
+
+  test("a round ends when its tier runs out, and the next round starts with no results", () => {
+    // 20 artists make tiers of 4, fewer than a two-player round's 5 lots. Ben wins them all.
+    let { state } = start({ players: [ana, ben], pool: makePool(20), order: ["ana", "ben"] });
+    const tiers: number[] = [];
+    for (let lot = 0; lot < 5; lot++) {
+      tiers.push(state.lot!.tier);
+      state = playLot(state, (opener) =>
+        opener === "ben" ? [open("ben", 1)] : [open("ana", 1), bid("ben", 2)],
+      ).state;
+    }
+    expect(tiers).toEqual([5, 5, 5, 5, 4]);
+    expect(state.round.index).toBe(1);
+    expect(state.round.results).toHaveLength(1);
+  });
+
+  test("the draft ends after the last round, with an empty slot for a round someone missed", () => {
+    // Ben outbids Ana on every lot of the openers' round, which fills his lineup.
+    let { state } = start({ players: [ana, ben], order: ["ana", "ben"] });
+    while (!isComplete(state)) {
+      const benFull = state.players.ben!.lineup.length >= LINEUP_SIZE;
+      state = playLot(state, (opener) =>
+        opener === "ben" ? [open("ben", 1)] : benFull ? [] : [open("ana", 1), bid("ben", 2)],
+      ).state;
+    }
+    expect(lineupFor(state, "ben").map((e) => e.tier)).toEqual([5, 5, 5, 5, 5]);
+    expect(lineupFor(state, "ana").map((e) => e.tier)).toEqual([1, 2, 3, 4]);
   });
 });
 

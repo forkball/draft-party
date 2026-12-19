@@ -37,13 +37,14 @@ test("starts with the remembered name, and sends only the settings that changed"
 
   expect(screen.getByLabelText<HTMLInputElement>("Your name").value).toBe("Ana");
   await userEvent.click(screen.getByLabelText(/Public/));
+  await userEvent.click(screen.getByLabelText("Headliners first"));
   await userEvent.clear(screen.getByLabelText(/Budget/));
   await userEvent.type(screen.getByLabelText(/Budget/), "50");
   await userEvent.click(screen.getByRole("button", { name: "Create room" }));
 
   expect(create).toHaveBeenCalledWith({
     displayName: "Ana",
-    settings: { visibility: "public", budget: 50 },
+    settings: { visibility: "public", tierOrder: "topDown", budget: 50 },
   });
 });
 

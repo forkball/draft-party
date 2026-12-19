@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { tierLabel } from "@draft/festival";
   import type { RoomSettings } from "@draft/api";
   import { money } from "#lib/format.ts";
+  import { tierOrderOf, tierOrderRule } from "#lib/rooms/settings.ts";
   import { LINEUP_SIZE } from "@draft/game";
   import * as Card from "../ui/card/index.ts";
 
@@ -9,7 +9,7 @@
   let { settings }: { settings: RoomSettings } = $props();
 
   const steps = $derived([
-    `Artists go up for auction one at a time, ${tierLabel(1).toLowerCase()}s first.`,
+    tierOrderRule(tierOrderOf(settings)),
     `Players take turns opening, with ${settings.openTimeoutSec}s to name a starting price.`,
     `Each bid resets the ${settings.bidTimeoutSec}s countdown. The highest bid wins.`,
     "Then everyone votes on the lineups. Leftover money breaks ties.",

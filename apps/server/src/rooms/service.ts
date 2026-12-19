@@ -400,6 +400,7 @@ export function createRoomService({
               bidTimeoutMs: settings.bidTimeoutSec * 1000,
               skipsPerPlayer: settings.skipsPerPlayer,
               lotBreakMs,
+              tierOrder: settings.tierOrder,
             },
             // A 32-bit seed: the draft order and every pick follow from it.
             seed: randomInt(2 ** 32),

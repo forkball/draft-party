@@ -295,7 +295,7 @@ describe("LiveRoom", () => {
       ]);
       expect(room.state.players[BEN]).toMatchObject({ budget: 27, lineup: [{ price: 3 }] });
       expect(picksOf(store.saved.at(-1)!)).toEqual([
-        { playerId: BEN, artistId, tier: 1, price: 3, lotNumber: 1 },
+        { playerId: BEN, artistId, tier: 5, price: 3, lotNumber: 1 },
       ]);
       expect(time.pending).toEqual([T0 + BID_MS + LOT_BREAK_MS]);
 

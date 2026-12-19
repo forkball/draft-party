@@ -35,7 +35,7 @@ function afterLots(lots: number): { state: DraftState; now: number } {
 }
 
 describe("toDraftView", () => {
-  test("sends what players need: the lot, budgets, lineups, the order and the opener", () => {
+  test("sends what players need: the lot, budgets, lineups, the order, the round and the opener", () => {
     const { state } = afterLots(1);
     const view = toDraftView("K7MPQ2", state, BEN);
     expect(view).toEqual({
@@ -44,10 +44,14 @@ describe("toDraftView", () => {
       settings: state.settings,
       players: state.players,
       order: [ANA, BEN, CAL],
+      round: {
+        index: 0,
+        results: [{ artistId: state.round.results[0]!.artistId, playerId: ANA, price: 1 }],
+      },
       openerIndex: 1,
       lot: {
         artistId: state.lot!.artistId,
-        tier: 1,
+        tier: 5,
         openerId: BEN,
         phase: "opening",
         passed: [],
@@ -56,8 +60,8 @@ describe("toDraftView", () => {
         offerField: 1,
       },
       nextLotAt: null,
-      // The 40 test artists are 8 per tier, and two headliners have come up.
-      artistsLeftByTier: [6, 8, 8, 8, 8],
+      // The 40 test artists are 8 per tier, and two openers have come up.
+      artistsLeftByTier: [8, 8, 8, 8, 6],
     });
     expect(view.players[ANA]!.lineup).toHaveLength(1);
   });

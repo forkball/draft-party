@@ -1,4 +1,5 @@
 import type { RejectionReason, StartRejectionReason } from "./reasons.ts";
+import type { TierOrder } from "./rules.ts";
 
 export type PlayerId = string;
 
@@ -9,6 +10,8 @@ export interface GameSettings {
   bidTimeoutMs: number;
   /** The break between a lot ending and the next one starting. */
   lotBreakMs: number;
+  /** Which end of the bill the draft starts from. */
+  tierOrder: TierOrder;
 }
 
 export interface LineupEntry {
@@ -68,6 +71,21 @@ export interface DraftPlayer extends Player {
 
 export type DraftPhase = "drafting" | "complete";
 
+/** A lot of the current round that has ended: who won it, or `null` if everyone skipped it. */
+export interface RoundLot {
+  artistId: string;
+  playerId: PlayerId | null;
+  price: number;
+}
+
+/** The round the draft is in: one tier's lots, as `roundTier` and `roundLength` have it. */
+export interface DraftRound {
+  /** 0 for the first round. */
+  index: number;
+  /** The round's lots that have ended, in order. The current lot isn't one yet. */
+  results: RoundLot[];
+}
+
 /**
  * A whole draft: the auction of the current lot, plus everything that picks the
  * next one. Plain JSON, so the server can broadcast it as-is.
@@ -81,6 +99,7 @@ export interface DraftState extends GameState {
   pool: string[][];
   /** Every artist in the draft, picked or not, so lineups can show names. */
   artists: Record<string, PoolArtist>;
+  round: DraftRound;
   /** The current lot's opener, or the last one's, as an index into `order`. */
   openerIndex: number;
   /** When the next lot starts, during the break after a lot is won. */
@@ -99,6 +118,7 @@ export interface DraftOptions {
     bidTimeoutMs?: number;
     skipsPerPlayer?: number;
     lotBreakMs?: number;
+    tierOrder?: TierOrder;
   };
   /** Seeds the random generator, as a 32-bit unsigned integer. */
   seed: number;

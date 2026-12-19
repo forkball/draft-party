@@ -30,6 +30,33 @@ test("a snapshot saved before the break was a setting gets the default break", (
   expect(readSnapshot(old, NOW).settings).toEqual({ ...settings, lotBreakMs: LOT_BREAK_MS });
 });
 
+test("a snapshot keeps the tier order its draft started with", () => {
+  expect(readSnapshot(saved(started()), NOW).settings.tierOrder).toBe("bottomUp");
+});
+
+test("a snapshot saved before the tier order was a setting goes top down, as it started", () => {
+  const { tierOrder: _, ...settings } = started().settings;
+  const old = saved({ ...started(), settings } as DraftState);
+  expect(readSnapshot(old, NOW).settings.tierOrder).toBe("topDown");
+});
+
+test("a snapshot keeps its round", () => {
+  const state = started();
+  const round = { index: 2, results: [{ artistId: "x", playerId: null, price: 0 }] };
+  expect(readSnapshot(saved({ ...state, round }), NOW).round).toEqual(round);
+});
+
+test("a snapshot saved before rounds is in the round of its lot's tier", () => {
+  const { round: _, ...old } = started();
+  // Openers first: the openers' lot is round 0.
+  expect(readSnapshot(saved(old as DraftState), NOW).round).toEqual({ index: 0, results: [] });
+  const headliners = { ...old, lot: { ...old.lot!, tier: 1 } };
+  expect(readSnapshot(saved(headliners as DraftState), NOW).round).toEqual({
+    index: 4,
+    results: [],
+  });
+});
+
 test("a snapshot keeps each player's skips left", () => {
   const state = started();
   const players = { ...state.players, ana: { ...state.players.ana!, skipsLeft: 2 } };

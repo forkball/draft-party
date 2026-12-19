@@ -25,7 +25,7 @@ describe("loadConfig", () => {
       guestRateLimit: 10,
       resumeGraceMs: 5_000,
       slowDraftStepMs: 250,
-      lotBreakMs: 5_000,
+      lotBreakMs: 3_000,
     });
   });
 
