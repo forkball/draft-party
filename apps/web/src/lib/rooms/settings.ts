@@ -51,7 +51,8 @@ export const TIER_ORDER_LABELS: Record<TierOrder, string> = {
 export function tierOrderRule(order: TierOrder): string {
   const [first, last] = tierEnds(order);
   const [firsts, lasts] = [first, last].map((tier) => pluralTier(tier).toLowerCase());
-  return `Each tier gets a round, ${firsts} first, all the way to the ${lasts}. A round puts up ${ROUND_EXTRA_LOTS} more artists than there are players, and a slot you don't fill stays empty.`;
+  // Every lot of a round comes up while anyone still needs an artist from it: it only ends early once nobody does.
+  return `Artists come up in ${TIER_COUNT} rounds, ${firsts} first and ${lasts} last. Each round has just ${ROUND_EXTRA_LOTS} more artists than players, so win one before it ends or that slot stays empty.`;
 }
 
 export const VISIBILITY_LABELS: Record<RoomSettings["visibility"], string> = {

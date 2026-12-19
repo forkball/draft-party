@@ -391,7 +391,7 @@ test("explains how the draft works, with the room's own numbers", () => {
   expect(text).toMatch(/resets the 8s countdown/);
   expect(text).toMatch(/plays at their peak/);
   expect(text).toMatch(
-    /round, openers first, all the way to the headliners\. .* 3 more artists than there are players/,
+    /5 rounds, openers first and headliners last\. Each round has just 3 more artists than players/,
   );
 });
 
@@ -402,5 +402,5 @@ test("the rundown follows the room's running order", () => {
   const rundown = screen
     .getByRole("heading", { name: "How the draft works" })
     .closest("[data-slot=card]");
-  expect(rundown!.textContent).toMatch(/round, headliners first, all the way to the openers\./);
+  expect(rundown!.textContent).toMatch(/5 rounds, headliners first and openers last\./);
 });
