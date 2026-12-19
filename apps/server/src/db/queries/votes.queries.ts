@@ -337,6 +337,7 @@ export interface IListFinishedRoomsForPlayerParams {
 
 /** 'ListFinishedRoomsForPlayer' return type */
 export interface IListFinishedRoomsForPlayerResult {
+  ballot_format: string;
   code: string;
   ended_at: Date;
   id: string;
@@ -349,14 +350,14 @@ export interface IListFinishedRoomsForPlayerQuery {
   result: IListFinishedRoomsForPlayerResult;
 }
 
-const listFinishedRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true,"now":true,"since":true,"limit":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":415,"b":425}]},{"name":"now","required":true,"transform":{"type":"scalar"},"locs":[{"a":484,"b":488}]},{"name":"since","required":true,"transform":{"type":"scalar"},"locs":[{"a":507,"b":513}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":550,"b":556}]}],"statement":"-- The rooms a player is in whose vote ended after :since, most recently ended\n-- first: the rooms ListRoomsForPlayer leaves out (see voting_ended_at).\nSELECT r.id, r.code, ended.at AS \"ended_at!\",\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS \"player_count!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nCROSS JOIN LATERAL (SELECT voting_ended_at(r) AS at) ended\nWHERE me.player_id = :player_id!\n  AND r.status IN ('voting', 'closed')\n  AND ended.at <= :now!\n  AND ended.at > :since!\nORDER BY ended.at DESC, r.id\nLIMIT :limit!"};
+const listFinishedRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true,"now":true,"since":true,"limit":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":452,"b":462}]},{"name":"now","required":true,"transform":{"type":"scalar"},"locs":[{"a":521,"b":525}]},{"name":"since","required":true,"transform":{"type":"scalar"},"locs":[{"a":544,"b":550}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":587,"b":593}]}],"statement":"-- The rooms a player is in whose vote ended after :since, most recently ended\n-- first: the rooms ListRoomsForPlayer leaves out (see voting_ended_at).\nSELECT r.id, r.code, r.ballot_format AS \"ballot_format!\", ended.at AS \"ended_at!\",\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS \"player_count!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nCROSS JOIN LATERAL (SELECT voting_ended_at(r) AS at) ended\nWHERE me.player_id = :player_id!\n  AND r.status IN ('voting', 'closed')\n  AND ended.at <= :now!\n  AND ended.at > :since!\nORDER BY ended.at DESC, r.id\nLIMIT :limit!"};
 
 /**
  * Query generated from SQL:
  * ```
  * -- The rooms a player is in whose vote ended after :since, most recently ended
  * -- first: the rooms ListRoomsForPlayer leaves out (see voting_ended_at).
- * SELECT r.id, r.code, ended.at AS "ended_at!",
+ * SELECT r.id, r.code, r.ballot_format AS "ballot_format!", ended.at AS "ended_at!",
  *   (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS "player_count!"
  * FROM room_players me
  * JOIN rooms r ON r.id = me.room_id

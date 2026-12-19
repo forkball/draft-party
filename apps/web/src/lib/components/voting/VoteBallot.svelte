@@ -1,19 +1,20 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { Ballot, BallotFormat, BallotLineup, ResultsEntry, VoterKind } from "@draft/api";
+  import { TOP_PICKS } from "@draft/game";
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
-  import PlayerSwatch from "../players/PlayerSwatch.svelte";
   import { Button } from "../ui/button/index.ts";
-  import { Label } from "../ui/label/index.ts";
-  import * as RadioGroup from "../ui/radio-group/index.ts";
+  import HeadToHeadBallot from "./HeadToHeadBallot.svelte";
   import RankedBallot from "./RankedBallot.svelte";
+  import TopPicksBallot from "./TopPicksBallot.svelte";
 
   let {
     format,
     voterKind,
     candidates,
     own = null,
+    ownLineup = null,
     artistsOf,
     submit,
     onvoted,
@@ -26,7 +27,9 @@
     candidates: BallotLineup[];
     /** Your own lineup, as a player. Its place on a ranked ballot scores nothing. */
     own?: string | null;
-    /** A lineup's artists, shown on a ranked ballot. */
+    /** Your own lineup's name and color, shown beside your opponent's when you could concede. */
+    ownLineup?: BallotLineup | null;
+    /** A lineup's artists, shown on the ballot. */
     artistsOf?: (playerId: string) => ResultsEntry[];
     /** Casts the ballot: player IDs, best first. */
     submit: (ranking: string[]) => Promise<Ballot>;
@@ -36,13 +39,13 @@
     onabstained?: () => void;
   } = $props();
 
-  const uid = $props.id();
-
   // A ranked ballot starts in the order the lineups were drafted.
   // svelte-ignore state_referenced_locally
   let ranking = $state<BallotLineup[]>([...candidates]);
   /** The head-to-head pick: empty until one is chosen. */
   let pick = $state("");
+  /** The top picks so far, best first. */
+  let picks = $state<string[]>([]);
   let step = $state<"choose" | "confirm" | "abstain">("choose");
   let submitting = $state(false);
   let failure = $state<unknown>(null);
@@ -51,9 +54,11 @@
   const concession = $derived(
     format === "head_to_head" && voterKind === "player" ? candidates[0] : undefined,
   );
-  const chosen = $derived(
-    format === "ranked" ? ranking.map((lineup) => lineup.playerId) : pick ? [pick] : [],
-  );
+  const chosen = $derived.by(() => {
+    if (format === "ranked") return ranking.map((lineup) => lineup.playerId);
+    if (format === "top_picks") return picks;
+    return pick ? [pick] : [];
+  });
   const nameOf = (playerId: string) => {
     const name = candidates.find((lineup) => lineup.playerId === playerId)?.displayName ?? "";
     return playerId === own ? `${name} (you)` : name;
@@ -91,7 +96,8 @@
 {/snippet}
 
 <div class="flex flex-col gap-4">
-  <!-- A ranked ballot needs no instructions: each row shows its points, and its handle says how to move it. -->
+  <!-- A ranked ballot needs no instructions: each row shows its points, and its handle says how to move it.
+       A top-picks ballot says what to do above its rows, and a head-to-head one here. -->
   {#if format === "head_to_head"}
     <p class="text-sm text-muted-foreground">
       {#if concession}
@@ -104,6 +110,7 @@
   {/if}
   {#if step === "choose"}
     {#if concession}
+      <HeadToHeadBallot bind:pick candidates={[concession]} yours={ownLineup} {artistsOf} />
       <Button
         size="lg"
         class="h-12 w-full text-base"
@@ -115,21 +122,21 @@
         Concede to {concession.displayName}?
       </Button>
     {:else if format === "head_to_head"}
-      <RadioGroup.Root bind:value={pick} aria-label="The better lineup" class="flex flex-col gap-3">
-        {#each candidates as lineup (lineup.playerId)}
-          <div class="flex items-center gap-3 rounded-lg border p-3">
-            <RadioGroup.Item value={lineup.playerId} id="{uid}-{lineup.playerId}" />
-            <Label for="{uid}-{lineup.playerId}" class="flex-1 gap-2 text-base">
-              <PlayerSwatch color={lineup.color} />
-              {lineup.displayName}
-            </Label>
-          </div>
-        {/each}
-      </RadioGroup.Root>
+      <HeadToHeadBallot bind:pick {candidates} {artistsOf} />
       <Button
         size="lg"
         class="h-12 w-full text-base"
         disabled={!pick}
+        onclick={() => (step = "confirm")}
+      >
+        Vote
+      </Button>
+    {:else if format === "top_picks"}
+      <TopPicksBallot bind:picks {candidates} {artistsOf} />
+      <Button
+        size="lg"
+        class="h-12 w-full text-base"
+        disabled={picks.length < TOP_PICKS}
         onclick={() => (step = "confirm")}
       >
         Vote
@@ -157,8 +164,9 @@
     )}
   {:else}
     {#snippet voteBody()}
-      {#if format === "ranked"}
-        Your ranking: {chosen.map((id, i) => `${i + 1}. ${nameOf(id)}`).join(", ")}.
+      {#if format !== "head_to_head"}
+        {format === "ranked" ? "Your ranking" : `Your top ${TOP_PICKS}`}:
+        {chosen.map((id, i) => `${i + 1}. ${nameOf(id)}`).join(", ")}.
       {:else if concession}
         You're conceding to {concession.displayName}.
       {:else}

@@ -150,7 +150,10 @@ The format depends on how many players are in the room:
 | Players | Format           | How it works                                                                                                                                                                         |
 | ------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **2**   | **Head-to-head** | Pick the better of the two lineups. The lineup with more votes wins.                                                                                                                 |
-| **3–8** | **Ranked**       | Drag the lineups into order from best to worst. Points go by position: 1st gets as many points as there are lineups, 2nd one fewer, and so on. The lineup with the most points wins. |
+| **3–4** | **Ranked**       | Drag the lineups into order from best to worst. Points go by position: 1st gets as many points as there are lineups, 2nd one fewer, and so on. The lineup with the most points wins. |
+| **5–8** | **Top 3**        | Tap your three favourite lineups in order. 1st gets 3 points, 2nd 2 and 3rd 1; the rest get nothing. The lineup with the most points wins.                                           |
+
+Ranking every lineup in a big room is a chore, so from 5 players a ballot names only the top 3. A room's format is fixed when its draft ends.
 
 On a ranked ballot, players rank **every lineup, their own included**, and their own lineup's place **scores nothing**. Each place is worth the same on every ballot, so with 4 lineups a player who ranks themselves 2nd gives their 1st choice 4 points, their 3rd 2 and their 4th 1: the 3 points for 2nd go to nobody. Ranking yourself low gives the others more.
 
@@ -164,7 +167,7 @@ Voting stays open for the **voting window** (default 24 hours), counted from the
 
 There's **one result**: every ballot counts the same, the players' and outside voters' alike.
 
-**Live standings:** while voting is open, anyone who has voted can see the standings so far, outside voters included. So can players who abstained, and a player whose head-to-head opponent conceded to them. Everyone else, including anyone who hasn't voted yet, only sees how many ballots are in. Live standings show the order so far without crowning anyone: the winner, and any tie broken on spend, only show once voting closes. Once voting closes, everyone sees the results as one table, with your own ballot highlighted. On a ranked vote, it has each lineup's points, and how many ballots put it 1st, 2nd and so on. On a head-to-head vote, it has each lineup's votes.
+**Live standings:** while voting is open, anyone who has voted can see the standings so far, outside voters included. So can players who abstained, and a player whose head-to-head opponent conceded to them. Everyone else, including anyone who hasn't voted yet, only sees how many ballots are in. Live standings show the order so far without crowning anyone: the winner, and any tie broken on spend, only show once voting closes. Once voting closes, everyone sees the results as one table, with your own ballot highlighted. On a ranked or top-3 vote, it has each lineup's points, and how many ballots put it 1st, 2nd and so on. On a head-to-head vote, it has each lineup's votes.
 
 **Where to find them:** results are on the room's voting page, `/vote/<code>`. Once a room's vote ends, it leaves **Your rooms** on the home page and shows under **Recent results** instead, with who won, linked to its voting page. Recent results holds the last 5 rooms on this device whose vote ended in the past week, and only shows when there's at least one.
 
@@ -174,7 +177,7 @@ There's **one result**: every ballot counts the same, the players' and outside v
 
 In every voting mode:
 
-- **Your vote never counts for your own lineup.** On a ranked ballot you place it among the others, and its place scores nothing. Head-to-head, you can only vote for your opponent.
+- **Your vote never counts for your own lineup.** On a ranked ballot you place it among the others, and its place scores nothing. Head-to-head and in a top 3, you pick only from the others.
 - **Voting is optional for players.** If you think an opponent's lineup is better than yours, you can give them your vote. Otherwise, you can **abstain**, or just not vote.
 - **Head-to-head (2 players):** you can vote for your opponent, or abstain. Abstaining isn't conceding: your opponent can still vote.
 - **Abstaining** shows you the live standings, like voting does, and it's final too: once you abstain, you can't vote in that room. Abstentions aren't ballots: they give no points and aren't counted. Only players abstain; the crowd just doesn't vote.
@@ -195,7 +198,7 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 | **Lot**            | One artist up for auction in a round                                                       |
 | **Bid**            | A player's offer on the current lot                                                        |
 | **Lineup**         | The 5 artists a player wins                                                                |
-| **Ballot**         | One voter's head-to-head picks or ranking                                                  |
+| **Ballot**         | One voter's head-to-head pick, ranking or top 3                                            |
 
 ## Scope
 

@@ -184,6 +184,7 @@ export function createRoomService({
                   draft_completed_at: null,
                   voting_closes_at: null,
                   voting_ended_at: null,
+                  ballot_format: null,
                 },
                 playerId,
               ),

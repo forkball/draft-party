@@ -168,7 +168,10 @@ describeWithDatabase("restart recovery", () => {
   test("a finished draft isn't picked back up", async () => {
     const first = boot(db.url);
     const { code } = await startedRoom(first);
-    await db.pool.query("update rooms set status = 'voting' where code = $1", [code]);
+    await db.pool.query(
+      "update rooms set status = 'voting', ballot_format = 'head_to_head' where code = $1",
+      [code],
+    );
     const second = boot(db.url);
     await second.app.ready();
     expect(second.services.liveRooms.has(code)).toBe(false);
