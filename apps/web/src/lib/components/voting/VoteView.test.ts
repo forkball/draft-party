@@ -827,19 +827,70 @@ describe("puts the lineups", () => {
     expect(lineupsFirst()).toBe(false);
   });
 
-  test("under a head-to-head ballot, which shows no artists to judge them by", async () => {
-    show(
-      fakeVoteApi({
-        results,
-        ballot: async () =>
-          ballotResponse(
-            { voterKind: "crowd", candidates: ["ana", "ben"] },
-            { format: "head_to_head" },
-          ),
-      }),
-    );
-    await screen.findByRole("radiogroup", { name: "The better lineup" });
-    expect(screen.getByRole("heading", { name: "The lineups" })).toBeTruthy();
+  describe("on a head-to-head ballot, open in full", () => {
+    const withArtists = async (): Promise<ResultsResponse> => {
+      const loaded = await results();
+      return {
+        ...loaded,
+        players: loaded.players.map((player) => ({
+          ...player,
+          lineup: [
+            {
+              artistId: `${player.playerId}-1`,
+              name: player.playerId === "ana" ? "Harry Styles" : "Dua Lipa",
+              tier: 1,
+              price: 5,
+            },
+          ],
+        })),
+      };
+    };
+    const headToHead = (you: Partial<BallotResponse["you"]>) => async () =>
+      ballotResponse(you, { format: "head_to_head" }, lineups.slice(0, 2));
+
+    test("for the crowd, to pick the better one", async () => {
+      const user = userEvent.setup();
+      const api = fakeVoteApi({
+        results: withArtists,
+        ballot: headToHead({ voterKind: "crowd", candidates: ["ana", "ben"] }),
+      });
+      show(api);
+      const group = await screen.findByRole("radiogroup", { name: "The better lineup" });
+      await waitFor(() =>
+        expect(within(group).getByRole("list", { name: "Ben's artists" })).toBeTruthy(),
+      );
+      expect(within(group).getByRole("link", { name: /Harry Styles/ })).toBeTruthy();
+      // The ballot holds them, so the full list waits.
+      expect(screen.queryByRole("heading", { name: "The lineups" })).toBeNull();
+
+      await user.click(within(group).getByRole("radio", { name: "Ben" }));
+      await user.click(screen.getByRole("button", { name: "Vote" }));
+      await user.click(screen.getByRole("button", { name: "Confirm vote" }));
+      expect(api.submit).toHaveBeenCalledWith(["ben"]);
+    });
+
+    test("for a player, their opponent's then their own, to decide whether to concede", async () => {
+      show(
+        fakeVoteApi({
+          results: withArtists,
+          ballot: headToHead({ voterKind: "player", candidates: ["ben"], lineup: "ana" }),
+        }),
+      );
+      const both = await screen.findByRole("list", { name: "The two lineups" });
+      await waitFor(() =>
+        expect(within(both).getByRole("list", { name: "Ana's artists" })).toBeTruthy(),
+      );
+      expect(
+        within(both)
+          .getAllByRole("listitem")
+          .filter((item) => item.parentElement === both)
+          .map((item) => item.textContent?.match(/^\s*(\w+)/)?.[1]),
+      ).toEqual(["Ben", "Ana"]);
+      expect(within(both).getByText("You")).toBeTruthy();
+      expect(within(both).queryByRole("radio")).toBeNull();
+      expect(screen.getByRole("button", { name: "Concede to Ben?" })).toBeTruthy();
+      expect(screen.queryByRole("heading", { name: "The lineups" })).toBeNull();
+    });
   });
 
   test("for someone who can't vote, who has no ballot to judge them on", async () => {

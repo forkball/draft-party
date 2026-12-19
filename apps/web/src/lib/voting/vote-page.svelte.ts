@@ -64,6 +64,10 @@ export class VotePage {
   );
   /** Your own lineup, as a player: on a ranked ballot, its place scores nothing. */
   readonly yourLineup = $derived(this.you?.lineup ?? null);
+  /** Your own lineup's name and color, to show beside your opponent's on a head-to-head ballot. */
+  readonly yourBallotLineup = $derived(
+    this.yourLineup ? (this.lineupOf(this.yourLineup) ?? null) : null,
+  );
   /**
    * Your ballot, to mark in the standings where you placed each lineup. Your own
    * lineup's place scored nothing, so it isn't marked.

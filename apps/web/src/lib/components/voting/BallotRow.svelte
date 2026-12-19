@@ -9,7 +9,7 @@
   import { Badge } from "../ui/badge/index.ts";
   import { Button } from "../ui/button/index.ts";
 
-  // One lineup on a ballot: what places it (`lead`), its name and artists at a
+  // One lineup on a ballot: what places it (`lead`), if anything, its name and artists at a
   // glance, and what its place is worth. The rest of the row opens the lineup, so
   // its artists can be judged in full.
   let {
@@ -36,8 +36,8 @@
     panelId: string;
     /** How long the panel takes to slide open or shut. */
     slideMs: number;
-    /** What places the lineup on the ballot: a drag handle, or a pick button. */
-    lead: Snippet;
+    /** What places the lineup on the ballot: a drag handle, a pick button or a radio. None to only show it. */
+    lead?: Snippet;
   } = $props();
 </script>
 
@@ -58,7 +58,7 @@
 {/snippet}
 
 <div class="flex items-center gap-1.5">
-  {@render lead()}
+  {@render lead?.()}
   {#if artists.length > 0}
     <Button
       variant="ghost"

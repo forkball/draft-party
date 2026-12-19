@@ -4,10 +4,8 @@
   import { TOP_PICKS } from "@draft/game";
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
-  import PlayerSwatch from "../players/PlayerSwatch.svelte";
   import { Button } from "../ui/button/index.ts";
-  import { Label } from "../ui/label/index.ts";
-  import * as RadioGroup from "../ui/radio-group/index.ts";
+  import HeadToHeadBallot from "./HeadToHeadBallot.svelte";
   import RankedBallot from "./RankedBallot.svelte";
   import TopPicksBallot from "./TopPicksBallot.svelte";
 
@@ -16,6 +14,7 @@
     voterKind,
     candidates,
     own = null,
+    ownLineup = null,
     artistsOf,
     submit,
     onvoted,
@@ -28,7 +27,9 @@
     candidates: BallotLineup[];
     /** Your own lineup, as a player. Its place on a ranked ballot scores nothing. */
     own?: string | null;
-    /** A lineup's artists, shown on a ranked or top-picks ballot. */
+    /** Your own lineup's name and color, shown beside your opponent's when you could concede. */
+    ownLineup?: BallotLineup | null;
+    /** A lineup's artists, shown on the ballot. */
     artistsOf?: (playerId: string) => ResultsEntry[];
     /** Casts the ballot: player IDs, best first. */
     submit: (ranking: string[]) => Promise<Ballot>;
@@ -37,8 +38,6 @@
     abstain?: () => Promise<void>;
     onabstained?: () => void;
   } = $props();
-
-  const uid = $props.id();
 
   // A ranked ballot starts in the order the lineups were drafted.
   // svelte-ignore state_referenced_locally
@@ -98,7 +97,7 @@
 
 <div class="flex flex-col gap-4">
   <!-- A ranked ballot needs no instructions: each row shows its points, and its handle says how to move it.
-       A top-picks ballot says what to do above its rows. -->
+       A top-picks ballot says what to do above its rows, and a head-to-head one here. -->
   {#if format === "head_to_head"}
     <p class="text-sm text-muted-foreground">
       {#if concession}
@@ -111,6 +110,7 @@
   {/if}
   {#if step === "choose"}
     {#if concession}
+      <HeadToHeadBallot bind:pick candidates={[concession]} yours={ownLineup} {artistsOf} />
       <Button
         size="lg"
         class="h-12 w-full text-base"
@@ -122,17 +122,7 @@
         Concede to {concession.displayName}?
       </Button>
     {:else if format === "head_to_head"}
-      <RadioGroup.Root bind:value={pick} aria-label="The better lineup" class="flex flex-col gap-3">
-        {#each candidates as lineup (lineup.playerId)}
-          <div class="flex items-center gap-3 rounded-lg border p-3">
-            <RadioGroup.Item value={lineup.playerId} id="{uid}-{lineup.playerId}" />
-            <Label for="{uid}-{lineup.playerId}" class="flex-1 gap-2 text-base">
-              <PlayerSwatch color={lineup.color} />
-              {lineup.displayName}
-            </Label>
-          </div>
-        {/each}
-      </RadioGroup.Root>
+      <HeadToHeadBallot bind:pick {candidates} {artistsOf} />
       <Button
         size="lg"
         class="h-12 w-full text-base"
