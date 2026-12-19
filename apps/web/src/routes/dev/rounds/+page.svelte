@@ -230,8 +230,8 @@
         </Card.Content>
       </Card.Root>
       {#if se}
-        <Card.Root size="sm">
-          <Card.Content class="flex flex-col gap-3">
+        <Card.Root size="sm" class="py-3">
+          <Card.Content class="gap-2 px-3">
             <Countdown {deadline} serverOffset={0} durationMs={10_000} label="Bidding ends in" />
             <BidPanel
               view={viewAfter(f.done)}
