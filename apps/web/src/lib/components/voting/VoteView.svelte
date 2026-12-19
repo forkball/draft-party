@@ -87,12 +87,13 @@
 </script>
 
 {#snippet lineups()}
-  <!-- Outside the vote's loading state, so the server renders the lineups for search engines and no-JS readers. -->
-  {#if access !== "not_finished" && results}
+  <!-- Outside the vote's loading state, so the server renders the lineups for search engines and no-JS readers.
+       Not while the ballot is to fill in: each row on it opens its lineup, so the full list would only repeat them. -->
+  {#if access !== "not_finished" && results && !ranking}
     <section class="flex flex-col gap-3" aria-labelledby="lineups-heading">
       <h2 id="lineups-heading" class="text-xl font-semibold">The lineups</h2>
       <!-- Waits for the ballot, so it doesn't show here and then jump into the ballot. -->
-      {#if ballot && !ranking}
+      {#if ballot}
         <DraftSettings genres={results.genres} decades={results.decades} budget={results.budget} />
       {/if}
       <Lineups players={results.players} />
@@ -199,5 +200,5 @@
   {/if}
 {/if}
 
-<!-- After the vote, so it's the first thing on the page: a ranked ballot lists each lineup's artists to judge them by. -->
+<!-- After the vote, so the standings or the results are the first thing on the page. -->
 {@render lineups()}
