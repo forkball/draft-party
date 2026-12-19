@@ -79,7 +79,12 @@
       <Card.Root size="sm">
         <Card.Content class="flex flex-col gap-3">
           <div class="flex items-center justify-between gap-3">
-            <h2 class="text-3xl leading-tight font-bold tracking-tight">{f.artist}</h2>
+            <div class="flex min-w-0 flex-col items-start gap-1">
+              <h2 class="text-3xl leading-tight font-bold tracking-tight">{f.artist}</h2>
+              <span class="rounded-full bg-primary/12 px-2 py-0.5 text-xs font-bold text-primary"
+                >Openers</span
+              >
+            </div>
             <p class="flex shrink-0 flex-col items-end">
               <span
                 class="inline-flex items-start text-7xl leading-none font-black tracking-tighter text-primary tabular-nums"
@@ -97,10 +102,6 @@
           <PlayerStrip view={viewAfter(f.done)} you={viewer} {colors} />
           <!-- The round on one line: its tier, every lot in it, and how far in. -->
           <div class="flex items-center gap-2">
-            <span
-              class="shrink-0 rounded-full bg-primary/12 px-2 py-0.5 text-xs font-bold text-primary"
-              >Openers</span
-            >
             <div class="flex flex-1 gap-1">
               {#each { length: LOTS }, i (i)}
                 {@const d = f.done[i]}
