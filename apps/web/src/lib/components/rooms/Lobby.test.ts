@@ -391,7 +391,7 @@ test("explains how the draft works, with the room's own numbers", () => {
   expect(text).toMatch(/resets the 8s countdown/);
   expect(text).toMatch(/plays at their peak/);
   expect(text).toMatch(
-    /5 rounds, openers first and headliners last\. Each round has just 3 more artists than players/,
+    /5 rounds, openers first and headliners last\. Each round has a set number of artists/,
   );
 });
 
