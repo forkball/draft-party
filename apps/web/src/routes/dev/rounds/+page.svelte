@@ -8,47 +8,64 @@
   import { colorValue } from "#lib/players/colors.ts";
   import type { PlayerColor } from "@draft/api";
 
-  const { build, viewer } = SCENARIOS.Bidding;
-  const view = viewOf(build(FIXTURE_T0).state, viewer);
-  const colors: Record<string, PlayerColor> = { p1: "blue", p2: "orange", p3: "green" };
-
   type Done = { artist: string; price?: number; color?: PlayerColor; dropped?: boolean };
-  const frames: { title: string; done: Done[]; artist: string; bid: number }[] = [
-    {
-      title: "Mid round",
-      done: [
-        { artist: "Tidepool", price: 4, color: "orange" },
-        { artist: "Velour", dropped: true },
-      ],
-      artist: "Ghost Orchard",
-      bid: 3,
-    },
-    {
-      title: "Running out",
-      done: [
-        { artist: "Tidepool", price: 4, color: "orange" },
-        { artist: "Velour", dropped: true },
-        { artist: "Ghost Orchard", price: 3, color: "blue" },
-        { artist: "Kite Season", price: 2, color: "orange" },
-      ],
-      artist: "Arrowhead",
-      bid: 2,
-    },
-    {
-      title: "Last lot",
-      done: [
-        { artist: "Tidepool", price: 4, color: "orange" },
-        { artist: "Velour", dropped: true },
-        { artist: "Ghost Orchard", price: 3, color: "blue" },
-        { artist: "Kite Season", price: 2, color: "orange" },
-        { artist: "Arrowhead", price: 5, color: "blue" },
-      ],
-      artist: "Little Thunder",
-      bid: 1,
-    },
+  type Frame = { title: string; done: Done[]; artist: string; bid: number };
+
+  const big = new URLSearchParams(window.location.search).get("n") === "8";
+  const { build, viewer } = big ? SCENARIOS["Full room, bidding"] : SCENARIOS.Bidding;
+  const view = viewOf(build(FIXTURE_T0).state, viewer);
+  const PALETTE: PlayerColor[] = [
+    "blue",
+    "orange",
+    "green",
+    "pink",
+    "purple",
+    "yellow",
+    "teal",
+    "red",
   ];
-  const LOTS = 6; // 3 players + 3
-  const ids: Record<string, string> = { blue: "p1", orange: "p2", green: "p3" };
+  const colors: Record<string, PlayerColor> = Object.fromEntries(
+    PALETTE.map((c, i) => [`p${i + 1}`, c]),
+  );
+  const ids: Record<string, string> = Object.fromEntries(PALETTE.map((c, i) => [c, `p${i + 1}`]));
+
+  const small: Done[] = [
+    { artist: "Tidepool", price: 4, color: "orange" },
+    { artist: "Velour", dropped: true },
+    { artist: "Ghost Orchard", price: 3, color: "blue" },
+    { artist: "Kite Season", price: 2, color: "orange" },
+    { artist: "Arrowhead", price: 5, color: "blue" },
+  ];
+  const large: Done[] = [
+    { artist: "Tidepool", price: 4, color: "orange" },
+    { artist: "Velour", price: 12, color: "pink" },
+    { artist: "Ghost Orchard", dropped: true },
+    { artist: "Kite Season", price: 2, color: "green" },
+    { artist: "Arrowhead", price: 7, color: "purple" },
+    { artist: "Sundial", price: 1, color: "teal" },
+    { artist: "Velvet", price: 10, color: "blue" },
+    { artist: "Copper Tides", dropped: true },
+    { artist: "Hollow Pines", price: 3, color: "yellow" },
+    { artist: "Fern & Fable", price: 15, color: "orange" },
+  ];
+  const LOTS = big ? 11 : 6; // players + 3
+  const pick = (n: number, artist: string, bid: number, title: string): Frame => ({
+    title,
+    done: (big ? large : small).slice(0, n),
+    artist,
+    bid,
+  });
+  const frames: Frame[] = big
+    ? [
+        pick(3, "Little Thunder", 3, "Mid round"),
+        pick(8, "Little Thunder", 11, "Running out"),
+        pick(10, "Little Thunder", 1, "Last lot"),
+      ]
+    : [
+        pick(2, "Ghost Orchard", 3, "Mid round"),
+        pick(4, "Arrowhead", 2, "Running out"),
+        pick(5, "Little Thunder", 1, "Last lot"),
+      ];
 
   // The players as they'd stand after the round's wins so far.
   function viewAfter(done: Done[]) {
