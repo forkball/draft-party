@@ -78,6 +78,23 @@
       <p class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{f.title}</p>
       <Card.Root size="sm">
         <Card.Content class="flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="text-3xl leading-tight font-bold tracking-tight">{f.artist}</h2>
+            <p class="flex shrink-0 flex-col items-end">
+              <span
+                class="inline-flex items-start text-7xl leading-none font-black tracking-tighter text-primary tabular-nums"
+                ><span class="mt-2 mr-0.5 text-4xl font-extrabold">$</span>{f.bid}</span
+              >
+              <span class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                >High bid</span
+              >
+            </p>
+          </div>
+          <span
+            class="inline-flex w-fit items-center gap-1.5 rounded-md border bg-secondary px-3 py-1.5 text-sm"
+            ><PlayIcon class="size-3.5 fill-current" />Sample</span
+          >
+          <PlayerStrip view={viewAfter(f.done)} you={viewer} {colors} />
           <!-- The round on one line: its tier, every lot in it, and how far in. -->
           <div class="flex items-center gap-2">
             <span
@@ -117,24 +134,6 @@
                 : 'text-muted-foreground'}">{now + 1}/{LOTS}</span
             >
           </div>
-
-          <div class="flex items-center justify-between gap-3">
-            <h2 class="text-3xl leading-tight font-bold tracking-tight">{f.artist}</h2>
-            <p class="flex shrink-0 flex-col items-end">
-              <span
-                class="inline-flex items-start text-7xl leading-none font-black tracking-tighter text-primary tabular-nums"
-                ><span class="mt-2 mr-0.5 text-4xl font-extrabold">$</span>{f.bid}</span
-              >
-              <span class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
-                >High bid</span
-              >
-            </p>
-          </div>
-          <span
-            class="inline-flex w-fit items-center gap-1.5 rounded-md border bg-secondary px-3 py-1.5 text-sm"
-            ><PlayIcon class="size-3.5 fill-current" />Sample</span
-          >
-          <PlayerStrip view={viewAfter(f.done)} you={viewer} {colors} />
         </Card.Content>
       </Card.Root>
     </div>
