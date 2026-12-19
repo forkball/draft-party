@@ -67,6 +67,9 @@
         pick(5, "Little Thunder", 1, "Last lot"),
       ];
 
+  // Which lot's artist shows, per frame. One starts open, to show what a tap does.
+  let expanded = $state<Record<string, number | null>>({ "Running out": 6 });
+
   // The players as they'd stand after the round's wins so far.
   function viewAfter(done: Done[]) {
     const players = structuredClone(view.players);
@@ -119,29 +122,44 @@
           <PlayerStrip view={viewAfter(f.done)} you={viewer} {colors} />
           <!-- The round on one line: its tier, every lot in it, and how far in. -->
           <div class="flex items-center gap-2">
-            <div class="flex flex-1 gap-1">
+            <!-- Scrolls sideways when the round outgrows the card; tap a lot for its artist. -->
+            <div
+              class="flex flex-1 [scrollbar-width:none] gap-1 overflow-x-auto [mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-12px),transparent)] px-2"
+              {@attach (el: HTMLElement) => {
+                const current = el.querySelector<HTMLElement>("[data-current]");
+                if (current)
+                  el.scrollLeft =
+                    current.offsetLeft - el.offsetLeft - (el.clientWidth - current.offsetWidth) / 2;
+              }}
+            >
               {#each { length: LOTS }, i (i)}
                 {@const d = f.done[i]}
+                {@const open = expanded[f.title] === i}
                 {#if d}
-                  <span
-                    class="flex h-6 flex-1 items-center justify-center rounded border bg-card font-mono text-[11px] font-semibold tabular-nums {d.dropped
+                  <button
+                    type="button"
+                    onclick={() => (expanded[f.title] = open ? null : i)}
+                    class="flex h-7 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded border bg-card px-1.5 text-[11px] font-semibold tabular-nums transition-all {d.dropped
                       ? 'border-dashed opacity-50'
-                      : ''}"
+                      : ''} {open ? 'bg-muted' : ''}"
                     style:border-bottom={d.color ? `3px solid ${colorValue(d.color)}` : undefined}
-                    title={d.artist}
+                    aria-expanded={open}
                   >
-                    {#if d.dropped}<XIcon
-                        class="size-3 text-muted-foreground"
-                      />{:else}${d.price}{/if}
-                  </span>
+                    {#if open}<span class="font-sans whitespace-nowrap">{d.artist}</span>{/if}
+                    {#if d.dropped}<XIcon class="size-3 text-muted-foreground" />{:else}<span
+                        class="font-mono">${d.price}</span
+                      >{/if}
+                  </button>
                 {:else if i === now}
                   <span
-                    class="flex h-6 flex-1 items-center justify-center rounded border-2 font-mono text-[11px] font-bold tabular-nums {last
+                    data-current
+                    class="flex h-7 min-w-10 shrink-0 items-center justify-center rounded border-2 px-1.5 font-mono text-[11px] font-bold tabular-nums {last
                       ? 'border-destructive bg-destructive/10 text-destructive'
                       : 'border-primary bg-primary/10 text-primary'}">${f.bid}</span
                   >
                 {:else}
-                  <span class="h-6 flex-1 rounded border border-dashed border-muted-foreground/30"
+                  <span
+                    class="h-7 min-w-10 shrink-0 rounded border border-dashed border-muted-foreground/30"
                   ></span>
                 {/if}
               {/each}
