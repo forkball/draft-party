@@ -12,6 +12,7 @@
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import { slide } from "svelte/transition";
   import Countdown from "#lib/components/draft/Countdown.svelte";
+  import Checkbox from "#lib/components/ui/Checkbox.svelte";
   import BidPanel from "#lib/components/draft/BidPanel.svelte";
   import DraftSettings from "#lib/components/rooms/DraftSettings.svelte";
   import type { DraftActionResult } from "#lib/live/live-draft-events.ts";
@@ -158,10 +159,10 @@
                   type="button"
                   onclick={() => (results[f.title] = !results[f.title])}
                   aria-expanded={!!results[f.title]}
-                  class="flex h-6 flex-[3] items-center justify-center gap-1.5 rounded-full text-[11px] font-bold bg-primary text-primary-foreground"
+                  class="flex h-6 flex-[3] items-center justify-center gap-1.5 rounded-full text-[11px] leading-none font-bold bg-primary text-primary-foreground"
                 >
                   {tierLabel(t)}
-                  <span class="font-mono font-semibold tabular-nums opacity-80"
+                  <span class="leading-none font-semibold tabular-nums opacity-80"
                     >{now + 1}/{LOTS}</span
                   >
                   <ChevronDownIcon
@@ -231,6 +232,9 @@
       {#if se}
         <Countdown {deadline} serverOffset={0} durationMs={10_000} label="Bidding ends in" />
         <BidPanel view={viewAfter(f.done)} you={viewer} now={Date.now()} bid={noop} pass={noop} />
+        <Checkbox class="text-muted-foreground">
+          Play a sample of each artist as they come up
+        </Checkbox>
       {/if}
     </div>
   {/each}
