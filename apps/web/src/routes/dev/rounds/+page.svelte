@@ -138,9 +138,7 @@
                   type="button"
                   onclick={() => (results[f.title] = !results[f.title])}
                   aria-expanded={!!results[f.title]}
-                  class="flex h-6 flex-[3] items-center justify-center gap-1.5 rounded-full text-[11px] font-bold text-primary-foreground {last
-                    ? 'bg-destructive'
-                    : 'bg-primary'}"
+                  class="flex h-6 flex-[3] items-center justify-center gap-1.5 rounded-full text-[11px] font-bold bg-primary text-primary-foreground"
                 >
                   {tierLabel(t)}
                   <span class="font-mono font-semibold tabular-nums opacity-80"
