@@ -7,9 +7,11 @@
   import XIcon from "@lucide/svelte/icons/x";
   import { colorValue } from "#lib/players/colors.ts";
   import type { PlayerColor } from "@draft/api";
+  import { tierLabel } from "@draft/festival";
+  import CheckIcon from "@lucide/svelte/icons/check";
 
   type Done = { artist: string; price?: number; color?: PlayerColor; dropped?: boolean };
-  type Frame = { title: string; done: Done[]; artist: string; bid: number };
+  type Frame = { title: string; done: Done[]; artist: string; bid: number; tier: number };
 
   const big = new URLSearchParams(window.location.search).get("n") === "8";
   const { build, viewer } = big ? SCENARIOS["Full room, bidding"] : SCENARIOS.Bidding;
@@ -49,17 +51,18 @@
     { artist: "Fern & Fable", price: 15, color: "orange" },
   ];
   const LOTS = big ? 11 : 6; // players + 3
-  const pick = (n: number, artist: string, bid: number, title: string): Frame => ({
+  const pick = (n: number, artist: string, bid: number, title: string, tier: number): Frame => ({
     title,
+    tier,
     done: (big ? large : small).slice(0, n),
     artist,
     bid,
   });
   const frames: Frame[] = big
     ? [
-        pick(3, "Little Thunder", 3, "Mid round"),
-        pick(8, "Little Thunder", 11, "Running out"),
-        pick(10, "Little Thunder", 1, "Last lot"),
+        pick(3, "Little Thunder", 3, "Openers, mid round", 5),
+        pick(8, "Glass Cathedral", 11, "Mid-card, running out", 3),
+        pick(10, "Neon Harbor", 1, "Headliners, last lot", 1),
       ]
     : [
         pick(2, "Ghost Orchard", 3, "Mid round"),
@@ -68,7 +71,7 @@
       ];
 
   // Which lot's artist shows, per frame. One starts open, to show what a tap does.
-  let expanded = $state<Record<string, number | null>>({ "Running out": 6 });
+  let expanded = $state<Record<string, number | null>>({ "Mid-card, running out": 6 });
 
   // The players as they'd stand after the round's wins so far.
   function viewAfter(done: Done[]) {
@@ -107,7 +110,7 @@
                   aria-label="Play a sample"><PlayIcon class="ml-0.5 size-3 fill-current" /></span
                 >
                 <span class="rounded-full bg-primary/12 px-2 py-0.5 text-xs font-bold text-primary"
-                  >Openers</span
+                  >{tierLabel(f.tier)}</span
                 >
               </div>
             </div>
@@ -123,7 +126,27 @@
           </div>
           <PlayerStrip view={viewAfter(f.done)} you={viewer} {colors} />
           <!-- The round on one line: its tier, every lot in it, and how far in. -->
-          <div class="-mt-0.5 flex items-center gap-2 border-t pt-2.5">
+          <!-- The draft's rounds, opener to headliner: done, this one, to come. -->
+          <div class="-mt-0.5 flex items-center gap-1 border-t pt-2.5" aria-hidden="true">
+            {#each [5, 4, 3, 2, 1] as t (t)}
+              {#if t > f.tier}
+                <span
+                  class="flex h-5 flex-1 items-center justify-center rounded-full bg-muted-foreground/20"
+                  ><CheckIcon class="size-3 text-muted-foreground" /></span
+                >
+              {:else if t === f.tier}
+                <span
+                  class="flex h-5 flex-[2.5] items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground"
+                  >{tierLabel(t)}</span
+                >
+              {:else}
+                <span
+                  class="h-5 flex-1 rounded-full border border-dashed border-muted-foreground/30"
+                ></span>
+              {/if}
+            {/each}
+          </div>
+          <div class="flex items-center gap-2">
             <!-- Scrolls sideways when the round outgrows the card; tap a lot for its artist. -->
             <div
               class="flex flex-1 [scrollbar-width:none] gap-1 overflow-x-auto [mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-12px),transparent)] px-2"
