@@ -32,14 +32,6 @@ export interface VoteApi {
   watch?: (handlers: VoteWatchHandlers) => () => void;
 }
 
-/**
- * What a ranked position is worth, with `lineups` in the room: 1st as many points
- * as there are lineups, 2nd one fewer, and so on, on every ballot alike.
- */
-export function pointsFor(index: number, lineups: number): number {
-  return lineups - index;
-}
-
 /** The number of ballots in, as voters read it: "1 vote", "4 votes". */
 export function voteCount(ballots: number): string {
   return plural(ballots, "vote");

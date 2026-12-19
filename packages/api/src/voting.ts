@@ -6,7 +6,7 @@ export type { BallotFormat, Pick, Standing, Tiebreak, VoterKind } from "@draft/g
 
 // --- Requests ---
 
-/** `POST /api/rooms/:code/ballot`: player IDs, best lineup first. Head-to-head has one. */
+/** `POST /api/rooms/:code/ballot`: player IDs, best lineup first, as many as `ballotSize`. */
 export const SubmitBallotRequestSchema = z.strictObject({
   ranking: z.array(z.uuid()).min(1).max(MAX_PLAYERS),
 });
@@ -90,8 +90,8 @@ export interface BallotResponse {
      */
     voterKind: VoterKind | null;
     /**
-     * The player IDs on your ballot: every lineup on a ranked one, your own included,
-     * and on a head-to-head one every lineup but yours. Empty when you can't vote.
+     * The player IDs you choose from: every lineup on a ranked ballot, your own
+     * included, and every lineup but yours on the other formats. Empty when you can't vote.
      */
     candidates: string[];
     /** Your own lineup's player ID, when you play in this room. Its place on a ranked ballot scores nothing. */

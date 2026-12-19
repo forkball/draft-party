@@ -28,6 +28,7 @@ describeWithDatabase("rooms queries", () => {
         voting_closes_at: null,
         voting_closed_at: null,
         voting_ended_at: null,
+        ballot_format: null,
       },
     ]);
   });

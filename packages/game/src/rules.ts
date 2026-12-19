@@ -15,6 +15,15 @@ export const DEFAULT_MAX_PLAYERS = 4;
 /** The longest player name. It has to fit on a player card during the draft. */
 export const DISPLAY_NAME_MAX = 12;
 
+/**
+ * From this many lineups, a ballot picks only the voter's favourite few instead of
+ * ranking them all, which gets to be a chore in a big room.
+ */
+export const TOP_PICKS_FROM = 5;
+
+/** How many lineups a top-picks ballot names, best first. */
+export const TOP_PICKS = 3;
+
 /** Every lineup has this many artists. A player with a full lineup can't bid. */
 export const LINEUP_SIZE = 5;
 

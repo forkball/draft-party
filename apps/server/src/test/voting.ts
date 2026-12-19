@@ -1,4 +1,5 @@
 import { DEFAULT_ROOM_SETTINGS } from "@draft/api";
+import { ballotFormat, type BallotFormat } from "@draft/game";
 import type { Pool } from "../db/pool.ts";
 import { markRoomVoting } from "../db/queries/drafts.queries.ts";
 import { createRoomService, type RoomService } from "../rooms/service.ts";
@@ -10,7 +11,8 @@ import { testCatalog } from "./catalog.ts";
  * Finishes a room's draft without playing it: readies everyone, starts it, gives each player in
  * `spent` one pick at that price, and moves the room to voting at
  * `completedAt`, as the room server does when the last lot is won. A real
- * draft fills every lineup; votes only need what each lineup cost.
+ * draft fills every lineup; votes only need what each lineup cost. `format`
+ * stands in for a room whose format was fixed under earlier rules.
  */
 export async function finishDraft(
   pool: Pool,
@@ -20,12 +22,14 @@ export async function finishDraft(
     ownerId,
     spent,
     completedAt,
+    format,
   }: {
     code: string;
     ownerId: string;
     /** What each player's lineup cost, by player ID. Players left out spent nothing. */
     spent: Record<string, number>;
     completedAt: number;
+    format?: BallotFormat;
   },
 ): Promise<void> {
   await pool.query(
@@ -47,9 +51,14 @@ export async function finishDraft(
       [roomId, playerId, artist.artist_id, artist.tier, price, index + 1],
     );
   }
+  const { rows } = await pool.query<{ players: number }>(
+    "select count(*)::int as players from room_players where room_id = $1",
+    [roomId],
+  );
   await markRoomVoting.run(
     {
       id: roomId,
+      ballot_format: format ?? ballotFormat(rows[0]!.players),
       draft_completed_at: new Date(completedAt),
       default_window_hours: DEFAULT_ROOM_SETTINGS.votingWindowHours,
     },
@@ -58,9 +67,14 @@ export async function finishDraft(
 }
 
 /** The room and voting services over the test catalog, for tests of finished drafts. */
-export function votingServices(pool: Pool, clock: () => number, events = new RoomEvents()) {
+export function votingServices(
+  pool: Pool,
+  clock: () => number,
+  events = new RoomEvents(),
+  catalog = testCatalog(),
+) {
   return {
-    rooms: createRoomService({ db: pool, events, catalog: testCatalog(), clock }),
+    rooms: createRoomService({ db: pool, events, catalog, clock }),
     voting: createVotingService({ db: pool, events, clock }),
   };
 }

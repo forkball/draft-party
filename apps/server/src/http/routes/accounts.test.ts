@@ -54,7 +54,7 @@ describeWithDatabase("account routes", () => {
     const { code } = await createRoom(app, owner, { displayName: "Ana" });
     await join(app, other, code, "Ben");
     await db.pool.query(
-      `update rooms set status = 'voting', draft_completed_at = now(),
+      `update rooms set status = 'voting', ballot_format = 'head_to_head', draft_completed_at = now(),
          voting_closes_at = now() + interval '1 day'
        where code = $1`,
       [code],

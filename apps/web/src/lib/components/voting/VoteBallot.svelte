@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { Ballot, BallotFormat, BallotLineup, ResultsEntry, VoterKind } from "@draft/api";
+  import { TOP_PICKS } from "@draft/game";
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import PlayerSwatch from "../players/PlayerSwatch.svelte";
@@ -8,6 +9,7 @@
   import { Label } from "../ui/label/index.ts";
   import * as RadioGroup from "../ui/radio-group/index.ts";
   import RankedBallot from "./RankedBallot.svelte";
+  import TopPicksBallot from "./TopPicksBallot.svelte";
 
   let {
     format,
@@ -26,7 +28,7 @@
     candidates: BallotLineup[];
     /** Your own lineup, as a player. Its place on a ranked ballot scores nothing. */
     own?: string | null;
-    /** A lineup's artists, shown on a ranked ballot. */
+    /** A lineup's artists, shown on a ranked or top-picks ballot. */
     artistsOf?: (playerId: string) => ResultsEntry[];
     /** Casts the ballot: player IDs, best first. */
     submit: (ranking: string[]) => Promise<Ballot>;
@@ -43,6 +45,8 @@
   let ranking = $state<BallotLineup[]>([...candidates]);
   /** The head-to-head pick: empty until one is chosen. */
   let pick = $state("");
+  /** The top picks so far, best first. */
+  let picks = $state<string[]>([]);
   let step = $state<"choose" | "confirm" | "abstain">("choose");
   let submitting = $state(false);
   let failure = $state<unknown>(null);
@@ -51,9 +55,11 @@
   const concession = $derived(
     format === "head_to_head" && voterKind === "player" ? candidates[0] : undefined,
   );
-  const chosen = $derived(
-    format === "ranked" ? ranking.map((lineup) => lineup.playerId) : pick ? [pick] : [],
-  );
+  const chosen = $derived.by(() => {
+    if (format === "ranked") return ranking.map((lineup) => lineup.playerId);
+    if (format === "top_picks") return picks;
+    return pick ? [pick] : [];
+  });
   const nameOf = (playerId: string) => {
     const name = candidates.find((lineup) => lineup.playerId === playerId)?.displayName ?? "";
     return playerId === own ? `${name} (you)` : name;
@@ -91,7 +97,8 @@
 {/snippet}
 
 <div class="flex flex-col gap-4">
-  <!-- A ranked ballot needs no instructions: each row shows its points, and its handle says how to move it. -->
+  <!-- A ranked ballot needs no instructions: each row shows its points, and its handle says how to move it.
+       A top-picks ballot says what to do above its rows. -->
   {#if format === "head_to_head"}
     <p class="text-sm text-muted-foreground">
       {#if concession}
@@ -134,6 +141,16 @@
       >
         Vote
       </Button>
+    {:else if format === "top_picks"}
+      <TopPicksBallot bind:picks {candidates} {artistsOf} />
+      <Button
+        size="lg"
+        class="h-12 w-full text-base"
+        disabled={picks.length < TOP_PICKS}
+        onclick={() => (step = "confirm")}
+      >
+        Vote
+      </Button>
     {:else}
       <RankedBallot bind:ranking {own} {artistsOf} />
       <Button size="lg" class="h-12 w-full text-base" onclick={() => (step = "confirm")}>
@@ -157,8 +174,9 @@
     )}
   {:else}
     {#snippet voteBody()}
-      {#if format === "ranked"}
-        Your ranking: {chosen.map((id, i) => `${i + 1}. ${nameOf(id)}`).join(", ")}.
+      {#if format !== "head_to_head"}
+        {format === "ranked" ? "Your ranking" : `Your top ${TOP_PICKS}`}:
+        {chosen.map((id, i) => `${i + 1}. ${nameOf(id)}`).join(", ")}.
       {:else if concession}
         You're conceding to {concession.displayName}.
       {:else}

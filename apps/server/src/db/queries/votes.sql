@@ -63,7 +63,7 @@ RETURNING voting_ended_at(rooms) AS voting_ended_at;
 /* @name ListFinishedRoomsForPlayer */
 -- The rooms a player is in whose vote ended after :since, most recently ended
 -- first: the rooms ListRoomsForPlayer leaves out (see voting_ended_at).
-SELECT r.id, r.code, ended.at AS "ended_at!",
+SELECT r.id, r.code, r.ballot_format AS "ballot_format!", ended.at AS "ended_at!",
   (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS "player_count!"
 FROM room_players me
 JOIN rooms r ON r.id = me.room_id

@@ -52,3 +52,25 @@ test("without your color, as for the crowd, the circles keep the accent", () => 
   expect(circle.hasAttribute("data-color")).toBe(false);
   expect(circle.getAttribute("class")).toMatch(/bg-primary/);
 });
+
+test("a top-picks vote has a column for each pick, however many lineups there are", () => {
+  const five = ["ana", "ben", "cal", "dee", "eve"];
+  render(PlaceBreakdown, {
+    pick: {
+      ballots: 2,
+      standings: five.map((playerId, index) => ({
+        playerId,
+        spent: 20,
+        score: 5 - index,
+        places: [0, 0, 0],
+      })),
+      winners: ["ana"],
+      tiebreak: "none",
+    },
+    format: "top_picks",
+    nameOf: (id) => id,
+  });
+  const headers = screen.getAllByRole("columnheader").map((cell) => cell.textContent?.trim());
+  expect(headers).toEqual(["Lineup", "1st", "2nd", "3rd", "Points"]);
+  expect(screen.getAllByRole("row")).toHaveLength(6);
+});

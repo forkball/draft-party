@@ -40,10 +40,12 @@ INSERT INTO lineup_picks (room_id, player_id, artist_id, tier, price, lot_number
 VALUES :picks;
 
 /* @name MarkRoomVoting */
--- Voting opens for the window in the room's settings. Rooms saved before it was a
--- setting don't store it, so they get the default.
+-- Voting opens for the window in the room's settings, in the format it keeps to
+-- the end. Rooms saved before the window was a setting don't store it, so they
+-- get the default.
 UPDATE rooms
 SET status = 'voting',
+  ballot_format = :ballot_format!,
   draft_completed_at = :draft_completed_at!,
   voting_closes_at = CAST(:draft_completed_at! AS timestamptz)
     + make_interval(hours => coalesce((settings ->> 'votingWindowHours')::int, CAST(:default_window_hours! AS int)))
