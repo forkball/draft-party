@@ -107,7 +107,7 @@ describe("room settings", () => {
     expect(RoomSettingsSchema.parse(DEFAULT_ROOM_SETTINGS)).toEqual({
       maxPlayers: 4,
       budget: 30,
-      openTimeoutSec: 15,
+      openTimeoutSec: 13,
       bidTimeoutSec: 10,
       skipsPerPlayer: 3,
       tierOrder: "bottomUp",

@@ -24,7 +24,7 @@ export const LINEUP_SIZE = 5;
  */
 export const AUCTION_SETTINGS = {
   budget: { min: 5, max: 500, default: 30 },
-  openTimeoutSec: { min: 5, max: 60, default: 15 },
+  openTimeoutSec: { min: 5, max: 60, default: 13 },
   bidTimeoutSec: { min: 5, max: 60, default: 10 },
   skipsPerPlayer: { min: 0, max: 10, default: 3 },
 } as const;
@@ -92,7 +92,7 @@ export function isDeepEnough(pool: readonly unknown[], players = MAX_PLAYERS): b
 }
 
 /** The break between a lot being won and the next lot starting. */
-export const LOT_BREAK_MS = 5_000;
+export const LOT_BREAK_MS = 3_000;
 
 /**
  * The longest break a server can set instead. Only the server sets it, not room

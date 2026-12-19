@@ -23,8 +23,8 @@
 
   /** How often the bid controls recheck the clock, so they turn off when the countdown ends. */
   const CLOCK_MS = 250;
-  /** How long "Outbid!" stays up. */
-  const OUTBID_MS = 2500;
+  /** How long a toast, like "Outbid!", stays up. */
+  const TOAST_MS = 2500;
 
   let {
     view,
@@ -72,15 +72,17 @@
     return () => clearInterval(timer);
   });
 
-  // The update that last outbid this player, while "Outbid!" shows. Its own effect
-  // hides it, so later updates that aren't outbids don't cut it short or keep it up.
-  let outbidBy = $state<number>();
+  // The toast for the update that last outbid this player or brought someone else's skip.
+  // Its own effect hides it, so later updates with nothing to flash don't cut it short or
+  // keep it up.
+  let toast = $state<{ id: number; text: string; alert: boolean }>();
   $effect(() => {
-    if (feedback?.outbid) outbidBy = feedback.id;
+    if (feedback?.outbid) toast = { id: feedback.id, text: "Outbid!", alert: true };
+    else if (feedback?.skip) toast = { id: feedback.id, text: feedback.skip, alert: false };
   });
   $effect(() => {
-    if (outbidBy === undefined) return;
-    const timer = setTimeout(() => (outbidBy = undefined), OUTBID_MS);
+    if (toast === undefined) return;
+    const timer = setTimeout(() => (toast = undefined), TOAST_MS);
     return () => clearTimeout(timer);
   });
 
@@ -121,18 +123,25 @@
   {feedback?.announcements.join(" ")}
 </div>
 
-{#if outbidBy !== undefined}
+{#if toast}
   <!-- A toast over the page, so it never moves the bid buttons. The live region says it too. -->
-  <div
-    class="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex justify-center px-4"
-    aria-hidden="true"
-  >
+  {#key toast.id}
     <div
-      class="animate-in rounded-full bg-destructive px-5 py-2.5 text-lg font-bold text-white shadow-lg slide-in-from-bottom-4 fade-in dark:text-black"
+      class="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex justify-center px-4"
+      aria-hidden="true"
     >
-      Outbid!
+      <div
+        class={[
+          "animate-in rounded-full px-5 py-2.5 text-center font-bold shadow-lg slide-in-from-bottom-4 fade-in",
+          toast.alert
+            ? "bg-destructive text-lg text-white dark:text-black"
+            : "bg-foreground text-base text-background",
+        ]}
+      >
+        {toast.text}
+      </div>
     </div>
-  </div>
+  {/key}
 {/if}
 
 <DraftSettings {genres} {decades} />

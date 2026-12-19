@@ -35,7 +35,7 @@ describeWithDatabase("room routes", () => {
         settings: {
           maxPlayers: 4,
           budget: 30,
-          openTimeoutSec: 15,
+          openTimeoutSec: 13,
           bidTimeoutSec: 10,
           skipsPerPlayer: 3,
           tierOrder: "bottomUp",

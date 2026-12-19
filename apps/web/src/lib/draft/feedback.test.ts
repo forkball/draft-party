@@ -56,6 +56,26 @@ test("announces skips, and an artist nobody wanted", () => {
   );
 });
 
+test("someone else's skip is flashed, and your own isn't", () => {
+  const first = skipped();
+  expect(describeUpdate(viewOf(first.before, BEN), first.events, BEN, ARTISTS).skip).toBe(
+    "Ana skipped. You open.",
+  );
+  expect(describeUpdate(viewOf(first.before, CAL), first.events, CAL, ARTISTS).skip).toBe(
+    "Ana skipped. Ben opens.",
+  );
+  expect(
+    describeUpdate(viewOf(first.before, ANA), first.events, ANA, ARTISTS).skip,
+  ).toBeUndefined();
+
+  const second = act(first, { type: "skip", playerId: BEN }, first.now + 1000);
+  const last = act(second, { type: "skip", playerId: CAL }, second.now + 1000);
+  const artist = ARTISTS[first.state.lot!.artistId]!.name;
+  expect(describeUpdate(viewOf(last.before, ANA), last.events, ANA, ARTISTS).skip).toBe(
+    `Cal skipped too. Nobody gets ${artist}.`,
+  );
+});
+
 test("announces a restart", () => {
   const resumed = act(holding(), { type: "resume", graceMs: 5000 });
   expect(describeUpdate(viewOf(resumed.before, ANA), resumed.events, ANA, ARTISTS)).toEqual({

@@ -24,7 +24,7 @@ describe("loadConfig", () => {
       webUrl: "http://localhost:5173",
       guestRateLimit: 10,
       resumeGraceMs: 5_000,
-      lotBreakMs: 5_000,
+      lotBreakMs: 3_000,
     });
   });
 
