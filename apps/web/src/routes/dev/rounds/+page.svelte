@@ -230,8 +230,18 @@
         </Card.Content>
       </Card.Root>
       {#if se}
-        <Countdown {deadline} serverOffset={0} durationMs={10_000} label="Bidding ends in" />
-        <BidPanel view={viewAfter(f.done)} you={viewer} now={Date.now()} bid={noop} pass={noop} />
+        <Card.Root size="sm">
+          <Card.Content class="flex flex-col gap-3">
+            <Countdown {deadline} serverOffset={0} durationMs={10_000} label="Bidding ends in" />
+            <BidPanel
+              view={viewAfter(f.done)}
+              you={viewer}
+              now={Date.now()}
+              bid={noop}
+              pass={noop}
+            />
+          </Card.Content>
+        </Card.Root>
         <Checkbox class="text-muted-foreground">
           Play a sample of each artist as they come up
         </Checkbox>
