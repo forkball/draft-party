@@ -11,6 +11,10 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import { slide } from "svelte/transition";
+  import Countdown from "#lib/components/draft/Countdown.svelte";
+  import BidPanel from "#lib/components/draft/BidPanel.svelte";
+  import DraftSettings from "#lib/components/rooms/DraftSettings.svelte";
+  import type { DraftActionResult } from "#lib/live/live-draft-events.ts";
 
   type Done = { artist: string; price?: number; color?: PlayerColor; dropped?: boolean };
   type Frame = { title: string; done: Done[]; artist: string; bid: number; tier: number };
@@ -60,17 +64,22 @@
     artist,
     bid,
   });
-  const frames: Frame[] = big
-    ? [
-        pick(3, "Little Thunder", 3, "Openers, mid round", 5),
-        pick(8, "Glass Cathedral", 11, "Mid-card, running out", 3),
-        pick(10, "Neon Harbor", 1, "Headliners, last lot", 1),
-      ]
-    : [
-        pick(2, "Ghost Orchard", 3, "Mid round"),
-        pick(4, "Arrowhead", 2, "Running out"),
-        pick(5, "Little Thunder", 1, "Last lot"),
-      ];
+  const deadline = Date.now() + 7000;
+  // One frame with the bid controls under it, for checking a small phone.
+  const se = new URLSearchParams(window.location.search).has("se");
+  const frames: Frame[] = se
+    ? [pick(8, "Glass Cathedral", 11, "Bidding", 3)]
+    : big
+      ? [
+          pick(3, "Little Thunder", 3, "Openers, mid round", 5),
+          pick(8, "Glass Cathedral", 11, "Mid-card, running out", 3),
+          pick(10, "Neon Harbor", 1, "Headliners, last lot", 1),
+        ]
+      : [
+          pick(2, "Ghost Orchard", 3, "Mid round", 5),
+          pick(4, "Arrowhead", 2, "Running out", 5),
+          pick(5, "Little Thunder", 1, "Last lot", 5),
+        ];
 
   // Which lot's artist shows, per frame. One starts open, to show what a tap does.
   // Whether each frame shows its round's lots. Closed until tapped; one starts open to show it.
@@ -93,16 +102,27 @@
         } as (typeof p.lineup)[number],
       ];
     }
-    return { ...view, players };
+    const lot = view.lot && {
+      ...view.lot,
+      highBid: { playerId: "p1", amount: frames[0]!.bid },
+      deadline,
+    };
+    return { ...view, players, lot: se ? lot : view.lot };
   }
+  const noop = () => Promise.resolve({ ok: true } as unknown as DraftActionResult);
 </script>
 
-<div class="mx-auto grid max-w-md grid-cols-1 gap-10">
+{#if se}<DraftSettings />{/if}
+<div class="mx-auto grid max-w-md grid-cols-1 {se ? 'gap-3' : 'gap-10'}">
   {#each frames as f (f.title)}
     {@const now = f.done.length}
     {@const last = now === LOTS - 1}
     <div class="flex flex-col gap-3" data-frame>
-      <p class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{f.title}</p>
+      {#if !se}
+        <p class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          {f.title}
+        </p>
+      {/if}
       <Card.Root size="sm">
         <Card.Content class="flex flex-col gap-3">
           <div class="flex items-center justify-between gap-3">
@@ -208,6 +228,10 @@
           </div>
         </Card.Content>
       </Card.Root>
+      {#if se}
+        <Countdown {deadline} serverOffset={0} durationMs={10_000} label="Bidding ends in" />
+        <BidPanel view={viewAfter(f.done)} you={viewer} now={Date.now()} bid={noop} pass={noop} />
+      {/if}
     </div>
   {/each}
 </div>
