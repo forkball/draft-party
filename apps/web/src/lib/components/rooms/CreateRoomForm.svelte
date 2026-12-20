@@ -70,28 +70,19 @@
 
   <SettingsFields part="upFront" bind:settings disabled={busy} />
 
-  <div class="rounded-lg border">
+  <div>
     <Button
-      variant="ghost"
-      class="h-auto w-full justify-between px-3 py-2.5 font-normal"
+      variant="link"
+      class="h-auto gap-1 px-0 text-muted-foreground"
       aria-expanded={showSettings}
       aria-controls="{uid}-settings"
       onclick={() => (showSettings = !showSettings)}
     >
-      <span class="flex flex-col items-start text-left">
-        <span class="font-medium">More settings</span>
-        <span class="text-xs text-muted-foreground">
-          {foldedChanges > 0
-            ? `${plural(foldedChanges, "change")} from the defaults`
-            : "Visibility, decades, auction, voting and more"}
-        </span>
-      </span>
-      <ChevronDownIcon
-        class={cn("text-muted-foreground transition-transform", showSettings && "rotate-180")}
-      />
+      More settings{foldedChanges > 0 ? ` · ${plural(foldedChanges, "change")}` : ""}
+      <ChevronDownIcon class={cn("transition-transform", showSettings && "rotate-180")} />
     </Button>
     {#if showSettings}
-      <div id="{uid}-settings" class="border-t p-3">
+      <div id="{uid}-settings" class="mt-3 border-t pt-4">
         <SettingsFields part="rest" bind:settings disabled={busy} />
       </div>
     {/if}

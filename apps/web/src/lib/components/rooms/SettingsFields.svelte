@@ -46,6 +46,8 @@
   } = $props();
 
   const shows = (key: keyof RoomSettings) => inPart(part, key);
+  // Up front, beside the player's name, the few settings read as plain fields, not sections.
+  const plain = $derived(part === "upFront");
 
   const { budget, openTimeoutSec, bidTimeoutSec, skipsPerPlayer } = AUCTION_SETTINGS;
   const uid = $props.id();
@@ -138,7 +140,7 @@
 
 <!-- Paired fields share a row at every width, so their labels stay short and their units sit inside the inputs.
      A field with no partner takes the whole row. -->
-<fieldset class="flex min-w-0 flex-col gap-6" {disabled}>
+<fieldset class={["flex min-w-0 flex-col", plain ? "gap-5" : "gap-6"]} {disabled}>
   <legend class="sr-only">Room settings</legend>
 
   {#if shows("visibility")}
@@ -153,7 +155,7 @@
 
   {#if shows("maxPlayers")}
     <fieldset class="min-w-0">
-      <GroupTitle as="legend" class="mb-3">Players</GroupTitle>
+      <GroupTitle as="legend" class={plain ? "sr-only" : "mb-3"}>Players</GroupTitle>
       <NumberField
         label="Max players"
         unit="players"
@@ -166,7 +168,13 @@
 
   {#if shows("genres") && (artists === null || shownGenres.length > 0)}
     <fieldset class="min-w-0">
-      <GroupTitle as="legend" class="mb-3">Genres</GroupTitle>
+      {#if plain}
+        <legend class="mb-1.5 text-sm font-medium">
+          Genres <span class="font-normal text-muted-foreground">· any if none picked</span>
+        </legend>
+      {:else}
+        <GroupTitle as="legend" class="mb-3">Genres</GroupTitle>
+      {/if}
       <ToggleGroup
         values={shownGenres}
         chosen={settings.genres}
@@ -205,13 +213,12 @@
   <!-- An API older than the web app (a preview against production) has no such setting, and would reject it. -->
   {#if shows("display") && settings.display !== undefined}
     <fieldset class="min-w-0">
-      <GroupTitle as="legend" class="mb-3">Shared display</GroupTitle>
+      <GroupTitle as="legend" class={plain ? "sr-only" : "mb-3"}>Shared display</GroupTitle>
       <Checkbox bind:checked={settings.display} aria-describedby="{uid}-display-hint">
         Show the draft on a shared screen
       </Checkbox>
-      <p id="{uid}-display-hint" class="mt-2 text-sm text-muted-foreground">
-        For playing in one place: a TV or laptop shows the auction, the bids and the countdown, and
-        is the only device that plays the music. Phones are for bidding.
+      <p id="{uid}-display-hint" class="mt-1 pl-6 text-sm text-muted-foreground">
+        A TV or laptop shows the auction and plays the music. Phones just bid.
       </p>
     </fieldset>
   {/if}

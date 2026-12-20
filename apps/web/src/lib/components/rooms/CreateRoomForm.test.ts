@@ -38,7 +38,7 @@ test("starts with the remembered name, and sends only the settings that changed"
   expect(screen.getByLabelText<HTMLInputElement>("Your name").value).toBe("Ana");
   await userEvent.click(screen.getByLabelText(/shared screen/));
   const toggle = screen.getByRole("button", { name: /More settings/ });
-  expect(toggle.textContent).toMatch(/Visibility, decades, auction, voting and more/);
+  expect(toggle.textContent).not.toMatch(/change/);
   await userEvent.click(toggle);
   await userEvent.click(screen.getByLabelText(/Public/));
   await userEvent.click(screen.getByLabelText("Headliners first"));
@@ -46,7 +46,7 @@ test("starts with the remembered name, and sends only the settings that changed"
   await userEvent.type(screen.getByLabelText(/Budget/), "50");
   // Folding the settings away keeps what was changed, and counts only what's folded.
   await userEvent.click(toggle);
-  expect(toggle.textContent).toMatch(/3 changes from the defaults/);
+  expect(toggle.textContent).toMatch(/3 changes/);
   await userEvent.click(screen.getByRole("button", { name: "Create room" }));
 
   expect(create).toHaveBeenCalledWith({
