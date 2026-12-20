@@ -116,6 +116,15 @@ function sameValue(a: SettingValue, b: SettingValue): boolean {
   return a === b;
 }
 
+/** The settings most rooms change, shown up front when creating one. The rest are folded away. */
+const UP_FRONT_SETTINGS: readonly (keyof RoomSettings)[] = ["maxPlayers", "genres", "display"];
+
+/** Which settings a form shows: all of them, the ones up front, or the rest. */
+export type SettingsPart = "all" | "upFront" | "rest";
+
+export const inPart = (part: SettingsPart, key: keyof RoomSettings): boolean =>
+  part === "all" || UP_FRONT_SETTINGS.includes(key) === (part === "upFront");
+
 /** The settings that differ from `before`, so a save sends only what the owner changed. */
 export function changedSettings(before: RoomSettings, after: RoomSettings): RoomSettingsPatch {
   const patch: Record<string, unknown> = {};

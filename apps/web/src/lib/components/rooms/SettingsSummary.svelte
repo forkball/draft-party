@@ -24,12 +24,6 @@
     <p>{VISIBILITY_LABELS[settings.visibility]}</p>
   </section>
   <section>
-    <GroupTitle class="mb-2">Shared display</GroupTitle>
-    <p>
-      {settings.display ? "On: a shared screen plays the music" : "Off: each phone plays its own"}
-    </p>
-  </section>
-  <section>
     <GroupTitle class="mb-2">Players</GroupTitle>
     <dl class={list}>
       <dt>Max players</dt>
@@ -44,6 +38,12 @@
     <GroupTitle class="mb-2">Decades</GroupTitle>
     <!-- An API older than the web app (a preview against production) sends no decades. -->
     <p>{decadesLabel(settings.decades ?? [])}</p>
+  </section>
+  <section>
+    <GroupTitle class="mb-2">Shared display</GroupTitle>
+    <p>
+      {settings.display ? "On: a shared screen plays the music" : "Off: each phone plays its own"}
+    </p>
   </section>
   <section>
     <GroupTitle class="mb-2">Running order</GroupTitle>

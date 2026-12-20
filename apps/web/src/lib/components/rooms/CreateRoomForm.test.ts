@@ -36,15 +36,22 @@ test("starts with the remembered name, and sends only the settings that changed"
   render(CreateRoomForm, { create, oncreated: vi.fn() });
 
   expect(screen.getByLabelText<HTMLInputElement>("Your name").value).toBe("Ana");
+  await userEvent.click(screen.getByLabelText(/shared screen/));
+  const toggle = screen.getByRole("button", { name: /More settings/ });
+  expect(toggle.textContent).not.toMatch(/change/);
+  await userEvent.click(toggle);
   await userEvent.click(screen.getByLabelText(/Public/));
   await userEvent.click(screen.getByLabelText("Headliners first"));
   await userEvent.clear(screen.getByLabelText(/Budget/));
   await userEvent.type(screen.getByLabelText(/Budget/), "50");
+  // Folding the settings away keeps what was changed, and counts only what's folded.
+  await userEvent.click(toggle);
+  expect(toggle.textContent).toMatch(/3 changes/);
   await userEvent.click(screen.getByRole("button", { name: "Create room" }));
 
   expect(create).toHaveBeenCalledWith({
     displayName: "Ana",
-    settings: { visibility: "public", tierOrder: "topDown", budget: 50 },
+    settings: { visibility: "public", display: true, tierOrder: "topDown", budget: 50 },
   });
 });
 
@@ -81,7 +88,18 @@ test("says why a player who's already in an open room can't create another", asy
   expect((await screen.findByRole("alert")).textContent).toMatch(/already in an open room/);
 });
 
-test("tells the owner that a players-only vote ends once every player is done", () => {
+test("shows players, genres and the shared display up front, and folds the rest away", async () => {
   render(CreateRoomForm, { create: vi.fn(), oncreated: vi.fn() });
+  expect(screen.getByLabelText(/Max players/)).toBeTruthy();
+  expect(screen.getByText("Genres")).toBeTruthy();
+  expect(screen.getByLabelText(/shared screen/)).toBeTruthy();
+  expect(screen.queryByLabelText(/Budget/)).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: /More settings/ }));
+  expect(screen.getByLabelText(/Budget/)).toBeTruthy();
+});
+
+test("tells the owner that a players-only vote ends once every player is done", async () => {
+  render(CreateRoomForm, { create: vi.fn(), oncreated: vi.fn() });
+  await userEvent.click(screen.getByRole("button", { name: /More settings/ }));
   expect(screen.getByText(/voting ends 10 seconds later/)).toBeTruthy();
 });
