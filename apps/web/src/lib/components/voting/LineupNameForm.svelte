@@ -71,13 +71,13 @@
   </div>
   <!-- One quiet line under the field: Skip until they've saved or skipped, then what they did. -->
   {#if done}
-    <p role="status" class="text-sm text-muted-foreground">
+    <p role="status" class="text-center text-sm text-muted-foreground">
       {done === "saved" ? "Saved" : "Skipped"}
     </p>
   {:else}
     <Button
       variant="link"
-      class="h-auto self-start p-0 text-muted-foreground"
+      class="h-auto self-center p-0 text-muted-foreground"
       disabled={busy}
       onclick={() => send(null)}
     >
