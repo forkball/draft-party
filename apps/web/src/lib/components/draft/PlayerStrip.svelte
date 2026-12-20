@@ -7,6 +7,7 @@
   import { prefersReducedMotion } from "#lib/motion.ts";
   import { cn } from "#lib/components/ui/shadcn.ts";
   import { colorValue } from "#lib/players/colors.ts";
+  import { outOfLot } from "#lib/draft/view.ts";
 
   let {
     view,
@@ -27,17 +28,6 @@
   // The opener only matters until the opening offer is made.
   const opener = $derived(lot?.phase === "opening" ? lot.openerId : undefined);
 
-  /** Why a player is out of the current lot, if they are. */
-  function outOfLot(playerId: string): string | undefined {
-    const player = view.players[playerId]!;
-    if (player.lineup.length >= LINEUP_SIZE) return "Full";
-    if (!lot || playerId === highBidder) return undefined;
-    if (lot.passed.includes(playerId)) return "Passed";
-    if (lot.skipped.includes(playerId)) return "Skipped";
-    if (lot.highBid && player.budget <= lot.highBid.amount) return "Can't afford";
-    return undefined;
-  }
-
   // A budget pops when it changes, unless the player prefers less motion.
   const reduceMotion = prefersReducedMotion();
 </script>
@@ -47,7 +37,7 @@
 <ol class="grid grid-cols-2 gap-1.5" aria-label="Players, in draft order">
   {#each view.order as playerId, rank (playerId)}
     {@const player = view.players[playerId]!}
-    {@const out = outOfLot(playerId)}
+    {@const out = outOfLot(view, playerId)}
     {@const away = online && !online.has(playerId)}
     {@const color = colors[playerId] ?? null}
     {@const ringColor = playerId === highBidder ? color : null}

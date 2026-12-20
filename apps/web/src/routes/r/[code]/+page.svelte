@@ -77,6 +77,7 @@
     colors={colorsById(room.players)}
     genres={room.settings.genres}
     decades={room.settings.decades}
+    sound={!room.settings.display}
   />
   {#if isOwner && draft.view.phase !== "complete"}
     <DeleteRoomButton code={room.code} drafting {deleteRoom} ondeleted={leaveDeleted} />
@@ -86,6 +87,7 @@
   <Lobby
     {room}
     shareUrl={page.url.href}
+    displayUrl={new URL(resolve("/r/[code]/display", { code: room.code }), page.url.origin).href}
     online={live?.online}
     updateSettings={(patch) => api.updateSettings(code, patch)}
     leave={() => api.leave(code)}

@@ -2,12 +2,11 @@
   import type { Decade, DraftArtists, DraftView, Genre, PlayerColor } from "@draft/api";
   import { money } from "#lib/format.ts";
   import { LINEUP_SIZE, openerAfterSkip } from "@draft/game";
-  import { untrack } from "svelte";
   import { serverTime } from "#lib/live/clock.ts";
   import type { UpdateFeedback } from "#lib/draft/feedback.ts";
   import type { DraftActions } from "#lib/live/live-draft-events.ts";
   import { claimOnly, openingMinimum, skipCheck } from "#lib/draft/view.ts";
-  import { samplePlayer } from "#lib/samples/player.svelte.ts";
+  import { playEachLot, samplePlayer } from "#lib/samples/player.svelte.ts";
   import { headerState } from "#lib/session/header.svelte.ts";
   import { Button } from "../ui/button/index.ts";
   import DraftSettings from "../rooms/DraftSettings.svelte";
@@ -38,6 +37,7 @@
     genres,
     decades,
     colors,
+    sound = true,
   }: {
     view: DraftView;
     artists: DraftArtists;
@@ -56,6 +56,8 @@
     decades?: readonly Decade[];
     /** Each player's color, by player ID. */
     colors?: Readonly<Record<string, PlayerColor | null>>;
+    /** Whether this device plays samples: not when the room has a shared display, which does. */
+    sound?: boolean;
   } = $props();
 
   // The site links are a tap away from leaving mid-auction, and no use here.
@@ -90,18 +92,11 @@
   const full = $derived(!!me && me.lineup.length >= LINEUP_SIZE);
   const broke = $derived(!!me && !full && me.budget === 0);
   const lot = $derived(view.lot);
-  // With auto-play on, each artist's sample starts as they come up. Either way, a sample
-  // stops when their lot ends, so it never plays over the next artist.
-  const lotArtist = $derived(view.phase === "complete" ? undefined : lot?.artistId);
-  $effect(() => {
-    const artistId = lotArtist;
-    // Untracked, so stopping it by hand doesn't start it again.
-    if (artistId && samplePlayer.autoplay) untrack(() => void samplePlayer.play(artistId));
-    return () => {
-      if (samplePlayer.current === artistId) samplePlayer.stop();
-    };
-  });
-  $effect(() => () => samplePlayer.stop());
+  playEachLot(
+    samplePlayer,
+    () => (view.phase === "complete" ? undefined : lot?.artistId),
+    () => sound && samplePlayer.autoplay,
+  );
 
   const canSkip = $derived(skipCheck(view, you, now) === "ok");
   const skipTo = $derived.by(() => {
@@ -179,6 +174,7 @@
     players={view.players}
     {you}
     claim={claimOnly(view, you)}
+    {sound}
   >
     {@render roundAndPlayers()}
   </LotCard>
@@ -242,7 +238,9 @@
   </p>
 {/if}
 
-{#if view.phase !== "complete"}
+{#if view.phase !== "complete" && !sound}
+  <p class="text-sm text-muted-foreground">The room's shared display plays each artist.</p>
+{:else if view.phase !== "complete"}
   <!-- Per device, and off at first, so phones in one room don't all play at once. -->
   <Checkbox
     class="text-muted-foreground"

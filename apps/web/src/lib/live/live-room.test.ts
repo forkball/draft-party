@@ -190,3 +190,20 @@ test("a draft action with no acknowledgement in time resolves with no_response",
   socket.emitWithAck.mockRejectedValueOnce(new Error("operation has timed out"));
   expect(await live.actions.bid(5)).toEqual({ ok: false, code: "no_response" });
 });
+
+test("a shared display joins as one, not as a player", async () => {
+  const socket = new FakeSocket();
+  socket.emitWithAck.mockResolvedValue({
+    ok: true,
+    room: roomView({ status: "lobby" }),
+    draft: null,
+    connectedPlayerIds: [ANA],
+  });
+  const live = new LiveRoom(socket as unknown as RoomSocket, "K7MPQ2", "", undefined, "display");
+  live.connect();
+
+  await socket.receive("connect");
+
+  expect(socket.emitWithAck).toHaveBeenCalledWith("room:display", { code: "K7MPQ2" });
+  expect(live.status).toBe("live");
+});

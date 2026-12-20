@@ -1,11 +1,13 @@
 import {
   DraftActionPayloadSchema,
   DraftPassPayloadSchema,
+  RoomDisplayPayloadSchema,
   RoomJoinPayloadSchema,
   RoomStartPayloadSchema,
   VotingWatchPayloadSchema,
   type ClientToServerEvents,
   type DraftUpdatePayload,
+  type RoomView,
   type ServerToClientEvents,
   type SocketErrorCode,
 } from "@draft/api";
@@ -28,6 +30,8 @@ interface SocketData {
   playerId: string;
   /** The rooms this socket joined with `room:join`, by code. */
   rooms: Set<string>;
+  /** The rooms this socket shows as a shared display, with `room:display`, by code. */
+  displays: Set<string>;
 }
 
 type RoomSocket = Socket<ClientToServerEvents, ServerToClientEvents, never, SocketData>;
@@ -72,6 +76,15 @@ const channel = (code: string) => `room:${code}`;
  */
 const votingChannel = (code: string) => `voting:${code}`;
 
+/**
+ * The Socket.IO room of a room's shared displays. Apart from the players', since a display
+ * isn't a player: it has no presence, and sees the room as anyone with the code does.
+ */
+const displayChannel = (code: string) => `display:${code}`;
+
+/** Who a display sees the draft as: nobody in particular, so never an opener's offer field. */
+const DISPLAY_VIEWER = "";
+
 type Event = keyof ClientToServerEvents;
 type AckOf<E extends Event> = Parameters<Parameters<ClientToServerEvents[E]>[1]>[0];
 
@@ -103,13 +116,22 @@ export function createRoomServer(
     if (!identity) return next(new Error("unauthorized"));
     socket.data.playerId = identity.playerId;
     socket.data.rooms = new Set();
+    socket.data.displays = new Set();
     next();
   });
 
-  /** The sockets that joined a room, right now. */
-  function socketsIn(code: string): RoomSocket[] {
-    const ids = io.of("/").adapter.rooms.get(channel(code)) ?? [];
+  /** The sockets in a Socket.IO room, right now: a room's players' by default. */
+  function socketsIn(code: string, of = channel): RoomSocket[] {
+    const ids = io.of("/").adapter.rooms.get(of(code)) ?? [];
     return [...ids].flatMap((id) => io.of("/").sockets.get(id) ?? []);
+  }
+
+  const hasDisplays = (code: string) => !!io.of("/").adapter.rooms.get(displayChannel(code))?.size;
+
+  /** Stops sending a room's updates to this display. */
+  function leaveDisplay(socket: RoomSocket, code: string) {
+    socket.data.displays.delete(code);
+    void socket.leave(displayChannel(code));
   }
 
   /**
@@ -132,6 +154,14 @@ export function createRoomServer(
         updates.set(viewer, update);
       }
       target.emit("draft:update", update);
+    }
+    if (hasDisplays(live.code)) {
+      io.to(displayChannel(live.code)).emit("draft:update", {
+        version: live.version,
+        view: live.view(DISPLAY_VIEWER),
+        events: eventsFor(events, DISPLAY_VIEWER),
+        serverNow,
+      });
     }
   }
 
@@ -272,6 +302,26 @@ export function createRoomServer(
       };
     });
 
+    handle(socket, "room:display", RoomDisplayPayloadSchema, async ({ code }) => {
+      if (!recovered) return failure("internal_error");
+      // As anyone with the code sees it: names stay hidden while voting is open.
+      const result = await rooms.getRoom(code);
+      if (!result.ok) return failure("room_not_found");
+      const room = result.value;
+      if (room.status === "drafting" && !room.settings.display) return failure("display_off");
+
+      // Join before reading the live room, as `room:join` does.
+      await socket.join(displayChannel(code));
+      socket.data.displays.add(code);
+      const live = room.status === "drafting" ? liveRooms.get(code) : undefined;
+      return {
+        ok: true,
+        room,
+        draft: live ? live.snapshot(DISPLAY_VIEWER, clock()) : null,
+        connectedPlayerIds: presence.connected(code),
+      };
+    });
+
     handle(socket, "room:start", RoomStartPayloadSchema, async ({ code }) => {
       const result = await rooms.startDraft(code, playerId);
       if (!result.ok) return failure(result.error);
@@ -284,6 +334,7 @@ export function createRoomServer(
       for (const target of socketsIn(code)) {
         target.emit("draft:started", { room, draft: live.snapshot(target.data.playerId, now) });
       }
+      startDisplays(code, room, live, now);
       live.start();
       return { ok: true };
     });
@@ -328,8 +379,38 @@ export function createRoomServer(
     // The draft carries on without them: a disconnect only changes presence.
     socket.on("disconnect", () => {
       for (const code of [...socket.data.rooms]) leave(socket, code);
+      socket.data.displays.clear();
     });
   });
+
+  /**
+   * Shows the draft that just started on the room's displays, if it has one. A room that
+   * drafts without one tells them so, and sends them nothing more.
+   */
+  function startDisplays(code: string, room: RoomView, live: LiveRoom, now: number) {
+    if (!hasDisplays(code)) return;
+    if (room.settings.display) {
+      io.to(displayChannel(code)).emit("draft:started", {
+        room,
+        draft: live.snapshot(DISPLAY_VIEWER, now),
+      });
+      return;
+    }
+    io.to(displayChannel(code)).emit("room:updated", { room });
+    for (const socket of socketsIn(code, displayChannel)) leaveDisplay(socket, code);
+  }
+
+  /** Sends a room's change to its displays, as anyone with the code sees the room. */
+  async function pushDisplayUpdate(code: string) {
+    if (!hasDisplays(code)) return;
+    const result = await rooms.getRoom(code);
+    if (!result.ok) {
+      io.to(displayChannel(code)).emit("room:deleted", { code });
+      for (const socket of socketsIn(code, displayChannel)) leaveDisplay(socket, code);
+      return;
+    }
+    io.to(displayChannel(code)).emit("room:updated", { room: result.value });
+  }
 
   // Lobby changes go out one room at a time, in the order they happened, so a
   // slow read can't overwrite a newer view with an older one.
@@ -356,7 +437,9 @@ export function createRoomServer(
 
   const onRoomChanged = (code: string) => {
     const next = (pending.get(code) ?? Promise.resolve())
-      .then(() => pushRoomUpdate(code))
+      .then(async () => {
+        await Promise.all([pushRoomUpdate(code), pushDisplayUpdate(code)]);
+      })
       .catch((error: unknown) => log.error({ err: error, code }, "room update failed"));
     pending.set(code, next);
     void next.then(() => {
