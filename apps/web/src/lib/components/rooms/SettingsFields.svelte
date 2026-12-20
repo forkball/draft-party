@@ -16,7 +16,9 @@
     PLAYERS_ONLY_EARLY_END,
     TIER_ORDER_LABELS,
     VISIBILITY_LABELS,
+    inPart,
     playersFor,
+    type SettingsPart,
   } from "#lib/rooms/settings.ts";
   import NumberField from "../ui/NumberField.svelte";
   import { Label } from "../ui/label/index.ts";
@@ -34,12 +36,16 @@
     settings = $bindable(),
     disabled = false,
     joined = 1,
+    part = "all",
   }: {
     settings: RoomSettings;
     disabled?: boolean;
     /** How many players are already in, so the limit can't go below it. */
     joined?: number;
+    part?: SettingsPart;
   } = $props();
+
+  const shows = (key: keyof RoomSettings) => inPart(part, key);
 
   const { budget, openTimeoutSec, bidTimeoutSec, skipsPerPlayer } = AUCTION_SETTINGS;
   const uid = $props.id();
@@ -135,40 +141,30 @@
 <fieldset class="flex min-w-0 flex-col gap-6" {disabled}>
   <legend class="sr-only">Room settings</legend>
 
-  {@render choice(
-    "visibility",
-    "Visibility",
-    VISIBILITY_LABELS,
-    () => settings.visibility,
-    (v) => (settings.visibility = v as Visibility),
-  )}
+  {#if shows("visibility")}
+    {@render choice(
+      "visibility",
+      "Visibility",
+      VISIBILITY_LABELS,
+      () => settings.visibility,
+      (v) => (settings.visibility = v as Visibility),
+    )}
+  {/if}
 
-  <!-- An API older than the web app (a preview against production) has no such setting, and would reject it. -->
-  {#if settings.display !== undefined}
+  {#if shows("maxPlayers")}
     <fieldset class="min-w-0">
-      <GroupTitle as="legend" class="mb-3">Shared display</GroupTitle>
-      <Checkbox bind:checked={settings.display} aria-describedby="{uid}-display-hint">
-        Show the draft on a shared screen
-      </Checkbox>
-      <p id="{uid}-display-hint" class="mt-2 text-sm text-muted-foreground">
-        For playing in one place: a TV or laptop shows the auction, the bids and the countdown, and
-        is the only device that plays the music. Phones are for bidding.
-      </p>
+      <GroupTitle as="legend" class="mb-3">Players</GroupTitle>
+      <NumberField
+        label="Max players"
+        unit="players"
+        min={Math.max(MIN_PLAYERS, joined)}
+        max={MAX_PLAYERS}
+        bind:value={settings.maxPlayers}
+      />
     </fieldset>
   {/if}
 
-  <fieldset class="min-w-0">
-    <GroupTitle as="legend" class="mb-3">Players</GroupTitle>
-    <NumberField
-      label="Max players"
-      unit="players"
-      min={Math.max(MIN_PLAYERS, joined)}
-      max={MAX_PLAYERS}
-      bind:value={settings.maxPlayers}
-    />
-  </fieldset>
-
-  {#if artists === null || shownGenres.length > 0}
+  {#if shows("genres") && (artists === null || shownGenres.length > 0)}
     <fieldset class="min-w-0">
       <GroupTitle as="legend" class="mb-3">Genres</GroupTitle>
       <ToggleGroup
@@ -187,7 +183,7 @@
     </fieldset>
   {/if}
 
-  {#if artists === null || shownDecades.length > 0}
+  {#if shows("decades") && (artists === null || shownDecades.length > 0)}
     <fieldset class="min-w-0">
       <GroupTitle as="legend" class="mb-3">Decades</GroupTitle>
       <ToggleGroup
@@ -207,7 +203,21 @@
   {/if}
 
   <!-- An API older than the web app (a preview against production) has no such setting, and would reject it. -->
-  {#if settings.tierOrder}
+  {#if shows("display") && settings.display !== undefined}
+    <fieldset class="min-w-0">
+      <GroupTitle as="legend" class="mb-3">Shared display</GroupTitle>
+      <Checkbox bind:checked={settings.display} aria-describedby="{uid}-display-hint">
+        Show the draft on a shared screen
+      </Checkbox>
+      <p id="{uid}-display-hint" class="mt-2 text-sm text-muted-foreground">
+        For playing in one place: a TV or laptop shows the auction, the bids and the countdown, and
+        is the only device that plays the music. Phones are for bidding.
+      </p>
+    </fieldset>
+  {/if}
+
+  <!-- An API older than the web app (a preview against production) has no such setting, and would reject it. -->
+  {#if shows("tierOrder") && settings.tierOrder}
     {@render choice(
       "tier-order",
       "Running order",
@@ -217,81 +227,84 @@
     )}
   {/if}
 
-  <fieldset class="flex min-w-0 flex-col gap-4">
-    <GroupTitle as="legend" class="mb-3">Auction</GroupTitle>
-    <div class="grid grid-cols-2 gap-3">
-      <NumberField
-        label="Budget per player"
-        unit="$"
-        unitBefore
-        min={budget.min}
-        max={budget.max}
-        bind:value={settings.budget}
-      />
-      <NumberField
-        label="Skips per player"
-        unit="skips"
-        unitOne="skip"
-        min={skipsPerPlayer.min}
-        max={skipsPerPlayer.max}
-        bind:value={settings.skipsPerPlayer}
-      />
-    </div>
-    <div class="grid grid-cols-2 gap-3">
-      <NumberField
-        label="Opening offer"
-        unit="sec"
-        min={openTimeoutSec.min}
-        max={openTimeoutSec.max}
-        bind:value={settings.openTimeoutSec}
-      />
-      <NumberField
-        label="Bid countdown"
-        unit="sec"
-        min={bidTimeoutSec.min}
-        max={bidTimeoutSec.max}
-        bind:value={settings.bidTimeoutSec}
-      />
-    </div>
-  </fieldset>
-
-  <fieldset class="min-w-0">
-    <GroupTitle as="legend" class="mb-3">Voting</GroupTitle>
-    <div class="grid grid-cols-2 gap-3">
-      <Field
-        id="{uid}-audience"
-        label="Who can vote"
-        class="min-w-0"
-        labelClass="block truncate leading-normal"
-      >
-        <Select.Root
-          type="single"
-          {disabled}
-          bind:value={
-            () => settings.votingAudience, (v) => (settings.votingAudience = v as Audience)
-          }
+  {#if shows("budget")}
+    <fieldset class="flex min-w-0 flex-col gap-4">
+      <GroupTitle as="legend" class="mb-3">Auction</GroupTitle>
+      <div class="grid grid-cols-2 gap-3">
+        <NumberField
+          label="Budget per player"
+          unit="$"
+          unitBefore
+          min={budget.min}
+          max={budget.max}
+          bind:value={settings.budget}
+        />
+        <NumberField
+          label="Skips per player"
+          unit="skips"
+          unitOne="skip"
+          min={skipsPerPlayer.min}
+          max={skipsPerPlayer.max}
+          bind:value={settings.skipsPerPlayer}
+        />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <NumberField
+          label="Opening offer"
+          unit="sec"
+          min={openTimeoutSec.min}
+          max={openTimeoutSec.max}
+          bind:value={settings.openTimeoutSec}
+        />
+        <NumberField
+          label="Bid countdown"
+          unit="sec"
+          min={bidTimeoutSec.min}
+          max={bidTimeoutSec.max}
+          bind:value={settings.bidTimeoutSec}
+        />
+      </div>
+    </fieldset>
+  {/if}
+  {#if shows("votingAudience")}
+    <fieldset class="min-w-0">
+      <GroupTitle as="legend" class="mb-3">Voting</GroupTitle>
+      <div class="grid grid-cols-2 gap-3">
+        <Field
+          id="{uid}-audience"
+          label="Who can vote"
+          class="min-w-0"
+          labelClass="block truncate leading-normal"
         >
-          <Select.Trigger id="{uid}-audience" class="w-full data-[size=default]:h-10">
-            {AUDIENCE_OPTIONS[settings.votingAudience]}
-          </Select.Trigger>
-          <Select.Content>
-            {#each Object.entries(AUDIENCE_OPTIONS) as [value, label] (value)}
-              <Select.Item {value} {label} />
-            {/each}
-          </Select.Content>
-        </Select.Root>
-      </Field>
-      <NumberField
-        label="Voting window"
-        unit="hours"
-        unitOne="hour"
-        min={VOTING_WINDOW_HOURS.min}
-        max={VOTING_WINDOW_HOURS.max}
-        bind:value={settings.votingWindowHours}
-      />
-    </div>
-    {#if settings.votingAudience === "players"}
-      <p class="mt-2 text-sm text-muted-foreground">{PLAYERS_ONLY_EARLY_END}</p>
-    {/if}
-  </fieldset>
+          <Select.Root
+            type="single"
+            {disabled}
+            bind:value={
+              () => settings.votingAudience, (v) => (settings.votingAudience = v as Audience)
+            }
+          >
+            <Select.Trigger id="{uid}-audience" class="w-full data-[size=default]:h-10">
+              {AUDIENCE_OPTIONS[settings.votingAudience]}
+            </Select.Trigger>
+            <Select.Content>
+              {#each Object.entries(AUDIENCE_OPTIONS) as [value, label] (value)}
+                <Select.Item {value} {label} />
+              {/each}
+            </Select.Content>
+          </Select.Root>
+        </Field>
+        <NumberField
+          label="Voting window"
+          unit="hours"
+          unitOne="hour"
+          min={VOTING_WINDOW_HOURS.min}
+          max={VOTING_WINDOW_HOURS.max}
+          bind:value={settings.votingWindowHours}
+        />
+      </div>
+      {#if settings.votingAudience === "players"}
+        <p class="mt-2 text-sm text-muted-foreground">{PLAYERS_ONLY_EARLY_END}</p>
+      {/if}
+    </fieldset>
+  {/if}
 </fieldset>

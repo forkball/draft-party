@@ -6,7 +6,7 @@
   import { loadPlayerColor } from "#lib/session/player-color.ts";
   import { errorMessage } from "#lib/errors.ts";
   import { plural } from "#lib/format.ts";
-  import { changedSettings } from "#lib/rooms/settings.ts";
+  import { changedSettings, inPart } from "#lib/rooms/settings.ts";
   import SettingsFields from "./SettingsFields.svelte";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import { Button } from "../ui/button/index.ts";
@@ -26,13 +26,16 @@
 
   let displayName = $state(loadDisplayName());
   let settings = $state({ ...DEFAULT_ROOM_SETTINGS });
-  // Folded away, since the owner can change every setting in the lobby until the draft starts.
+  // The less used settings are folded away: the owner can change them in the lobby until the
+  // draft starts.
   let showSettings = $state(false);
   let busy = $state(false);
   let error = $state("");
 
   const patch = $derived(changedSettings(DEFAULT_ROOM_SETTINGS, settings));
-  const changed = $derived(Object.keys(patch).length);
+  const foldedChanges = $derived(
+    Object.keys(patch).filter((key) => inPart("rest", key as keyof typeof patch)).length,
+  );
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -43,7 +46,7 @@
       const room = await create({
         displayName,
         color: loadPlayerColor(),
-        ...(changed > 0 && { settings: patch }),
+        ...(Object.keys(patch).length > 0 && { settings: patch }),
       });
       oncreated(room);
     } catch (e) {
@@ -65,6 +68,8 @@
     />
   </Field>
 
+  <SettingsFields part="upFront" bind:settings disabled={busy} />
+
   <div class="rounded-lg border">
     <Button
       variant="ghost"
@@ -74,9 +79,11 @@
       onclick={() => (showSettings = !showSettings)}
     >
       <span class="flex flex-col items-start text-left">
-        <span class="font-medium">Room settings</span>
+        <span class="font-medium">More settings</span>
         <span class="text-xs text-muted-foreground">
-          {changed > 0 ? `${plural(changed, "change")} from the defaults` : "Using the defaults"}
+          {foldedChanges > 0
+            ? `${plural(foldedChanges, "change")} from the defaults`
+            : "Visibility, decades, auction, voting and more"}
         </span>
       </span>
       <ChevronDownIcon
@@ -85,7 +92,7 @@
     </Button>
     {#if showSettings}
       <div id="{uid}-settings" class="border-t p-3">
-        <SettingsFields bind:settings disabled={busy} />
+        <SettingsFields part="rest" bind:settings disabled={busy} />
       </div>
     {/if}
   </div>
