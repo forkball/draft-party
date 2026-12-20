@@ -24,7 +24,7 @@
   let signOuts = $state(0);
   onMount(() => {
     ready = true;
-    // Early, so the create dialog's genres are counted by the time it opens.
+    // Early, so the create dialog's genres are counted by the time its settings open.
     void roomFilters.load();
   });
 </script>
@@ -55,10 +55,13 @@
     <Dialog.Trigger class={buttonVariants({ size: "lg" })} disabled={!ready}>
       Create a room
     </Dialog.Trigger>
-    <!-- The settings make this one tall, so it scrolls on short screens. -->
+    <!-- Opened, the settings make this one tall, so it scrolls on short screens. -->
     <Dialog.Content class="max-h-[calc(100dvh-2rem)] overflow-y-auto">
       <Dialog.Header>
         <Dialog.Title>Create a room</Dialog.Title>
+        <Dialog.Description>
+          You can change the settings in the lobby until the draft starts.
+        </Dialog.Description>
       </Dialog.Header>
       <CreateRoomForm
         create={(body) => rooms().create(body)}
