@@ -21,6 +21,8 @@ export interface RoomRow {
   settings: unknown;
   created_at: Date;
   draft_completed_at: Date | null;
+  /** Naming runs from the end of the draft until this. Set with the other two. */
+  voting_opens_at: Date | null;
   voting_closes_at: Date | null;
   /** From the database's `voting_ended_at(rooms)`: see `VotingWindow`. */
   voting_ended_at: Date | null;

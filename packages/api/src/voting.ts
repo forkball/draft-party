@@ -21,8 +21,8 @@ export const UpdateVotingRequestSchema = z.strictObject({
 export type UpdateVotingRequest = z.input<typeof UpdateVotingRequestSchema>;
 
 /**
- * `PATCH /api/rooms/:code/lineups/me`: a player names their lineup, or clears its name with
- * `null`, while voting is open.
+ * `PATCH /api/rooms/:code/lineups/me`: a player names their lineup, or skips naming it with
+ * `null`, while the players are naming theirs, before voting opens.
  */
 export const NameLineupRequestSchema = z.strictObject({
   lineupName: LineupNameSchema.nullable(),
@@ -42,11 +42,11 @@ export const HOUR_MS = 3_600_000;
 
 /**
  * The shortest voting window, in whole hours, that hasn't already run out: it
- * counts from the end of the draft, so one ending now or earlier has passed.
+ * counts from when voting opened, so one ending now or earlier has passed.
  * The API refuses a shorter one, and the share dialog won't offer it.
  */
-export function shortestWindowHours(draftCompletedAt: number, now: number): number {
-  return Math.max(1, Math.floor((now - draftCompletedAt) / HOUR_MS) + 1);
+export function shortestWindowHours(opensAt: number, now: number): number {
+  return Math.max(1, Math.floor((now - opensAt) / HOUR_MS) + 1);
 }
 
 /** A room's vote: its format, who can vote, and when it ends. */
@@ -56,8 +56,13 @@ export interface VotingView {
   /** Whether the room is listed on the home page (`public`) or reachable only by link or code. */
   visibility: z.infer<typeof RoomSettingsSchema.shape.visibility>;
   windowHours: number;
-  /** ISO 8601. When the draft ended, which the window counts from. */
-  draftCompletedAt: string;
+  /**
+   * ISO 8601. When voting opens, which the window counts from. Until then the players name
+   * their lineups, and no ballots are taken.
+   */
+  opensAt: string;
+  /** The players are still naming their lineups: voting opens at `opensAt`. */
+  naming: boolean;
   /** ISO 8601. When the window runs out, or ran out. */
   closesAt: string;
   /** The window ran out, or the owner closed voting early. Ballots are no longer taken. */

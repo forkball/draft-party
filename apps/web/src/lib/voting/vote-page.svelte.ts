@@ -49,6 +49,9 @@ export class VotePage {
   /** A number, so the clock only re-arms when the time changes, not on every poll. */
   private readonly closesAt = $derived(this.voting ? Date.parse(this.voting.closesAt) : Infinity);
   readonly closed = $derived(!!this.voting && (this.voting.closed || this.closesAt <= this.now));
+  private readonly opensAt = $derived(this.voting ? Date.parse(this.voting.opensAt) : 0);
+  /** The players are naming their lineups: no ballot until voting opens. */
+  readonly naming = $derived(!!this.voting?.naming && !this.closed && this.now < this.opensAt);
   /** Nothing is left for you to do on the ballot: you voted or abstained, or there's nothing to vote on. */
   readonly settled = $derived(
     !!this.ballot &&
@@ -58,7 +61,7 @@ export class VotePage {
         this.ballot.you.opponentConceded),
   );
   /** Filling in the ballot. */
-  readonly ranking = $derived(!this.settled && !!this.you?.voterKind);
+  readonly ranking = $derived(!this.naming && !this.settled && !!this.you?.voterKind);
   /** Your color as a player, for the circles marking your vote. The crowd has none. */
   readonly yourColor = $derived(
     this.you?.voterKind === "player" && this.yourPlayerId ? this.colorOf(this.yourPlayerId) : null,
@@ -88,8 +91,8 @@ export class VotePage {
         },
     ),
   );
-  /** You play here and voting is open, so you can name your lineup. */
-  readonly canNameLineup = $derived(!!this.yourLineup && !!this.voting && !this.closed);
+  /** You play here and the players are naming their lineups, so you can name yours. */
+  readonly canNameLineup = $derived(!!this.yourLineup && this.naming);
   /**
    * The lineups to list, with the names their players gave them as the ballot has them: the
    * ballot is read again as the vote goes on, and the lineups aren't.
@@ -136,14 +139,24 @@ export class VotePage {
       if (this.options.access !== "not_finished") this.load();
 
       // The time left ticks down, and the results load once the window runs out:
-      // every second in the last minute, which counts down in seconds.
+      // every second while naming and in the last minute, which count down in seconds.
       $effect(() => {
         if (this.closed) return;
         const timer = setTimeout(
           () => (this.now = this.clock()),
-          this.closesAt - this.now < 60_000 ? 1_000 : 30_000,
+          this.naming || this.closesAt - this.now < 60_000 ? 1_000 : 30_000,
         );
         return () => clearTimeout(timer);
+      });
+
+      // Once naming runs out, the ballot is read again, with everyone's names.
+      let namingSeen = false;
+      $effect(() => {
+        if (this.naming) namingSeen = true;
+        else if (namingSeen) {
+          namingSeen = false;
+          this.refresh();
+        }
       });
 
       let refreshedOnClose = false;
@@ -283,7 +296,7 @@ export class VotePage {
     void this.refreshVotes();
   }
 
-  /** Names your lineup, or clears its name with `null`, and shows it at once. */
+  /** Names your lineup, or skips naming it with `null`, and shows it at once. */
   nameLineup = async (lineupName: string | null) => {
     const named = await this.api.nameLineup(lineupName);
     this.revision++;
@@ -296,6 +309,8 @@ export class VotePage {
         ),
       };
     }
+    // The last player to name theirs opens voting, so read the vote again.
+    this.refresh();
     return named;
   };
 

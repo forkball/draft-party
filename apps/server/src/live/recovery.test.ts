@@ -169,7 +169,7 @@ describeWithDatabase("restart recovery", () => {
     const first = boot(db.url);
     const { code } = await startedRoom(first);
     await db.pool.query(
-      "update rooms set status = 'voting', ballot_format = 'head_to_head' where code = $1",
+      "update rooms set status = 'voting', ballot_format = 'head_to_head', voting_opens_at = now() where code = $1",
       [code],
     );
     const second = boot(db.url);

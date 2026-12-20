@@ -1,6 +1,7 @@
 import { DEFAULT_ROOM_SETTINGS } from "@draft/api";
 import {
   ballotFormat,
+  NAMING_SEC,
   type Action,
   type DraftState,
   type GameEvent,
@@ -111,6 +112,7 @@ export function createDraftStore(db: Pool): DraftStore {
               id: room_id,
               ballot_format: ballotFormat(Object.keys(state.players).length),
               draft_completed_at: new Date(now),
+              voting_opens_at: new Date(now + NAMING_SEC * 1000),
               default_window_hours: DEFAULT_ROOM_SETTINGS.votingWindowHours,
             },
             client,

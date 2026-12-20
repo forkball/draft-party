@@ -16,8 +16,9 @@ export function votingView(overrides: Partial<VotingView> = {}): VotingView {
     audience: "link",
     visibility: "private",
     windowHours: 24,
-    // The draft ended 21 hours ago, so a 24-hour window has 3 hours left.
-    draftCompletedAt: new Date(NOW - 21 * 3_600_000).toISOString(),
+    // Voting opened 21 hours ago, so a 24-hour window has 3 hours left.
+    opensAt: new Date(NOW - 21 * 3_600_000).toISOString(),
+    naming: false,
     closesAt: new Date(NOW + 3 * 3_600_000).toISOString(),
     closed: false,
     ...overrides,

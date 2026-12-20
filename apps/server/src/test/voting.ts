@@ -12,7 +12,8 @@ import { testCatalog } from "./catalog.ts";
  * `spent` one pick at that price, and moves the room to voting at
  * `completedAt`, as the room server does when the last lot is won. A real
  * draft fills every lineup; votes only need what each lineup cost. `format`
- * stands in for a room whose format was fixed under earlier rules.
+ * stands in for a room whose format was fixed under earlier rules. Voting opens
+ * `namingMs` after the draft: at once unless a test is about naming.
  */
 export async function finishDraft(
   pool: Pool,
@@ -23,6 +24,7 @@ export async function finishDraft(
     spent,
     completedAt,
     format,
+    namingMs = 0,
   }: {
     code: string;
     ownerId: string;
@@ -30,6 +32,7 @@ export async function finishDraft(
     spent: Record<string, number>;
     completedAt: number;
     format?: BallotFormat;
+    namingMs?: number;
   },
 ): Promise<void> {
   await pool.query(
@@ -60,6 +63,7 @@ export async function finishDraft(
       id: roomId,
       ballot_format: format ?? ballotFormat(rows[0]!.players),
       draft_completed_at: new Date(completedAt),
+      voting_opens_at: new Date(completedAt + namingMs),
       default_window_hours: DEFAULT_ROOM_SETTINGS.votingWindowHours,
     },
     pool,

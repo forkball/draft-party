@@ -47,6 +47,8 @@ export const ERROR_STATUS = {
   already_abstained: 409,
   opponent_conceded: 409,
   voting_closed: 409,
+  naming_open: 409,
+  naming_closed: 409,
   window_passed: 409,
   rate_limited: 429,
   internal_error: 500,

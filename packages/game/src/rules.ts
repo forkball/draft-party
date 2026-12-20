@@ -19,6 +19,12 @@ export const DISPLAY_NAME_MAX = 12;
 export const LINEUP_NAME_MAX = 40;
 
 /**
+ * How long players have to name their lineups between the draft and the vote. Naming ends
+ * sooner once every player has saved or skipped.
+ */
+export const NAMING_SEC = 60;
+
+/**
  * From this many lineups, a ballot picks only the voter's favourite few instead of
  * ranking them all, which gets to be a chore in a big room.
  */

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { browserFor, guest, lobby, playDraft } from "./helpers.ts";
+import { browserFor, guest, lobby, nameFestivals, playDraft } from "./helpers.ts";
 
 // Three players draft (quickly, over the room server, the way the web app does),
 // then vote on the vote page with one outsider, who sees the lineups without
@@ -75,6 +75,7 @@ test("three players and an outsider vote, the owner closes voting, and the resul
   );
   const code = await lobby(request, [ana!, ben!, cal!], { votingAudience: "link" });
   await playDraft(code, [ana!, ben!, cal!]);
+  await nameFestivals(request, code, [ana!, ben!, cal!]);
 
   // Ana ranks Cal over Ben, and herself last, from the keyboard. Cal: 3 points, Ben: 2,
   // as on anyone's ballot.
@@ -171,6 +172,7 @@ test("in a room of five, a player taps their top 3, and the result scores them 3
   );
   const code = await lobby(request, players, { maxPlayers: 5, votingAudience: "link" });
   await playDraft(code, players);
+  await nameFestivals(request, code, players);
 
   const anaPage = await browserFor(browser, players[0]);
   await anaPage.goto(`/vote/${code}`);
@@ -197,7 +199,7 @@ test("in a room of five, a player taps their top 3, and the result scores them 3
   await expect(rows.nth(3)).toHaveText(/Dee\s*0\s*0\s*1, including your vote\s*1/);
 });
 
-test("a player names their festival, and the other player and an outsider see it", async ({
+test("players name their festivals before the vote, which opens once they're done", async ({
   browser,
   request,
 }) => {
@@ -207,24 +209,34 @@ test("a player names their festival, and the other player and an outsider see it
   const code = await lobby(request, [ana!, ben!], { votingAudience: "link" });
   await playDraft(code, [ana!, ben!]);
 
-  const benPage = await browserFor(browser, ben);
-  await benPage.goto(`/vote/${code}`);
-  await expect(benPage.getByRole("button", { name: "Abstain" })).toBeVisible();
+  // While the players name theirs, there's no ballot, for them or anyone else.
+  const fan = await browserFor(browser);
+  await fan.goto(`/vote/${code}`);
+  await expect(
+    fan.getByRole("heading", { name: "The players are naming their festivals" }),
+  ).toBeVisible();
+  await expect(fan.getByLabel("Festival name")).toHaveCount(0);
 
   const anaPage = await browserFor(browser, ana);
   await anaPage.goto(`/vote/${code}`);
-  await anaPage.getByLabel("Name your festival").fill("Anapalooza");
+  await expect(anaPage.getByText("Voting opens in")).toBeVisible();
+  await anaPage.getByLabel("Festival name").fill("Anapalooza");
   await anaPage.getByRole("button", { name: "Save" }).click();
   await expect(anaPage.getByText("Saved.")).toBeVisible();
+  await expect(anaPage.getByRole("button", { name: "Abstain" })).toHaveCount(0);
 
-  // Ben's ballot shows it as it's saved, sooner than a poll would.
-  await expect(benPage.getByText("Anapalooza")).toBeVisible({ timeout: 5_000 });
+  // Ben skips: everyone's done, so voting opens on every page, sooner than a poll would.
+  const benPage = await browserFor(browser, ben);
+  await benPage.goto(`/vote/${code}`);
+  await benPage.getByRole("button", { name: "Skip" }).click();
+  for (const page of [anaPage, benPage, fan]) {
+    await expect(page.getByLabel("Festival name")).toHaveCount(0, { timeout: 5_000 });
+  }
+  await expect(benPage.getByRole("button", { name: "Abstain" })).toBeVisible();
+  await expect(benPage.getByText("Anapalooza")).toBeVisible();
 
   // The outsider sees it over Ana's label, without her name.
-  const fan = await browserFor(browser);
-  await fan.goto(`/vote/${code}`);
   await expect(fan.getByText("Anapalooza")).toBeVisible();
   await expect(fan.getByText(/^Lineup [AB]$/)).toHaveCount(2);
   await expect(fan.getByText("Ana", { exact: true })).toHaveCount(0);
-  await expect(fan.getByLabel("Name your festival")).toHaveCount(0);
 });

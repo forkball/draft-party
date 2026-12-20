@@ -1094,20 +1094,40 @@ describe("offers a guest an account to save the draft", () => {
   });
 });
 
-describe("festival names", () => {
-  test("a player names their festival, and it shows over their lineup on the ballot", async () => {
+describe("naming the festivals", () => {
+  const naming = { naming: true, opensAt: new Date(NOW + 45_000).toISOString() };
+
+  test("a player names their festival before the ballot, which waits for voting to open", async () => {
     const user = userEvent.setup();
     const api = fakeVoteApi({
-      ballot: async () => ballotResponse({ lineup: "ana", candidates: ["ana", "ben", "cal"] }),
+      ballot: async () =>
+        ballotResponse({ lineup: "ana", candidates: ["ana", "ben", "cal"] }, naming),
     });
     show(api);
-    await user.type(await screen.findByLabelText("Name your festival"), "Anapalooza");
+    expect(await screen.findByRole("heading", { name: "Name your festival" })).toBeTruthy();
+    expect(screen.getByText("Voting opens in")).toBeTruthy();
+    expect(screen.getByText("45 seconds")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Vote" })).toBeNull();
+
+    await user.type(screen.getByLabelText("Festival name"), "Anapalooza");
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(api.nameLineup).toHaveBeenCalledWith("Anapalooza");
-    expect(await screen.findByText("Anapalooza")).toBeTruthy();
+    expect(await screen.findByText("Saved.")).toBeTruthy();
   });
 
-  test("the crowd sees them beside the labels, and can't name one", async () => {
+  test("anyone else waits for voting to open", async () => {
+    const api = fakeVoteApi({
+      ballot: async () =>
+        ballotResponse({ voterKind: "crowd", candidates: ["ana", "ben"] }, naming),
+    });
+    show(api);
+    expect(
+      await screen.findByRole("heading", { name: "The players are naming their festivals" }),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText("Festival name")).toBeNull();
+  });
+
+  test("once voting is open, the names show on the ballot and can't be changed", async () => {
     const api = fakeVoteApi({
       ballot: async () => ({
         ...ballotResponse({ voterKind: "crowd", candidates: ["ben", "ana"] }),
@@ -1121,16 +1141,6 @@ describe("festival names", () => {
     show(api);
     expect(await screen.findByText("Bentonbury")).toBeTruthy();
     expect(screen.getByText("Lineup A")).toBeTruthy();
-    expect(screen.queryByLabelText("Name your festival")).toBeNull();
-  });
-
-  test("closed voting has no naming form", async () => {
-    const api = fakeVoteApi({
-      ballot: async () => ballotResponse({ lineup: "ana" }, { closed: true }),
-      votes: async () => ({ ...counts(0), final: true }),
-    });
-    show(api);
-    expect(await screen.findByRole("heading", { name: "Results" })).toBeTruthy();
-    expect(screen.queryByLabelText("Name your festival")).toBeNull();
+    expect(screen.queryByLabelText("Festival name")).toBeNull();
   });
 });

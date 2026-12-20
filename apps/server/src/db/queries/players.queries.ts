@@ -1,6 +1,8 @@
 /** Types generated for queries found in "src/db/queries/players.sql" */
 import { PreparedQuery } from '@pgtyped/runtime';
 
+export type DateOrString = Date | string;
+
 /** 'ListPlayers' parameters type */
 export interface IListPlayersParams {
   room_id: string;
@@ -159,6 +161,7 @@ export const clearReady = new PreparedQuery<IClearReadyParams,IClearReadyResult>
 /** 'SetLineupName' parameters type */
 export interface ISetLineupNameParams {
   lineup_name?: string | null | void;
+  now: DateOrString;
   player_id: string;
   room_id: string;
 }
@@ -166,6 +169,7 @@ export interface ISetLineupNameParams {
 /** 'SetLineupName' return type */
 export interface ISetLineupNameResult {
   lineup_name: string | null;
+  waiting: number;
 }
 
 /** 'SetLineupName' query type */
@@ -174,18 +178,56 @@ export interface ISetLineupNameQuery {
   result: ISetLineupNameResult;
 }
 
-const setLineupNameIR: any = {"usedParamSet":{"lineup_name":true,"room_id":true,"player_id":true},"params":[{"name":"lineup_name","required":false,"transform":{"type":"scalar"},"locs":[{"a":100,"b":111}]},{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":129,"b":137}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":155,"b":165}]}],"statement":"-- Null clears it. No row back means they're not in the room.\nUPDATE room_players\nSET lineup_name = :lineup_name\nWHERE room_id = :room_id! AND player_id = :player_id!\nRETURNING lineup_name"};
+const setLineupNameIR: any = {"usedParamSet":{"lineup_name":true,"now":true,"room_id":true,"player_id":true},"params":[{"name":"lineup_name","required":false,"transform":{"type":"scalar"},"locs":[{"a":241,"b":252}]},{"name":"now","required":true,"transform":{"type":"scalar"},"locs":[{"a":285,"b":289}]},{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":310,"b":318},{"a":473,"b":481}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":336,"b":346}]}],"statement":"-- Null skips naming, or clears a name. Either way the player is done naming. No row back\n-- means they're not in the room. `waiting` counts the players who haven't named theirs yet.\nWITH named AS (\n  UPDATE room_players\n  SET lineup_name = :lineup_name, named_at = coalesce(named_at, :now!)\n  WHERE room_id = :room_id! AND player_id = :player_id!\n  RETURNING player_id, lineup_name\n)\nSELECT named.lineup_name,\n  (SELECT count(*) FROM room_players rp\n   WHERE rp.room_id = :room_id! AND rp.named_at IS NULL AND rp.player_id <> named.player_id)\n    AS \"waiting!\"\nFROM named"};
 
 /**
  * Query generated from SQL:
  * ```
- * -- Null clears it. No row back means they're not in the room.
- * UPDATE room_players
- * SET lineup_name = :lineup_name
- * WHERE room_id = :room_id! AND player_id = :player_id!
- * RETURNING lineup_name
+ * -- Null skips naming, or clears a name. Either way the player is done naming. No row back
+ * -- means they're not in the room. `waiting` counts the players who haven't named theirs yet.
+ * WITH named AS (
+ *   UPDATE room_players
+ *   SET lineup_name = :lineup_name, named_at = coalesce(named_at, :now!)
+ *   WHERE room_id = :room_id! AND player_id = :player_id!
+ *   RETURNING player_id, lineup_name
+ * )
+ * SELECT named.lineup_name,
+ *   (SELECT count(*) FROM room_players rp
+ *    WHERE rp.room_id = :room_id! AND rp.named_at IS NULL AND rp.player_id <> named.player_id)
+ *     AS "waiting!"
+ * FROM named
  * ```
  */
 export const setLineupName = new PreparedQuery<ISetLineupNameParams,ISetLineupNameResult>(setLineupNameIR);
+
+
+/** 'OpenVoting' parameters type */
+export interface IOpenVotingParams {
+  id: string;
+  voting_closes_at: DateOrString;
+  voting_opens_at: DateOrString;
+}
+
+/** 'OpenVoting' return type */
+export type IOpenVotingResult = void;
+
+/** 'OpenVoting' query type */
+export interface IOpenVotingQuery {
+  params: IOpenVotingParams;
+  result: IOpenVotingResult;
+}
+
+const openVotingIR: any = {"usedParamSet":{"voting_opens_at":true,"voting_closes_at":true,"id":true},"params":[{"name":"voting_opens_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":84,"b":100}]},{"name":"voting_closes_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":122,"b":139}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":152,"b":155}]}],"statement":"-- Ends naming now: the window counts from here.\nUPDATE rooms\nSET voting_opens_at = :voting_opens_at!, voting_closes_at = :voting_closes_at!\nWHERE id = :id!"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- Ends naming now: the window counts from here.
+ * UPDATE rooms
+ * SET voting_opens_at = :voting_opens_at!, voting_closes_at = :voting_closes_at!
+ * WHERE id = :id!
+ * ```
+ */
+export const openVoting = new PreparedQuery<IOpenVotingParams,IOpenVotingResult>(openVotingIR);
 
 

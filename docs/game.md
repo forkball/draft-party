@@ -123,7 +123,11 @@ Each lineup is turned into a shareable **festival poster** page. Artists are bil
 
 ### Naming your festival
 
-Once the draft ends, each player can **name their festival**, up to 40 characters, with the same rules as player names. It's optional: an unnamed lineup goes by its player's name. The name goes over the lineup everywhere it shows: the ballot, the lineups and the standings. Outside voters see it too, **even while the players' names are hidden**, so a good name can win votes, and a name like "Ana's Fest" gives the player away. A player can rename their festival, or clear its name, **until voting closes**; ballots already cast stay as they are.
+When the draft ends, the players have **one minute to name their festival** before voting opens, up to 40 characters, with the same rules as player names. It's optional: a player can **Skip**, and an unnamed lineup goes by its player's name. **Voting opens** as soon as every player has saved a name or skipped, or when the minute is up. Until then nobody can vote, and anyone else on the vote page sees that the players are naming their festivals.
+
+A player can change their name, or clear it, until voting opens. Then **names are fixed**, so every ballot judges the same festivals.
+
+The name goes over the lineup everywhere it shows: the ballot, the lineups and the standings. Outside voters see it too, **even while the players' names are hidden**, so a good name can win votes, and a name like "Ana's Fest" gives the player away.
 
 Voting starts within the group of players. If the room owner chose to, it also opens to people outside the group.
 
@@ -163,7 +167,7 @@ On a ranked ballot, players rank **every lineup, their own included**, and their
 
 ### When voting ends
 
-Voting stays open for the **voting window** (default 24 hours), counted from the end of the draft. In a **players-only** vote, once every player has voted or abstained (or has nothing left to vote on), the time left drops to **10 seconds**: nobody else can vote, so there's nothing to wait for. The room owner can also **close it early** at any time. The room owner sets the window before the draft and can change it while voting is open, in the same **Share** dialog as who can vote.
+Voting stays open for the **voting window** (default 24 hours), counted from when voting opens, after the players name their festivals. In a **players-only** vote, once every player has voted or abstained (or has nothing left to vote on), the time left drops to **10 seconds**: nobody else can vote, so there's nothing to wait for. The room owner can also **close it early** at any time. The room owner sets the window before the draft and can change it while voting is open, in the same **Share** dialog as who can vote.
 
 **Ballots are final**, and so is abstaining. Once you submit a ballot or abstain, you can't change or withdraw it.
 

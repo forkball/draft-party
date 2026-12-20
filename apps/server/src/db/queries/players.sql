@@ -27,8 +27,22 @@ SET ready = false
 WHERE room_id = :room_id!;
 
 /* @name SetLineupName */
--- Null clears it. No row back means they're not in the room.
-UPDATE room_players
-SET lineup_name = :lineup_name
-WHERE room_id = :room_id! AND player_id = :player_id!
-RETURNING lineup_name;
+-- Null skips naming, or clears a name. Either way the player is done naming. No row back
+-- means they're not in the room. `waiting` counts the players who haven't named theirs yet.
+WITH named AS (
+  UPDATE room_players
+  SET lineup_name = :lineup_name, named_at = coalesce(named_at, :now!)
+  WHERE room_id = :room_id! AND player_id = :player_id!
+  RETURNING player_id, lineup_name
+)
+SELECT named.lineup_name,
+  (SELECT count(*) FROM room_players rp
+   WHERE rp.room_id = :room_id! AND rp.named_at IS NULL AND rp.player_id <> named.player_id)
+    AS "waiting!"
+FROM named;
+
+/* @name OpenVoting */
+-- Ends naming now: the window counts from here.
+UPDATE rooms
+SET voting_opens_at = :voting_opens_at!, voting_closes_at = :voting_closes_at!
+WHERE id = :id!;

@@ -1,7 +1,12 @@
-import type { NameLineupResponse, PlayerResults, ResultsResponse } from "@draft/api";
+import {
+  HOUR_MS,
+  type NameLineupResponse,
+  type PlayerResults,
+  type ResultsResponse,
+} from "@draft/api";
 import { anonymize, compareBilling, hidesNames } from "@draft/game";
 import type { Pool } from "../db/pool.ts";
-import { setLineupName } from "../db/queries/players.queries.ts";
+import { openVoting, setLineupName } from "../db/queries/players.queries.ts";
 import { listPicks } from "../db/queries/results.queries.ts";
 import { findRoomByCode } from "../db/queries/rooms.queries.ts";
 import { listLineups } from "../db/queries/votes.queries.ts";
@@ -70,9 +75,10 @@ export function createResultsService({ db, events, clock }: ResultsServiceOption
     },
 
     /**
-     * Names the player's lineup, or clears its name with `null`. Players only, while voting
-     * is open: the name is part of the lineup's pitch to voters, so it's settled by the
-     * time the vote is.
+     * Names the player's lineup, or skips naming it with `null`. Players only, while naming
+     * is open, between the draft and the vote: the name is part of the lineup's pitch, so
+     * it's fixed before anyone votes. Once every player has named theirs or skipped,
+     * voting opens at once, and its window counts from then.
      */
     async nameLineup(
       code: string,
@@ -83,18 +89,32 @@ export function createResultsService({ db, events, clock }: ResultsServiceOption
         db,
         code,
         async (client, room) => {
-          const status = roomStatus(room, clock());
-          if (status === "closed") return fail("voting_closed");
-          if (status !== "voting") return fail("draft_not_finished");
+          const now = clock();
+          const status = roomStatus(room, now);
+          if (status !== "voting" && status !== "closed") return fail("draft_not_finished");
+          if (status === "closed" || now >= room.voting_opens_at!.getTime()) {
+            return fail("naming_closed");
+          }
           const [row] = await setLineupName.run(
-            { room_id: room.id, player_id: playerId, lineup_name: lineupName },
+            { room_id: room.id, player_id: playerId, lineup_name: lineupName, now: new Date(now) },
             client,
           );
           if (!row) return fail("not_a_player");
+          if (row.waiting === 0) {
+            const { votingWindowHours } = readSettings(room.settings);
+            await openVoting.run(
+              {
+                id: room.id,
+                voting_opens_at: new Date(now),
+                voting_closes_at: new Date(now + votingWindowHours * HOUR_MS),
+              },
+              client,
+            );
+          }
           return ok({ lineupName: row.lineup_name });
         },
       );
-      // The ballot carries the names, so the vote page's watchers read it again.
+      // The ballot carries the names and when voting opens, so the vote page's watchers read it again.
       if (result.ok) events.emit("votesChanged", code);
       return result;
     },

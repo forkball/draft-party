@@ -25,6 +25,7 @@ describeWithDatabase("rooms queries", () => {
         ...inserted,
         started_at: null,
         draft_completed_at: null,
+        voting_opens_at: null,
         voting_closes_at: null,
         voting_closed_at: null,
         voting_ended_at: null,

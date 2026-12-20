@@ -107,6 +107,25 @@ export async function playDraft(code: string, players: Player[]) {
   sockets.forEach((socket) => socket.disconnect());
 }
 
+/**
+ * Ends naming after a draft: each player saves their name in `names`, or skips. Voting opens
+ * once they all have, instead of when the time runs out.
+ */
+export async function nameFestivals(
+  request: APIRequestContext,
+  code: string,
+  players: Player[],
+  names: Record<string, string> = {},
+) {
+  for (const player of players) {
+    const named = await request.patch(`${API_URL}/api/rooms/${code}/lineups/me`, {
+      headers: { authorization: `Bearer ${player.token}` },
+      data: { lineupName: names[player.name] ?? null },
+    });
+    expect(named.ok()).toBe(true);
+  }
+}
+
 /** A browser for `player`, signed in with their guest token. */
 export async function browserFor(browser: Browser, player?: Player): Promise<Page> {
   const context = await browser.newContext();

@@ -7,7 +7,8 @@
   import { Button } from "../ui/button/index.ts";
   import { Input } from "../ui/input/index.ts";
 
-  // A player names their festival once the draft is over. Optional: an empty field clears it.
+  // A player names their festival between the draft and the vote. Optional: Skip, or an empty
+  // field, saves no name. Either way they're done, and voting opens once everyone is.
   let {
     name,
     save,
@@ -22,12 +23,29 @@
   // svelte-ignore state_referenced_locally
   let value = $state(name ?? "");
   let busy = $state(false);
-  let saved = $state(false);
+  /** What the last save did, for the status line. */
+  let done = $state<"saved" | "skipped" | null>(null);
   let error = $state("");
 
-  const unchanged = $derived(value.trim() === (name ?? ""));
+  /** What the last save stored, so Save waits for a change. */
+  let savedValue = $state<string | null>(null);
 
-  async function onsubmit(event: SubmitEvent) {
+  async function send(lineupName: string | null) {
+    busy = true;
+    done = null;
+    error = "";
+    try {
+      const named = await save(lineupName);
+      value = savedValue = named.lineupName ?? "";
+      done = named.lineupName ? "saved" : "skipped";
+    } catch (e) {
+      error = errorMessage(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function onsubmit(event: SubmitEvent) {
     event.preventDefault();
     const typed = value.trim();
     const parsed = typed ? LineupNameSchema.safeParse(typed) : null;
@@ -35,23 +53,12 @@
       error = "That name has characters it can't show. Try another.";
       return;
     }
-    busy = true;
-    saved = false;
-    error = "";
-    try {
-      const named = await save(parsed ? parsed.data : null);
-      value = named.lineupName ?? "";
-      saved = true;
-    } catch (e) {
-      error = errorMessage(e);
-    } finally {
-      busy = false;
-    }
+    void send(parsed ? parsed.data : null);
   }
 </script>
 
 <form class="flex flex-col gap-3" {onsubmit}>
-  <Field id="{uid}-name" label="Name your festival">
+  <Field id="{uid}-name" label="Festival name">
     <div class="flex gap-2">
       <Input
         id="{uid}-name"
@@ -61,15 +68,25 @@
         placeholder="Optional"
         autocomplete="off"
         disabled={busy}
-        oninput={() => (saved = false)}
+        oninput={() => (done = null)}
       />
-      <Button type="submit" class="h-10" disabled={busy || unchanged}>Save</Button>
+      <Button type="submit" class="h-10" disabled={busy || value.trim() === savedValue}>Save</Button
+      >
     </div>
   </Field>
   <p class="text-sm text-muted-foreground">
-    Voters see it over your lineup, even while players' names are hidden. You can change it until
-    voting closes.
-    {#if saved}<span role="status" class="font-medium text-foreground">Saved.</span>{/if}
+    Voters see it over your lineup, even while players' names are hidden. It's fixed once voting
+    opens.
   </p>
+  {#if done}
+    <p role="status" class="text-sm">
+      <span class="font-medium">{done === "saved" ? "Saved." : "Skipped."}</span>
+      Voting opens once everyone's done. You can still change it until then.
+    </p>
+  {:else}
+    <Button variant="outline" class="self-start" disabled={busy} onclick={() => send(null)}>
+      Skip
+    </Button>
+  {/if}
   {#if error}<ErrorAlert message={error} />{/if}
 </form>

@@ -112,20 +112,20 @@
 {:else if !ballot || !voting || !you || !votes}
   <Loading label="Loading the vote…" spinner={false} />
 {:else}
-  {#if page.canNameLineup && page.yourLineup}
-    <!-- Before the vote: the name is the lineup's pitch, so it goes up before anyone judges it. -->
-    <Card.Root>
-      <Card.Content>
-        <LineupNameForm name={page.lineupNameOf(page.yourLineup)} save={page.nameLineup} />
-      </Card.Content>
-    </Card.Root>
-  {/if}
   <!-- One card for the whole vote: the ballot, then the live standings, then the results. -->
   <Card.Root>
     <Card.Header>
       <Card.Title>
         <h2 bind:this={cardHeading} tabindex="-1" class="outline-none">
-          {closed ? "Results" : settled && votes.tally ? "Live standings" : "Your vote"}
+          {page.naming
+            ? page.canNameLineup
+              ? "Name your festival"
+              : "The players are naming their festivals"
+            : closed
+              ? "Results"
+              : settled && votes.tally
+                ? "Live standings"
+                : "Your vote"}
         </h2>
       </Card.Title>
       <Card.Description>
@@ -143,13 +143,20 @@
       {#if !closed}
         <!-- Beside the title, so the clock stands out without a row of its own. -->
         <Card.Action class="text-right">
-          <GroupTitle as="p">Time left</GroupTitle>
-          <p class="font-semibold tabular-nums">{timeLeft(voting.closesAt, page.now)}</p>
+          <GroupTitle as="p">{page.naming ? "Voting opens in" : "Time left"}</GroupTitle>
+          <p class="font-semibold tabular-nums">
+            {timeLeft(page.naming ? voting.opensAt : voting.closesAt, page.now)}
+          </p>
         </Card.Action>
       {/if}
     </Card.Header>
     <Card.Content class="flex flex-col gap-4">
-      {#if ranking && you.voterKind}
+      {#if page.canNameLineup && page.yourLineup}
+        <!-- Before the vote: the name is the lineup's pitch, so it's fixed before anyone judges it. -->
+        <LineupNameForm name={page.lineupNameOf(page.yourLineup)} save={page.nameLineup} />
+      {:else if page.naming}
+        <p>The ballot shows here once everyone has named their festival or the time runs out.</p>
+      {:else if ranking && you.voterKind}
         <!-- Next to the ranking, where the lineups get judged. -->
         <DraftSettings
           genres={results?.genres}

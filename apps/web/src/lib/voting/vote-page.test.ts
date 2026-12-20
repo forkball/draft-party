@@ -226,23 +226,34 @@ test("when the window runs out, it stops polling, reads the final votes and the 
   expect(api.ballot).toHaveBeenCalledTimes(reads);
 });
 
-test("names your lineup, shows it at once, and lists it with the lineups", async () => {
+/** The players are naming their lineups: voting opens in 30 seconds. */
+const naming = { naming: true, opensAt: new Date(NOW + 30_000).toISOString() };
+
+test("names your lineup while naming is open, shows it at once, and lists it with the lineups", async () => {
   const api = fakeVoteApi({
-    ballot: vi.fn(async () => ballotResponse({ lineup: "ana", candidates: ["ben"] })),
+    ballot: vi.fn(async () => ballotResponse({ lineup: "ana", candidates: ["ben"] }, naming)),
   });
   const page = setup(api, { results: resultsResponse() });
   await settle();
+  expect(page.naming).toBe(true);
   expect(page.canNameLineup).toBe(true);
+  // No ballot to fill in until voting opens.
+  expect(page.ranking).toBe(false);
 
+  const reads = vi.mocked(api.ballot).mock.calls.length;
   await page.nameLineup("Anapalooza");
   flushSync();
   expect(api.nameLineup).toHaveBeenCalledWith("Anapalooza");
+  // The last name in opens voting, so the vote is read again.
+  expect(vi.mocked(api.ballot).mock.calls.length).toBe(reads + 1);
+  // Shown before that read comes back.
   expect(page.lineupNameOf("ana")).toBe("Anapalooza");
+  await settle();
   expect(page.shownResults?.players.find((p) => p.playerId === "a")?.lineupName).toBeNull();
 
   // The ballot, read again, carries everyone's names: the lineups take them from it.
   vi.mocked(api.ballot).mockResolvedValue(
-    ballotResponse({ lineup: "ana" }, {}, [
+    ballotResponse({ lineup: "ana" }, naming, [
       { playerId: "a", displayName: "Ana", color: null, lineupName: "Ana Fest" },
     ]),
   );
@@ -251,15 +262,36 @@ test("names your lineup, shows it at once, and lists it with the lineups", async
   expect(page.shownResults?.players.find((p) => p.playerId === "a")?.lineupName).toBe("Ana Fest");
 });
 
-test("only a player can name a lineup, and only while voting is open", async () => {
-  const crowd = setup(fakeVoteApi({ ballot: async () => ballotResponse({ voterKind: "crowd" }) }));
+test("when naming runs out, the ballot is read again and voting starts", async () => {
+  const api = fakeVoteApi({
+    ballot: vi.fn(async () => ballotResponse({ lineup: "ana", candidates: ["ben"] }, naming)),
+  });
+  const page = setup(api);
   await settle();
+  expect(page.naming).toBe(true);
+  vi.mocked(api.ballot).mockResolvedValue(ballotResponse({ lineup: "ana", candidates: ["ben"] }));
+  const reads = vi.mocked(api.ballot).mock.calls.length;
+
+  now = NOW + 30_000;
+  await vi.advanceTimersByTimeAsync(1_000);
+  flushSync();
+  await settle();
+  expect(page.naming).toBe(false);
+  expect(page.canNameLineup).toBe(false);
+  expect(page.ranking).toBe(true);
+  expect(vi.mocked(api.ballot).mock.calls.length).toBeGreaterThan(reads);
+});
+
+test("only a player can name a lineup, and only while naming is open", async () => {
+  const crowd = setup(
+    fakeVoteApi({ ballot: async () => ballotResponse({ voterKind: "crowd" }, naming) }),
+  );
+  await settle();
+  expect(crowd.naming).toBe(true);
   expect(crowd.canNameLineup).toBe(false);
   stop?.();
 
-  const closed = setup(
-    fakeVoteApi({ ballot: async () => ballotResponse({ lineup: "ana" }, { closed: true }) }),
-  );
+  const open = setup(fakeVoteApi({ ballot: async () => ballotResponse({ lineup: "ana" }) }));
   await settle();
-  expect(closed.canNameLineup).toBe(false);
+  expect(open.canNameLineup).toBe(false);
 });
