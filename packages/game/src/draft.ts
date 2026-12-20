@@ -358,20 +358,27 @@ function startNextLot(
 }
 
 /**
- * Who the round is waiting on: the players with room in their lineup who have no
- * artist from its tier yet, in draft order.
+ * Who the round is waiting on, in draft order: the players with room in their lineup
+ * who have no artist from its tier yet, and fewer artists than there have been rounds.
+ * An extra artist won in an earlier round stands in for this one, so a player with two
+ * openers isn't held up waiting for an undercard.
  */
 function holdouts(state: Pick<DraftState, "order" | "players" | "round" | "settings">): PlayerId[] {
   const tier = roundTier(state.settings.tierOrder, state.round.index);
+  const rounds = state.round.index + 1;
   return state.order.filter((id) => {
     const { lineup } = state.players[id]!;
-    return lineup.length < LINEUP_SIZE && !lineup.some((entry) => entry.tier === tier);
+    return (
+      lineup.length < LINEUP_SIZE &&
+      lineup.length < rounds &&
+      !lineup.some((entry) => entry.tier === tier)
+    );
   });
 }
 
 /**
  * Whether the round has put up its last lot: it has had `roundLength` lots, its
- * tier has run out, or everyone it was waiting on has an artist from it.
+ * tier has run out, or there's nobody left it's waiting on.
  */
 function roundOver(state: DraftState): boolean {
   const tier = roundTier(state.settings.tierOrder, state.round.index);

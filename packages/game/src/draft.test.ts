@@ -868,6 +868,26 @@ describe("rounds", () => {
     expect(state.round.results).toHaveLength(1);
   });
 
+  test("a round ends once everyone it's waiting on has as many artists as there have been rounds", () => {
+    let { state } = start({ order: ["ana", "ben", "cal"] });
+    const tiers: number[] = [];
+    const play = (script: (opener: string) => Action[]) => {
+      tiers.push(state.lot!.tier);
+      state = playLot(state, script).state;
+    };
+    // Openers: Ana wins her own lot and outbids Ben on his, then Cal and Ben win one each.
+    play(() => [open("ana", 1)]);
+    play(() => [open("ben", 1), bid("ana", 2)]);
+    play(() => [open("cal", 1)]);
+    play(() => [open("ben", 1)]);
+    // Undercards: Ana's second opener stands in for one, so Cal and Ben are the ones waiting.
+    play(() => [open("cal", 1)]);
+    play(() => [open("ben", 1)]);
+    expect(tiers).toEqual([5, 5, 5, 5, 4, 4]);
+    expect(state.lot!.tier).toBe(3);
+    expect(Object.values(state.players).map((p) => p.lineup.length)).toEqual([2, 2, 2]);
+  });
+
   test("the draft ends after the last round, with an empty slot for a round someone missed", () => {
     // Ben outbids Ana on every lot of the openers' round, which fills his lineup.
     let { state } = start({ players: [ana, ben], order: ["ana", "ben"] });

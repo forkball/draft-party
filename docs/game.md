@@ -74,8 +74,8 @@ Skipping:
 Each round puts up artists from **one tier**, in the room's running order (see [How artists are picked](festival.md#how-artists-are-picked)). A round has **at most 3 more lots than there are players**: 6 with 3 players, 11 with 8.
 
 - **Everyone can bid in every round**, as long as their lineup has room, even if they already have an artist from that tier.
-- A round **ends early** once every player with room in their lineup has an artist from its tier, or when the tier runs out of artists.
-- Once **one player alone** still has no artist from the round's tier, they're the auction opener for **every lot left in the round**.
+- A round **ends early** once every player with room in their lineup has an artist from its tier, or as many artists as there have been rounds so far, or when the tier runs out of artists. An extra artist from an earlier round stands in for this one: if Ana won two openers and Ben an opener, then once Ben wins an undercard they both have 2, and the draft moves on to the mid-card without Ana winning an undercard.
+- Once **one player alone** is still short (no artist from the round's tier, and fewer artists than there have been rounds), they're the auction opener for **every lot left in the round**.
 - If you don't win an artist in a round, **that slot stays empty**. The draft moves on to the next tier either way.
 
 On the draft screen, the round's tiers sit above the player cards: done, this one with how many of its lots have come up, and those still to come. Tapping this one shows its lots so far, who won each and for how much, and tapping a lot shows the artist.
