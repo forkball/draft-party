@@ -114,6 +114,7 @@ describe("room settings", () => {
       votingAudience: "players",
       votingWindowHours: 24,
       visibility: "private",
+      display: false,
       genres: [],
       decades: [],
     });

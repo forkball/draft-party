@@ -63,6 +63,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   players_not_ready: "Everyone has to be ready before the draft can start.",
   pool_too_small: "There aren't enough artists in this room's genres for this many players.",
   draft_not_running: "This draft isn't running anymore.",
+  display_off:
+    "This room is drafting without a shared display. The owner can turn one on before the next draft.",
   server_error: "Something went wrong on our side. Try again in a moment.",
 };
 

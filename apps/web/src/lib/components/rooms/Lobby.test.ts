@@ -1,4 +1,11 @@
-import { MAX_PLAYERS, type Decade, type FilterArtist, type Genre, type RoomView } from "@draft/api";
+import {
+  DEFAULT_ROOM_SETTINGS,
+  MAX_PLAYERS,
+  type Decade,
+  type FilterArtist,
+  type Genre,
+  type RoomView,
+} from "@draft/api";
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -33,6 +40,7 @@ function renderLobby(
   const props = {
     room,
     shareUrl: "https://draft.example/r/K7MPQ2",
+    displayUrl: "https://draft.example/r/K7MPQ2/display",
     updateSettings: vi.fn(async (patch) => ({ ...room, settings: { ...room.settings, ...patch } })),
     leave: vi.fn(async () => {}),
     setReady: vi.fn(async (ready: boolean) => withReady(room, "p2", ready)),
@@ -55,6 +63,17 @@ test("shows the code, and the players with the owner's badge", () => {
   expect(items[0]?.textContent).toMatch(/Ana\s*Owner/);
   expect(items[1]?.textContent).not.toMatch(/Owner/);
   expect(screen.getAllByText("Open seat")).toHaveLength(2);
+});
+
+test("links the shared display when the room has one", () => {
+  const url = "https://draft.example/r/K7MPQ2/display";
+  renderLobby(roomView({ settings: { ...DEFAULT_ROOM_SETTINGS, display: true } }));
+  expect(screen.getByRole("link", { name: url }).getAttribute("href")).toBe("/r/K7MPQ2/display");
+});
+
+test("doesn't link a display the room doesn't have", () => {
+  renderLobby(roomView());
+  expect(screen.queryByText(/On the shared screen/)).toBeNull();
 });
 
 test("the owner can edit settings and saves only what changed", async () => {

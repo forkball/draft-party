@@ -1,11 +1,11 @@
 import type { DraftSnapshot, RoomJoinAck } from "@draft/api";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { buildApp } from "../http/app.ts";
 import type { Services } from "../services.ts";
 import { testCatalog } from "../test/catalog.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
 import { buildTestApp, call, createRoom, join, newGuest, ready } from "../test/http.ts";
-import { createTestServices, UNREACHABLE_DATABASE_URL } from "../test/services.ts";
+import { useRoomServer } from "../test/room-server.ts";
+import { UNREACHABLE_DATABASE_URL } from "../test/services.ts";
 import {
   client,
   connect,
@@ -140,18 +140,11 @@ describe("room server without a database", () => {
 
 describeWithDatabase("room server", () => {
   const db = useTestDatabase();
+  const server = useRoomServer(db);
   let app: App;
   let services: Services;
   let url: string;
-
-  beforeAll(async () => {
-    // Built by hand rather than with buildTestApp, to look at the live rooms.
-    services = createTestServices(db.url, {}, { catalog: testCatalog() });
-    app = buildApp(services);
-    app.addHook("onClose", () => services.close());
-    url = await listen(app);
-  });
-  afterAll(() => app.close());
+  beforeAll(() => ({ app, services, url } = server));
 
   /** A room with Ana as owner and Ben as player, each connected and in the room's channel. */
   async function lobby() {

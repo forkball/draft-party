@@ -31,6 +31,8 @@ export const SOCKET_ERROR_CODES = [
   "pool_too_small",
   // A draft action for a room with no draft running: still in the lobby, or already voting.
   "draft_not_running",
+  // `room:display`: the room is drafting without a shared display.
+  "display_off",
   // `voting:watch`: the room is still in the lobby or drafting.
   "voting_not_open",
   // Something unexpected failed on the server, like the database.
@@ -60,6 +62,15 @@ export type RoomJoinAck = Ack<{
   /** The room's players with at least one connected socket, this one included. */
   connectedPlayerIds: string[];
 }>;
+
+/**
+ * `room:display`: subscribe a shared screen to a room's updates, without taking a seat. Anyone
+ * with the code can, in the lobby, and while the room drafts with `settings.display` on. The
+ * acknowledgement is `room:join`'s, with the draft as nobody in particular sees it. Call it
+ * again after reconnecting.
+ */
+export const RoomDisplayPayloadSchema = z.strictObject({ code: RoomCodeSchema });
+export type RoomDisplayPayload = z.input<typeof RoomDisplayPayloadSchema>;
 
 /**
  * `voting:watch`: get `voting:changed` for a room's vote, from the end of the
@@ -123,6 +134,7 @@ type DraftPassEvent = (payload: DraftPassPayload, ack: (response: DraftActionAck
 
 export interface ClientToServerEvents {
   "room:join": (payload: RoomJoinPayload, ack: (response: RoomJoinAck) => void) => void;
+  "room:display": (payload: RoomDisplayPayload, ack: (response: RoomJoinAck) => void) => void;
   "room:start": (payload: RoomStartPayload, ack: (response: RoomStartAck) => void) => void;
   "voting:watch": (payload: VotingWatchPayload, ack: (response: VotingWatchAck) => void) => void;
   "draft:setOffer": DraftActionEvent;
@@ -134,7 +146,8 @@ export interface ClientToServerEvents {
 
 // --- Server → client ---
 // Each goes to every socket that joined the room, with `room:join`, except
-// `voting:changed`, which goes to the sockets watching its vote.
+// `voting:changed`, which goes to the sockets watching its vote. A shared display
+// (`room:display`) gets them too, except `presence`.
 
 /** A player joined or left the lobby, or the owner changed a setting. */
 export interface RoomUpdatedPayload {

@@ -57,6 +57,7 @@ export const ERROR_STATUS = {
   players_not_ready: 409,
   pool_too_small: 409,
   draft_not_running: 409,
+  display_off: 409,
   // Saving a draft action failed, so nothing changed.
   server_error: 500,
 } as const;

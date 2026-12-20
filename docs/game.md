@@ -20,6 +20,7 @@ Before the draft starts, the room owner configures:
 - **Decades:** which decades the artists' best-known songs come from, such as the 1980s (default: **any decade**). Together with genres, 1980s and rock is 80s rock. See [Room settings](festival.md#room-settings)
 - **Voting audience:** whether voting is for players only, or also open to people outside the group (see [Voting](#voting)). The room owner can change this when the draft ends.
 - **Voting window:** how long voting stays open (default **24 hours**). The room owner can change it when the draft ends too.
+- **Shared display:** whether the room uses a shared screen, such as a TV, for a group drafting in one place (default **off**). See [Shared display](#shared-display)
 
 Players pick a name of up to **12 characters** (so it fits on a player card), unique in the room ignoring case. Names are normalized (NFC) and trimmed, and can't contain control characters or invisible ones such as zero-width spaces and right-to-left overrides. The only exceptions are the joiner inside an emoji (👨‍👩‍👧), the flag of England, Scotland and Wales, and the non-joiner inside Persian words.
 
@@ -28,6 +29,17 @@ Each player also has a **color** that stands for them, shown by their name in th
 The draft order is **randomized** when the draft starts. Nobody chooses it.
 
 Every other player clicks **I'm ready** when they're happy with the settings, and can take it back with **Not ready**. The lobby shows who's ready, and the room owner can only **start the draft once everyone is ready**. Changing a setting clears everyone's ready, so they agree to the new settings. The room owner doesn't need to: starting the draft is how they say it.
+
+### Shared display
+
+With **Shared display** on, a TV or laptop opens the room's display page, `/r/<code>/display`, linked from the lobby. It isn't a player: it takes no seat and can't bid, and anyone with the code can open it, including after the draft has started.
+
+- **In the lobby,** it shows the room code, where to join, and who has joined and is ready.
+- **During the draft,** it shows the artist up for auction, the high bid and every bid on them so far with who made it, the countdown, the round, and every player's budget and lineup.
+- **It's the only device that plays samples.** Each artist plays as they come up, once someone has pressed **Turn on the sound** on it (browsers refuse sound until someone presses something). The players' phones offer no samples.
+- **After the draft,** it says to vote on your phones, with the link, the time left and how many votes are in, and never a ballot. Once voting closes, it shows the results.
+
+A room drafting without a shared display doesn't show its draft on one: a display page opened for it says so.
 
 ## 2. Live auction
 
@@ -206,7 +218,8 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 
 - Create and join rooms by link or code
 - Home page listing your rooms, recent results and public open lobbies
-- Room settings: visibility, genres, decades, budget, timers, skips per player, voting audience, voting window
+- Room settings: visibility, shared display, genres, decades, budget, timers, skips per player, voting audience, voting window
+- A shared display for a group in one place: the lobby, the draft and the vote on one screen, which plays the samples
 - Live auction with countdown timers and real-time bid updates
 - A random, rotating draft order that decides who makes the opening offer and who wins ties
 - Budget enforcement, and a round per tier with a set number of lots

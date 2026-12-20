@@ -12,6 +12,9 @@
 
   let { children }: LayoutProps = $props();
 
+  // A shared display is a screen across the room, not a phone: it has its own title, and no menu.
+  const display = $derived(page.route.id === "/r/[code]/display");
+
   // In the browser only: the account belongs to this browser's token.
   onMount(() => void accountState.load());
 </script>
@@ -22,7 +25,7 @@
 </svelte:head>
 
 <!-- The home page is the title itself, so it doesn't need the header. -->
-{#if page.route.id !== "/"}
+{#if page.route.id !== "/" && !display}
   <SiteHeader
     account={accountState.account}
     accountLoaded={accountState.loaded}
@@ -34,6 +37,11 @@
   />
 {/if}
 
-<main class="mx-auto flex max-w-lg flex-col gap-4 px-4 pt-4 pb-12 short:gap-3 short:pt-3">
+<main
+  class={[
+    "mx-auto flex flex-col gap-4 px-4 pt-4 pb-12",
+    display ? "max-w-7xl" : "max-w-lg short:gap-3 short:pt-3",
+  ]}
+>
   {@render children()}
 </main>

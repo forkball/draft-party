@@ -23,7 +23,9 @@ export interface LiveDraft {
 
 /**
  * One room's live connection: joins the room on every connect, and keeps the
- * latest room, draft snapshot, presence and clock offset as reactive state.
+ * latest room, draft snapshot, presence and clock offset as reactive state. A shared
+ * display joins as one (`room:display`) rather than as a player, and sees the draft as
+ * nobody in particular does.
  */
 export class LiveRoom {
   status = $state<ConnectionStatus>("connecting");
@@ -45,10 +47,11 @@ export class LiveRoom {
   constructor(
     private readonly socket: RoomSocket,
     readonly code: string,
-    /** The player on this side, for feedback like "Outbid!". */
+    /** The player on this side, for feedback like "Outbid!". Empty on a shared display. */
     readonly you: string,
     /** Gets a new guest token after the server rejects the current one. */
     private readonly renewToken: () => Promise<unknown> = async () => {},
+    private readonly as: "player" | "display" = "player",
   ) {
     this.actions = socketDraftActions(socket, code);
   }
@@ -87,7 +90,8 @@ export class LiveRoom {
   // A reconnect is a new socket on the server, so the room has to be joined again,
   // and the snapshot it returns replaces whatever was missed.
   private join = async () => {
-    const ack = await this.socket.emitWithAck("room:join", { code: this.code });
+    const event = this.as === "display" ? "room:display" : "room:join";
+    const ack = await this.socket.emitWithAck(event, { code: this.code });
     if (!ack.ok) {
       this.status = "failed";
       this.failure = ack.code;
