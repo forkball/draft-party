@@ -14,7 +14,7 @@ import {
   skipped,
   viewOf,
 } from "../fixtures/draft.ts";
-import { bidCheck, claimOnly, lineupOf, skipCheck } from "./view.ts";
+import { bidCheck, claimOnly, lineupOf, outOfLot, skipCheck } from "./view.ts";
 
 describe("bidCheck", () => {
   test.each(BID_CASES)(
@@ -91,5 +91,25 @@ describe("claimOnly", () => {
 
   test("an opener nobody else could outbid can only claim", () => {
     expect(claimOnly(viewOf(alone().state, ANA), ANA)).toBe("alone");
+  });
+});
+
+describe("outOfLot", () => {
+  test("nobody is out before anyone has bid, and the high bidder never is", () => {
+    const view = viewOf(holding().state, ANA);
+    expect(outOfLot(view, ANA)).toBeUndefined();
+    expect(outOfLot(view, BEN)).toBeUndefined();
+  });
+
+  test("a player who skipped is out, and an unknown one isn't", () => {
+    const view = viewOf(skipped().state, BEN);
+    expect(view.order.map((id) => outOfLot(view, id))).toContain("Skipped");
+    expect(outOfLot(view, "nobody")).toBeUndefined();
+  });
+
+  test("a full lineup is out of every lot", () => {
+    const { state } = complete();
+    const view = viewOf(state, ANA);
+    expect(view.order.some((id) => outOfLot(view, id) === "Full")).toBe(true);
   });
 });

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { errorMessage } from "#lib/errors.ts";
-  import { timeLeft, type VoteApi } from "#lib/voting/ballot.ts";
+  import { timeLeft, voteCount, type VoteApi } from "#lib/voting/ballot.ts";
   import { VotePage } from "#lib/voting/vote-page.svelte.ts";
   import VoteProgress from "../voting/VoteProgress.svelte";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
@@ -19,26 +19,36 @@
   $effect(() => page.start());
 </script>
 
-<Card.Root class="mx-auto w-full max-w-3xl">
+<Card.Root class="mx-auto my-auto w-full max-w-4xl">
   <Card.Header>
     <Card.Title>
-      <h2 class="text-4xl">{page.closed ? "The results" : "Vote on your phones"}</h2>
+      <h2 class="text-6xl font-bold">{page.closed ? "The results" : "Vote on your phones"}</h2>
     </Card.Title>
   </Card.Header>
-  <Card.Content class="flex flex-col gap-5 text-lg">
+  <Card.Content class="flex flex-col gap-6 text-2xl">
     {#if page.failure}
       <ErrorAlert message={errorMessage(page.failure)} />
     {:else if !page.voting}
       <Loading label="Loading the vote…" spinner={false} />
     {:else}
-      {#if !page.closed}
-        <p class="text-2xl font-semibold break-all">{voteUrl}</p>
-        <p>
-          Voting closes in
-          <span class="font-semibold tabular-nums">{timeLeft(page.voting.closesAt, page.now)}</span>
-        </p>
+      {#if page.closed}
+        <VoteProgress {page} />
+      {:else}
+        <p class="text-4xl font-semibold break-all">{voteUrl}</p>
+        <div class="grid grid-cols-2 gap-6">
+          <div role="status">
+            <p class="text-muted-foreground">Votes in</p>
+            <p class="text-7xl font-black tabular-nums">{voteCount(page.ballotCount)}</p>
+          </div>
+          <div>
+            <p class="text-muted-foreground">Voting closes in</p>
+            <p class="text-7xl font-black tabular-nums">
+              {timeLeft(page.voting.closesAt, page.now)}
+            </p>
+          </div>
+        </div>
+        <p class="text-muted-foreground">The results show here when voting closes.</p>
       {/if}
-      <VoteProgress {page} />
     {/if}
   </Card.Content>
 </Card.Root>

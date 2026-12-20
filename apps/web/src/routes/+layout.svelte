@@ -39,8 +39,8 @@
 
 <main
   class={[
-    "mx-auto flex flex-col gap-4 px-4 pt-4 pb-12",
-    display ? "max-w-7xl" : "max-w-lg short:gap-3 short:pt-3",
+    "mx-auto flex flex-col gap-4",
+    display ? "min-h-dvh px-6 pt-4 pb-6" : "max-w-lg px-4 pt-4 pb-12 short:gap-3 short:pt-3",
   ]}
 >
   {@render children()}

@@ -51,6 +51,6 @@ test("once the draft ends, the display shows the vote without a ballot", async (
   await expect(display.getByRole("heading", { name: "Vote on your phones" })).toBeVisible();
   await expect(display.getByText(`/vote/${code}`)).toBeVisible();
   await expect(display.getByText(/Voting closes in/)).toBeVisible();
-  await expect(display.getByText("0 votes so far")).toBeVisible();
+  await expect(display.getByText("0 votes", { exact: true })).toBeVisible();
   await expect(display.getByRole("button", { name: /Vote|Abstain/ })).toHaveCount(0);
 });

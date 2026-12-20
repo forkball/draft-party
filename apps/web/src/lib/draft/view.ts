@@ -97,3 +97,19 @@ export function claimOnly(view: DraftView, playerId: PlayerId): "skipped" | "alo
 export function openingMinimum(view: DraftView): number {
   return view.lot ? minOpening(asState(view), view.lot) : 0;
 }
+
+/** Why a player is out of the current lot, as their card says it, if they are. */
+export type OutOfLot = "Full" | "Passed" | "Skipped" | "Can't afford";
+
+/** Why a player is out of the current lot, if they are. The high bidder never is. */
+export function outOfLot(view: DraftView, playerId: PlayerId): OutOfLot | undefined {
+  const player = view.players[playerId];
+  if (!player) return undefined;
+  if (player.lineup.length >= LINEUP_SIZE) return "Full";
+  const lot = view.lot;
+  if (!lot || playerId === lot.highBid?.playerId) return undefined;
+  if (lot.passed.includes(playerId)) return "Passed";
+  if (lot.skipped.includes(playerId)) return "Skipped";
+  if (lot.highBid && player.budget <= lot.highBid.amount) return "Can't afford";
+  return undefined;
+}

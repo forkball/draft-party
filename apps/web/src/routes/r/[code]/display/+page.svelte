@@ -15,9 +15,10 @@
   $effect(() => display.start());
 
   // Sized for a screen across the room: everything is in rems, so a bigger root scales it all.
+  // By height too, so the board fits a short window as well as a wide one.
   $effect(() => {
     const root = document.documentElement;
-    root.style.fontSize = "clamp(16px, 1.5vw, 40px)";
+    root.style.fontSize = "clamp(12px, min(1.1vw, 2vh), 36px)";
     return () => root.style.removeProperty("font-size");
   });
 </script>
