@@ -16,6 +16,8 @@ export interface PlayerResults {
   displayName: string;
   /** `null` while names are hidden (`anonymous`), so the color can't give the player away. */
   color: PlayerColor | null;
+  /** The name the player gave their lineup, or `null` if they didn't. Shown even while names are hidden. */
+  lineupName: string | null;
   /** What the lineup cost. */
   spent: number;
   /** What's left of the budget. */

@@ -5,7 +5,7 @@
   import { slide } from "svelte/transition";
   import { cn } from "#lib/components/ui/shadcn.ts";
   import LineupArtists from "../lineups/LineupArtists.svelte";
-  import PlayerSwatch from "../players/PlayerSwatch.svelte";
+  import LineupTitle from "../lineups/LineupTitle.svelte";
   import { Badge } from "../ui/badge/index.ts";
   import { Button } from "../ui/button/index.ts";
 
@@ -44,8 +44,11 @@
 {#snippet summary(names: ResultsEntry[])}
   <span class="flex min-w-0 flex-1 flex-col">
     <span class="flex items-center gap-2 text-base font-medium">
-      <PlayerSwatch color={lineup.color} />
-      <span class="[overflow-wrap:anywhere]">{lineup.displayName}</span>
+      <LineupTitle
+        displayName={lineup.displayName}
+        lineupName={lineup.lineupName}
+        color={lineup.color}
+      />
       {#if yours}<Badge variant="outline">You</Badge>{/if}
     </span>
     {#if names.length > 0}

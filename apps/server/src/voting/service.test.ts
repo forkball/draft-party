@@ -91,8 +91,8 @@ describeWithDatabase("voting service", () => {
         },
         anonymous: false,
         lineups: expect.arrayContaining([
-          { playerId: ana, displayName: "Ana", color: "blue" },
-          { playerId: ben, displayName: "Ben", color: "orange" },
+          { playerId: ana, displayName: "Ana", color: "blue", lineupName: null },
+          { playerId: ben, displayName: "Ben", color: "orange", lineupName: null },
         ]),
         you: {
           voterKind: "player",

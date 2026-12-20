@@ -1,6 +1,6 @@
 import { MAX_PLAYERS, type BallotFormat, type Pick, type VoterKind } from "@draft/game";
 import { z } from "zod";
-import { RoomSettingsSchema, type PlayerColor } from "./rooms.ts";
+import { LineupNameSchema, RoomSettingsSchema, type PlayerColor } from "./rooms.ts";
 
 export type { BallotFormat, Pick, Standing, Tiebreak, VoterKind } from "@draft/game";
 
@@ -19,6 +19,15 @@ export const UpdateVotingRequestSchema = z.strictObject({
   windowHours: RoomSettingsSchema.shape.votingWindowHours.optional(),
 });
 export type UpdateVotingRequest = z.input<typeof UpdateVotingRequestSchema>;
+
+/**
+ * `PATCH /api/rooms/:code/lineups/me`: a player names their lineup, or clears its name with
+ * `null`, while voting is open.
+ */
+export const NameLineupRequestSchema = z.strictObject({
+  lineupName: LineupNameSchema.nullable(),
+});
+export type NameLineupRequest = z.input<typeof NameLineupRequestSchema>;
 
 // --- Responses ---
 
@@ -62,6 +71,13 @@ export interface BallotLineup {
   displayName: string;
   /** The player's color. `null` while names are hidden. */
   color: PlayerColor | null;
+  /** The name the player gave their lineup, or `null` if they didn't. Shown even while names are hidden. */
+  lineupName: string | null;
+}
+
+/** `PATCH /api/rooms/:code/lineups/me`: the name as stored, normalized. */
+export interface NameLineupResponse {
+  lineupName: string | null;
 }
 
 /** A ballot as submitted. Ballots are final. */

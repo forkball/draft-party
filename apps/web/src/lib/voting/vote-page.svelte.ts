@@ -42,6 +42,7 @@ export class VotePage {
 
   nameOf = (playerId: string) => this.lineupOf(playerId)?.displayName ?? "Unknown";
   colorOf = (playerId: string) => this.lineupOf(playerId)?.color ?? null;
+  lineupNameOf = (playerId: string) => this.lineupOf(playerId)?.lineupName ?? null;
 
   readonly voting = $derived(this.ballot?.voting);
   readonly you = $derived(this.ballot?.you);
@@ -78,9 +79,32 @@ export class VotePage {
   readonly ballotCount = $derived(this.votes?.ballots ?? 0);
   readonly candidates = $derived(
     (this.you?.candidates ?? []).map(
-      (playerId) => this.lineupOf(playerId) ?? { playerId, displayName: "Unknown", color: null },
+      (playerId) =>
+        this.lineupOf(playerId) ?? {
+          playerId,
+          displayName: "Unknown",
+          color: null,
+          lineupName: null,
+        },
     ),
   );
+  /** You play here and voting is open, so you can name your lineup. */
+  readonly canNameLineup = $derived(!!this.yourLineup && !!this.voting && !this.closed);
+  /**
+   * The lineups to list, with the names their players gave them as the ballot has them: the
+   * ballot is read again as the vote goes on, and the lineups aren't.
+   */
+  readonly shownResults = $derived.by(() => {
+    const results = this.results;
+    if (!results || !this.ballot) return results;
+    return {
+      ...results,
+      players: results.players.map((player) => {
+        const lineup = this.lineupOf(player.playerId);
+        return lineup ? { ...player, lineupName: lineup.lineupName } : player;
+      }),
+    };
+  });
   private readonly polling = $derived(!!this.ballot && !this.closed);
 
   private readonly api: VoteApi;
@@ -258,6 +282,22 @@ export class VotePage {
     if (this.ballot) this.ballot = { ...this.ballot, you: { ...this.ballot.you, ballot: cast } };
     void this.refreshVotes();
   }
+
+  /** Names your lineup, or clears its name with `null`, and shows it at once. */
+  nameLineup = async (lineupName: string | null) => {
+    const named = await this.api.nameLineup(lineupName);
+    this.revision++;
+    const own = this.yourLineup;
+    if (this.ballot && own) {
+      this.ballot = {
+        ...this.ballot,
+        lineups: this.ballot.lineups.map((lineup) =>
+          lineup.playerId === own ? { ...lineup, lineupName: named.lineupName } : lineup,
+        ),
+      };
+    }
+    return named;
+  };
 
   /** Takes the owner's change to the voting window. */
   votingChanged(next: VotingView) {

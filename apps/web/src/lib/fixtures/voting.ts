@@ -5,9 +5,9 @@ import { apiError } from "./api.ts";
 
 export const NOW = Date.parse("2026-11-18T20:00:00Z");
 export const lineups: BallotResponse["lineups"] = [
-  { playerId: "ana", displayName: "Ana", color: null },
-  { playerId: "ben", displayName: "Ben", color: null },
-  { playerId: "cal", displayName: "Cal", color: null },
+  { playerId: "ana", displayName: "Ana", color: null, lineupName: null },
+  { playerId: "ben", displayName: "Ben", color: null, lineupName: null },
+  { playerId: "cal", displayName: "Cal", color: null, lineupName: null },
 ];
 
 export function votingView(overrides: Partial<VotingView> = {}): VotingView {
@@ -67,6 +67,7 @@ export function fakeVoteApi(overrides: Partial<VoteApi> = {}): VoteApi {
     abstain: vi.fn(async () => {}),
     update: vi.fn(async () => votingView()),
     close: vi.fn(async () => votingView({ closed: true })),
+    nameLineup: vi.fn(async (lineupName: string | null) => ({ lineupName })),
     ...overrides,
   };
 }

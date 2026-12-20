@@ -196,3 +196,35 @@ test("in a room of five, a player taps their top 3, and the result scores them 3
   await expect(rows.nth(2)).toHaveText(/Ben\s*0\s*1, including your vote\s*0\s*2/);
   await expect(rows.nth(3)).toHaveText(/Dee\s*0\s*0\s*1, including your vote\s*1/);
 });
+
+test("a player names their festival, and the other player and an outsider see it", async ({
+  browser,
+  request,
+}) => {
+  test.setTimeout(60_000);
+
+  const [ana, ben] = await Promise.all(["Ana", "Ben"].map((name) => guest(request, name)));
+  const code = await lobby(request, [ana!, ben!], { votingAudience: "link" });
+  await playDraft(code, [ana!, ben!]);
+
+  const benPage = await browserFor(browser, ben);
+  await benPage.goto(`/vote/${code}`);
+  await expect(benPage.getByRole("button", { name: "Abstain" })).toBeVisible();
+
+  const anaPage = await browserFor(browser, ana);
+  await anaPage.goto(`/vote/${code}`);
+  await anaPage.getByLabel("Name your festival").fill("Anapalooza");
+  await anaPage.getByRole("button", { name: "Save" }).click();
+  await expect(anaPage.getByText("Saved.")).toBeVisible();
+
+  // Ben's ballot shows it as it's saved, sooner than a poll would.
+  await expect(benPage.getByText("Anapalooza")).toBeVisible({ timeout: 5_000 });
+
+  // The outsider sees it over Ana's label, without her name.
+  const fan = await browserFor(browser);
+  await fan.goto(`/vote/${code}`);
+  await expect(fan.getByText("Anapalooza")).toBeVisible();
+  await expect(fan.getByText(/^Lineup [AB]$/)).toHaveCount(2);
+  await expect(fan.getByText("Ana", { exact: true })).toHaveCount(0);
+  await expect(fan.getByLabel("Name your festival")).toHaveCount(0);
+});

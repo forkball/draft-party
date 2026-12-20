@@ -10,6 +10,7 @@ describe("top picks", () => {
     playerId: name.toLowerCase(),
     displayName: name,
     color: null,
+    lineupName: null,
   }));
 
   function show() {

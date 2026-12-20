@@ -703,6 +703,7 @@ describe("names while voting is open", () => {
       playerId: ["ben", "ana"][i]!,
       displayName,
       color: anonymous ? null : (["orange", "blue"] as const)[i]!,
+      lineupName: null,
       spent: 20,
       remaining: 10,
       lineup: [],
@@ -728,8 +729,8 @@ describe("names while voting is open", () => {
         ...ballotResponse({ voterKind: "crowd", candidates: ["ben", "ana"], ...voted }),
         anonymous: true,
         lineups: [
-          { playerId: "ben", displayName: "Lineup A", color: null },
-          { playerId: "ana", displayName: "Lineup B", color: null },
+          { playerId: "ben", displayName: "Lineup A", color: null, lineupName: null },
+          { playerId: "ana", displayName: "Lineup B", color: null, lineupName: null },
         ],
       }),
       results: async () => serverResults(true),
@@ -761,8 +762,24 @@ describe("puts the lineups", () => {
     budget: 30,
     anonymous: false,
     players: [
-      { playerId: "ana", displayName: "Ana", color: null, spent: 20, remaining: 10, lineup: [] },
-      { playerId: "ben", displayName: "Ben", color: null, spent: 20, remaining: 10, lineup: [] },
+      {
+        playerId: "ana",
+        displayName: "Ana",
+        color: null,
+        lineupName: null,
+        spent: 20,
+        remaining: 10,
+        lineup: [],
+      },
+      {
+        playerId: "ben",
+        displayName: "Ben",
+        color: null,
+        lineupName: null,
+        spent: 20,
+        remaining: 10,
+        lineup: [],
+      },
     ],
   });
   const lineupsFirst = () =>
@@ -1074,5 +1091,46 @@ describe("offers a guest an account to save the draft", () => {
     show(fakeVoteApi({ ballot: async () => ballotResponse(voted) }));
     await screen.findByText("Votes in");
     expect(prompt()).toBeNull();
+  });
+});
+
+describe("festival names", () => {
+  test("a player names their festival, and it shows over their lineup on the ballot", async () => {
+    const user = userEvent.setup();
+    const api = fakeVoteApi({
+      ballot: async () => ballotResponse({ lineup: "ana", candidates: ["ana", "ben", "cal"] }),
+    });
+    show(api);
+    await user.type(await screen.findByLabelText("Name your festival"), "Anapalooza");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(api.nameLineup).toHaveBeenCalledWith("Anapalooza");
+    expect(await screen.findByText("Anapalooza")).toBeTruthy();
+  });
+
+  test("the crowd sees them beside the labels, and can't name one", async () => {
+    const api = fakeVoteApi({
+      ballot: async () => ({
+        ...ballotResponse({ voterKind: "crowd", candidates: ["ben", "ana"] }),
+        anonymous: true,
+        lineups: [
+          { playerId: "ben", displayName: "Lineup A", color: null, lineupName: "Bentonbury" },
+          { playerId: "ana", displayName: "Lineup B", color: null, lineupName: null },
+        ],
+      }),
+    });
+    show(api);
+    expect(await screen.findByText("Bentonbury")).toBeTruthy();
+    expect(screen.getByText("Lineup A")).toBeTruthy();
+    expect(screen.queryByLabelText("Name your festival")).toBeNull();
+  });
+
+  test("closed voting has no naming form", async () => {
+    const api = fakeVoteApi({
+      ballot: async () => ballotResponse({ lineup: "ana" }, { closed: true }),
+      votes: async () => ({ ...counts(0), final: true }),
+    });
+    show(api);
+    expect(await screen.findByRole("heading", { name: "Results" })).toBeTruthy();
+    expect(screen.queryByLabelText("Name your festival")).toBeNull();
   });
 });

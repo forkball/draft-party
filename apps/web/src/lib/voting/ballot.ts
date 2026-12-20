@@ -1,6 +1,7 @@
 import type {
   Ballot,
   BallotFormat,
+  NameLineupResponse,
   BallotResponse,
   Pick,
   ResultsResponse,
@@ -25,6 +26,8 @@ export interface VoteApi {
   abstain: () => Promise<void>;
   update: (patch: UpdateVotingRequest) => Promise<VotingView>;
   close: () => Promise<VotingView>;
+  /** Players only, while voting is open. `null` clears the name. */
+  nameLineup: (lineupName: string | null) => Promise<NameLineupResponse>;
   /**
    * Listens for other people's ballots and the owner's changes, as they happen.
    * Returns a function that stops. Without it, the page only polls.

@@ -25,3 +25,10 @@ RETURNING player_id;
 UPDATE room_players
 SET ready = false
 WHERE room_id = :room_id!;
+
+/* @name SetLineupName */
+-- Null clears it. No row back means they're not in the room.
+UPDATE room_players
+SET lineup_name = :lineup_name
+WHERE room_id = :room_id! AND player_id = :player_id!
+RETURNING lineup_name;

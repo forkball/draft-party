@@ -16,6 +16,7 @@
   import ShareButton from "../ui/ShareButton.svelte";
   import { Badge } from "../ui/badge/index.ts";
   import * as Card from "../ui/card/index.ts";
+  import LineupNameForm from "./LineupNameForm.svelte";
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";
   import GroupTitle from "../ui/GroupTitle.svelte";
   import VoteProgress from "./VoteProgress.svelte";
@@ -53,7 +54,7 @@
   const page = new VotePage({ access, results: serverResults, api, clock, pollMs, livePollMs });
   $effect(() => page.start());
 
-  const results = $derived(page.results);
+  const results = $derived(page.shownResults);
   const ballot = $derived(page.ballot);
   const votes = $derived(page.votes);
   const voting = $derived(page.voting);
@@ -111,6 +112,14 @@
 {:else if !ballot || !voting || !you || !votes}
   <Loading label="Loading the vote…" spinner={false} />
 {:else}
+  {#if page.canNameLineup && page.yourLineup}
+    <!-- Before the vote: the name is the lineup's pitch, so it goes up before anyone judges it. -->
+    <Card.Root>
+      <Card.Content>
+        <LineupNameForm name={page.lineupNameOf(page.yourLineup)} save={page.nameLineup} />
+      </Card.Content>
+    </Card.Root>
+  {/if}
   <!-- One card for the whole vote: the ballot, then the live standings, then the results. -->
   <Card.Root>
     <Card.Header>

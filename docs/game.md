@@ -121,6 +121,10 @@ There are 3 players with $30 each, so each round has up to 6 lots. The draft ord
 
 Each lineup is turned into a shareable **festival poster** page. Artists are billed **by tier, then by price paid**. If a player won two headliners, both go at the top, and the one that cost more gets top billing.
 
+### Naming your festival
+
+Once the draft ends, each player can **name their festival**, up to 40 characters, with the same rules as player names. It's optional: an unnamed lineup goes by its player's name. The name goes over the lineup everywhere it shows: the ballot, the lineups and the standings. Outside voters see it too, **even while the players' names are hidden**, so a good name can win votes, and a name like "Ana's Fest" gives the player away. A player can rename their festival, or clear its name, **until voting closes**; ballots already cast stay as they are.
+
 Voting starts within the group of players. If the room owner chose to, it also opens to people outside the group.
 
 ## Voting
@@ -139,7 +143,7 @@ Outside voters don't need to sign in. Each **device gets one ballot**, and rate 
 
 ### Hidden names
 
-While voting is open, **outside voters don't see who drafted which lineup**. Each lineup goes by a label instead, like **Lineup A**, and without its player's color, so they judge the festivals rather than vote for their friend. The labels are shuffled once per room, so they don't follow the draft order, and stay the same for the whole vote. Players always see the names. Once voting closes, everyone does.
+While voting is open, **outside voters don't see who drafted which lineup**. Each lineup goes by a label instead, like **Lineup A**, and without its player's color, so they judge the festivals rather than vote for their friend. The labels are shuffled once per room, so they don't follow the draft order, and stay the same for the whole vote. A festival's name shows beside its label (see [Naming your festival](#naming-your-festival)). Players always see the names. Once voting closes, everyone does.
 
 A player can still tell a friend which lineup is theirs. Like the one-ballot-per-device rule, it's good enough for voting among friends.
 

@@ -62,8 +62,8 @@ test("loads the ballot, the votes, the lineups and who you are", async () => {
   const api = fakeVoteApi({
     ballot: vi.fn(async () =>
       ballotResponse({ candidates: ["ben", "zed"] }, {}, [
-        { playerId: "p1", displayName: "Ana", color: "red" },
-        { playerId: "ben", displayName: "Ben", color: null },
+        { playerId: "p1", displayName: "Ana", color: "red", lineupName: null },
+        { playerId: "ben", displayName: "Ben", color: null, lineupName: null },
       ]),
     ),
     room: vi.fn(async () => owner),
@@ -77,8 +77,8 @@ test("loads the ballot, the votes, the lineups and who you are", async () => {
   expect(page.yourColor).toBe("red");
   expect(page.nameOf("ben")).toBe("Ben");
   expect(page.candidates).toEqual([
-    { playerId: "ben", displayName: "Ben", color: null },
-    { playerId: "zed", displayName: "Unknown", color: null },
+    { playerId: "ben", displayName: "Ben", color: null, lineupName: null },
+    { playerId: "zed", displayName: "Unknown", color: null, lineupName: null },
   ]);
   expect(page.ranking).toBe(true);
   expect(page.settled).toBe(false);
@@ -224,4 +224,42 @@ test("when the window runs out, it stops polling, reads the final votes and the 
   const reads = vi.mocked(api.ballot).mock.calls.length;
   await vi.advanceTimersByTimeAsync(120_000);
   expect(api.ballot).toHaveBeenCalledTimes(reads);
+});
+
+test("names your lineup, shows it at once, and lists it with the lineups", async () => {
+  const api = fakeVoteApi({
+    ballot: vi.fn(async () => ballotResponse({ lineup: "ana", candidates: ["ben"] })),
+  });
+  const page = setup(api, { results: resultsResponse() });
+  await settle();
+  expect(page.canNameLineup).toBe(true);
+
+  await page.nameLineup("Anapalooza");
+  flushSync();
+  expect(api.nameLineup).toHaveBeenCalledWith("Anapalooza");
+  expect(page.lineupNameOf("ana")).toBe("Anapalooza");
+  expect(page.shownResults?.players.find((p) => p.playerId === "a")?.lineupName).toBeNull();
+
+  // The ballot, read again, carries everyone's names: the lineups take them from it.
+  vi.mocked(api.ballot).mockResolvedValue(
+    ballotResponse({ lineup: "ana" }, {}, [
+      { playerId: "a", displayName: "Ana", color: null, lineupName: "Ana Fest" },
+    ]),
+  );
+  page.refresh();
+  await settle();
+  expect(page.shownResults?.players.find((p) => p.playerId === "a")?.lineupName).toBe("Ana Fest");
+});
+
+test("only a player can name a lineup, and only while voting is open", async () => {
+  const crowd = setup(fakeVoteApi({ ballot: async () => ballotResponse({ voterKind: "crowd" }) }));
+  await settle();
+  expect(crowd.canNameLineup).toBe(false);
+  stop?.();
+
+  const closed = setup(
+    fakeVoteApi({ ballot: async () => ballotResponse({ lineup: "ana" }, { closed: true }) }),
+  );
+  await settle();
+  expect(closed.canNameLineup).toBe(false);
 });

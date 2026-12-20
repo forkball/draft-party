@@ -156,3 +156,36 @@ const clearReadyIR: any = {"usedParamSet":{"room_id":true},"params":[{"name":"ro
 export const clearReady = new PreparedQuery<IClearReadyParams,IClearReadyResult>(clearReadyIR);
 
 
+/** 'SetLineupName' parameters type */
+export interface ISetLineupNameParams {
+  lineup_name?: string | null | void;
+  player_id: string;
+  room_id: string;
+}
+
+/** 'SetLineupName' return type */
+export interface ISetLineupNameResult {
+  lineup_name: string | null;
+}
+
+/** 'SetLineupName' query type */
+export interface ISetLineupNameQuery {
+  params: ISetLineupNameParams;
+  result: ISetLineupNameResult;
+}
+
+const setLineupNameIR: any = {"usedParamSet":{"lineup_name":true,"room_id":true,"player_id":true},"params":[{"name":"lineup_name","required":false,"transform":{"type":"scalar"},"locs":[{"a":100,"b":111}]},{"name":"room_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":129,"b":137}]},{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":155,"b":165}]}],"statement":"-- Null clears it. No row back means they're not in the room.\nUPDATE room_players\nSET lineup_name = :lineup_name\nWHERE room_id = :room_id! AND player_id = :player_id!\nRETURNING lineup_name"};
+
+/**
+ * Query generated from SQL:
+ * ```
+ * -- Null clears it. No row back means they're not in the room.
+ * UPDATE room_players
+ * SET lineup_name = :lineup_name
+ * WHERE room_id = :room_id! AND player_id = :player_id!
+ * RETURNING lineup_name
+ * ```
+ */
+export const setLineupName = new PreparedQuery<ISetLineupNameParams,ISetLineupNameResult>(setLineupNameIR);
+
+

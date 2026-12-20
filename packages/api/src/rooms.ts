@@ -4,6 +4,7 @@ import {
   DEFAULT_MAX_PLAYERS,
   DEFAULT_TIER_ORDER,
   DISPLAY_NAME_MAX,
+  LINEUP_NAME_MAX,
   MAX_PLAYERS,
   MIN_PLAYERS,
   TIER_ORDERS,
@@ -66,20 +67,31 @@ export function sanitizeDisplayName(name: string): string {
 }
 
 /**
- * A player's name in one room. NFC-normalized and trimmed, 1–`DISPLAY_NAME_MAX`
- * characters, with no control characters and no invisible format characters (see above).
+ * A name a player types, up to `max` characters: NFC-normalized and trimmed, not empty, with
+ * no control characters and no invisible format characters (see above).
  */
-export const DisplayNameSchema = z
-  .string()
-  .transform((name) => name.normalize("NFC").trim())
-  .pipe(
-    z
-      .string()
-      .min(1, "can't be empty")
-      .max(DISPLAY_NAME_MAX, `must be at most ${DISPLAY_NAME_MAX} characters`)
-      .regex(/^[^\p{Cc}]*$/u, "can't contain control characters")
-      .refine((name) => !hasDisallowedFormatCharacters(name), "can't contain invisible characters"),
-  );
+function typedNameSchema(max: number) {
+  return z
+    .string()
+    .transform((name) => name.normalize("NFC").trim())
+    .pipe(
+      z
+        .string()
+        .min(1, "can't be empty")
+        .max(max, `must be at most ${max} characters`)
+        .regex(/^[^\p{Cc}]*$/u, "can't contain control characters")
+        .refine(
+          (name) => !hasDisallowedFormatCharacters(name),
+          "can't contain invisible characters",
+        ),
+    );
+}
+
+/** A player's name in one room, up to `DISPLAY_NAME_MAX` characters. */
+export const DisplayNameSchema = typedNameSchema(DISPLAY_NAME_MAX);
+
+/** The name a player gives their lineup (their festival) once the draft ends, up to `LINEUP_NAME_MAX` characters. */
+export const LineupNameSchema = typedNameSchema(LINEUP_NAME_MAX);
 
 /**
  * The colors a player can pick to stand for them, one for each seat in a full room, so a

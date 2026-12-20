@@ -61,6 +61,7 @@ interface Lineup {
   playerId: string;
   displayName: string;
   color: PlayerColor | null;
+  lineupName: string | null;
   spent: number;
 }
 
@@ -113,7 +114,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
 
   async function lineupsOf(client: Pool | PoolClient, roomId: string): Promise<Lineup[]> {
     const rows = await listLineups.run({ room_id: roomId }, client);
-    return rows.map((row) => ({ ...playerOf(row), spent: row.spent }));
+    return rows.map((row) => ({ ...playerOf(row), lineupName: row.lineup_name, spent: row.spent }));
   }
 
   const plays = (lineups: Lineup[], playerId: string | null) =>
@@ -284,10 +285,11 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       return ok({
         voting,
         anonymous,
-        lineups: shown.map(({ playerId, displayName, color }) => ({
+        lineups: shown.map(({ playerId, displayName, color, lineupName }) => ({
           playerId,
           displayName,
           color,
+          lineupName,
         })),
         you: {
           voterKind,

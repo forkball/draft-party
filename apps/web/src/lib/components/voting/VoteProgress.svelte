@@ -7,7 +7,7 @@
 
   /** The vote card once you've nothing left to do: your vote, then the standings or the results. */
   let { page }: { page: VotePage } = $props();
-  const { nameOf, colorOf } = $derived(page);
+  const { nameOf, lineupNameOf, colorOf } = $derived(page);
 </script>
 
 <!-- A ballot shows as circles in the standings, so only what has no circle to show gets a box. -->
@@ -31,6 +31,7 @@
       pick={page.votes.tally}
       format={page.voting.format}
       {nameOf}
+      {lineupNameOf}
       {colorOf}
       yours={page.yourMarks}
       yourColor={page.yourColor}

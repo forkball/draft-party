@@ -400,8 +400,49 @@ describeWithDatabase("voting routes", () => {
       expect(response.statusCode).toBe(404);
     });
   });
+  describe("PATCH /api/rooms/:code/lineups/me", () => {
+    const name = (guest: TestGuest | null, code: string, lineupName: unknown) =>
+      call(app, guest, "PATCH", `/api/rooms/${code}/lineups/me`, { lineupName });
+
+    test("a player names their lineup, normalized, and clears it with null", async () => {
+      const { code, ana } = await voting();
+      const named = await name(ana, code.toLowerCase(), "  Ana Fest ");
+      expect(named.statusCode).toBe(200);
+      expect(named.json()).toEqual({ lineupName: "Ana Fest" });
+      const cleared = await name(ana, code, null);
+      expect(cleared.json()).toEqual({ lineupName: null });
+    });
+
+    test.each(["", "   ", "x".repeat(41), "a\u200bb"])("rejects %j", async (lineupName) => {
+      const { code, ana } = await voting();
+      const response = await name(ana, code, lineupName);
+      expect(response.statusCode).toBe(400);
+      expect(response.json().error.code).toBe("validation_failed");
+    });
+
+    test("returns 403 not_a_player for anyone else", async () => {
+      const { code } = await voting({ votingAudience: "public" });
+      const response = await name(await newGuest(app), code, "Gatecrash");
+      expect(response.statusCode).toBe(403);
+      expect(response.json().error.code).toBe("not_a_player");
+    });
+
+    test("returns 409 voting_closed once voting has ended", async () => {
+      const { code, ana } = await voting();
+      now = DONE + 25 * HOUR;
+      const response = await name(ana, code, "Too late");
+      expectError(response, "voting_closed");
+    });
+
+    test("needs a guest token", async () => {
+      const { code } = await voting();
+      expect((await name(null, code, "Anon")).statusCode).toBe(401);
+    });
+  });
+
   describe("rate limits", () => {
     test.each([
+      ["PATCH", "lineups/me", { lineupName: "Fest" }],
       ["POST", "abstention", undefined],
       ["PATCH", "voting", { windowHours: 12 }],
       ["POST", "voting/close", undefined],
