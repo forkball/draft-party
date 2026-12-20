@@ -100,7 +100,7 @@ export interface Ballot {
 export interface BallotResponse {
   voting: VotingView;
   /**
-   * Players' names are hidden from everyone, players included, until voting closes:
+   * Players' names are hidden from you until voting closes, because you're not a player:
    * each lineup's `displayName` is its own name or a label like "Lineup A", and the
    * lineups come in label order.
    */

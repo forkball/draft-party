@@ -124,8 +124,10 @@ export function createRoomService({
     const settings = readSettings(room.settings);
     const status = roomStatus(room, clock());
     const joined = players.some((player) => player.playerId === viewerPlayerId);
-    // The room's own players drafted together, so the room names them to each other.
-    const anonymous = hidesNames(status === "voting") && !(joined || forPlayers);
+    const anonymous = hidesNames({
+      votingOpen: status === "voting",
+      isPlayer: joined || forPlayers,
+    });
     return {
       code: room.code,
       status,

@@ -156,12 +156,12 @@ export function anonymousLabel(index: number): string {
 }
 
 /**
- * Whether the lineups go without their players' names: while voting is open, for
- * everyone, players included, so the vote goes by the festivals rather than by who
- * drafted them.
+ * Whether a viewer sees the lineups with names hidden: while voting is open,
+ * only the players see who drafted which, so outside voters judge the festivals,
+ * not whose friend drafted them.
  */
-export function hidesNames(votingOpen: boolean) {
-  return votingOpen;
+export function hidesNames({ votingOpen, isPlayer }: { votingOpen: boolean; isPlayer: boolean }) {
+  return votingOpen && !isPlayer;
 }
 
 /**

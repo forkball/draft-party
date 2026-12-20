@@ -378,11 +378,12 @@ describe("anonymize", () => {
 });
 
 describe("hidesNames", () => {
-  test("hides who drafted which from everyone while voting is open", () => {
-    expect(hidesNames(true)).toBe(true);
+  test("hides who drafted which from everyone but the players while voting is open", () => {
+    expect(hidesNames({ votingOpen: true, isPlayer: false })).toBe(true);
+    expect(hidesNames({ votingOpen: true, isPlayer: true })).toBe(false);
   });
 
   test("shows them to everyone once voting is over", () => {
-    expect(hidesNames(false)).toBe(false);
+    expect(hidesNames({ votingOpen: false, isPlayer: false })).toBe(false);
   });
 });

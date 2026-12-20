@@ -185,13 +185,13 @@ test("records abstaining and the owner's changes, and reads the votes again", as
   expect(api.votes).toHaveBeenCalledTimes(3);
 });
 
-test("when the owner closes voting, the ballot is read again for the names", async () => {
+test("when the owner closes voting, an outsider's ballot is read again for the names", async () => {
   const hidden = {
-    ...ballotResponse({ lineup: "ana" }),
+    ...ballotResponse({ voterKind: "crowd" }),
     anonymous: true,
     lineups: [{ playerId: "ana", displayName: "Anafest", color: null, lineupName: null }],
   };
-  const closed = ballotResponse({ lineup: "ana" }, { closed: true }, [
+  const closed = ballotResponse({ voterKind: "crowd" }, { closed: true }, [
     { playerId: "ana", displayName: "Ana", color: "red", lineupName: "Anafest" },
   ]);
   const api = fakeVoteApi({

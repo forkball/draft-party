@@ -40,7 +40,7 @@ export interface ResultsResponse {
   /** Each player's budget. */
   budget: number;
   /**
-   * Players' names are hidden from everyone, players included, until voting closes:
+   * Players' names are hidden from you until voting closes, because you're not a player:
    * each `displayName` is the lineup's own name or a label like "Lineup A", each
    * `color` is `null`, and the lineups come in label order.
    */

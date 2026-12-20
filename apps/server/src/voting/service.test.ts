@@ -90,15 +90,11 @@ describeWithDatabase("voting service", () => {
           closesAt: new Date(DONE + 24 * HOUR).toISOString(),
           closed: false,
         },
-        anonymous: true,
-        lineups: expect.arrayContaining(
-          [ana, ben].map((playerId) => ({
-            playerId,
-            displayName: expect.stringMatching(/^Lineup [AB]$/),
-            color: null,
-            lineupName: null,
-          })),
-        ),
+        anonymous: false,
+        lineups: expect.arrayContaining([
+          { playerId: ana, displayName: "Ana", color: "blue", lineupName: null },
+          { playerId: ben, displayName: "Ben", color: "orange", lineupName: null },
+        ]),
         you: {
           voterKind: "player",
           candidates: [ben],
@@ -111,9 +107,8 @@ describeWithDatabase("voting service", () => {
       });
     });
 
-    test("lists the lineups in draft order once voting closes", async () => {
+    test("lists the lineups in draft order", async () => {
       const { code, ana } = await voted(4);
-      value(await voting.closeVoting(code, ana));
       const ballot = value(await voting.getBallot(code, ana));
       const { rows } = await db.pool.query<{ player_id: string }>(
         `select player_id from room_players p join rooms r on r.id = p.room_id
@@ -123,9 +118,14 @@ describeWithDatabase("voting service", () => {
       expect(ballot.lineups.map((lineup) => lineup.playerId)).toEqual(rows.map((r) => r.player_id));
     });
 
-    test("while voting is open, hides the players' names and colors from everyone, players included", async () => {
+    test("while voting is open, hides the players' names and colors from everyone but the players", async () => {
       const { code, ana, ben, cal, outsider } = await voted(3, { votingAudience: "link" });
-      for (const viewer of [ben, outsider, null]) {
+      const players = value(await voting.getBallot(code, ben));
+      expect(players.anonymous).toBe(false);
+      const names = players.lineups.map((lineup) => lineup.displayName);
+      expect([...names].sort()).toEqual(["Ana", "Ben", "Cal"]);
+
+      for (const viewer of [outsider, null]) {
         const ballot = value(await voting.getBallot(code, viewer));
         expect(ballot.anonymous).toBe(true);
         expect(ballot.lineups.map((lineup) => lineup.displayName)).toEqual([
@@ -149,11 +149,7 @@ describeWithDatabase("voting service", () => {
       const closed = value(await voting.getBallot(code, outsider));
       expect(closed.anonymous).toBe(false);
       // Back in draft order, with names.
-      expect(closed.lineups.map((lineup) => lineup.displayName).sort()).toEqual([
-        "Ana",
-        "Ben",
-        "Cal",
-      ]);
+      expect(closed.lineups.map((lineup) => lineup.displayName)).toEqual(names);
       expect(closed.lineups.map((lineup) => lineup.color).sort()).toEqual([
         "blue",
         "green",

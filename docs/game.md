@@ -127,7 +127,7 @@ When the draft ends, the players have **one minute to name their festival** befo
 
 A player can change their name, or clear it, until voting opens. Then **names are fixed**, so every ballot judges the same festivals.
 
-While voting is open, the festival's name is **all anyone sees of it**, the players included: the ballot, the lineups and the standings go by it rather than by who drafted it (see [Hidden names](#hidden-names)). So a good name can win votes, and a name like "Ana's Fest" gives the player away. Once voting closes, the name goes over its player's.
+The players see it over its player's name on the ballot, the lineups and the standings. Outside voters see **only the festival's name** while voting is open (see [Hidden names](#hidden-names)), so a good name can win votes, and a name like "Ana's Fest" gives the player away.
 
 Voting starts within the group of players. If the room owner chose to, it also opens to people outside the group.
 
@@ -147,7 +147,7 @@ Outside voters don't need to sign in. Each **device gets one ballot**, and rate 
 
 ### Hidden names
 
-While voting is open, **nobody sees who drafted which lineup on the vote**, not even the players, so everyone judges the festivals rather than votes for their friend. Each lineup goes by its festival's name (see [Naming your festival](#naming-your-festival)), or, if its player skipped, by a label like **Lineup A**, and without its player's color. The order and the labels are shuffled once per room, so they don't follow the draft order, and stay the same for the whole vote. Your own lineup is marked **You**. Once voting closes, everyone sees the names. In the room itself, the players still see each other's names.
+While voting is open, **outside voters don't see who drafted which lineup**, so they judge the festivals rather than vote for their friend. Each lineup goes by its festival's name (see [Naming your festival](#naming-your-festival)), or, if its player skipped, by a label like **Lineup A**, and without its player's color. The order and the labels are shuffled once per room, so they don't follow the draft order, and stay the same for the whole vote. Players always see the names. Once voting closes, everyone does.
 
 A player can still tell a friend which lineup is theirs. Like the one-ballot-per-device rule, it's good enough for voting among friends.
 
