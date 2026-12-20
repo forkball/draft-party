@@ -42,12 +42,16 @@ export class VotePage {
 
   nameOf = (playerId: string) => this.lineupOf(playerId)?.displayName ?? "Unknown";
   colorOf = (playerId: string) => this.lineupOf(playerId)?.color ?? null;
+  lineupNameOf = (playerId: string) => this.lineupOf(playerId)?.lineupName ?? null;
 
   readonly voting = $derived(this.ballot?.voting);
   readonly you = $derived(this.ballot?.you);
   /** A number, so the clock only re-arms when the time changes, not on every poll. */
   private readonly closesAt = $derived(this.voting ? Date.parse(this.voting.closesAt) : Infinity);
   readonly closed = $derived(!!this.voting && (this.voting.closed || this.closesAt <= this.now));
+  private readonly opensAt = $derived(this.voting ? Date.parse(this.voting.opensAt) : 0);
+  /** The players are naming their lineups: no ballot until voting opens. */
+  readonly naming = $derived(!!this.voting?.naming && !this.closed && this.now < this.opensAt);
   /** Nothing is left for you to do on the ballot: you voted or abstained, or there's nothing to vote on. */
   readonly settled = $derived(
     !!this.ballot &&
@@ -57,7 +61,7 @@ export class VotePage {
         this.ballot.you.opponentConceded),
   );
   /** Filling in the ballot. */
-  readonly ranking = $derived(!this.settled && !!this.you?.voterKind);
+  readonly ranking = $derived(!this.naming && !this.settled && !!this.you?.voterKind);
   /** Your color as a player, for the circles marking your vote. The crowd has none. */
   readonly yourColor = $derived(
     this.you?.voterKind === "player" && this.yourPlayerId ? this.colorOf(this.yourPlayerId) : null,
@@ -78,9 +82,34 @@ export class VotePage {
   readonly ballotCount = $derived(this.votes?.ballots ?? 0);
   readonly candidates = $derived(
     (this.you?.candidates ?? []).map(
-      (playerId) => this.lineupOf(playerId) ?? { playerId, displayName: "Unknown", color: null },
+      (playerId) =>
+        this.lineupOf(playerId) ?? {
+          playerId,
+          displayName: "Unknown",
+          color: null,
+          lineupName: null,
+        },
     ),
   );
+  /** You play here and the players are naming their lineups, so you can name yours. */
+  readonly canNameLineup = $derived(!!this.yourLineup && this.naming);
+  /**
+   * The lineups to list, named as the ballot names them: the ballot is read again as the
+   * vote goes on, and the lineups aren't, so a name given since shows.
+   */
+  readonly shownResults = $derived.by(() => {
+    const results = this.results;
+    if (!results || !this.ballot) return results;
+    return {
+      ...results,
+      players: results.players.map((player) => {
+        const lineup = this.lineupOf(player.playerId);
+        if (!lineup) return player;
+        const { displayName, color, lineupName } = lineup;
+        return { ...player, displayName, color, lineupName };
+      }),
+    };
+  });
   private readonly polling = $derived(!!this.ballot && !this.closed);
 
   private readonly api: VoteApi;
@@ -112,14 +141,24 @@ export class VotePage {
       if (this.options.access !== "not_finished") this.load();
 
       // The time left ticks down, and the results load once the window runs out:
-      // every second in the last minute, which counts down in seconds.
+      // every second while naming and in the last minute, which count down in seconds.
       $effect(() => {
         if (this.closed) return;
         const timer = setTimeout(
           () => (this.now = this.clock()),
-          this.closesAt - this.now < 60_000 ? 1_000 : 30_000,
+          this.naming || this.closesAt - this.now < 60_000 ? 1_000 : 30_000,
         );
         return () => clearTimeout(timer);
+      });
+
+      // Once naming runs out, the ballot is read again, with everyone's names.
+      let namingSeen = false;
+      $effect(() => {
+        if (this.naming) namingSeen = true;
+        else if (namingSeen) {
+          namingSeen = false;
+          this.refresh();
+        }
       });
 
       let refreshedOnClose = false;
@@ -130,11 +169,15 @@ export class VotePage {
         }
       });
 
-      // The names show once voting closes: the lineups loaded while it was open have labels.
+      // The names show once voting closes: the ballot and the lineups loaded while it was
+      // open go without them.
       let namesRequested = false;
       $effect(() => {
-        if (this.closed && this.results?.anonymous && !namesRequested) {
-          namesRequested = true;
+        if (namesRequested || !this.closed) return;
+        if (!this.ballot?.anonymous && !this.results?.anonymous) return;
+        namesRequested = true;
+        if (this.ballot?.anonymous) this.refresh();
+        if (this.results?.anonymous) {
           this.api.results().then(
             (r) => (this.results = r),
             () => {},
@@ -258,6 +301,16 @@ export class VotePage {
     if (this.ballot) this.ballot = { ...this.ballot, you: { ...this.ballot.you, ballot: cast } };
     void this.refreshVotes();
   }
+
+  /** Names your lineup, or skips naming it with `null`. */
+  nameLineup = async (lineupName: string | null) => {
+    const named = await this.api.nameLineup(lineupName);
+    // The last player to name theirs opens voting, so read the vote again, over any read
+    // already on its way.
+    this.revision++;
+    this.refresh();
+    return named;
+  };
 
   /** Takes the owner's change to the voting window. */
   votingChanged(next: VotingView) {

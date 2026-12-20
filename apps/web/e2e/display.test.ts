@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { browserFor, guest, lobby, playDraft } from "./helpers.ts";
+import { browserFor, guest, lobby, nameFestivals, playDraft } from "./helpers.ts";
 
 test("a shared display shows the lobby and the draft, and the phones play nothing", async ({
   browser,
@@ -50,6 +50,11 @@ test("once the draft ends, the display shows the vote without a ballot", async (
   await expect(display.getByRole("listitem").filter({ hasText: "Ben" })).toBeVisible();
 
   await playDraft(code, players);
+
+  // The players name their festivals first.
+  await expect(display.getByRole("heading", { name: "Name your festivals" })).toBeVisible();
+  await expect(display.getByText("Voting opens in")).toBeVisible();
+  await nameFestivals(request, code, players);
 
   await expect(display.getByRole("heading", { name: "Vote on your phones" })).toBeVisible();
   await expect(display.getByText(`/vote/${code}`)).toBeVisible();

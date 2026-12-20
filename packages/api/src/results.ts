@@ -16,6 +16,8 @@ export interface PlayerResults {
   displayName: string;
   /** `null` while names are hidden (`anonymous`), so the color can't give the player away. */
   color: PlayerColor | null;
+  /** The name the player gave their lineup, or `null` if they didn't. `null` while names are hidden, when `displayName` carries it. */
+  lineupName: string | null;
   /** What the lineup cost. */
   spent: number;
   /** What's left of the budget. */
@@ -38,11 +40,13 @@ export interface ResultsResponse {
   /** Each player's budget. */
   budget: number;
   /**
-   * Players' names are hidden from you until voting closes, because you're not a
-   * player: each `displayName` is a label like "Lineup A", each `color` is `null`,
-   * and the lineups come in that order.
+   * Players' names are hidden from you until voting closes, because you're not a player:
+   * each `displayName` is the lineup's own name or a label like "Lineup A", each
+   * `color` is `null`, and the lineups come in label order.
    */
   anonymous: boolean;
+  /** The players are still naming their lineups: the vote page keeps the lineups back until voting opens. */
+  naming: boolean;
   /** In draft order, or in label order when `anonymous`. */
   players: PlayerResults[];
 }

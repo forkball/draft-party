@@ -14,6 +14,7 @@ export function voteApi(code: string): VoteApi {
     abstain: () => voting(client).abstain(code),
     update: (patch) => voting(client).update(code, patch),
     close: () => voting(client).close(code),
+    nameLineup: (lineupName) => voting(client).nameLineup(code, lineupName),
     watch: (handlers) => openVoteWatch(code, handlers),
   };
 }

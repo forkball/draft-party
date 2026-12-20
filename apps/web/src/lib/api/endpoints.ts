@@ -25,6 +25,7 @@ import type {
   HistoryResponse,
   JoinRoomRequest,
   MeResponse,
+  NameLineupResponse,
   ResultsResponse,
   RoomSummary,
   RoomView,
@@ -147,6 +148,9 @@ export const voting = (api: ApiClient = apiClient()) => ({
     api.patch<VotingView>(`${path(code)}/voting`, body),
   /** Ends voting now. Owner only. */
   close: (code: string) => api.post<VotingView>(`${path(code)}/voting/close`),
+  /** Names this player's lineup, or clears its name with `null`. While voting is open. */
+  nameLineup: (code: string, lineupName: string | null) =>
+    api.patch<NameLineupResponse>(`${path(code)}/lineups/me`, { lineupName }),
 });
 
 export const artists = (api: ApiClient = apiClient()) => ({

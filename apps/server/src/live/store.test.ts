@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { RoomSettingsPatch } from "@draft/api";
-import { apply } from "@draft/game";
+import { apply, NAMING_SEC } from "@draft/game";
 import { expect, test } from "vitest";
 import { RoomEvents } from "../shared/room-events.ts";
 import { createRoomService, FIRST_DRAFT_VERSION } from "../rooms/service.ts";
@@ -61,7 +61,7 @@ describeWithDatabase("createDraftStore", () => {
     );
   });
 
-  test("completing the draft moves the room to voting, opens the voting window and fixes the ballot format", async () => {
+  test("completing the draft moves the room to voting, opens naming then the voting window, and fixes the ballot format", async () => {
     const { roomId, state } = await started({ votingWindowHours: 6 });
     const store = createDraftStore(db.pool);
     // The store trusts the events it's given, so a lone draftCompleted is enough.
@@ -75,14 +75,16 @@ describeWithDatabase("createDraftStore", () => {
     });
 
     const { rows } = await db.pool.query(
-      `select status, draft_completed_at, voting_closes_at, voting_closed_at, ballot_format
+      `select status, draft_completed_at, voting_opens_at, voting_closes_at, voting_closed_at,
+         ballot_format
        from rooms where id = $1`,
       [roomId],
     );
     expect(rows[0]).toEqual({
       status: "voting",
       draft_completed_at: new Date(NOW),
-      voting_closes_at: new Date(NOW + 6 * 3_600_000),
+      voting_opens_at: new Date(NOW + NAMING_SEC * 1000),
+      voting_closes_at: new Date(NOW + NAMING_SEC * 1000 + 6 * 3_600_000),
       voting_closed_at: null,
       // Ana and Ben: two lineups.
       ballot_format: "head_to_head",

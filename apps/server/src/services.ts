@@ -60,13 +60,13 @@ export interface Services {
   /** Samples of artists, from Deezer. */
   samples: SampleService;
   rooms: RoomService;
-  /** The finished lineups. */
+  /** The finished lineups, and the names players give them. */
   results: ResultsService;
   /** Ballots, tallies and the owner's voting controls, once a draft has finished. */
   voting: VotingService;
   /** A signed-in player's drafts, and how their votes went. */
   history: HistoryService;
-  /** `roomChanged` after joins, leaves, settings changes and voting changes, and `votesChanged` after ballots, abstentions and voting changes. */
+  /** `roomChanged` after joins, leaves, settings changes and voting changes, and `votesChanged` after ballots, abstentions, voting changes and lineup names. */
   roomEvents: RoomEvents;
   /** The drafts running on this machine, by room code. */
   liveRooms: LiveRooms;
@@ -144,7 +144,7 @@ export function createServices(
       lotBreakMs: config.lotBreakMs,
     }),
     voting: createVotingService({ db, events: roomEvents, clock }),
-    results: createResultsService({ db, clock }),
+    results: createResultsService({ db, events: roomEvents, clock }),
     history: createHistoryService({ db, clock }),
     roomEvents,
     liveRooms: new Map(),

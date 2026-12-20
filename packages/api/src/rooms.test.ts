@@ -3,6 +3,7 @@ import {
   CreateRoomRequestSchema,
   DEFAULT_ROOM_SETTINGS,
   DisplayNameSchema,
+  LineupNameSchema,
   sanitizeDisplayName,
   MAX_PLAYERS,
   RoomCodeSchema,
@@ -202,4 +203,14 @@ describe("room settings", () => {
 
 test("CreateRoomRequestSchema trims the name and allows leaving out settings", () => {
   expect(CreateRoomRequestSchema.parse({ displayName: " Ana " })).toEqual({ displayName: "Ana" });
+});
+
+describe("LineupNameSchema", () => {
+  test("takes the display name's rules, with room for a festival's name", () => {
+    expect(LineupNameSchema.parse("  The Great Escape 🎪 ")).toBe("The Great Escape 🎪");
+    expect(LineupNameSchema.parse("x".repeat(40))).toBe("x".repeat(40));
+    for (const name of ["", "   ", "x".repeat(41), "Fest\u200b", "Fest\u0007"]) {
+      expect(LineupNameSchema.safeParse(name).success).toBe(false);
+    }
+  });
 });

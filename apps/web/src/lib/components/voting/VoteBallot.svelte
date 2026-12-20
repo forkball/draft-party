@@ -39,9 +39,12 @@
     onabstained?: () => void;
   } = $props();
 
-  // A ranked ballot starts in the order the lineups were drafted.
+  // A ranked ballot starts in the order the lineups were drafted. The order is the voter's,
+  // and each lineup is read from the ballot as it is now, so a festival named since shows.
   // svelte-ignore state_referenced_locally
-  let ranking = $state<BallotLineup[]>([...candidates]);
+  let order = $state(candidates.map((lineup) => lineup.playerId));
+  // The candidates are fixed for the voter: only their details change.
+  const lineupOf = (playerId: string) => candidates.find((lineup) => lineup.playerId === playerId)!;
   /** The head-to-head pick: empty until one is chosen. */
   let pick = $state("");
   /** The top picks so far, best first. */
@@ -55,7 +58,7 @@
     format === "head_to_head" && voterKind === "player" ? candidates[0] : undefined,
   );
   const chosen = $derived.by(() => {
-    if (format === "ranked") return ranking.map((lineup) => lineup.playerId);
+    if (format === "ranked") return order;
     if (format === "top_picks") return picks;
     return pick ? [pick] : [];
   });
@@ -101,8 +104,7 @@
   {#if format === "head_to_head"}
     <p class="text-sm text-muted-foreground">
       {#if concession}
-        Voting is optional. If you think {concession.displayName}'s lineup beats yours, you can
-        concede.
+        Voting is optional. If you think {concession.displayName} beats yours, you can concede.
       {:else}
         Pick the better lineup.
       {/if}
@@ -142,7 +144,13 @@
         Vote
       </Button>
     {:else}
-      <RankedBallot bind:ranking {own} {artistsOf} />
+      <RankedBallot
+        bind:ranking={
+          () => order.map(lineupOf), (ranked) => (order = ranked.map((lineup) => lineup.playerId))
+        }
+        {own}
+        {artistsOf}
+      />
       <Button size="lg" class="h-12 w-full text-base" onclick={() => (step = "confirm")}>
         Vote
       </Button>

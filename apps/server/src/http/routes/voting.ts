@@ -1,10 +1,12 @@
 import {
+  NameLineupRequestSchema,
   RoomCodeSchema,
   SubmitBallotRequestSchema,
   UpdateVotingRequestSchema,
   type Ballot,
   type BallotResponse,
   type FinishedRoomSummary,
+  type NameLineupResponse,
   type ResultsResponse,
   type VotesResponse,
   type VotingView,
@@ -19,7 +21,7 @@ interface CodeParams {
   code: string;
 }
 
-/** Everything after the draft: the lineups, ballots, the tallies, and the owner's voting controls. */
+/** Everything after the draft: the lineups and their names, ballots, the tallies, and the owner's voting controls. */
 export async function votingRoutes(
   app: FastifyInstance,
   { services, auth, optionalAuth, rateLimit }: RouteDeps,
@@ -28,7 +30,7 @@ export async function votingRoutes(
 
   // Polled every 15 seconds at most (4 a minute a tab); the per-IP limit leaves room for a crowd.
   const readLimit = rateLimit.perIp(240, "1 minute");
-  // The owner's controls: a few taps, and a table of friends shares an IP.
+  // The owner's controls and naming a lineup: a few taps, and a table of friends shares an IP.
   const controlLimit = rateLimit.all(
     rateLimit.perIp(120, "1 minute"),
     rateLimit.perPlayer(30, "1 minute"),
@@ -53,6 +55,18 @@ export async function votingRoutes(
       const code = codeFrom(request.params);
       if (!code) return sendError(reply, "room_not_found");
       const result = await results.getResults(code, request.playerId);
+      return result.ok ? result.value : sendError(reply, result.error);
+    },
+  );
+
+  app.patch<{ Params: CodeParams; Reply: NameLineupResponse }>(
+    "/api/rooms/:code/lineups/me",
+    { preHandler: [auth, controlLimit] },
+    async (request, reply) => {
+      const code = codeFrom(request.params);
+      if (!code) return sendError(reply, "room_not_found");
+      const body = parse(NameLineupRequestSchema, request.body);
+      const result = await results.nameLineup(code, requirePlayer(request), body.lineupName);
       return result.ok ? result.value : sendError(reply, result.error);
     },
   );

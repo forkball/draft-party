@@ -53,7 +53,8 @@ interface VotingRoom {
   /** Fixed when the draft ended. */
   format: BallotFormat;
   settings: RoomSettings;
-  draftCompletedAt: Date;
+  /** Naming runs until then, and the window counts from it. */
+  opensAt: Date;
   closesAt: Date;
 }
 
@@ -61,6 +62,7 @@ interface Lineup {
   playerId: string;
   displayName: string;
   color: PlayerColor | null;
+  lineupName: string | null;
   spent: number;
 }
 
@@ -82,15 +84,15 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
   function votingRoom(row: RoomRow): Result<VotingRoom, "voting_not_open"> {
     if (row.status !== "voting" && row.status !== "closed") return fail("voting_not_open");
     // All three are set when the draft completes.
-    if (!row.draft_completed_at || !row.voting_closes_at || !row.ballot_format) {
-      throw new Error(`room ${row.id} is ${row.status} without its draft's end or voting window`);
+    if (!row.voting_opens_at || !row.voting_closes_at || !row.ballot_format) {
+      throw new Error(`room ${row.id} is ${row.status} without its voting window`);
     }
     return ok({
       row,
       // The column's check allows only the formats.
       format: row.ballot_format as BallotFormat,
       settings: readSettings(row.settings),
-      draftCompletedAt: row.draft_completed_at,
+      opensAt: row.voting_opens_at,
       closesAt: row.voting_closes_at,
     });
   }
@@ -99,13 +101,19 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     return isVotingClosed(room.row, now);
   }
 
+  /** The players are still naming their lineups, so no ballots yet. */
+  function isNaming(room: VotingRoom, now: number) {
+    return now < room.opensAt.getTime() && !isClosed(room, now);
+  }
+
   function votingView(room: VotingRoom, now: number): VotingView {
     return {
       format: room.format,
       audience: room.settings.votingAudience,
       visibility: room.settings.visibility,
       windowHours: room.settings.votingWindowHours,
-      draftCompletedAt: room.draftCompletedAt.toISOString(),
+      opensAt: room.opensAt.toISOString(),
+      naming: isNaming(room, now),
       closesAt: room.closesAt.toISOString(),
       closed: isClosed(room, now),
     };
@@ -113,7 +121,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
 
   async function lineupsOf(client: Pool | PoolClient, roomId: string): Promise<Lineup[]> {
     const rows = await listLineups.run({ room_id: roomId }, client);
-    return rows.map((row) => ({ ...playerOf(row), spent: row.spent }));
+    return rows.map((row) => ({ ...playerOf(row), lineupName: row.lineup_name, spent: row.spent }));
   }
 
   const plays = (lineups: Lineup[], playerId: string | null) =>
@@ -284,10 +292,11 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       return ok({
         voting,
         anonymous,
-        lineups: shown.map(({ playerId, displayName, color }) => ({
+        lineups: shown.map(({ playerId, displayName, color, lineupName }) => ({
           playerId,
           displayName,
           color,
+          lineupName,
         })),
         you: {
           voterKind,
@@ -316,6 +325,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     ): Promise<Result<Ballot, VotingError>> {
       const result = await withVotingRoom(code, async (client, room, now) => {
         if (isClosed(room, now)) return fail("voting_closed");
+        if (isNaming(room, now)) return fail("naming_open");
         const lineups = await lineupsOf(client, room.row.id);
         const voterKind = voterKindOf(room, lineups, voterId, signedOutOf);
         if (!voterKind) return fail("not_eligible");
@@ -357,6 +367,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
     async abstain(code: string, playerId: string): Promise<Result<void, VotingError>> {
       const result = await withVotingRoom(code, async (client, room, now) => {
         if (isClosed(room, now)) return fail("voting_closed");
+        if (isNaming(room, now)) return fail("naming_open");
         const lineups = await lineupsOf(client, room.row.id);
         if (voterKindOf(room, lineups, playerId) !== "player") return fail("not_eligible");
         if (await ballotOf(client, room.row.id, playerId)) return fail("already_voted");
@@ -405,7 +416,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
 
     /**
      * Changes who can vote, or the window. Owner only, while voting is open. The
-     * window counts from the end of the draft, so one that has already run out
+     * window counts from when voting opened, so one that has already run out
      * fails with `window_passed`: ending voting is what closing it early is for.
      */
     async updateVoting(
@@ -419,14 +430,14 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
           ...(patch.audience !== undefined && { votingAudience: patch.audience }),
           ...(patch.windowHours !== undefined && { votingWindowHours: patch.windowHours }),
         };
-        const draftEnd = room.draftCompletedAt.getTime();
+        const opensAt = room.opensAt.getTime();
         if (
           patch.windowHours !== undefined &&
-          patch.windowHours < shortestWindowHours(draftEnd, now)
+          patch.windowHours < shortestWindowHours(opensAt, now)
         ) {
           return fail("window_passed");
         }
-        const closesAt = new Date(draftEnd + settings.votingWindowHours * HOUR_MS);
+        const closesAt = new Date(opensAt + settings.votingWindowHours * HOUR_MS);
         const [ended] = await updateVoting.run(
           { id: room.row.id, settings, voting_closes_at: closesAt },
           client,

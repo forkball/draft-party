@@ -16,6 +16,7 @@
   import ShareButton from "../ui/ShareButton.svelte";
   import { Badge } from "../ui/badge/index.ts";
   import * as Card from "../ui/card/index.ts";
+  import LineupNameForm from "./LineupNameForm.svelte";
   import OwnerVotingPanel from "./OwnerVotingPanel.svelte";
   import GroupTitle from "../ui/GroupTitle.svelte";
   import VoteProgress from "./VoteProgress.svelte";
@@ -53,7 +54,9 @@
   const page = new VotePage({ access, results: serverResults, api, clock, pollMs, livePollMs });
   $effect(() => page.start());
 
-  const results = $derived(page.results);
+  const results = $derived(page.shownResults);
+  // The ballot says once it loads; before that, the lineups the server rendered with.
+  const namingNow = $derived(page.voting ? page.naming : !!results?.naming);
   const ballot = $derived(page.ballot);
   const votes = $derived(page.votes);
   const voting = $derived(page.voting);
@@ -88,8 +91,9 @@
 
 {#snippet lineups()}
   <!-- Outside the vote's loading state, so the server renders the lineups for search engines and no-JS readers.
-       Not while the ballot is to fill in: it shows each lineup's artists, so the full list would only repeat them. -->
-  {#if access !== "not_finished" && results && !ranking}
+       Not while the ballot is to fill in: it shows each lineup's artists, so the full list would only repeat them.
+       Not while the players name theirs either: the festivals go up together when voting opens. -->
+  {#if access !== "not_finished" && results && !ranking && !namingNow}
     <section class="flex flex-col gap-3" aria-labelledby="lineups-heading">
       <h2 id="lineups-heading" class="text-xl font-semibold">The lineups</h2>
       <!-- Waits for the ballot, so it doesn't show here and then jump into the ballot. -->
@@ -110,37 +114,63 @@
   <ErrorAlert message={errorMessage(page.failure)} />
 {:else if !ballot || !voting || !you || !votes}
   <Loading label="Loading the vote…" spinner={false} />
+{:else if page.naming && !page.canNameLineup}
+  <!-- Nothing to do until voting opens: one line, not a card. -->
+  <p class="text-muted-foreground">
+    The players are naming their festivals. Voting opens in
+    <span class="font-semibold text-foreground tabular-nums"
+      >{timeLeft(voting.opensAt, page.now)}</span
+    >.
+  </p>
 {:else}
-  <!-- One card for the whole vote: the ballot, then the live standings, then the results. -->
+  <!-- One card for the whole vote: naming yours, the ballot, then the live standings, then the results. -->
   <Card.Root>
     <Card.Header>
       <Card.Title>
         <h2 bind:this={cardHeading} tabindex="-1" class="outline-none">
-          {closed ? "Results" : settled && votes.tally ? "Live standings" : "Your vote"}
+          {page.naming
+            ? "Name your festival"
+            : closed
+              ? "Results"
+              : settled && votes.tally
+                ? "Live standings"
+                : "Your vote"}
         </h2>
       </Card.Title>
-      <Card.Description>
-        <span class="flex flex-wrap items-center gap-2">
-          <Badge variant={voting.visibility === "public" ? "secondary" : "outline"}>
-            {VISIBILITY_LABELS[voting.visibility]} room
-          </Badge>
-          {#if closed}
-            Voting has closed.
-          {:else}
-            {AUDIENCE_LABELS[voting.audience]}
-          {/if}
-        </span>
-      </Card.Description>
+      <!-- Who can vote, and the room's visibility, wait for the vote: naming only needs the clock. -->
+      {#if !page.naming}
+        <Card.Description>
+          <span class="flex flex-wrap items-center gap-2">
+            <Badge variant={voting.visibility === "public" ? "secondary" : "outline"}>
+              {VISIBILITY_LABELS[voting.visibility]} room
+            </Badge>
+            {#if closed}
+              Voting has closed.
+            {:else}
+              {AUDIENCE_LABELS[voting.audience]}
+            {/if}
+          </span>
+        </Card.Description>
+      {/if}
       {#if !closed}
         <!-- Beside the title, so the clock stands out without a row of its own. -->
-        <Card.Action class="text-right">
-          <GroupTitle as="p">Time left</GroupTitle>
-          <p class="font-semibold tabular-nums">{timeLeft(voting.closesAt, page.now)}</p>
-        </Card.Action>
+        {#if page.naming}
+          <Card.Action class="text-sm text-muted-foreground tabular-nums">
+            {timeLeft(voting.opensAt, page.now)}
+          </Card.Action>
+        {:else}
+          <Card.Action class="text-right">
+            <GroupTitle as="p">Time left</GroupTitle>
+            <p class="font-semibold tabular-nums">{timeLeft(voting.closesAt, page.now)}</p>
+          </Card.Action>
+        {/if}
       {/if}
     </Card.Header>
     <Card.Content class="flex flex-col gap-4">
-      {#if ranking && you.voterKind}
+      {#if page.canNameLineup && page.yourLineup}
+        <!-- Before the vote: the name is the lineup's pitch, so it's fixed before anyone judges it. -->
+        <LineupNameForm name={page.lineupNameOf(page.yourLineup)} save={page.nameLineup} />
+      {:else if ranking && you.voterKind}
         <!-- Next to the ranking, where the lineups get judged. -->
         <DraftSettings
           genres={results?.genres}
@@ -179,7 +209,8 @@
     {/if}
   </Card.Root>
 
-  {#if page.isOwner && !closed}
+  <!-- Sharing and the owner's controls wait for voting to open, so naming has the page to itself. -->
+  {#if page.isOwner && !closed && !page.naming}
     <OwnerVotingPanel
       {voting}
       {shareUrl}
@@ -188,7 +219,7 @@
       onchange={(next) => page.votingChanged(next)}
       now={page.now}
     />
-  {:else if !closed && voting.audience !== "players"}
+  {:else if !closed && !page.naming && voting.audience !== "players"}
     <!-- Anyone with the link can vote, so anyone here can pass it on. -->
     <div class="flex flex-wrap items-center gap-2">
       <ShareButton

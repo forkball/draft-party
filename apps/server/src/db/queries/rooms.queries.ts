@@ -24,6 +24,7 @@ export interface IFindRoomByCodeResult {
   voting_closed_at: Date | null;
   voting_closes_at: Date | null;
   voting_ended_at: Date | null;
+  voting_opens_at: Date | null;
 }
 
 /** 'FindRoomByCode' query type */
@@ -32,13 +33,14 @@ export interface IFindRoomByCodeQuery {
   result: IFindRoomByCodeResult;
 }
 
-const findRoomByCodeIR: any = {"usedParamSet":{"code":true},"params":[{"name":"code","required":true,"transform":{"type":"scalar"},"locs":[{"a":215,"b":220}]}],"statement":"SELECT id, code, owner_player_id, status, settings, created_at, started_at, draft_completed_at,\n  voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at, ballot_format\nFROM rooms\nWHERE code = :code!"};
+const findRoomByCodeIR: any = {"usedParamSet":{"code":true},"params":[{"name":"code","required":true,"transform":{"type":"scalar"},"locs":[{"a":234,"b":239}]}],"statement":"SELECT id, code, owner_player_id, status, settings, created_at, started_at, draft_completed_at,\n  voting_opens_at, voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at,\n  ballot_format\nFROM rooms\nWHERE code = :code!"};
 
 /**
  * Query generated from SQL:
  * ```
  * SELECT id, code, owner_player_id, status, settings, created_at, started_at, draft_completed_at,
- *   voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at, ballot_format
+ *   voting_opens_at, voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at,
+ *   ballot_format
  * FROM rooms
  * WHERE code = :code!
  * ```
@@ -64,6 +66,7 @@ export interface ILockRoomByCodeResult {
   voting_closed_at: Date | null;
   voting_closes_at: Date | null;
   voting_ended_at: Date | null;
+  voting_opens_at: Date | null;
 }
 
 /** 'LockRoomByCode' query type */
@@ -72,14 +75,15 @@ export interface ILockRoomByCodeQuery {
   result: ILockRoomByCodeResult;
 }
 
-const lockRoomByCodeIR: any = {"usedParamSet":{"code":true},"params":[{"name":"code","required":true,"transform":{"type":"scalar"},"locs":[{"a":312,"b":317}]}],"statement":"-- Locks the room's row until the transaction ends, so joins and leaves for the same room run one at a time.\nSELECT id, code, owner_player_id, status, settings, created_at, draft_completed_at,\n  voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at, ballot_format\nFROM rooms\nWHERE code = :code!\nFOR UPDATE"};
+const lockRoomByCodeIR: any = {"usedParamSet":{"code":true},"params":[{"name":"code","required":true,"transform":{"type":"scalar"},"locs":[{"a":331,"b":336}]}],"statement":"-- Locks the room's row until the transaction ends, so joins and leaves for the same room run one at a time.\nSELECT id, code, owner_player_id, status, settings, created_at, draft_completed_at,\n  voting_opens_at, voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at,\n  ballot_format\nFROM rooms\nWHERE code = :code!\nFOR UPDATE"};
 
 /**
  * Query generated from SQL:
  * ```
  * -- Locks the room's row until the transaction ends, so joins and leaves for the same room run one at a time.
  * SELECT id, code, owner_player_id, status, settings, created_at, draft_completed_at,
- *   voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at, ballot_format
+ *   voting_opens_at, voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at,
+ *   ballot_format
  * FROM rooms
  * WHERE code = :code!
  * FOR UPDATE

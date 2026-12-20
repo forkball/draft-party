@@ -1,13 +1,15 @@
 /* @name FindRoomByCode */
 SELECT id, code, owner_player_id, status, settings, created_at, started_at, draft_completed_at,
-  voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at, ballot_format
+  voting_opens_at, voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at,
+  ballot_format
 FROM rooms
 WHERE code = :code!;
 
 /* @name LockRoomByCode */
 -- Locks the room's row until the transaction ends, so joins and leaves for the same room run one at a time.
 SELECT id, code, owner_player_id, status, settings, created_at, draft_completed_at,
-  voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at, ballot_format
+  voting_opens_at, voting_closes_at, voting_closed_at, voting_ended_at(rooms) AS voting_ended_at,
+  ballot_format
 FROM rooms
 WHERE code = :code!
 FOR UPDATE;

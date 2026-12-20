@@ -5,6 +5,7 @@
   import { colorMarkStyle } from "#lib/players/colors.ts";
   import { cn } from "#lib/components/ui/shadcn.ts";
   import { tiebreakNote } from "#lib/voting/ballot.ts";
+  import LineupTitle from "../lineups/LineupTitle.svelte";
   import WinnerTrophy from "./WinnerTrophy.svelte";
 
   // The standings, with how many ballots put each lineup in each place on a
@@ -15,6 +16,7 @@
     pick,
     format,
     nameOf,
+    lineupNameOf = () => null,
     colorOf = () => null,
     yours = [],
     yourColor = null,
@@ -23,6 +25,8 @@
     pick: Pick;
     format: BallotFormat;
     nameOf: (playerId: string) => string;
+    /** The name the player gave their lineup, shown over theirs. */
+    lineupNameOf?: (playerId: string) => string | null;
     /** The player's color, for the winner's trophy. `null` while names are hidden. */
     colorOf?: (playerId: string) => PlayerColor | null;
     /** Your ballot, best first, to highlight where you placed each lineup. `null` marks no lineup. */
@@ -101,8 +105,11 @@
                   <WinnerTrophy color={colorOf(standing.playerId)} />
                 {/if}
                 <span class="flex flex-col">
-                  <span class="[overflow-wrap:anywhere]" class:font-semibold={winner}>
-                    {nameOf(standing.playerId)}
+                  <span class:font-semibold={winner}>
+                    <LineupTitle
+                      displayName={nameOf(standing.playerId)}
+                      lineupName={lineupNameOf(standing.playerId)}
+                    />
                   </span>
                   {#if showsSpend(standing.score)}
                     <span class="text-xs text-muted-foreground">{money(standing.spent)} spent</span>

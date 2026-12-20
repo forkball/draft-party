@@ -8,21 +8,29 @@
   import * as Card from "../ui/card/index.ts";
 
   /**
-   * The vote on a shared display: where to vote, the time left and how many ballots are in,
-   * then the results. It never shows a ballot: people vote on their own phones. It sees what
-   * anyone with the link does, so the standings wait for voting to close.
+   * The vote on a shared display: while the players name their festivals, when voting opens;
+   * then where to vote, the time left and how many ballots are in; then the results. It never
+   * shows a ballot: people vote on their own phones. It sees what anyone with the link does,
+   * so the standings wait for voting to close.
    */
-  let { api, voteUrl }: { api: VoteApi; voteUrl: string } = $props();
+  let { api, voteUrl, clock }: { api: VoteApi; voteUrl: string; clock?: () => number } = $props();
 
   // svelte-ignore state_referenced_locally
-  const page = new VotePage({ access: "players_only", results: null, api });
+  const page = new VotePage({
+    access: "players_only",
+    results: null,
+    api,
+    ...(clock && { clock }),
+  });
   $effect(() => page.start());
 </script>
 
 <Card.Root class="mx-auto my-auto w-full max-w-4xl">
   <Card.Header>
     <Card.Title>
-      <h2 class="text-6xl font-bold">{page.closed ? "The results" : "Vote on your phones"}</h2>
+      <h2 class="text-6xl font-bold">
+        {page.closed ? "The results" : page.naming ? "Name your festivals" : "Vote on your phones"}
+      </h2>
     </Card.Title>
   </Card.Header>
   <Card.Content class="flex flex-col gap-6 text-2xl">
@@ -33,6 +41,14 @@
     {:else}
       {#if page.closed}
         <VoteProgress {page} />
+      {:else if page.naming}
+        <p>Players: name your festival on your phone, or skip it.</p>
+        <div>
+          <p class="text-muted-foreground">Voting opens in</p>
+          <p class="text-7xl font-black tabular-nums">
+            {timeLeft(page.voting.opensAt, page.now)}
+          </p>
+        </div>
       {:else}
         <p class="text-4xl font-semibold break-all">{voteUrl}</p>
         <div class="grid grid-cols-2 gap-6">

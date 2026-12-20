@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { RoomSettingsPatch } from "@draft/api";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { RoomEvents } from "../shared/room-events.ts";
 import { describeWithDatabase, useTestDatabase } from "../test/database.ts";
 import type { RoomService } from "../rooms/service.ts";
 import { finishDraft, votingServices } from "../test/voting.ts";
@@ -17,14 +18,18 @@ describeWithDatabase("results service", () => {
   let rooms: RoomService;
   let voting: VotingService;
   let results: ResultsService;
+  let votesChanged: string[];
 
   beforeAll(() => {
     const clock = () => now;
     ({ rooms, voting } = votingServices(db.pool, clock));
-    results = createResultsService({ db: db.pool, clock });
+    const events = new RoomEvents();
+    events.on("votesChanged", (code) => votesChanged.push(code));
+    results = createResultsService({ db: db.pool, events, clock });
   });
   beforeEach(() => {
     now = DONE + HOUR;
+    votesChanged = [];
   });
 
   /** Gives `playerId` the artist `artist-N` at `price`, in the next lot. */
@@ -39,13 +44,22 @@ describeWithDatabase("results service", () => {
     );
   }
 
-  /** A finished 2-player draft. Ana won three artists, Ben one. Budgets are $30. */
-  async function finished(settings: RoomSettingsPatch = {}) {
+  /**
+   * A finished 2-player draft. Ana won three artists, Ben one. Budgets are $30. Naming runs
+   * for `namingMs` after the draft: none unless a test is about naming.
+   */
+  async function finished(settings: RoomSettingsPatch = {}, namingMs = 0) {
     const ana = randomUUID();
     const ben = randomUUID();
     const { code } = value(await rooms.createRoom(ana, "Ana", settings));
     value(await rooms.joinRoom(code, ben, "Ben"));
-    await finishDraft(db.pool, rooms, { code, ownerId: ana, spent: {}, completedAt: DONE });
+    await finishDraft(db.pool, rooms, {
+      code,
+      ownerId: ana,
+      spent: {},
+      completedAt: DONE,
+      namingMs,
+    });
     // The test catalog has 8 artists per tier: artist-1 to 8 are tier 1, 9 to 16 tier 2.
     await pick(code, ana, 10, 4); // tier 2, $4
     await pick(code, ana, 1, 6); // tier 1, $6
@@ -69,6 +83,7 @@ describeWithDatabase("results service", () => {
       playerId: ana,
       displayName: "Ana",
       color: "blue",
+      lineupName: null,
       spent: 17,
       remaining: 13,
       lineup: [
@@ -146,6 +161,121 @@ describeWithDatabase("results service", () => {
     expect(await results.getResults("ZZZZZZ", null)).toEqual({
       ok: false,
       error: "room_not_found",
+    });
+  });
+
+  describe("naming a lineup", () => {
+    const NAMING_MS = 60_000;
+    /** A finished draft whose players are naming their lineups: the draft ended just now. */
+    async function naming(settings: RoomSettingsPatch = {}) {
+      now = DONE + 1_000;
+      return finished(settings, NAMING_MS);
+    }
+    const opensAt = async (code: string) =>
+      new Date(value(await voting.getBallot(code, null)).voting.opensAt).getTime();
+
+    test("a player names their lineup, and everyone sees it: outsiders know the lineup by it alone", async () => {
+      const { code, ana, ben } = await naming({ votingAudience: "link" });
+      expect(value(await results.nameLineup(code, ana, "Anapalooza"))).toEqual({
+        lineupName: "Anapalooza",
+      });
+      expect(votesChanged).toEqual([code]);
+
+      const own = value(await results.getResults(code, ana));
+      const names = (r: typeof own) =>
+        Object.fromEntries(r.players.map((p) => [p.playerId, p.lineupName]));
+      expect(names(own)).toEqual({ [ana]: "Anapalooza", [ben]: null });
+      // It's the lineup's pitch to voters, so the crowd knows it by that, and an unnamed one by a label.
+      const crowd = value(await results.getResults(code, null));
+      expect(crowd.anonymous).toBe(true);
+      expect(Object.fromEntries(crowd.players.map((p) => [p.playerId, p.displayName]))).toEqual({
+        [ana]: "Anapalooza",
+        [ben]: "Lineup A",
+      });
+      expect(value(await voting.getBallot(code, null)).lineups).toEqual(
+        expect.arrayContaining([
+          { playerId: ana, displayName: "Anapalooza", color: null, lineupName: null },
+        ]),
+      );
+    });
+
+    test("renames it while naming is open, and clears it with null", async () => {
+      const { code, ana } = await naming();
+      value(await results.nameLineup(code, ana, "Anapalooza"));
+      value(await results.nameLineup(code, ana, "Ana Fest"));
+      const anaOf = async () =>
+        value(await results.getResults(code, ana)).players.find((p) => p.playerId === ana);
+      expect(await anaOf()).toMatchObject({ lineupName: "Ana Fest" });
+      expect(value(await results.nameLineup(code, ana, null))).toEqual({ lineupName: null });
+      expect(await anaOf()).toMatchObject({ lineupName: null });
+    });
+
+    test("voting opens once every player has named theirs or skipped, and the window counts from then", async () => {
+      const { code, ana, ben } = await naming();
+      expect(await opensAt(code)).toBe(DONE + NAMING_MS);
+      expect(value(await voting.getBallot(code, ana)).voting.naming).toBe(true);
+      expect(value(await results.getResults(code, ana)).naming).toBe(true);
+      expect(await voting.abstain(code, ana)).toEqual({ ok: false, error: "naming_open" });
+
+      value(await results.nameLineup(code, ana, "Anapalooza"));
+      // Saving again doesn't count twice.
+      value(await results.nameLineup(code, ana, "Ana Fest"));
+      expect(await opensAt(code)).toBe(DONE + NAMING_MS);
+
+      now += 5_000;
+      value(await results.nameLineup(code, ben, null));
+      const ballot = value(await voting.getBallot(code, ana));
+      expect(ballot.voting).toMatchObject({
+        naming: false,
+        opensAt: new Date(now).toISOString(),
+        closesAt: new Date(now + 24 * HOUR).toISOString(),
+      });
+      expect(value(await voting.abstain(code, ana))).toBeUndefined();
+      expect(value(await results.getResults(code, ana)).naming).toBe(false);
+    });
+
+    test("without everyone, voting opens when the time runs out, and the names are fixed", async () => {
+      const { code, ana } = await naming();
+      value(await results.nameLineup(code, ana, "Anapalooza"));
+      now = DONE + NAMING_MS;
+      expect(value(await voting.getBallot(code, ana)).voting).toMatchObject({
+        naming: false,
+        closesAt: new Date(DONE + NAMING_MS + 24 * HOUR).toISOString(),
+      });
+      expect(await results.nameLineup(code, ana, "Too late")).toEqual({
+        ok: false,
+        error: "naming_closed",
+      });
+      expect(votesChanged).toEqual([code]);
+    });
+
+    test("only a player in the room can name a lineup", async () => {
+      const { code } = await naming({ votingAudience: "public" });
+      expect(await results.nameLineup(code, randomUUID(), "Gatecrash")).toEqual({
+        ok: false,
+        error: "not_a_player",
+      });
+      expect(votesChanged).toEqual([]);
+    });
+
+    test("not before the draft ends, nor once voting has closed", async () => {
+      const cal = randomUUID();
+      const { code: lobby } = value(await rooms.createRoom(cal, "Cal"));
+      expect(await results.nameLineup(lobby, cal, "Too soon")).toEqual({
+        ok: false,
+        error: "draft_not_finished",
+      });
+
+      const { code, ana } = await naming();
+      value(await voting.closeVoting(code, ana));
+      expect(await results.nameLineup(code, ana, "Too late")).toEqual({
+        ok: false,
+        error: "naming_closed",
+      });
+      expect(await results.nameLineup("ZZZZZZ", ana, "Nowhere")).toEqual({
+        ok: false,
+        error: "room_not_found",
+      });
     });
   });
 });

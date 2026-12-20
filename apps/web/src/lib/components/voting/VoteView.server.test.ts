@@ -21,6 +21,7 @@ const api: VoteApi = {
   abstain: never,
   update: never,
   close: never,
+  nameLineup: never,
 };
 
 test("a link room's vote page has the lineups and og tags in its HTML", () => {

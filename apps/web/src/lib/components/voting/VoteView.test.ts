@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import { finishAnimationsAtOnce } from "#lib/fixtures/animations.ts";
 import type { VoteApi } from "#lib/voting/ballot.ts";
-import { apiError } from "../../fixtures/api.ts";
+import { apiError, resultsResponse } from "../../fixtures/api.ts";
 import {
   ballotResponse,
   counts,
@@ -699,10 +699,12 @@ describe("names while voting is open", () => {
     decades: [],
     budget: 30,
     anonymous,
+    naming: false,
     players: (anonymous ? ["Lineup A", "Lineup B"] : ["Ana", "Ben"]).map((displayName, i) => ({
       playerId: ["ben", "ana"][i]!,
       displayName,
       color: anonymous ? null : (["orange", "blue"] as const)[i]!,
+      lineupName: null,
       spent: 20,
       remaining: 10,
       lineup: [],
@@ -728,8 +730,8 @@ describe("names while voting is open", () => {
         ...ballotResponse({ voterKind: "crowd", candidates: ["ben", "ana"], ...voted }),
         anonymous: true,
         lineups: [
-          { playerId: "ben", displayName: "Lineup A", color: null },
-          { playerId: "ana", displayName: "Lineup B", color: null },
+          { playerId: "ben", displayName: "Lineup A", color: null, lineupName: null },
+          { playerId: "ana", displayName: "Lineup B", color: null, lineupName: null },
         ],
       }),
       results: async () => serverResults(true),
@@ -760,9 +762,26 @@ describe("puts the lineups", () => {
     decades: [],
     budget: 30,
     anonymous: false,
+    naming: false,
     players: [
-      { playerId: "ana", displayName: "Ana", color: null, spent: 20, remaining: 10, lineup: [] },
-      { playerId: "ben", displayName: "Ben", color: null, spent: 20, remaining: 10, lineup: [] },
+      {
+        playerId: "ana",
+        displayName: "Ana",
+        color: null,
+        lineupName: null,
+        spent: 20,
+        remaining: 10,
+        lineup: [],
+      },
+      {
+        playerId: "ben",
+        displayName: "Ben",
+        color: null,
+        lineupName: null,
+        spent: 20,
+        remaining: 10,
+        lineup: [],
+      },
     ],
   });
   const lineupsFirst = () =>
@@ -1074,5 +1093,70 @@ describe("offers a guest an account to save the draft", () => {
     show(fakeVoteApi({ ballot: async () => ballotResponse(voted) }));
     await screen.findByText("Votes in");
     expect(prompt()).toBeNull();
+  });
+});
+
+describe("naming the festivals", () => {
+  const naming = { naming: true, opensAt: new Date(NOW + 45_000).toISOString() };
+
+  test("a player names their festival before the ballot, which waits for voting to open", async () => {
+    const user = userEvent.setup();
+    const api = fakeVoteApi({
+      ballot: async () =>
+        ballotResponse({ lineup: "ana", candidates: ["ana", "ben", "cal"] }, naming),
+    });
+    show(api);
+    expect(await screen.findByRole("heading", { name: "Name your festival" })).toBeTruthy();
+    expect(screen.getByText("45 seconds")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Vote" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "The lineups" })).toBeNull();
+
+    await user.type(screen.getByLabelText("Festival name"), "Anapalooza");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(api.nameLineup).toHaveBeenCalledWith("Anapalooza");
+    expect(await screen.findByText("Saved")).toBeTruthy();
+  });
+
+  test("anyone else gets one line until voting opens: no card, no sharing", async () => {
+    const api = fakeVoteApi({
+      ballot: async () =>
+        ballotResponse({ voterKind: "crowd", candidates: ["ana", "ben"] }, naming),
+    });
+    show(api);
+    expect(await screen.findByText(/The players are naming their festivals/)).toBeTruthy();
+    expect(screen.getByText("45 seconds")).toBeTruthy();
+    expect(screen.queryByLabelText("Festival name")).toBeNull();
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Share the vote" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "The lineups" })).toBeNull();
+  });
+
+  test("once voting is open, the names show on the ballot and can't be changed", async () => {
+    const api = fakeVoteApi({
+      ballot: async () => ({
+        ...ballotResponse({ voterKind: "crowd", candidates: ["ben", "ana"] }),
+        anonymous: true,
+        lineups: [
+          { playerId: "ben", displayName: "Lineup A", color: null, lineupName: "Bentonbury" },
+          { playerId: "ana", displayName: "Lineup B", color: null, lineupName: null },
+        ],
+      }),
+    });
+    show(api);
+    expect(await screen.findByText("Bentonbury")).toBeTruthy();
+    expect(screen.getByText("Lineup A")).toBeTruthy();
+    expect(screen.queryByLabelText("Festival name")).toBeNull();
+  });
+
+  test("the server keeps the lineups back too, so they don't show before the ballot loads", () => {
+    render(VoteView, {
+      code: "K7MPQ2",
+      access: "public",
+      results: resultsResponse({ naming: true }),
+      shareUrl: "https://draft.party/vote/K7MPQ2",
+      api: fakeVoteApi({ ballot: () => new Promise(() => {}) }),
+      clock: () => NOW,
+    });
+    expect(screen.queryByRole("heading", { name: "The lineups" })).toBeNull();
   });
 });

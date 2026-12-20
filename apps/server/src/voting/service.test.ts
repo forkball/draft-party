@@ -85,14 +85,15 @@ describeWithDatabase("voting service", () => {
           audience: "players",
           visibility: "private",
           windowHours: 24,
-          draftCompletedAt: new Date(DONE).toISOString(),
+          opensAt: new Date(DONE).toISOString(),
+          naming: false,
           closesAt: new Date(DONE + 24 * HOUR).toISOString(),
           closed: false,
         },
         anonymous: false,
         lineups: expect.arrayContaining([
-          { playerId: ana, displayName: "Ana", color: "blue" },
-          { playerId: ben, displayName: "Ben", color: "orange" },
+          { playerId: ana, displayName: "Ana", color: "blue", lineupName: null },
+          { playerId: ben, displayName: "Ben", color: "orange", lineupName: null },
         ]),
         you: {
           voterKind: "player",

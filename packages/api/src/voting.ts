@@ -1,6 +1,6 @@
 import { MAX_PLAYERS, type BallotFormat, type Pick, type VoterKind } from "@draft/game";
 import { z } from "zod";
-import { RoomSettingsSchema, type PlayerColor } from "./rooms.ts";
+import { LineupNameSchema, RoomSettingsSchema, type PlayerColor } from "./rooms.ts";
 
 export type { BallotFormat, Pick, Standing, Tiebreak, VoterKind } from "@draft/game";
 
@@ -20,6 +20,15 @@ export const UpdateVotingRequestSchema = z.strictObject({
 });
 export type UpdateVotingRequest = z.input<typeof UpdateVotingRequestSchema>;
 
+/**
+ * `PATCH /api/rooms/:code/lineups/me`: a player names their lineup, or skips naming it with
+ * `null`, while the players are naming theirs, before voting opens.
+ */
+export const NameLineupRequestSchema = z.strictObject({
+  lineupName: LineupNameSchema.nullable(),
+});
+export type NameLineupRequest = z.input<typeof NameLineupRequestSchema>;
+
 // --- Responses ---
 
 /**
@@ -33,11 +42,11 @@ export const HOUR_MS = 3_600_000;
 
 /**
  * The shortest voting window, in whole hours, that hasn't already run out: it
- * counts from the end of the draft, so one ending now or earlier has passed.
+ * counts from when voting opened, so one ending now or earlier has passed.
  * The API refuses a shorter one, and the share dialog won't offer it.
  */
-export function shortestWindowHours(draftCompletedAt: number, now: number): number {
-  return Math.max(1, Math.floor((now - draftCompletedAt) / HOUR_MS) + 1);
+export function shortestWindowHours(opensAt: number, now: number): number {
+  return Math.max(1, Math.floor((now - opensAt) / HOUR_MS) + 1);
 }
 
 /** A room's vote: its format, who can vote, and when it ends. */
@@ -47,8 +56,13 @@ export interface VotingView {
   /** Whether the room is listed on the home page (`public`) or reachable only by link or code. */
   visibility: z.infer<typeof RoomSettingsSchema.shape.visibility>;
   windowHours: number;
-  /** ISO 8601. When the draft ended, which the window counts from. */
-  draftCompletedAt: string;
+  /**
+   * ISO 8601. When voting opens, which the window counts from. Until then the players name
+   * their lineups, and no ballots are taken.
+   */
+  opensAt: string;
+  /** The players are still naming their lineups: voting opens at `opensAt`. */
+  naming: boolean;
   /** ISO 8601. When the window runs out, or ran out. */
   closesAt: string;
   /** The window ran out, or the owner closed voting early. Ballots are no longer taken. */
@@ -58,10 +72,20 @@ export interface VotingView {
 /** A lineup on the ballot. */
 export interface BallotLineup {
   playerId: string;
-  /** The player's name, or a label like "Lineup A" while names are hidden (`anonymous`). */
+  /**
+   * The player's name. While names are hidden (`anonymous`), the name the player gave
+   * the lineup, or else a label like "Lineup A".
+   */
   displayName: string;
   /** The player's color. `null` while names are hidden. */
   color: PlayerColor | null;
+  /** The name the player gave their lineup, or `null` if they didn't. `null` while names are hidden, when `displayName` carries it. */
+  lineupName: string | null;
+}
+
+/** `PATCH /api/rooms/:code/lineups/me`: the name as stored, normalized. */
+export interface NameLineupResponse {
+  lineupName: string | null;
 }
 
 /** A ballot as submitted. Ballots are final. */
@@ -76,9 +100,9 @@ export interface Ballot {
 export interface BallotResponse {
   voting: VotingView;
   /**
-   * Players' names are hidden from you until voting closes, because you're not a
-   * player: each lineup's `displayName` is a label like "Lineup A", and the
-   * lineups come in that order.
+   * Players' names are hidden from you until voting closes, because you're not a player:
+   * each lineup's `displayName` is its own name or a label like "Lineup A", and the
+   * lineups come in label order.
    */
   anonymous: boolean;
   /** Every lineup, in draft order, or in label order when `anonymous`. */

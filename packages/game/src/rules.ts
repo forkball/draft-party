@@ -15,6 +15,15 @@ export const DEFAULT_MAX_PLAYERS = 4;
 /** The longest player name. It has to fit on a player card during the draft. */
 export const DISPLAY_NAME_MAX = 12;
 
+/** The longest name a player can give their lineup once the draft ends. It has a line of its own. */
+export const LINEUP_NAME_MAX = 40;
+
+/**
+ * How long players have to name their lineups between the draft and the vote. Naming ends
+ * sooner once every player has saved or skipped.
+ */
+export const NAMING_SEC = 60;
+
 /**
  * From this many lineups, a ballot picks only the voter's favourite few instead of
  * ranking them all, which gets to be a chore in a big room.

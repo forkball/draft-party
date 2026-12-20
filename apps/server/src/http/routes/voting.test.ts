@@ -42,8 +42,8 @@ describeWithDatabase("voting routes", () => {
     now = DONE + HOUR;
   });
 
-  /** A finished 2-player draft: Ana owns it, Ben spent less. */
-  async function voting(settings: RoomSettingsPatch = {}) {
+  /** A finished 2-player draft: Ana owns it, Ben spent less. Voting opens `namingMs` after it. */
+  async function voting(settings: RoomSettingsPatch = {}, namingMs = 0) {
     const ana = await newGuest(app);
     const ben = await newGuest(app);
     const { code } = await createRoom(app, ana, { displayName: "Ana", settings });
@@ -53,6 +53,7 @@ describeWithDatabase("voting routes", () => {
       ownerId: ana.playerId,
       spent: { [ana.playerId]: 25, [ben.playerId]: 20 },
       completedAt: DONE,
+      namingMs,
     });
     return { code, ana, ben };
   }
@@ -285,7 +286,8 @@ describeWithDatabase("voting routes", () => {
         audience: "public",
         visibility: "private",
         windowHours: 48,
-        draftCompletedAt: new Date(DONE).toISOString(),
+        opensAt: new Date(DONE).toISOString(),
+        naming: false,
         closesAt: new Date(DONE + 48 * HOUR).toISOString(),
         closed: false,
       });
@@ -400,8 +402,62 @@ describeWithDatabase("voting routes", () => {
       expect(response.statusCode).toBe(404);
     });
   });
+  describe("PATCH /api/rooms/:code/lineups/me", () => {
+    const name = (guest: TestGuest | null, code: string, lineupName: unknown) =>
+      call(app, guest, "PATCH", `/api/rooms/${code}/lineups/me`, { lineupName });
+    /** A finished draft whose players are naming their lineups. */
+    async function naming(settings: RoomSettingsPatch = {}) {
+      const room = await voting(settings, 60_000);
+      now = DONE + 1_000;
+      return room;
+    }
+
+    test("a player names their lineup, normalized, and clears it with null", async () => {
+      const { code, ana } = await naming();
+      const named = await name(ana, code.toLowerCase(), "  Ana Fest ");
+      expect(named.statusCode).toBe(200);
+      expect(named.json()).toEqual({ lineupName: "Ana Fest" });
+      const cleared = await name(ana, code, null);
+      expect(cleared.json()).toEqual({ lineupName: null });
+    });
+
+    test.each(["", "   ", "x".repeat(41), "a\u200bb"])("rejects %j", async (lineupName) => {
+      const { code, ana } = await naming();
+      const response = await name(ana, code, lineupName);
+      expect(response.statusCode).toBe(400);
+      expect(response.json().error.code).toBe("validation_failed");
+    });
+
+    test("returns 403 not_a_player for anyone else", async () => {
+      const { code } = await naming({ votingAudience: "public" });
+      const response = await name(await newGuest(app), code, "Gatecrash");
+      expect(response.statusCode).toBe(403);
+      expect(response.json().error.code).toBe("not_a_player");
+    });
+
+    test("returns 409 naming_closed once voting has opened", async () => {
+      const { code, ana } = await voting();
+      const response = await name(ana, code, "Too late");
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toEqual({
+        error: { code: "naming_closed", message: ERROR_MESSAGES.naming_closed },
+      });
+    });
+
+    test("ballots wait for naming: 409 naming_open", async () => {
+      const { code, ana, ben } = await naming();
+      expectError(await ballot(ana, code, [ben.playerId]), "naming_open");
+    });
+
+    test("needs a guest token", async () => {
+      const { code } = await naming();
+      expect((await name(null, code, "Anon")).statusCode).toBe(401);
+    });
+  });
+
   describe("rate limits", () => {
     test.each([
+      ["PATCH", "lineups/me", { lineupName: "Fest" }],
       ["POST", "abstention", undefined],
       ["PATCH", "voting", { windowHours: 12 }],
       ["POST", "voting/close", undefined],

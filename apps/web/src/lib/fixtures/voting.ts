@@ -5,9 +5,9 @@ import { apiError } from "./api.ts";
 
 export const NOW = Date.parse("2026-11-18T20:00:00Z");
 export const lineups: BallotResponse["lineups"] = [
-  { playerId: "ana", displayName: "Ana", color: null },
-  { playerId: "ben", displayName: "Ben", color: null },
-  { playerId: "cal", displayName: "Cal", color: null },
+  { playerId: "ana", displayName: "Ana", color: null, lineupName: null },
+  { playerId: "ben", displayName: "Ben", color: null, lineupName: null },
+  { playerId: "cal", displayName: "Cal", color: null, lineupName: null },
 ];
 
 export function votingView(overrides: Partial<VotingView> = {}): VotingView {
@@ -16,8 +16,9 @@ export function votingView(overrides: Partial<VotingView> = {}): VotingView {
     audience: "link",
     visibility: "private",
     windowHours: 24,
-    // The draft ended 21 hours ago, so a 24-hour window has 3 hours left.
-    draftCompletedAt: new Date(NOW - 21 * 3_600_000).toISOString(),
+    // Voting opened 21 hours ago, so a 24-hour window has 3 hours left.
+    opensAt: new Date(NOW - 21 * 3_600_000).toISOString(),
+    naming: false,
     closesAt: new Date(NOW + 3 * 3_600_000).toISOString(),
     closed: false,
     ...overrides,
@@ -67,6 +68,7 @@ export function fakeVoteApi(overrides: Partial<VoteApi> = {}): VoteApi {
     abstain: vi.fn(async () => {}),
     update: vi.fn(async () => votingView()),
     close: vi.fn(async () => votingView({ closed: true })),
+    nameLineup: vi.fn(async (lineupName: string | null) => ({ lineupName })),
     ...overrides,
   };
 }

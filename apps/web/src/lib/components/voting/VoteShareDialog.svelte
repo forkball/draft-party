@@ -68,7 +68,7 @@
   // svelte-ignore state_referenced_locally
   let windowHours = $state(voting.windowHours);
   // A window that has already run out can't be picked: ending voting is what End voting is for.
-  const minHours = $derived(shortestWindowHours(Date.parse(voting.draftCompletedAt), now));
+  const minHours = $derived(shortestWindowHours(Date.parse(voting.opensAt), now));
   const canSaveWindow = $derived(
     !busy &&
       windowHours !== voting.windowHours &&

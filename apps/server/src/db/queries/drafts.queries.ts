@@ -226,6 +226,7 @@ export interface IMarkRoomVotingParams {
   default_window_hours: number;
   draft_completed_at: DateOrString;
   id: string;
+  voting_opens_at: DateOrString;
 }
 
 /** 'MarkRoomVoting' return type */
@@ -237,19 +238,20 @@ export interface IMarkRoomVotingQuery {
   result: IMarkRoomVotingResult;
 }
 
-const markRoomVotingIR: any = {"usedParamSet":{"ballot_format":true,"draft_completed_at":true,"default_window_hours":true,"id":true},"params":[{"name":"ballot_format","required":true,"transform":{"type":"scalar"},"locs":[{"a":235,"b":249}]},{"name":"draft_completed_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":275,"b":294},{"a":323,"b":342}]},{"name":"default_window_hours","required":true,"transform":{"type":"scalar"},"locs":[{"a":444,"b":465}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":488,"b":491}]}],"statement":"-- Voting opens for the window in the room's settings, in the format it keeps to\n-- the end. Rooms saved before the window was a setting don't store it, so they\n-- get the default.\nUPDATE rooms\nSET status = 'voting',\n  ballot_format = :ballot_format!,\n  draft_completed_at = :draft_completed_at!,\n  voting_closes_at = CAST(:draft_completed_at! AS timestamptz)\n    + make_interval(hours => coalesce((settings ->> 'votingWindowHours')::int, CAST(:default_window_hours! AS int)))\nWHERE id = :id!"};
+const markRoomVotingIR: any = {"usedParamSet":{"ballot_format":true,"draft_completed_at":true,"voting_opens_at":true,"default_window_hours":true,"id":true},"params":[{"name":"ballot_format","required":true,"transform":{"type":"scalar"},"locs":[{"a":268,"b":282}]},{"name":"draft_completed_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":308,"b":327}]},{"name":"voting_opens_at","required":true,"transform":{"type":"scalar"},"locs":[{"a":350,"b":366},{"a":395,"b":411}]},{"name":"default_window_hours","required":true,"transform":{"type":"scalar"},"locs":[{"a":513,"b":534}]},{"name":"id","required":true,"transform":{"type":"scalar"},"locs":[{"a":557,"b":560}]}],"statement":"-- Naming opens, then voting at voting_opens_at, for the window in the room's settings, in\n-- the format it keeps to the end. Rooms saved before the window was a setting don't store\n-- it, so they get the default.\nUPDATE rooms\nSET status = 'voting',\n  ballot_format = :ballot_format!,\n  draft_completed_at = :draft_completed_at!,\n  voting_opens_at = :voting_opens_at!,\n  voting_closes_at = CAST(:voting_opens_at! AS timestamptz)\n    + make_interval(hours => coalesce((settings ->> 'votingWindowHours')::int, CAST(:default_window_hours! AS int)))\nWHERE id = :id!"};
 
 /**
  * Query generated from SQL:
  * ```
- * -- Voting opens for the window in the room's settings, in the format it keeps to
- * -- the end. Rooms saved before the window was a setting don't store it, so they
- * -- get the default.
+ * -- Naming opens, then voting at voting_opens_at, for the window in the room's settings, in
+ * -- the format it keeps to the end. Rooms saved before the window was a setting don't store
+ * -- it, so they get the default.
  * UPDATE rooms
  * SET status = 'voting',
  *   ballot_format = :ballot_format!,
  *   draft_completed_at = :draft_completed_at!,
- *   voting_closes_at = CAST(:draft_completed_at! AS timestamptz)
+ *   voting_opens_at = :voting_opens_at!,
+ *   voting_closes_at = CAST(:voting_opens_at! AS timestamptz)
  *     + make_interval(hours => coalesce((settings ->> 'votingWindowHours')::int, CAST(:default_window_hours! AS int)))
  * WHERE id = :id!
  * ```

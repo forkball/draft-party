@@ -52,6 +52,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   already_abstained: "You've abstained, and that's final.",
   opponent_conceded: "Your opponent conceded, so there's nothing left to vote on.",
   voting_closed: "Voting has closed.",
+  naming_open: "Voting opens once the players have named their festivals.",
+  naming_closed: "Too late to name your festival: voting has opened.",
   window_passed: "That window has already run out. Pick a longer one, or end voting instead.",
   not_a_player: "Only the players in this room can see that.",
   draft_not_finished: "The lineups are ready once the draft ends.",

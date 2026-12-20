@@ -62,11 +62,13 @@ export function resultsResponse(overrides: Partial<ResultsResponse> = {}): Resul
     decades: [],
     budget: 30,
     anonymous: false,
+    naming: false,
     players: [
       {
         playerId: "a",
         displayName: "Ana",
         color: null,
+        lineupName: null,
         spent: 20,
         remaining: 10,
         lineup: [
@@ -78,6 +80,7 @@ export function resultsResponse(overrides: Partial<ResultsResponse> = {}): Resul
         playerId: "b",
         displayName: "Ben",
         color: null,
+        lineupName: null,
         spent: 9,
         remaining: 21,
         lineup: [{ artistId: "blur", name: "Blur", tier: 1, price: 9 }],

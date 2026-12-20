@@ -93,8 +93,8 @@ describeWithDatabase("the voting window across queries", () => {
     const draftCompletedAt = room.closesAt ? at(-24 * HOUR) : null;
     const { rows } = await db.pool.query<{ id: string }>(
       `insert into rooms (code, owner_player_id, settings, status,
-         draft_completed_at, voting_closes_at, voting_closed_at, ballot_format)
-       values ($1, $2, '{}', $3, $4, $5, $6,
+         draft_completed_at, voting_opens_at, voting_closes_at, voting_closed_at, ballot_format)
+       values ($1, $2, '{}', $3, $4, $4, $5, $6,
          case when $3 in ('voting', 'closed') then 'ranked' end) returning id`,
       [code, player, room.status, draftCompletedAt, room.closesAt, room.closedAt],
     );

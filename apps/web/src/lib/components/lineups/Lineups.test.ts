@@ -29,6 +29,7 @@ const players: PlayerResults[] = [
     playerId: "a",
     displayName: "Ana",
     color: null,
+    lineupName: null,
     spent: 12,
     remaining: 18,
     lineup: [

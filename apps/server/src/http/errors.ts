@@ -46,6 +46,8 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   already_abstained: "You've abstained, and that's final",
   opponent_conceded: "Your opponent conceded, so there's nothing left to vote on",
   voting_closed: "Voting has closed",
+  naming_open: "Voting opens once the players have named their lineups",
+  naming_closed: "Naming is over: voting has opened",
   window_passed: "That window has already run out",
   rate_limited: "Too many requests. Try again shortly.",
   internal_error: "Something went wrong",
