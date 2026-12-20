@@ -282,10 +282,7 @@ export function createVotingService({ db, events, clock }: VotingServiceOptions)
       const voterKind = voterKindOf(room, lineups, viewerId, signedOutOf);
       const conceded = await opponentConceded(db, room, lineups, viewerId);
       const voting = votingView(room, clock());
-      const anonymous = hidesNames({
-        votingOpen: !voting.closed,
-        isPlayer: plays(lineups, viewerId),
-      });
+      const anonymous = hidesNames(!voting.closed);
       const shown = anonymous ? anonymize(row.id, lineups) : lineups;
       // In the order shown, so a ballot that starts in draft order can't give it away.
       const ids = shown.map((lineup) => lineup.playerId);

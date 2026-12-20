@@ -156,31 +156,42 @@ export function anonymousLabel(index: number): string {
 }
 
 /**
- * Whether a viewer sees the lineups with names hidden: while voting is open,
- * only the players see who drafted which, so outside voters judge the lineups,
- * not whose friend drafted them.
+ * Whether the lineups go without their players' names: while voting is open, for
+ * everyone, players included, so the vote goes by the festivals rather than by who
+ * drafted them.
  */
-export function hidesNames({ votingOpen, isPlayer }: { votingOpen: boolean; isPlayer: boolean }) {
-  return votingOpen && !isPlayer;
+export function hidesNames(votingOpen: boolean) {
+  return votingOpen;
 }
 
 /**
- * Lineups with names hidden: each player's name replaced by its `anonymousLabel`,
- * in `anonymousOrder`, and no color, which a voter who saw the lobby could tell
- * them apart by.
+ * Lineups with names hidden, in `anonymousOrder`: each goes by the name its player gave
+ * it, or else by an `anonymousLabel`, lettered among the unnamed ones. No color, which a
+ * voter who saw the lobby could tell them apart by. `lineupName` becomes `null`, since
+ * `displayName` carries it.
  */
 export function anonymize<
-  T extends { playerId: string; displayName: string; color: string | null },
+  T extends {
+    playerId: string;
+    displayName: string;
+    color: string | null;
+    lineupName?: string | null;
+  },
 >(roomId: string, lineups: readonly T[]): T[] {
   const order = anonymousOrder(
     roomId,
     lineups.map((lineup) => lineup.playerId),
   );
-  return order.map((playerId, index) => ({
-    ...lineups.find((lineup) => lineup.playerId === playerId)!,
-    displayName: anonymousLabel(index),
-    color: null,
-  }));
+  let unnamed = 0;
+  return order.map((playerId) => {
+    const lineup = lineups.find((candidate) => candidate.playerId === playerId)!;
+    return {
+      ...lineup,
+      displayName: lineup.lineupName ?? anonymousLabel(unnamed++),
+      color: null,
+      ...(lineup.lineupName !== undefined && { lineupName: null }),
+    };
+  });
 }
 
 function pick(

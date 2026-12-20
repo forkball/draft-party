@@ -70,9 +70,10 @@ describeWithDatabase("results service", () => {
 
   test("returns every lineup, billed by tier then price, with spent and remaining", async () => {
     const { code, ana, ben } = await finished({ votingAudience: "link" });
+    value(await voting.closeVoting(code, ana));
     const response = value(await results.getResults(code, ana));
     expect(response.code).toBe(code);
-    expect(response.status).toBe("voting");
+    expect(response.status).toBe("closed");
     expect(response.anonymous).toBe(false);
     expect(response.votingAudience).toBe("link");
     expect(response.genres).toEqual([]);
@@ -99,8 +100,9 @@ describeWithDatabase("results service", () => {
     });
   });
 
-  test("lists players in draft order", async () => {
+  test("lists players in draft order once voting closes", async () => {
     const { code, ana } = await finished({ votingAudience: "public" });
+    value(await voting.closeVoting(code, ana));
     const { rows } = await db.pool.query<{ player_id: string }>(
       `select player_id from room_players p join rooms r on r.id = p.room_id
        where r.code = $1 order by draft_position`,
@@ -110,9 +112,9 @@ describeWithDatabase("results service", () => {
     expect(response.players.map((p) => p.playerId)).toEqual(rows.map((r) => r.player_id));
   });
 
-  test("while voting is open, hides the players' names and colors from anyone else, until it closes", async () => {
+  test("while voting is open, hides the players' names and colors from everyone, players included, until it closes", async () => {
     const { code, ana } = await finished({ votingAudience: "link" });
-    for (const viewer of [randomUUID(), null]) {
+    for (const viewer of [ana, randomUUID(), null]) {
       const response = value(await results.getResults(code, viewer));
       expect(response.anonymous).toBe(true);
       expect(response.players.map((p) => p.displayName)).toEqual(["Lineup A", "Lineup B"]);
@@ -174,26 +176,36 @@ describeWithDatabase("results service", () => {
     const opensAt = async (code: string) =>
       new Date(value(await voting.getBallot(code, null)).voting.opensAt).getTime();
 
-    test("a player names their lineup, and everyone sees it, names hidden or not", async () => {
+    test("a player names their lineup, and while voting is open, everyone knows it by that name", async () => {
       const { code, ana, ben } = await naming({ votingAudience: "link" });
       expect(value(await results.nameLineup(code, ana, "Anapalooza"))).toEqual({
         lineupName: "Anapalooza",
       });
       expect(votesChanged).toEqual([code]);
 
-      const own = value(await results.getResults(code, ana));
-      const names = (r: typeof own) =>
-        Object.fromEntries(r.players.map((p) => [p.playerId, p.lineupName]));
-      expect(names(own)).toEqual({ [ana]: "Anapalooza", [ben]: null });
-      // It's the lineup's pitch to voters, so the crowd sees it beside the label.
-      const crowd = value(await results.getResults(code, null));
-      expect(crowd.anonymous).toBe(true);
-      expect(names(crowd)).toEqual({ [ana]: "Anapalooza", [ben]: null });
-      expect(value(await voting.getBallot(code, null)).lineups).toEqual(
+      // The players too: the vote goes by the festivals, not by who drafted them.
+      for (const viewer of [ana, ben, null]) {
+        const shown = value(await results.getResults(code, viewer));
+        expect(shown.anonymous).toBe(true);
+        expect(Object.fromEntries(shown.players.map((p) => [p.playerId, p.displayName]))).toEqual({
+          [ana]: "Anapalooza",
+          [ben]: "Lineup A",
+        });
+      }
+      expect(value(await voting.getBallot(code, ben)).lineups).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ playerId: ana, lineupName: "Anapalooza" }),
+          { playerId: ana, displayName: "Anapalooza", color: null, lineupName: null },
         ]),
       );
+
+      // Once voting closes, the name goes over its player's.
+      value(await results.nameLineup(code, ben, null));
+      value(await voting.closeVoting(code, ana));
+      const closed = value(await results.getResults(code, null));
+      expect(closed.players.find((p) => p.playerId === ana)).toMatchObject({
+        displayName: "Ana",
+        lineupName: "Anapalooza",
+      });
     });
 
     test("renames it while naming is open, and clears it with null", async () => {
@@ -202,9 +214,9 @@ describeWithDatabase("results service", () => {
       value(await results.nameLineup(code, ana, "Ana Fest"));
       const anaOf = async () =>
         value(await results.getResults(code, ana)).players.find((p) => p.playerId === ana);
-      expect(await anaOf()).toMatchObject({ lineupName: "Ana Fest" });
+      expect(await anaOf()).toMatchObject({ displayName: "Ana Fest" });
       expect(value(await results.nameLineup(code, ana, null))).toEqual({ lineupName: null });
-      expect(await anaOf()).toMatchObject({ lineupName: null });
+      expect(await anaOf()).toMatchObject({ displayName: expect.stringMatching(/^Lineup [AB]$/) });
     });
 
     test("voting opens once every player has named theirs or skipped, and the window counts from then", async () => {

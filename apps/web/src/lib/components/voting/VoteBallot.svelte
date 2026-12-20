@@ -104,8 +104,7 @@
   {#if format === "head_to_head"}
     <p class="text-sm text-muted-foreground">
       {#if concession}
-        Voting is optional. If you think {concession.displayName}'s lineup beats yours, you can
-        concede.
+        Voting is optional. If you think {concession.displayName} beats yours, you can concede.
       {:else}
         Pick the better lineup.
       {/if}

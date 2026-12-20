@@ -94,8 +94,8 @@ export class VotePage {
   /** You play here and the players are naming their lineups, so you can name yours. */
   readonly canNameLineup = $derived(!!this.yourLineup && this.naming);
   /**
-   * The lineups to list, with the names their players gave them as the ballot has them: the
-   * ballot is read again as the vote goes on, and the lineups aren't.
+   * The lineups to list, named as the ballot names them: the ballot is read again as the
+   * vote goes on, and the lineups aren't, so a name given since shows.
    */
   readonly shownResults = $derived.by(() => {
     const results = this.results;
@@ -104,7 +104,9 @@ export class VotePage {
       ...results,
       players: results.players.map((player) => {
         const lineup = this.lineupOf(player.playerId);
-        return lineup ? { ...player, lineupName: lineup.lineupName } : player;
+        if (!lineup) return player;
+        const { displayName, color, lineupName } = lineup;
+        return { ...player, displayName, color, lineupName };
       }),
     };
   });
@@ -167,11 +169,15 @@ export class VotePage {
         }
       });
 
-      // The names show once voting closes: the lineups loaded while it was open have labels.
+      // The names show once voting closes: the ballot and the lineups loaded while it was
+      // open go without them.
       let namesRequested = false;
       $effect(() => {
-        if (this.closed && this.results?.anonymous && !namesRequested) {
-          namesRequested = true;
+        if (namesRequested || !this.closed) return;
+        if (!this.ballot?.anonymous && !this.results?.anonymous) return;
+        namesRequested = true;
+        if (this.ballot?.anonymous) this.refresh();
+        if (this.results?.anonymous) {
           this.api.results().then(
             (r) => (this.results = r),
             () => {},
@@ -296,20 +302,12 @@ export class VotePage {
     void this.refreshVotes();
   }
 
-  /** Names your lineup, or skips naming it with `null`, and shows it at once. */
+  /** Names your lineup, or skips naming it with `null`. */
   nameLineup = async (lineupName: string | null) => {
     const named = await this.api.nameLineup(lineupName);
+    // The last player to name theirs opens voting, so read the vote again, over any read
+    // already on its way.
     this.revision++;
-    const own = this.yourLineup;
-    if (this.ballot && own) {
-      this.ballot = {
-        ...this.ballot,
-        lineups: this.ballot.lineups.map((lineup) =>
-          lineup.playerId === own ? { ...lineup, lineupName: named.lineupName } : lineup,
-        ),
-      };
-    }
-    // The last player to name theirs opens voting, so read the vote again.
     this.refresh();
     return named;
   };

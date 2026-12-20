@@ -2,8 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { browserFor, guest, lobby, nameFestivals, playDraft } from "./helpers.ts";
 
 // Three players draft (quickly, over the room server, the way the web app does),
-// then vote on the vote page with one outsider, who sees the lineups without
-// names. The owner closes voting, and the result must count every ballot.
+// then vote on the vote page with one outsider. While voting is open, everyone sees
+// the lineups by festival name, or a label for one left unnamed, never by player.
+// The owner closes voting, and the result must count every ballot.
 
 const ranking = (page: Page) => page.getByRole("list", { name: "Your ranking, best first" });
 const rowNames = async (page: Page) =>
@@ -50,19 +51,6 @@ async function vote(page: Page) {
   await expect(page.getByRole("heading", { name: "Live standings" })).toBeVisible();
 }
 
-/** What a lineup holds, to tell which label is whose. */
-const lineupOf = (page: Page, name: string) =>
-  page.getByRole("list", { name: `${name}'s lineup` }).textContent();
-
-/** What a lineup on the ballot holds, opened from its row and shut again. */
-async function ballotLineupOf(page: Page, name: string) {
-  const row = ranking(page).locator("button[aria-expanded]", { hasText: name });
-  await row.click();
-  const artists = await page.getByRole("list", { name: `${name}'s artists` }).textContent();
-  await row.click();
-  return artists;
-}
-
 test("three players and an outsider vote, the owner closes voting, and the result counts them all", async ({
   browser,
   request,
@@ -75,14 +63,17 @@ test("three players and an outsider vote, the owner closes voting, and the resul
   );
   const code = await lobby(request, [ana!, ben!, cal!], { votingAudience: "link" });
   await playDraft(code, [ana!, ben!, cal!]);
-  await nameFestivals(request, code, [ana!, ben!, cal!]);
+  // Cal skips naming, so his lineup goes by the only label, Lineup A.
+  await nameFestivals(request, code, [ana!, ben!, cal!], { Ana: "Anafest", Ben: "Benfest" });
 
   // Ana ranks Cal over Ben, and herself last, from the keyboard. Cal: 3 points, Ben: 2,
   // as on anyone's ballot.
   const anaPage = await browserFor(browser, ana);
   await anaPage.goto(`/vote/${code}`);
   await expect(anaPage.getByRole("button", { name: "Abstain" })).toBeVisible();
-  await arrange(anaPage, ["Cal", "Ben", "Ana"]);
+  // Not even the players see who drafted which.
+  await expect(ranking(anaPage).getByText("Ben", { exact: true })).toHaveCount(0);
+  await arrange(anaPage, ["Lineup A", "Benfest", "Anafest"]);
   await vote(anaPage);
   await expect(anaPage.getByRole("heading", { name: "Live standings" })).toBeVisible();
 
@@ -91,48 +82,36 @@ test("three players and an outsider vote, the owner closes voting, and the resul
   const benPage = await browserFor(browser, ben);
   await benPage.goto(`/vote/${code}`);
   await expect(ranking(benPage)).toBeVisible();
-  await arrange(benPage, ["Ana", "Ben", "Cal"]);
-  await dragToTop(benPage, "Cal");
-  expect((await rowNames(benPage))[0]).toBe("Cal");
-  await arrange(benPage, ["Cal", "Ana", "Ben"]);
+  await arrange(benPage, ["Anafest", "Benfest", "Lineup A"]);
+  await dragToTop(benPage, "Lineup A");
+  expect((await rowNames(benPage))[0]).toBe("Lineup A");
+  await arrange(benPage, ["Lineup A", "Anafest", "Benfest"]);
   await vote(benPage);
   // Ana's page shows Ben's ballot as it comes in, sooner than a poll would.
   // Cal: 3 from Ana and 3 from Ben.
   await expect(
-    anaPage.getByRole("table", { name: "Standings" }).getByRole("row", { name: /^Cal/ }),
+    anaPage.getByRole("table", { name: "Standings" }).getByRole("row", { name: /^Lineup A/ }),
   ).toHaveText(/6\s*$/, { timeout: 5_000 });
 
   // Cal ranks Ana over Ben. Ana: 3, Ben: 2.
   const calPage = await browserFor(browser, cal);
   await calPage.goto(`/vote/${code}`);
-  await arrange(calPage, ["Ana", "Ben", "Cal"]);
+  await arrange(calPage, ["Anafest", "Benfest", "Lineup A"]);
   await vote(calPage);
 
-  // An outsider with the link sees labels, not names, and ranks all three: Ana 3, Ben 2, Cal 1.
+  // An outsider with the link sees the same festivals, and ranks all three: Ana 3, Ben 2, Cal 1.
   const fan = await browserFor(browser);
   await fan.goto(`/vote/${code}`);
   await expect(ranking(fan).getByText("Lineup A")).toBeVisible();
   await expect(fan.getByText("Ana", { exact: true })).toHaveCount(0);
   // The full list waits for the ballot: the rows open each lineup instead.
   await expect(fan.getByRole("heading", { name: "The lineups" })).toHaveCount(0);
-  const labelOf: Record<string, string> = {};
-  for (const label of ["Lineup A", "Lineup B", "Lineup C"]) {
-    const artists = await ballotLineupOf(fan, label);
-    for (const name of ["Ana", "Ben", "Cal"]) {
-      if (artists === (await lineupOf(anaPage, name))) labelOf[name] = label;
-    }
-  }
-  expect(Object.keys(labelOf)).toHaveLength(3);
-  await arrange(
-    fan,
-    ["Ana", "Ben", "Cal"].map((name) => labelOf[name]!),
-  );
+  await arrange(fan, ["Anafest", "Benfest", "Lineup A"]);
   await vote(fan);
-  // Having voted, the outsider sees the standings so far, still by label.
+  // Having voted, the outsider sees the standings so far, still without names.
   await expect(fan.getByRole("heading", { name: "Live standings" })).toBeVisible();
-  await expect(
-    fan.getByRole("table", { name: "Standings" }).getByText(labelOf["Ana"]!),
-  ).toBeVisible();
+  await expect(fan.getByRole("table", { name: "Standings" }).getByText("Anafest")).toBeVisible();
+  await expect(fan.getByText("Ana", { exact: true })).toHaveCount(0);
 
   // Ana, the owner, closes voting early.
   await anaPage.getByRole("button", { name: "End voting", exact: true }).click();
@@ -172,21 +151,22 @@ test("in a room of five, a player taps their top 3, and the result scores them 3
   );
   const code = await lobby(request, players, { maxPlayers: 5, votingAudience: "link" });
   await playDraft(code, players);
-  await nameFestivals(request, code, players);
+  const fests = Object.fromEntries(players.map(({ name }) => [name, `${name}fest`]));
+  await nameFestivals(request, code, players, fests);
 
   const anaPage = await browserFor(browser, players[0]);
   await anaPage.goto(`/vote/${code}`);
   const picks = anaPage.getByRole("list", { name: "Your top 3" });
   // Everyone but Ana, who can't pick herself.
   await expect(picks.getByRole("listitem")).toHaveCount(4);
-  await expect(anaPage.getByRole("button", { name: "Pick Ana" })).toHaveCount(0);
+  await expect(anaPage.getByRole("button", { name: "Pick Anafest" })).toHaveCount(0);
   const voteButton = anaPage.getByRole("button", { name: "Vote", exact: true });
   await expect(voteButton).toBeDisabled();
-  for (const name of ["Cal", "Ben", "Dee"]) {
+  for (const name of ["Calfest", "Benfest", "Deefest"]) {
     await anaPage.getByRole("button", { name: `Pick ${name}` }).click();
   }
-  await expect(anaPage.getByRole("button", { name: "Pick Eve" })).toBeDisabled();
-  await expect(anaPage.getByRole("button", { name: "Cal, your 1st pick" })).toBeVisible();
+  await expect(anaPage.getByRole("button", { name: "Pick Evefest" })).toBeDisabled();
+  await expect(anaPage.getByRole("button", { name: "Calfest, your 1st pick" })).toBeVisible();
   await vote(anaPage);
 
   await anaPage.getByRole("button", { name: "End voting", exact: true }).click();
@@ -231,10 +211,11 @@ test("players name their festivals before the vote, which opens once they're don
     await expect(page.getByLabel("Festival name")).toHaveCount(0, { timeout: 5_000 });
   }
   await expect(benPage.getByRole("button", { name: "Abstain" })).toBeVisible();
-  await expect(benPage.getByText("Anapalooza")).toBeVisible();
 
-  // The outsider sees it over Ana's label, without her name.
-  await expect(fan.getByText("Anapalooza")).toBeVisible();
-  await expect(fan.getByText(/^Lineup [AB]$/)).toHaveCount(2);
-  await expect(fan.getByText("Ana", { exact: true })).toHaveCount(0);
+  // Everyone, Ben included, knows Ana's lineup by its name, and Ben's unnamed one by a label.
+  for (const page of [benPage, fan]) {
+    await expect(page.getByText("Anapalooza", { exact: true })).toBeVisible();
+    await expect(page.getByText("Lineup A", { exact: true })).toBeVisible();
+    await expect(page.getByText("Ana", { exact: true })).toHaveCount(0);
+  }
 });

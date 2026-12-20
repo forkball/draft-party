@@ -358,15 +358,31 @@ describe("anonymize", () => {
     const shown = anonymize("room-1", lineups);
     expect(shown.find((lineup) => lineup.playerId === "p-ben")?.spent).toBe(55);
   });
+
+  test("goes by a lineup's own name, and letters only the unnamed ones", () => {
+    const named = [
+      { playerId: "p-ana", displayName: "Ana", color: "red", lineupName: null },
+      { playerId: "p-ben", displayName: "Ben", color: "blue", lineupName: "Bentoberfest" },
+      { playerId: "p-cal", displayName: "Cal", color: "green", lineupName: null },
+    ];
+    const shown = anonymize("room-1", named);
+    expect(shown.find((lineup) => lineup.playerId === "p-ben")).toMatchObject({
+      displayName: "Bentoberfest",
+      lineupName: null,
+      color: null,
+    });
+    expect(
+      shown.filter((lineup) => lineup.playerId !== "p-ben").map((lineup) => lineup.displayName),
+    ).toEqual(["Lineup A", "Lineup B"]);
+  });
 });
 
 describe("hidesNames", () => {
-  test("hides who drafted which from everyone but the players while voting is open", () => {
-    expect(hidesNames({ votingOpen: true, isPlayer: false })).toBe(true);
-    expect(hidesNames({ votingOpen: true, isPlayer: true })).toBe(false);
+  test("hides who drafted which from everyone while voting is open", () => {
+    expect(hidesNames(true)).toBe(true);
   });
 
   test("shows them to everyone once voting is over", () => {
-    expect(hidesNames({ votingOpen: false, isPlayer: false })).toBe(false);
+    expect(hidesNames(false)).toBe(false);
   });
 });

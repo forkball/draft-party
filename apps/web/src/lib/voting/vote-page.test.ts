@@ -185,6 +185,28 @@ test("records abstaining and the owner's changes, and reads the votes again", as
   expect(api.votes).toHaveBeenCalledTimes(3);
 });
 
+test("when the owner closes voting, the ballot is read again for the names", async () => {
+  const hidden = {
+    ...ballotResponse({ lineup: "ana" }),
+    anonymous: true,
+    lineups: [{ playerId: "ana", displayName: "Anafest", color: null, lineupName: null }],
+  };
+  const closed = ballotResponse({ lineup: "ana" }, { closed: true }, [
+    { playerId: "ana", displayName: "Ana", color: "red", lineupName: "Anafest" },
+  ]);
+  const api = fakeVoteApi({
+    ballot: vi.fn<VoteApi["ballot"]>().mockResolvedValueOnce(hidden).mockResolvedValue(closed),
+  });
+  const page = setup(api, { results: resultsResponse() });
+  await settle();
+  expect(page.nameOf("ana")).toBe("Anafest");
+
+  page.votingChanged({ ...hidden.voting, closed: true });
+  await settle();
+  expect(page.nameOf("ana")).toBe("Ana");
+  expect(page.lineupNameOf("ana")).toBe("Anafest");
+});
+
 test("a ballot call on an out-of-date view reads the vote again, and still fails", async () => {
   const conceded = apiError(409, "opponent_conceded");
   const api = fakeVoteApi({ submit: vi.fn(() => Promise.reject(conceded)) });
@@ -229,7 +251,7 @@ test("when the window runs out, it stops polling, reads the final votes and the 
 /** The players are naming their lineups: voting opens in 30 seconds. */
 const naming = { naming: true, opensAt: new Date(NOW + 30_000).toISOString() };
 
-test("names your lineup while naming is open, shows it at once, and lists it with the lineups", async () => {
+test("names your lineup while naming is open, and the lineups go by the names the ballot gives", async () => {
   const api = fakeVoteApi({
     ballot: vi.fn(async () => ballotResponse({ lineup: "ana", candidates: ["ben"] }, naming)),
   });
@@ -246,20 +268,21 @@ test("names your lineup while naming is open, shows it at once, and lists it wit
   expect(api.nameLineup).toHaveBeenCalledWith("Anapalooza");
   // The last name in opens voting, so the vote is read again.
   expect(vi.mocked(api.ballot).mock.calls.length).toBe(reads + 1);
-  // Shown before that read comes back.
-  expect(page.lineupNameOf("ana")).toBe("Anapalooza");
   await settle();
-  expect(page.shownResults?.players.find((p) => p.playerId === "a")?.lineupName).toBeNull();
 
-  // The ballot, read again, carries everyone's names: the lineups take them from it.
+  // The ballot, read again, names each lineup as it's shown while voting: the lineups take that.
   vi.mocked(api.ballot).mockResolvedValue(
     ballotResponse({ lineup: "ana" }, naming, [
-      { playerId: "a", displayName: "Ana", color: null, lineupName: "Ana Fest" },
+      { playerId: "a", displayName: "Ana Fest", color: null, lineupName: null },
     ]),
   );
   page.refresh();
   await settle();
-  expect(page.shownResults?.players.find((p) => p.playerId === "a")?.lineupName).toBe("Ana Fest");
+  expect(page.shownResults?.players.find((p) => p.playerId === "a")).toMatchObject({
+    displayName: "Ana Fest",
+    color: null,
+    lineupName: null,
+  });
 });
 
 test("when naming runs out, the ballot is read again and voting starts", async () => {

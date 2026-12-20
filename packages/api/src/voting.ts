@@ -72,11 +72,14 @@ export interface VotingView {
 /** A lineup on the ballot. */
 export interface BallotLineup {
   playerId: string;
-  /** The player's name, or a label like "Lineup A" while names are hidden (`anonymous`). */
+  /**
+   * The player's name. While names are hidden (`anonymous`), the name the player gave
+   * the lineup, or else a label like "Lineup A".
+   */
   displayName: string;
   /** The player's color. `null` while names are hidden. */
   color: PlayerColor | null;
-  /** The name the player gave their lineup, or `null` if they didn't. Shown even while names are hidden. */
+  /** The name the player gave their lineup, or `null` if they didn't. `null` while names are hidden, when `displayName` carries it. */
   lineupName: string | null;
 }
 
@@ -97,9 +100,9 @@ export interface Ballot {
 export interface BallotResponse {
   voting: VotingView;
   /**
-   * Players' names are hidden from you until voting closes, because you're not a
-   * player: each lineup's `displayName` is a label like "Lineup A", and the
-   * lineups come in that order.
+   * Players' names are hidden from everyone, players included, until voting closes:
+   * each lineup's `displayName` is its own name or a label like "Lineup A", and the
+   * lineups come in label order.
    */
   anonymous: boolean;
   /** Every lineup, in draft order, or in label order when `anonymous`. */

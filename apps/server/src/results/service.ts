@@ -61,7 +61,7 @@ export function createResultsService({ db, events, clock }: ResultsServiceOption
           .map(({ artist_id, name, tier, price }) => ({ artistId: artist_id, name, tier, price }))
           .sort(compareBilling),
       }));
-      const anonymous = hidesNames({ votingOpen: status === "voting", isPlayer });
+      const anonymous = hidesNames(status === "voting");
       const players = anonymous ? anonymize(room.id, results) : results;
       return ok({
         code: room.code,
