@@ -37,7 +37,8 @@ export function createResultsService({ db, events, clock }: ResultsServiceOption
     ): Promise<Result<ResultsResponse, ResultsError>> {
       const [room] = await findRoomByCode.run({ code }, db);
       if (!room) return fail("room_not_found");
-      const status = roomStatus(room, clock());
+      const now = clock();
+      const status = roomStatus(room, now);
       if (status !== "voting" && status !== "closed") {
         return fail("draft_not_finished");
       }
@@ -70,6 +71,7 @@ export function createResultsService({ db, events, clock }: ResultsServiceOption
         decades: settings.decades,
         budget: settings.budget,
         anonymous,
+        naming: status === "voting" && now < room.voting_opens_at!.getTime(),
         players,
       });
     },

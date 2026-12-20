@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import { finishAnimationsAtOnce } from "#lib/fixtures/animations.ts";
 import type { VoteApi } from "#lib/voting/ballot.ts";
-import { apiError } from "../../fixtures/api.ts";
+import { apiError, resultsResponse } from "../../fixtures/api.ts";
 import {
   ballotResponse,
   counts,
@@ -699,6 +699,7 @@ describe("names while voting is open", () => {
     decades: [],
     budget: 30,
     anonymous,
+    naming: false,
     players: (anonymous ? ["Lineup A", "Lineup B"] : ["Ana", "Ben"]).map((displayName, i) => ({
       playerId: ["ben", "ana"][i]!,
       displayName,
@@ -761,6 +762,7 @@ describe("puts the lineups", () => {
     decades: [],
     budget: 30,
     anonymous: false,
+    naming: false,
     players: [
       {
         playerId: "ana",
@@ -1107,6 +1109,7 @@ describe("naming the festivals", () => {
     expect(await screen.findByRole("heading", { name: "Name your festival" })).toBeTruthy();
     expect(screen.getByText("45 seconds")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Vote" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "The lineups" })).toBeNull();
 
     await user.type(screen.getByLabelText("Festival name"), "Anapalooza");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -1125,6 +1128,7 @@ describe("naming the festivals", () => {
     expect(screen.queryByLabelText("Festival name")).toBeNull();
     expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
     expect(screen.queryByRole("button", { name: "Share the vote" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "The lineups" })).toBeNull();
   });
 
   test("once voting is open, the names show on the ballot and can't be changed", async () => {
@@ -1142,5 +1146,17 @@ describe("naming the festivals", () => {
     expect(await screen.findByText("Bentonbury")).toBeTruthy();
     expect(screen.getByText("Lineup A")).toBeTruthy();
     expect(screen.queryByLabelText("Festival name")).toBeNull();
+  });
+
+  test("the server keeps the lineups back too, so they don't show before the ballot loads", () => {
+    render(VoteView, {
+      code: "K7MPQ2",
+      access: "public",
+      results: resultsResponse({ naming: true }),
+      shareUrl: "https://draft.party/vote/K7MPQ2",
+      api: fakeVoteApi({ ballot: () => new Promise(() => {}) }),
+      clock: () => NOW,
+    });
+    expect(screen.queryByRole("heading", { name: "The lineups" })).toBeNull();
   });
 });

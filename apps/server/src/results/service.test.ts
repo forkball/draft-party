@@ -211,6 +211,7 @@ describeWithDatabase("results service", () => {
       const { code, ana, ben } = await naming();
       expect(await opensAt(code)).toBe(DONE + NAMING_MS);
       expect(value(await voting.getBallot(code, ana)).voting.naming).toBe(true);
+      expect(value(await results.getResults(code, ana)).naming).toBe(true);
       expect(await voting.abstain(code, ana)).toEqual({ ok: false, error: "naming_open" });
 
       value(await results.nameLineup(code, ana, "Anapalooza"));
@@ -227,6 +228,7 @@ describeWithDatabase("results service", () => {
         closesAt: new Date(now + 24 * HOUR).toISOString(),
       });
       expect(value(await voting.abstain(code, ana))).toBeUndefined();
+      expect(value(await results.getResults(code, ana)).naming).toBe(false);
     });
 
     test("without everyone, voting opens when the time runs out, and the names are fixed", async () => {

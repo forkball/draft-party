@@ -62,6 +62,7 @@ export function resultsResponse(overrides: Partial<ResultsResponse> = {}): Resul
     decades: [],
     budget: 30,
     anonymous: false,
+    naming: false,
     players: [
       {
         playerId: "a",

@@ -45,6 +45,8 @@ export interface ResultsResponse {
    * and the lineups come in that order.
    */
   anonymous: boolean;
+  /** The players are still naming their lineups: the vote page keeps the lineups back until voting opens. */
+  naming: boolean;
   /** In draft order, or in label order when `anonymous`. */
   players: PlayerResults[];
 }

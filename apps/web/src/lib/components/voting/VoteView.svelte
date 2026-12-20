@@ -55,6 +55,8 @@
   $effect(() => page.start());
 
   const results = $derived(page.shownResults);
+  // The ballot says once it loads; before that, the lineups the server rendered with.
+  const namingNow = $derived(page.voting ? page.naming : !!results?.naming);
   const ballot = $derived(page.ballot);
   const votes = $derived(page.votes);
   const voting = $derived(page.voting);
@@ -89,8 +91,9 @@
 
 {#snippet lineups()}
   <!-- Outside the vote's loading state, so the server renders the lineups for search engines and no-JS readers.
-       Not while the ballot is to fill in: it shows each lineup's artists, so the full list would only repeat them. -->
-  {#if access !== "not_finished" && results && !ranking}
+       Not while the ballot is to fill in: it shows each lineup's artists, so the full list would only repeat them.
+       Not while the players name theirs either: the festivals go up together when voting opens. -->
+  {#if access !== "not_finished" && results && !ranking && !namingNow}
     <section class="flex flex-col gap-3" aria-labelledby="lineups-heading">
       <h2 id="lineups-heading" class="text-xl font-semibold">The lineups</h2>
       <!-- Waits for the ballot, so it doesn't show here and then jump into the ballot. -->
