@@ -31,9 +31,12 @@ test("a shared display shows the lobby and the draft, and the phones play nothin
   await expect(display.getByRole("timer")).toBeVisible();
 
   // The display plays the artists, so the phones offer no sample.
-  await expect(lot(ana).getByRole("button", { name: /Play a sample/ })).toHaveCount(0);
+  await expect(lot(ana).getByRole("button", { name: /sample of/ })).toHaveCount(0);
   await expect(ana.getByText("The room's shared display plays each artist.")).toBeVisible();
-  await expect(lot(display).getByRole("button", { name: /a sample of/ })).toBeVisible();
+  // "Play" or "Stop": the sample may have started by now, where Deezer answers.
+  await expect(
+    lot(display).getByRole("button", { name: /(Play a|Stop the) sample of/ }),
+  ).toBeVisible();
 });
 
 test("once the draft ends, the display shows the vote without a ballot", async ({
