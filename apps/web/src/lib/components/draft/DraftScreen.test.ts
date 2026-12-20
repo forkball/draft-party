@@ -12,7 +12,8 @@ import DraftScreen from "./DraftScreen.svelte";
 // The shared sample player, with a fake Deezer and a fake audio element.
 const audio = { src: "", onended: null, play: vi.fn(async () => {}), pause: vi.fn() };
 vi.mock("#lib/samples/player.svelte.ts", async (importOriginal) => {
-  const { SamplePlayer } = await importOriginal<typeof import("#lib/samples/player.svelte.ts")>();
+  const original = await importOriginal<typeof import("#lib/samples/player.svelte.ts")>();
+  const { SamplePlayer } = original;
   const samplePlayer = new SamplePlayer({
     load: vi.fn(async (id): Promise<ArtistSample> => ({
       previewUrl: `https://cdnt-preview.dzcdn.net/${id}.mp3`,
@@ -22,7 +23,7 @@ vi.mock("#lib/samples/player.svelte.ts", async (importOriginal) => {
     })),
     createAudio: () => audio as unknown as HTMLAudioElement,
   });
-  return { SamplePlayer, samplePlayer };
+  return { ...original, samplePlayer };
 });
 
 afterEach(() => {
@@ -32,7 +33,7 @@ afterEach(() => {
 });
 
 /** Renders a scenario on its viewer's screen, at the moment it was built. */
-function renderScenario(name: ScenarioName, genres?: ("pop" | "indie")[]) {
+function renderScenario(name: ScenarioName, genres?: ("pop" | "indie")[], { sound = true } = {}) {
   const { build, viewer } = SCENARIOS[name];
   const { state, now, before, events } = build();
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval", "setTimeout"] });
@@ -53,6 +54,7 @@ function renderScenario(name: ScenarioName, genres?: ("pop" | "indie")[]) {
     feedback: { id: 1, ...describeUpdate(viewOf(before, viewer), events, viewer, ARTISTS) },
     votingHref: "/vote/K7MPQ2",
     genres,
+    sound,
   });
   return { state, actions, rerender: rendered.rerender };
 }
@@ -248,6 +250,17 @@ test("plays a sample of the artist up for auction, and stops it when they're gon
   await rerender({
     view: { ...viewOf(state, SCENARIOS["Waiting for the opener"].viewer), lot: null },
   });
+  expect(samplePlayer.current).toBeNull();
+});
+
+test("in a room with a shared display, the phone plays nothing and offers no sample", async () => {
+  samplePlayer.setAutoplay(true);
+  renderScenario("Waiting for the opener", undefined, { sound: false });
+
+  expect(within(lot()).queryByRole("button", { name: /Play a sample/ })).toBeNull();
+  expect(screen.queryByRole("checkbox", { name: /Play a sample of each artist/ })).toBeNull();
+  expect(screen.getByText("The room's shared display plays each artist.")).toBeTruthy();
+  flushSync();
   expect(samplePlayer.current).toBeNull();
 });
 

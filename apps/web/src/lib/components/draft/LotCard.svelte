@@ -13,6 +13,7 @@
     players,
     you,
     claim = null,
+    sound = true,
     children,
   }: {
     lot: LotView;
@@ -22,6 +23,8 @@
     you: string;
     /** Why the opener can only claim the artist, as `claimOnly` says. */
     claim?: "skipped" | "alone" | null;
+    /** Whether to offer the artist's sample: not on a phone when a shared display plays it. */
+    sound?: boolean;
     /** Shown under the lot's details: the round and the players. */
     children?: Snippet;
   } = $props();
@@ -40,7 +43,9 @@
           <h2 class="text-2xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere]">
             {artistName}<span class="sr-only">, {tierLabel(lot.tier)}</span>
           </h2>
-          <SampleButton artistId={lot.artistId} name={artistName} round />
+          {#if sound}
+            <SampleButton artistId={lot.artistId} name={artistName} round />
+          {/if}
         </div>
         {#if lot.highBid}
           <!-- Labelled, so it doesn't read as a budget beside the player cards' amounts;
@@ -61,7 +66,9 @@
         {/if}
       </div>
       <!-- Across the card rather than under the button, so the high bid doesn't squeeze it. -->
-      <SampleStatus artistId={lot.artistId} class="min-w-0" />
+      {#if sound}
+        <SampleStatus artistId={lot.artistId} class="min-w-0" />
+      {/if}
       {#if !lot.highBid}
         <p class="text-muted-foreground">
           {lot.openerId === you && claim === "skipped"

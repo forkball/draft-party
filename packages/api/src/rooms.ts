@@ -121,6 +121,11 @@ export const RoomSettingsSchema = z.object({
   /** Public rooms are listed on the home page while they're in the lobby. */
   visibility: z.enum(["private", "public"]),
   /**
+   * A shared screen, such as a TV, shows the draft for a group in one place and is the only
+   * device that plays artists' samples. Anyone with the code can open it.
+   */
+  display: z.boolean(),
+  /**
    * The genres the pool is drawn from: artists with any of them. Empty means the whole
    * catalog. Kept in `GENRES` order without repeats, so the same choice always compares equal.
    */
@@ -145,6 +150,7 @@ export const DEFAULT_ROOM_SETTINGS: Readonly<RoomSettings> = Object.freeze({
   votingAudience: "players",
   votingWindowHours: VOTING_WINDOW_HOURS.default,
   visibility: "private",
+  display: false,
   genres: [],
   decades: [],
 });

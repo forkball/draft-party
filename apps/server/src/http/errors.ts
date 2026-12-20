@@ -54,6 +54,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   players_not_ready: "Every player has to be ready",
   pool_too_small: "A tier has too few artists for this many players",
   draft_not_running: "The room has no draft running",
+  display_off: "The room is drafting without a shared display",
   server_error: "Saving that failed, so nothing changed",
 };
 

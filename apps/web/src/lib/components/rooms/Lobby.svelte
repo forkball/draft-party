@@ -1,5 +1,6 @@
 <script lang="ts">
   import { MIN_PLAYERS, type PlayerColor, type RoomSettingsPatch, type RoomView } from "@draft/api";
+  import { resolve } from "$app/paths";
   import { listOf } from "#lib/format.ts";
   import { untrack } from "svelte";
   import { errorMessage } from "#lib/errors.ts";
@@ -19,6 +20,7 @@
   let {
     room,
     shareUrl,
+    displayUrl,
     updateSettings,
     online,
     leave,
@@ -32,6 +34,8 @@
   }: {
     room: RoomView;
     shareUrl: string;
+    /** Where a shared screen opens the room, in full, to read out. */
+    displayUrl: string;
     updateSettings: (patch: RoomSettingsPatch) => Promise<RoomView>;
     /** Who's connected, once the live connection knows. */
     online?: ReadonlySet<string>;
@@ -109,6 +113,16 @@
       <div class="mt-2 flex flex-col items-center gap-1">
         <ShareButton url={shareUrl} />
       </div>
+      {#if room.settings.display}
+        <p class="mt-3 text-sm text-muted-foreground">
+          On the shared screen, open
+          <a
+            href={resolve("/r/[code]/display", { code: room.code })}
+            target="_blank"
+            class="font-medium break-all">{displayUrl}</a
+          >
+        </p>
+      {/if}
     </Card.Content>
   </Card.Root>
 </section>

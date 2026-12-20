@@ -1,12 +1,14 @@
 import { describe, expect, test } from "vitest";
 import {
   DraftActionPayloadSchema,
+  RoomDisplayPayloadSchema,
   RoomJoinPayloadSchema,
   RoomStartPayloadSchema,
 } from "./socket.ts";
 
 describe.each([
   { name: "RoomJoinPayloadSchema", schema: RoomJoinPayloadSchema },
+  { name: "RoomDisplayPayloadSchema", schema: RoomDisplayPayloadSchema },
   { name: "RoomStartPayloadSchema", schema: RoomStartPayloadSchema },
 ])("$name", ({ schema }) => {
   test("normalizes the room code", () => {

@@ -26,6 +26,7 @@
   import ToggleGroup from "../ui/ToggleGroup.svelte";
   import { toggled } from "#lib/toggle.ts";
   import Field from "../ui/Field.svelte";
+  import Checkbox from "../ui/Checkbox.svelte";
   import { roomFilters } from "#lib/rooms/filters.svelte.ts";
   import { onMount } from "svelte";
 
@@ -141,6 +142,20 @@
     () => settings.visibility,
     (v) => (settings.visibility = v as Visibility),
   )}
+
+  <!-- An API older than the web app (a preview against production) has no such setting, and would reject it. -->
+  {#if settings.display !== undefined}
+    <fieldset class="min-w-0">
+      <GroupTitle as="legend" class="mb-3">Shared display</GroupTitle>
+      <Checkbox bind:checked={settings.display} aria-describedby="{uid}-display-hint">
+        Show the draft on a shared screen
+      </Checkbox>
+      <p id="{uid}-display-hint" class="mt-2 text-sm text-muted-foreground">
+        For playing in one place: a TV or laptop shows the auction, the bids and the countdown, and
+        is the only device that plays the music. Phones are for bidding.
+      </p>
+    </fieldset>
+  {/if}
 
   <fieldset class="min-w-0">
     <GroupTitle as="legend" class="mb-3">Players</GroupTitle>

@@ -42,6 +42,7 @@ describeWithDatabase("room routes", () => {
           votingAudience: "players",
           votingWindowHours: 24,
           visibility: "private",
+          display: false,
           genres: [],
           decades: [],
         },

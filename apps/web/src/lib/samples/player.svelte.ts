@@ -1,4 +1,5 @@
 import type { ArtistSample, SampleTrack } from "@draft/api";
+import { untrack } from "svelte";
 import { ApiError } from "#lib/api/client.ts";
 import { errorMessage } from "#lib/errors.ts";
 
@@ -114,3 +115,24 @@ export class SamplePlayer {
 }
 
 export const samplePlayer = new SamplePlayer();
+
+/**
+ * For a component showing a draft: starts each lot's artist as they come up, while `autoplay`
+ * says to, and stops a sample when its lot ends, so it never plays over the next artist. Stops
+ * whatever is playing when the component goes. Call it while the component initializes.
+ */
+export function playEachLot(
+  player: SamplePlayer,
+  lotArtist: () => string | undefined,
+  autoplay: () => boolean,
+): void {
+  $effect(() => {
+    const artistId = lotArtist();
+    // Untracked, so stopping it by hand doesn't start it again.
+    if (artistId && autoplay()) untrack(() => void player.play(artistId));
+    return () => {
+      if (player.current === artistId) player.stop();
+    };
+  });
+  $effect(() => () => player.stop());
+}

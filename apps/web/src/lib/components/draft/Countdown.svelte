@@ -12,6 +12,7 @@
     serverOffset,
     durationMs,
     label,
+    large = false,
     children,
   }: {
     /** When it ends, in server time (epoch ms). */
@@ -22,6 +23,8 @@
     durationMs: number;
     /** What's counting down, like "Bidding ends in". */
     label: string;
+    /** For a screen across the room, like a shared display: a bigger number and bar. */
+    large?: boolean;
     /** Shown instead of the label, which the timer still reads out. */
     children?: Snippet;
   } = $props();
@@ -52,7 +55,7 @@
     {#if children}
       {@render children()}
     {:else}
-      <span class="text-sm text-muted-foreground">{label}</span>
+      <span class={cn("text-muted-foreground", large ? "text-2xl" : "text-sm")}>{label}</span>
     {/if}
     <!-- Keyed by the deadline, so the number pulses whenever the countdown resets. -->
     {#key deadline}
@@ -61,12 +64,16 @@
         aria-label="{label} {plural(seconds, 'second')}"
         class={cn(
           "animate-in font-mono text-2xl font-bold tabular-nums duration-300 zoom-in-125",
+          large && "text-7xl leading-none",
           urgent && "text-destructive motion-safe:animate-pulse",
         )}>{seconds}s</span
       >
     {/key}
   </div>
-  <div class="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+  <div
+    class={cn("overflow-hidden rounded-full bg-muted", large ? "h-4" : "h-1.5")}
+    aria-hidden="true"
+  >
     <div
       class={cn("h-full rounded-full bg-primary", urgent && "bg-destructive")}
       style:width="{fraction * 100}%"

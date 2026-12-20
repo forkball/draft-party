@@ -15,6 +15,14 @@ export async function openLiveRoom(code: string): Promise<LiveRoom> {
   return new LiveRoom(roomServerSocket(), code, playerId, renewGuestToken);
 }
 
+/**
+ * Opens a room on a shared display: the room and its draft as anyone with the code sees
+ * them, without taking a seat. Call `connect()` on the result, as with `openLiveRoom`.
+ */
+export function openDisplayRoom(code: string): LiveRoom {
+  return new LiveRoom(roomServerSocket(), code, "", renewGuestToken, "display");
+}
+
 /** A socket to the room server, as this browser's player. Not connected yet. */
 function roomServerSocket(): RoomSocket {
   return io(PUBLIC_API_URL, {
