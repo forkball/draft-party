@@ -1105,26 +1105,26 @@ describe("naming the festivals", () => {
     });
     show(api);
     expect(await screen.findByRole("heading", { name: "Name your festival" })).toBeTruthy();
-    expect(screen.getByText("Voting opens in")).toBeTruthy();
     expect(screen.getByText("45 seconds")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Vote" })).toBeNull();
 
     await user.type(screen.getByLabelText("Festival name"), "Anapalooza");
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(api.nameLineup).toHaveBeenCalledWith("Anapalooza");
-    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect(await screen.findByText("Saved")).toBeTruthy();
   });
 
-  test("anyone else waits for voting to open", async () => {
+  test("anyone else gets one line until voting opens: no card, no sharing", async () => {
     const api = fakeVoteApi({
       ballot: async () =>
         ballotResponse({ voterKind: "crowd", candidates: ["ana", "ben"] }, naming),
     });
     show(api);
-    expect(
-      await screen.findByRole("heading", { name: "The players are naming their festivals" }),
-    ).toBeTruthy();
+    expect(await screen.findByText(/The players are naming their festivals/)).toBeTruthy();
+    expect(screen.getByText("45 seconds")).toBeTruthy();
     expect(screen.queryByLabelText("Festival name")).toBeNull();
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Share the vote" })).toBeNull();
   });
 
   test("once voting is open, the names show on the ballot and can't be changed", async () => {

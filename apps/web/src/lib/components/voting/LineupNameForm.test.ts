@@ -9,15 +9,14 @@ const field = () => screen.getByLabelText("Festival name");
 const saveButton = () => screen.getByRole("button", { name: "Save" });
 const echo = () => vi.fn(async (lineupName: string | null) => ({ lineupName }));
 
-test("saves the name, trimmed, and says voting waits for everyone", async () => {
+test("saves the name, trimmed, and says so", async () => {
   const save = echo();
   render(LineupNameForm, { name: null, save });
   await userEvent.type(field(), "  Anapalooza ");
   await userEvent.click(saveButton());
   expect(save).toHaveBeenCalledWith("Anapalooza");
   const status = await screen.findByRole("status");
-  expect(status.textContent).toContain("Saved.");
-  expect(status.textContent).toContain("Voting opens once everyone's done");
+  expect(status.textContent).toContain("Saved");
   // Saved as it is: nothing to save again until it changes.
   expect(saveButton()).toHaveProperty("disabled", true);
   expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
@@ -28,7 +27,7 @@ test("Skip saves no name", async () => {
   render(LineupNameForm, { name: null, save });
   await userEvent.click(screen.getByRole("button", { name: "Skip" }));
   expect(save).toHaveBeenCalledWith(null);
-  expect((await screen.findByRole("status")).textContent).toContain("Skipped.");
+  expect((await screen.findByRole("status")).textContent).toContain("Skipped");
 });
 
 test("an emptied field clears the name", async () => {

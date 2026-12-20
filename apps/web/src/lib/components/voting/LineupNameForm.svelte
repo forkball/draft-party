@@ -3,7 +3,6 @@
   import { LINEUP_NAME_MAX } from "@draft/game";
   import { errorMessage } from "#lib/errors.ts";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
-  import Field from "../ui/Field.svelte";
   import { Button } from "../ui/button/index.ts";
   import { Input } from "../ui/input/index.ts";
 
@@ -19,7 +18,6 @@
     save: (lineupName: string | null) => Promise<NameLineupResponse>;
   } = $props();
 
-  const uid = $props.id();
   // svelte-ignore state_referenced_locally
   let value = $state(name ?? "");
   let busy = $state(false);
@@ -57,34 +55,32 @@
   }
 </script>
 
-<form class="flex flex-col gap-3" {onsubmit}>
-  <Field id="{uid}-name" label="Festival name">
-    <div class="flex gap-2">
-      <Input
-        id="{uid}-name"
-        class="h-10"
-        bind:value
-        maxlength={LINEUP_NAME_MAX}
-        placeholder="Optional"
-        autocomplete="off"
-        disabled={busy}
-        oninput={() => (done = null)}
-      />
-      <Button type="submit" class="h-10" disabled={busy || value.trim() === savedValue}>Save</Button
-      >
-    </div>
-  </Field>
-  <p class="text-sm text-muted-foreground">
-    Voters see it over your lineup, even while players' names are hidden. It's fixed once voting
-    opens.
-  </p>
+<form class="flex flex-col gap-2" {onsubmit}>
+  <div class="flex gap-2">
+    <Input
+      class="h-10"
+      aria-label="Festival name"
+      bind:value
+      maxlength={LINEUP_NAME_MAX}
+      placeholder="Festival name"
+      autocomplete="off"
+      disabled={busy}
+      oninput={() => (done = null)}
+    />
+    <Button type="submit" class="h-10" disabled={busy || value.trim() === savedValue}>Save</Button>
+  </div>
+  <!-- One quiet line under the field: Skip until they've saved or skipped, then what they did. -->
   {#if done}
-    <p role="status" class="text-sm">
-      <span class="font-medium">{done === "saved" ? "Saved." : "Skipped."}</span>
-      Voting opens once everyone's done. You can still change it until then.
+    <p role="status" class="text-sm text-muted-foreground">
+      {done === "saved" ? "Saved" : "Skipped"}
     </p>
   {:else}
-    <Button variant="outline" class="self-start" disabled={busy} onclick={() => send(null)}>
+    <Button
+      variant="link"
+      class="h-auto self-start p-0 text-muted-foreground"
+      disabled={busy}
+      onclick={() => send(null)}
+    >
       Skip
     </Button>
   {/if}

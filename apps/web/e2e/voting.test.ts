@@ -212,17 +212,15 @@ test("players name their festivals before the vote, which opens once they're don
   // While the players name theirs, there's no ballot, for them or anyone else.
   const fan = await browserFor(browser);
   await fan.goto(`/vote/${code}`);
-  await expect(
-    fan.getByRole("heading", { name: "The players are naming their festivals" }),
-  ).toBeVisible();
+  await expect(fan.getByText(/The players are naming their festivals/)).toBeVisible();
+  await expect(fan.getByRole("button", { name: "Share the vote" })).toHaveCount(0);
   await expect(fan.getByLabel("Festival name")).toHaveCount(0);
 
   const anaPage = await browserFor(browser, ana);
   await anaPage.goto(`/vote/${code}`);
-  await expect(anaPage.getByText("Voting opens in")).toBeVisible();
   await anaPage.getByLabel("Festival name").fill("Anapalooza");
   await anaPage.getByRole("button", { name: "Save" }).click();
-  await expect(anaPage.getByText("Saved.")).toBeVisible();
+  await expect(anaPage.getByText("Saved", { exact: true })).toBeVisible();
   await expect(anaPage.getByRole("button", { name: "Abstain" })).toHaveCount(0);
 
   // Ben skips: everyone's done, so voting opens on every page, sooner than a poll would.
