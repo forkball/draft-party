@@ -14,6 +14,7 @@
     onchange,
     disabled = false,
     hosted = false,
+    wide = false,
   }: {
     room: RoomView;
     updateSettings: (patch: RoomSettingsPatch) => Promise<RoomView>;
@@ -21,6 +22,8 @@
     disabled?: boolean;
     /** The owner hosts from the shared display, so it stays on. */
     hosted?: boolean;
+    /** Two columns where there's room. */
+    wide?: boolean;
   } = $props();
 
   // The owner edits a copy. A refresh replaces it only while it has no unsaved changes.
@@ -62,6 +65,7 @@
     disabled={disabled || busy}
     joined={room.players.length}
     {hosted}
+    {wide}
   />
   <Button type="submit" variant="outline" disabled={disabled || busy || !dirty}>
     Save settings

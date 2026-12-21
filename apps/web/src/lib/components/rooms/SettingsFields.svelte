@@ -38,6 +38,7 @@
     joined = 1,
     part = "all",
     hosted = false,
+    wide = false,
   }: {
     settings: RoomSettings;
     disabled?: boolean;
@@ -46,6 +47,8 @@
     part?: SettingsPart;
     /** The owner hosts from the shared display, so the display stays on and isn't offered. */
     hosted?: boolean;
+    /** Lays the sections out in two columns where there's room, as on a big screen. */
+    wide?: boolean;
   } = $props();
 
   const shows = (key: keyof RoomSettings) => inPart(part, key);
@@ -143,7 +146,14 @@
 
 <!-- Paired fields share a row at every width, so their labels stay short and their units sit inside the inputs.
      A field with no partner takes the whole row. -->
-<fieldset class={["flex min-w-0 flex-col", plain ? "gap-5" : "gap-6"]} {disabled}>
+<fieldset
+  class={[
+    "flex min-w-0 flex-col",
+    plain ? "gap-5" : "gap-6",
+    wide && "md:grid md:grid-cols-2 md:gap-x-10",
+  ]}
+  {disabled}
+>
   <legend class="sr-only">Room settings</legend>
 
   {#if shows("visibility")}
