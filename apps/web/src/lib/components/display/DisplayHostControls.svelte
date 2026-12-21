@@ -29,10 +29,10 @@
   } = $props();
 </script>
 
-<section aria-label="Host controls" class="flex flex-wrap items-start justify-center gap-6">
+<section aria-label="Host controls" class="flex flex-wrap items-center justify-center gap-6">
   {#if !drafting}
     <div class="flex flex-col items-center gap-1">
-      <StartDraftButton {room} {start} />
+      <StartDraftButton {room} {start} large />
     </div>
     <Dialog.Root>
       <Dialog.Trigger class={buttonVariants({ size: "lg", variant: "outline" })}>

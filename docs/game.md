@@ -43,7 +43,7 @@ A room drafting without a shared display doesn't show its draft on one: a displa
 
 #### Hosting from the shared screen
 
-Creating a room asks **Where does everyone watch?**: **On their phones** (no shared display), **On another screen** (the creator plays, and the room's shared display is on), or **On this screen**, which creates the room on the TV or laptop everyone watches. That device then **owns the room without playing**: it asks for no name, takes no seat or color, and goes straight to the display page. Everyone joins on their phones, so a full room is still 8 players. The room's shared display is on, and stays on.
+Creating a room asks **Where does everyone watch?**: **Phones** (no shared display), **Another screen** (the creator plays, and the room's shared display is on), or **Here**, which creates the room on the TV or laptop everyone watches. That device then **owns the room without playing**: it asks for no name, takes no seat or color, and goes straight to the display page. Everyone joins on their phones, so a full room is still 8 players. The room's shared display is on, and stays on.
 
 On its display page, the host gets the owner's controls: **Start the draft** once at least 2 players have joined and every one of them is ready, the room's **Settings**, and **Delete room**, then **Cancel draft** while drafting and, once voting opens, the voting owner's controls (who can vote, the window, ending it early). It can't vote unless the vote is open to people outside the group. The host can't create another room while this one is open, the same as an owner who plays.
 

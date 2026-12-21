@@ -68,7 +68,7 @@ test("the shared screen creates the room, hosts it without a seat, and starts th
   const display = await browserFor(browser);
   await display.goto("/");
   await display.getByRole("button", { name: "Create a room" }).click();
-  await display.getByLabel("On this screen").click();
+  await display.getByLabel("Here", { exact: true }).click();
   await display.getByRole("button", { name: "Create room" }).click();
   await expect(display).toHaveURL(/\/r\/\w{6}\/display$/);
   const code = new URL(display.url()).pathname.split("/")[2]!;

@@ -36,7 +36,7 @@ test("starts with the remembered name, and sends only the settings that changed"
   render(CreateRoomForm, { create, oncreated: vi.fn() });
 
   expect(screen.getByLabelText<HTMLInputElement>("Your name").value).toBe("Ana");
-  await userEvent.click(screen.getByLabelText("On another screen"));
+  await userEvent.click(screen.getByLabelText("Another screen"));
   const toggle = screen.getByRole("button", { name: /More settings/ });
   expect(toggle.textContent).not.toMatch(/change/);
   await userEvent.click(toggle);
@@ -61,8 +61,10 @@ test("on the shared screen, creates a room it hosts: no name, and the display is
   render(CreateRoomForm, { create, oncreated: vi.fn() });
 
   // Picking another screen first, then this one, leaves no setting behind.
-  await userEvent.click(screen.getByLabelText("On another screen"));
-  await userEvent.click(screen.getByLabelText("On this screen"));
+  await userEvent.click(screen.getByLabelText("Another screen"));
+  await userEvent.click(screen.getByLabelText("Here"));
+  expect(screen.getByRole("radiogroup").getAttribute("aria-describedby")).toBeTruthy();
+  expect(screen.getByText(/hosts and shows the draft/)).toBeTruthy();
   expect(screen.queryByLabelText("Your name")).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Create room" }));
 
@@ -72,9 +74,9 @@ test("on the shared screen, creates a room it hosts: no name, and the display is
 test("asks once where everyone watches, and the settings don't ask again", async () => {
   render(CreateRoomForm, { create: vi.fn(), oncreated: vi.fn() });
   const watch = screen.getByRole("radiogroup", { name: "Where does everyone watch?" });
-  expect(
-    screen.getByLabelText<HTMLButtonElement>("On their phones").getAttribute("aria-checked"),
-  ).toBe("true");
+  expect(screen.getByLabelText<HTMLButtonElement>("Phones").getAttribute("aria-checked")).toBe(
+    "true",
+  );
   expect(watch.querySelectorAll("[role=radio]")).toHaveLength(3);
   await userEvent.click(screen.getByRole("button", { name: /More settings/ }));
   expect(screen.queryByRole("checkbox", { name: /shared screen/ })).toBeNull();
