@@ -17,8 +17,11 @@ export class SamplePlayer {
   playing = $state(false);
   /** The track playing, for credit. */
   sample = $state<SampleTrack | null>(null);
-  /** Why the last artist's sample didn't play. */
-  error = $state<{ artistId: string; message: string } | null>(null);
+  /**
+   * Why the last artist's sample didn't play, and whether it's because the browser refuses sound
+   * until someone presses something on the page.
+   */
+  error = $state<{ artistId: string; message: string; blocked: boolean } | null>(null);
   /**
    * Whether the draft plays each artist's sample as they come up. Off until this device turns
    * it on, so a room full of phones doesn't play at once.
@@ -79,13 +82,14 @@ export class SamplePlayer {
       this.stop();
       // Browsers refuse sound the page starts on its own until the player has tapped it,
       // which can happen to auto-play after a reload.
+      const blocked = e instanceof DOMException && e.name === "NotAllowedError";
       const message =
         e instanceof ApiError
           ? errorMessage(e)
-          : e instanceof DOMException && e.name === "NotAllowedError"
+          : blocked
             ? "Your browser didn't let the sample start on its own. Press play to hear it."
             : "The sample didn't play.";
-      this.error = { artistId, message };
+      this.error = { artistId, message, blocked };
     }
   }
 
@@ -126,10 +130,14 @@ export function playEachLot(
   lotArtist: () => string | undefined,
   autoplay: () => boolean,
 ): void {
+  // Derived, so the effect reruns only when the artist or the setting changes: each bid sends
+  // a new view of the same lot, and rerunning on it would restart the sample.
+  const current = $derived(lotArtist());
+  const on = $derived(autoplay());
   $effect(() => {
-    const artistId = lotArtist();
+    const artistId = current;
     // Untracked, so stopping it by hand doesn't start it again.
-    if (artistId && autoplay()) untrack(() => void player.play(artistId));
+    if (artistId && on) untrack(() => void player.play(artistId));
     return () => {
       if (player.current === artistId) player.stop();
     };

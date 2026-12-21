@@ -18,7 +18,7 @@ test("a shared display shows the lobby and the draft, and the phones play nothin
   for (const name of ["Ana", "Ben"]) {
     await expect(display.getByRole("listitem").filter({ hasText: name })).toBeVisible();
   }
-  await display.getByRole("button", { name: "Turn on the sound" }).click();
+  // On from the start, for the host who starts the draft from here.
   await expect(display.getByRole("button", { name: "Sound on" })).toBeVisible();
 
   await ana.getByRole("button", { name: "Start the draft" }).click();

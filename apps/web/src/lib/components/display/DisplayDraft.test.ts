@@ -1,16 +1,41 @@
-import { render, screen, within } from "@testing-library/svelte";
+import type { ArtistSample } from "@draft/api";
+import { render, screen, waitFor, within } from "@testing-library/svelte";
 import { afterEach, expect, test, vi } from "vitest";
-import { ANA, ARTISTS, BEN, outbid, viewOf } from "#lib/fixtures/draft.ts";
+import { ANA, ARTISTS, BEN, holding, outbid, viewOf } from "#lib/fixtures/draft.ts";
 import { samplePlayer } from "#lib/samples/player.svelte.ts";
 import DisplayDraft from "./DisplayDraft.svelte";
 
-afterEach(() => vi.useRealTimers());
+// The shared sample player, with a fake Deezer and a fake audio element.
+const { audio, load } = vi.hoisted(() => ({
+  audio: { src: "", onended: null, play: vi.fn(async () => {}), pause: vi.fn() },
+  load: vi.fn(async (id: string): Promise<ArtistSample> => ({
+    previewUrl: `https://cdnt-preview.dzcdn.net/${id}.mp3`,
+    track: "Top Track",
+    trackUrl: "https://www.deezer.com/track/1",
+    source: "deezer",
+    next: [],
+  })),
+}));
+vi.mock("#lib/samples/player.svelte.ts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("#lib/samples/player.svelte.ts")>();
+  const samplePlayer = new original.SamplePlayer({
+    load,
+    createAudio: () => audio as unknown as HTMLAudioElement,
+  });
+  return { ...original, samplePlayer };
+});
 
-function renderBoard(sound = false) {
-  const { state, now } = outbid();
+afterEach(() => {
+  vi.useRealTimers();
+  vi.clearAllMocks();
+  samplePlayer.stop();
+});
+
+function renderBoard(sound = false, moment = outbid()) {
+  const { state, now } = moment;
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(now);
-  render(DisplayDraft, {
+  const result = render(DisplayDraft, {
     view: viewOf(state, ""),
     artists: ARTISTS,
     serverOffset: 0,
@@ -21,11 +46,11 @@ function renderBoard(sound = false) {
     colors: { [ANA]: "blue", [BEN]: "orange" },
     sound,
   });
-  return state;
+  return { state, rerender: result.rerender };
 }
 
 test("shows the artist, the countdown and who has bid, newest first", () => {
-  const state = renderBoard();
+  const { state } = renderBoard();
 
   const lot = screen.getByRole("region", { name: "Up for auction" });
   expect(within(lot).getByRole("heading").textContent).toContain(
@@ -43,4 +68,17 @@ test("plays nothing until the sound is on, and has no play button of its own", (
   renderBoard(false);
   expect(samplePlayer.current).toBeNull();
   expect(screen.queryByRole("button", { name: /sample/ })).toBeNull();
+});
+
+test("a bid on the same artist doesn't restart their sample", async () => {
+  const { state, rerender } = renderBoard(true, holding());
+  await waitFor(() => expect(samplePlayer.playing).toBe(true));
+
+  const next = outbid();
+  await rerender({ view: viewOf(next.state, "") });
+
+  expect(next.state.lot!.artistId).toBe(state.lot!.artistId);
+  expect(samplePlayer.current).toBe(state.lot!.artistId);
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(audio.pause).not.toHaveBeenCalled();
 });
