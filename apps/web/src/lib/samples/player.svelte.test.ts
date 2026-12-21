@@ -74,7 +74,11 @@ test("says why a sample didn't play", async () => {
   );
   await player.toggle("lucy");
   expect(player.current).toBeNull();
-  expect(player.error).toEqual({ artistId: "lucy", message: "There's no sample of this artist." });
+  expect(player.error).toEqual({
+    artistId: "lucy",
+    message: "There's no sample of this artist.",
+    blocked: false,
+  });
 
   const refused = setup(
     undefined,
@@ -84,6 +88,7 @@ test("says why a sample didn't play", async () => {
   expect(refused.player.error).toEqual({
     artistId: "radiohead",
     message: "The sample didn't play.",
+    blocked: false,
   });
 });
 
@@ -94,6 +99,7 @@ test("says to press play when the browser blocks auto-play", async () => {
   );
   await player.play("radiohead");
   expect(player.error?.message).toMatch(/Press play/);
+  expect(player.error?.blocked).toBe(true);
 });
 
 test("play() leaves a sample already playing alone", async () => {

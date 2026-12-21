@@ -1,5 +1,6 @@
 import type { RoomView } from "@draft/api";
 import type { LiveRoom } from "#lib/live/live-room.svelte.ts";
+import type { SamplePlayer } from "#lib/samples/player.svelte.ts";
 
 /** What a shared display shows, from what the room server last said. */
 export type DisplayStage =
@@ -24,6 +25,8 @@ export interface DisplayPageDeps {
   openDisplay: (code: string) => LiveRoom;
   /** The room as this browser's player sees it, to know whether they host it from here. */
   getRoom: (code: string) => Promise<RoomView>;
+  /** What plays each artist while the sound is on. */
+  player: SamplePlayer;
 }
 
 /**
@@ -34,10 +37,11 @@ export interface DisplayPageDeps {
 export class DisplayPage {
   live = $state<LiveRoom>();
   /**
-   * Whether the display plays each artist. Off until someone presses the button, since
-   * browsers refuse sound a page starts before anyone has used it.
+   * Whether the display plays each artist. On from the start, since a host who starts the draft
+   * from here has pressed something, which is all browsers ask before a page plays sound. A
+   * display nobody has touched turns it off when the browser refuses, for someone to press.
    */
-  sound = $state(false);
+  sound = $state(true);
   /** The current lot's bids, newest first. Cleared when the next artist comes up. */
   bids = $state.raw<DisplayBid[]>([]);
   /**
@@ -78,12 +82,23 @@ export class DisplayPage {
       );
 
       $effect(() => this.track(this.draft?.view.lot));
+      $effect(() => {
+        if (!this.sound || !this.deps.player.error?.blocked) return;
+        this.sound = false;
+        // The button asks now: the player's own message points at a play button the display hasn't got.
+        this.deps.player.error = null;
+      });
 
       return () => {
         close();
         this.live = undefined;
       };
     });
+  }
+
+  toggleSound(): void {
+    this.sound = !this.sound;
+    if (!this.sound) this.deps.player.stop();
   }
 
   /** Adds the lot's high bid to its bids when it's new, and starts over for a new artist. */

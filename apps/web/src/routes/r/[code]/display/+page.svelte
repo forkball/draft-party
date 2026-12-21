@@ -7,6 +7,7 @@
   import { DisplayPage } from "#lib/display/display.svelte.ts";
   import { rooms } from "#lib/api/endpoints.ts";
   import { openDisplayRoom } from "#lib/live/connect.ts";
+  import { samplePlayer } from "#lib/samples/player.svelte.ts";
   import { voteApi } from "#lib/voting/api.ts";
 
   const code = $derived(page.params.code!.toUpperCase());
@@ -15,7 +16,11 @@
 
   // A fresh state for each room, so nothing carries over when the code changes.
   const display = $derived(
-    new DisplayPage(code, { openDisplay: openDisplayRoom, getRoom: (code) => api.get(code) }),
+    new DisplayPage(code, {
+      openDisplay: openDisplayRoom,
+      getRoom: (code) => api.get(code),
+      player: samplePlayer,
+    }),
   );
   $effect(() => display.start());
 
