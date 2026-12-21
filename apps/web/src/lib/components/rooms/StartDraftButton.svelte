@@ -10,11 +10,14 @@
     room,
     start,
     disabled = false,
+    large = false,
   }: {
     room: RoomView;
     /** Missing until the live connection is up, so the button stays off. */
     start?: () => Promise<void>;
     disabled?: boolean;
+    /** Sized for a screen across the room. */
+    large?: boolean;
   } = $props();
 
   const enoughPlayers = $derived(room.players.length >= MIN_PLAYERS);
@@ -39,13 +42,13 @@
 
 <Button
   size="lg"
-  class="h-12 text-base"
+  class={large ? "h-16 px-12 text-2xl" : "h-12 text-base"}
   disabled={disabled || busy || !enoughPlayers || notReady.length > 0 || !start}
   onclick={run}
 >
   Start the draft
 </Button>
-<p class="text-center text-sm text-muted-foreground">
+<p class={["text-center text-muted-foreground", large ? "text-lg" : "text-sm"]}>
   {#if !enoughPlayers}
     You need at least {MIN_PLAYERS} players to start.
   {:else if notReady.length > 0}

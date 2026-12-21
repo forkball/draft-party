@@ -64,7 +64,7 @@
     bind:settings={draft}
     disabled={disabled || busy}
     joined={room.players.length}
-    {hosted}
+    withoutDisplay={hosted}
     {wide}
   />
   <Button type="submit" variant="outline" disabled={disabled || busy || !dirty}>

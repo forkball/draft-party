@@ -10,6 +10,7 @@
   import Loading from "../ui/Loading.svelte";
   import type { RoomSettingsPatch, RoomView } from "@draft/api";
   import DisplayDraft from "./DisplayDraft.svelte";
+  import DeleteRoomButton from "../rooms/DeleteRoomButton.svelte";
   import DisplayHostControls from "./DisplayHostControls.svelte";
   import DisplayLobby from "./DisplayLobby.svelte";
   import DisplayVoting from "./DisplayVoting.svelte";
@@ -43,25 +44,19 @@
   );
 </script>
 
-{#snippet hostControls()}
-  {#if room && live}
-    <DisplayHostControls
-      {room}
-      drafting={stage === "draft"}
-      start={live.status === "live" ? () => live.start() : undefined}
-      {...host}
-    />
-  {/if}
-{/snippet}
-
 <div class="flex items-center justify-between gap-4">
   <h1 class="text-xl font-semibold">
     Draft Party <span class="text-muted-foreground">· Room {page.code}</span>
   </h1>
   <div class="flex items-center gap-4">
-    <!-- During the draft the lineups fill the screen, so cancelling sits up here, out of their way. -->
-    {#if showHostControls && stage === "draft"}
-      {@render hostControls()}
+    <!-- Out of the way of the lobby's start button and the draft's lineups. -->
+    {#if showHostControls && room}
+      <DeleteRoomButton
+        code={room.code}
+        drafting={stage === "draft"}
+        deleteRoom={host.deleteRoom}
+        ondeleted={host.ondeleted}
+      />
     {/if}
     {#if stage === "lobby" || stage === "draft"}
       <!-- Browsers only let a page play sound once someone has pressed something on it: until then this asks. -->
@@ -107,6 +102,10 @@
   <Loading label="Connecting to the room…" spinner={false} />
 {/if}
 
-{#if showHostControls && stage === "lobby"}
-  {@render hostControls()}
+{#if showHostControls && stage === "lobby" && room && live}
+  <DisplayHostControls
+    {room}
+    start={live.status === "live" ? () => live.start() : undefined}
+    updateSettings={host.updateSettings}
+  />
 {/if}

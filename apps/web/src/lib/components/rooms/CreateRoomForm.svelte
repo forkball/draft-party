@@ -13,7 +13,8 @@
   import { Input } from "../ui/input/index.ts";
   import { cn } from "../ui/shadcn.ts";
   import Field from "../ui/Field.svelte";
-  import Checkbox from "../ui/Checkbox.svelte";
+  import { Label } from "../ui/label/index.ts";
+  import * as RadioGroup from "../ui/radio-group/index.ts";
 
   let {
     create,
@@ -25,9 +26,20 @@
 
   const uid = $props.id();
 
+  /**
+   * Where the group follows the draft. "here": this device is the shared screen, and hosts the
+   * room without a seat. "screen": the owner plays, and another device is the shared screen.
+   */
+  type Watch = "phones" | "here" | "screen";
+  const WATCH_CHOICES: readonly { value: Watch; label: string; hint: string }[] = [
+    { value: "phones", label: "Phones", hint: "Each phone shows the draft." },
+    { value: "here", label: "Here", hint: "This device hosts and shows the draft." },
+    { value: "screen", label: "Another screen", hint: "A TV shows the draft and plays the music." },
+  ];
+
   let displayName = $state(loadDisplayName());
-  // Created on the shared screen itself: the owner hosts from it, and takes no seat.
-  let host = $state(false);
+  let watch = $state<Watch>("phones");
+  const host = $derived(watch === "here");
   let settings = $state({ ...DEFAULT_ROOM_SETTINGS });
   // The less used settings are folded away: the owner can change them in the lobby until the
   // draft starts.
@@ -59,14 +71,33 @@
 </script>
 
 <form class="flex flex-col gap-4" onsubmit={submit}>
-  <div>
-    <Checkbox bind:checked={host} disabled={busy} aria-describedby="{uid}-host-hint">
-      This is the TV or laptop everyone watches
-    </Checkbox>
-    <p id="{uid}-host-hint" class="mt-1 pl-6 text-sm text-muted-foreground">
-      It hosts the room and shows the draft, but doesn't play. Everyone joins on their phones.
+  <fieldset class="min-w-0">
+    <legend id="{uid}-watch" class="mb-1.5 text-sm font-medium">Where does everyone watch?</legend>
+    <!-- The server keeps a hosted room's display on, so "here" needs no setting. -->
+    <RadioGroup.Root
+      disabled={busy}
+      class="flex flex-wrap gap-x-3 gap-y-2"
+      aria-labelledby="{uid}-watch"
+      aria-describedby="{uid}-watch-hint"
+      bind:value={
+        () => watch,
+        (value) => {
+          watch = value as Watch;
+          settings.display = watch === "screen";
+        }
+      }
+    >
+      {#each WATCH_CHOICES as { value, label } (value)}
+        <div class="flex items-center gap-1.5">
+          <RadioGroup.Item {value} id="{uid}-watch-{value}" />
+          <Label for="{uid}-watch-{value}" class="font-normal">{label}</Label>
+        </div>
+      {/each}
+    </RadioGroup.Root>
+    <p id="{uid}-watch-hint" class="mt-1.5 text-sm text-muted-foreground" aria-live="polite">
+      {WATCH_CHOICES.find((choice) => choice.value === watch)?.hint}
     </p>
-  </div>
+  </fieldset>
 
   {#if !host}
     <Field id="create-name" label="Your name">
@@ -81,7 +112,7 @@
     </Field>
   {/if}
 
-  <SettingsFields part="upFront" bind:settings disabled={busy} hosted={host} />
+  <SettingsFields part="upFront" bind:settings disabled={busy} withoutDisplay />
 
   <div>
     <Button
@@ -96,7 +127,7 @@
     </Button>
     {#if showSettings}
       <div id="{uid}-settings" class="mt-3 border-t pt-4">
-        <SettingsFields part="rest" bind:settings disabled={busy} hosted={host} />
+        <SettingsFields part="rest" bind:settings disabled={busy} withoutDisplay />
       </div>
     {/if}
   </div>

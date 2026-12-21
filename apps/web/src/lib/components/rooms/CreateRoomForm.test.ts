@@ -36,7 +36,7 @@ test("starts with the remembered name, and sends only the settings that changed"
   render(CreateRoomForm, { create, oncreated: vi.fn() });
 
   expect(screen.getByLabelText<HTMLInputElement>("Your name").value).toBe("Ana");
-  await userEvent.click(screen.getByLabelText(/shared screen/));
+  await userEvent.click(screen.getByLabelText("Another screen"));
   const toggle = screen.getByRole("button", { name: /More settings/ });
   expect(toggle.textContent).not.toMatch(/change/);
   await userEvent.click(toggle);
@@ -60,12 +60,26 @@ test("on the shared screen, creates a room it hosts: no name, and the display is
   const create = vi.fn(async () => roomView());
   render(CreateRoomForm, { create, oncreated: vi.fn() });
 
-  await userEvent.click(screen.getByLabelText(/TV or laptop everyone watches/));
+  // Picking another screen first, then this one, leaves no setting behind.
+  await userEvent.click(screen.getByLabelText("Another screen"));
+  await userEvent.click(screen.getByLabelText("Here"));
+  expect(screen.getByRole("radiogroup").getAttribute("aria-describedby")).toBeTruthy();
+  expect(screen.getByText(/hosts and shows the draft/)).toBeTruthy();
   expect(screen.queryByLabelText("Your name")).toBeNull();
-  expect(screen.queryByLabelText(/shared screen/)).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Create room" }));
 
   expect(create).toHaveBeenCalledWith({});
+});
+
+test("asks once where everyone watches, and the settings don't ask again", async () => {
+  render(CreateRoomForm, { create: vi.fn(), oncreated: vi.fn() });
+  const watch = screen.getByRole("radiogroup", { name: "Where does everyone watch?" });
+  expect(screen.getByLabelText<HTMLButtonElement>("Phones").getAttribute("aria-checked")).toBe(
+    "true",
+  );
+  expect(watch.querySelectorAll("[role=radio]")).toHaveLength(3);
+  await userEvent.click(screen.getByRole("button", { name: /More settings/ }));
+  expect(screen.queryByRole("checkbox", { name: /shared screen/ })).toBeNull();
 });
 
 test("asks for the color this device remembers", async () => {
@@ -101,13 +115,13 @@ test("says why a player who's already in an open room can't create another", asy
   expect((await screen.findByRole("alert")).textContent).toMatch(/already in an open room/);
 });
 
-test("shows players, genres, decades and the shared display up front, and folds the rest away", async () => {
+test("shows where everyone watches, players, genres and decades up front, and folds the rest away", async () => {
   roomFilters.artists = Array.from({ length: 80 }, () => ({ genres: ["rock"], decades: [1980] }));
   render(CreateRoomForm, { create: vi.fn(), oncreated: vi.fn() });
   expect(screen.getByLabelText(/Max players/)).toBeTruthy();
   expect(screen.getByRole("group", { name: /Genres/ })).toBeTruthy();
   expect(screen.getByRole("group", { name: /Decades/ })).toBeTruthy();
-  expect(screen.getByLabelText(/shared screen/)).toBeTruthy();
+  expect(screen.getByRole("radiogroup", { name: "Where does everyone watch?" })).toBeTruthy();
   expect(screen.queryByLabelText(/Budget/)).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: /More settings/ }));
   expect(screen.getByLabelText(/Budget/)).toBeTruthy();

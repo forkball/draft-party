@@ -37,7 +37,7 @@
     disabled = false,
     joined = 1,
     part = "all",
-    hosted = false,
+    withoutDisplay = false,
     wide = false,
   }: {
     settings: RoomSettings;
@@ -45,8 +45,11 @@
     /** How many players are already in, so the limit can't go below it. */
     joined?: number;
     part?: SettingsPart;
-    /** The owner hosts from the shared display, so the display stays on and isn't offered. */
-    hosted?: boolean;
+    /**
+     * Leaves out the shared display: the form around these fields asks about it in its own way, or
+     * the room is hosted from it, so it stays on.
+     */
+    withoutDisplay?: boolean;
     /** Lays the sections out in two columns where there's room, as on a big screen. */
     wide?: boolean;
   } = $props();
@@ -230,7 +233,7 @@
   {/if}
 
   <!-- An API older than the web app (a preview against production) has no such setting, and would reject it. -->
-  {#if shows("display") && settings.display !== undefined && !hosted}
+  {#if shows("display") && settings.display !== undefined && !withoutDisplay}
     <fieldset class="min-w-0">
       <GroupTitle as="legend" class={plain ? "sr-only" : "mb-3"}>Shared display</GroupTitle>
       <Checkbox bind:checked={settings.display} aria-describedby="{uid}-display-hint">
