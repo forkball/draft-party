@@ -4,7 +4,6 @@
   import { codeMessage } from "#lib/errors.ts";
   import type { DisplayPage } from "#lib/display/display.svelte.ts";
   import { colorsById } from "#lib/players/colors.ts";
-  import { samplePlayer } from "#lib/samples/player.svelte.ts";
   import type { VoteApi } from "#lib/voting/ballot.ts";
   import { Button } from "../ui/button/index.ts";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
@@ -43,11 +42,6 @@
   const showHostControls = $derived(
     page.hosting && (stage === "lobby" || (stage === "draft" && draft?.view.phase !== "complete")),
   );
-
-  function toggleSound() {
-    page.sound = !page.sound;
-    if (!page.sound) samplePlayer.stop();
-  }
 </script>
 
 <div class="flex items-center justify-between gap-4">
@@ -65,12 +59,12 @@
       />
     {/if}
     {#if stage === "lobby" || stage === "draft"}
-      <!-- Browsers only let a page play sound once someone has pressed something on it. -->
+      <!-- Browsers only let a page play sound once someone has pressed something on it: until then this asks. -->
       <Button
         size="lg"
         variant={page.sound ? "outline" : "default"}
         aria-pressed={page.sound}
-        onclick={toggleSound}
+        onclick={() => page.toggleSound()}
       >
         {#if page.sound}<Volume2Icon /> Sound on{:else}<VolumeXIcon /> Turn on the sound{/if}
       </Button>

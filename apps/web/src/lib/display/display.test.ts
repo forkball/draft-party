@@ -6,6 +6,7 @@ import { ANA, ARTISTS, BEN, holding, opening, outbid, viewOf } from "#lib/fixtur
 import { FakeSocket } from "#lib/fixtures/fake-socket.ts";
 import type { RoomSocket } from "#lib/live/live-draft-events.ts";
 import { LiveRoom } from "#lib/live/live-room.svelte.ts";
+import { SamplePlayer } from "#lib/samples/player.svelte.ts";
 import { DisplayPage } from "./display.svelte.ts";
 
 const drafting = (display = true): RoomView =>
@@ -18,13 +19,18 @@ const drafting = (display = true): RoomView =>
 function setup(ack: unknown, getRoom = () => Promise.resolve(roomView())) {
   const socket = new FakeSocket();
   socket.emitWithAck.mockResolvedValue(ack);
+  const player = new SamplePlayer({
+    load: () => Promise.reject(new Error("not in these tests")),
+    createAudio: () => ({ pause: () => {} }) as unknown as HTMLAudioElement,
+  });
   const page = new DisplayPage("K7MPQ2", {
     openDisplay: (code) =>
       new LiveRoom(socket as unknown as RoomSocket, code, "", undefined, "display"),
     getRoom: () => getRoom(),
+    player,
   });
   const stop = page.start();
-  return { socket, page, stop };
+  return { socket, page, stop, player };
 }
 
 const snapshot = (build: typeof opening, version: number) => ({
@@ -133,4 +139,22 @@ test.each([
   );
   await Promise.resolve();
   expect(page.hosting).toBe(hosting);
+});
+
+test("the sound starts on, and turns off for someone to press when the browser refuses it", () => {
+  const { page, player, stop } = setup({ ok: true, room: roomView(), draft: null });
+  expect(page.sound).toBe(true);
+
+  player.error = { artistId: "lucy", message: "The sample didn't play.", blocked: false };
+  flushSync();
+  expect(page.sound).toBe(true);
+
+  player.error = { artistId: "lucy", message: "Press play to hear it.", blocked: true };
+  flushSync();
+  expect(page.sound).toBe(false);
+  expect(player.error).toBeNull();
+
+  page.toggleSound();
+  expect(page.sound).toBe(true);
+  stop();
 });
