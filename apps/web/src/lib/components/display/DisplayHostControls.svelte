@@ -39,7 +39,9 @@
         Settings
       </Dialog.Trigger>
       <!-- Wide, as a TV has room across more than down. It still scrolls on short screens. -->
-      <Dialog.Content class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-4xl">
+      <Dialog.Content
+        class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[min(56rem,calc(100%-2rem))]"
+      >
         <Dialog.Header>
           <Dialog.Title>Room settings</Dialog.Title>
           <Dialog.Description>
