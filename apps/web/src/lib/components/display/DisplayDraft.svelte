@@ -98,13 +98,13 @@
           aria-label="Up for auction"
           class={["flex flex-1 flex-col justify-between", dense ? "gap-3" : "gap-6"]}
         >
-          <!-- The artist top left, level with the high bid's label; the round names their slot already. -->
+          <!-- The artist centred beside the high bid and its label; the round track names their slot already. -->
           <div
             class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-8 gap-y-3 portrait:gap-x-6"
           >
             <h2
               class={[
-                "row-span-2 self-start leading-none font-black tracking-tight [overflow-wrap:anywhere]",
+                "row-span-2 self-center leading-none font-black tracking-tight [overflow-wrap:anywhere]",
                 dense ? "text-6xl portrait:text-5xl" : "text-8xl portrait:text-5xl",
               ]}
             >
