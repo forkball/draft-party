@@ -37,12 +37,18 @@
     disabled = false,
     joined = 1,
     part = "all",
+    hosted = false,
+    wide = false,
   }: {
     settings: RoomSettings;
     disabled?: boolean;
     /** How many players are already in, so the limit can't go below it. */
     joined?: number;
     part?: SettingsPart;
+    /** The owner hosts from the shared display, so the display stays on and isn't offered. */
+    hosted?: boolean;
+    /** Lays the sections out in two columns where there's room, as on a big screen. */
+    wide?: boolean;
   } = $props();
 
   const shows = (key: keyof RoomSettings) => inPart(part, key);
@@ -151,7 +157,15 @@
 
 <!-- Paired fields share a row at every width, so their labels stay short and their units sit inside the inputs.
      A field with no partner takes the whole row. -->
-<fieldset class={["flex min-w-0 flex-col", plain ? "gap-5" : "gap-6"]} {disabled}>
+<fieldset
+  class={[
+    "flex min-w-0 flex-col",
+    plain ? "gap-5" : "gap-6",
+    // Flowing columns rather than a grid, so a short section doesn't take a tall neighbour's height.
+    wide && "md:block md:columns-2 md:gap-10 md:*:mb-6 md:*:break-inside-avoid",
+  ]}
+  {disabled}
+>
   <legend class="sr-only">Room settings</legend>
 
   {#if shows("visibility")}
@@ -216,7 +230,7 @@
   {/if}
 
   <!-- An API older than the web app (a preview against production) has no such setting, and would reject it. -->
-  {#if shows("display") && settings.display !== undefined}
+  {#if shows("display") && settings.display !== undefined && !hosted}
     <fieldset class="min-w-0">
       <GroupTitle as="legend" class={plain ? "sr-only" : "mb-3"}>Shared display</GroupTitle>
       <Checkbox bind:checked={settings.display} aria-describedby="{uid}-display-hint">

@@ -110,6 +110,32 @@ describeWithDatabase("shared display", () => {
     expect(await send(screen, "room:display", code)).toEqual({ ok: false, code: "display_off" });
   });
 
+  test("a host without a seat starts the draft from the display, and every player gets it", async () => {
+    const host = await newGuest(app);
+    const [ana, ben] = [await newGuest(app), await newGuest(app)];
+    const { code } = await createRoom(app, host, {});
+    for (const [guest, name] of [
+      [ana, "Ana"],
+      [ben, "Ben"],
+    ] as const) {
+      await join(app, guest, code, name);
+      await ready(app, guest, code);
+    }
+    const anaSocket = await connect(url, ana.token);
+    await send(anaSocket, "room:join", code);
+    const screen = await connect(url, host.token);
+    expect((await show(screen, code)).room.players.map((p) => p.displayName)).toEqual([
+      "Ana",
+      "Ben",
+    ]);
+
+    const toPlayer = next(anaSocket, "draft:started");
+    const toScreen = next(screen, "draft:started");
+    expect(await send(screen, "room:start", code)).toEqual({ ok: true });
+    expect((await toPlayer).draft.view.order).toHaveLength(2);
+    expect((await toScreen).draft.view.lot).not.toHaveProperty("offerField");
+  });
+
   test("deleting the room tells the display", async () => {
     const { ana, code, screen } = await room();
     await show(screen, code);

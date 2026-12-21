@@ -218,6 +218,83 @@ describeWithDatabase("room service", () => {
     });
   });
 
+  describe("hosting from the shared display", () => {
+    /** A room its owner hosts without a seat, with Ana and Ben in it, ready unless `ready` is false. */
+    async function hosted({ ready = true } = {}) {
+      const host = randomUUID();
+      const players = [randomUUID(), randomUUID()];
+      const { code } = value(await rooms.createRoom(host, undefined));
+      for (const [i, id] of players.entries()) {
+        value(await rooms.joinRoom(code, id, i === 0 ? "Ana" : "Ben"));
+        if (ready) value(await rooms.updatePlayer(code, id, { ready: true }));
+      }
+      changed = [];
+      return { host, players, code };
+    }
+
+    test("without a name, the creator owns the room without a seat, and its display is on", async () => {
+      const host = randomUUID();
+      const room = value(await rooms.createRoom(host, undefined, { display: false, budget: 50 }));
+      expect(room).toMatchObject({
+        status: "lobby",
+        settings: { ...DEFAULT_ROOM_SETTINGS, display: true, budget: 50 },
+        players: [],
+        you: { playerId: host, joined: false, isOwner: true },
+      });
+    });
+
+    test("the host can't create another room while theirs is open", async () => {
+      const host = randomUUID();
+      const { code } = value(await rooms.createRoom(host, undefined));
+
+      expect(await rooms.createRoom(host, undefined)).toEqual(failure("already_in_room"));
+      expect(await rooms.createRoom(host, "Ana")).toEqual(failure("already_in_room"));
+      await setStatus(code, "voting");
+      expect((await rooms.createRoom(host, undefined)).ok).toBe(true);
+    });
+
+    test("the room is in the host's list, as one they host", async () => {
+      const { host, code } = await hosted();
+      expect(await rooms.listRoomsForPlayer(host)).toEqual([
+        { code, status: "lobby", players: 2, maxPlayers: 4, isOwner: true, hosting: true },
+      ]);
+    });
+
+    test("the host takes no seat: the players fill the room", async () => {
+      const { host, code } = await hosted();
+      value(await rooms.updateSettings(code, host, { maxPlayers: 2 }));
+      expect(await rooms.joinRoom(code, randomUUID(), "Cy")).toEqual(failure("room_full"));
+    });
+
+    test("the draft waits for every player to be ready, then the host starts it without playing", async () => {
+      const { host, players, code } = await hosted({ ready: false });
+      value(await rooms.updatePlayer(code, players[0]!, { ready: true }));
+      expect(await rooms.startDraft(code, host)).toEqual(failure("players_not_ready"));
+      value(await rooms.updatePlayer(code, players[1]!, { ready: true }));
+
+      const { state } = value(await rooms.startDraft(code, host));
+      expect(state.order).toHaveLength(2);
+      expect(state.order).toEqual(expect.arrayContaining(players));
+    });
+
+    test("the display can't be turned off, but the rest can change", async () => {
+      const { host, code } = await hosted();
+      expect(await rooms.updateSettings(code, host, { display: false })).toEqual(
+        failure("display_required"),
+      );
+      expect(value(await rooms.updateSettings(code, host, { budget: 40 })).settings).toMatchObject({
+        display: true,
+        budget: 40,
+      });
+    });
+
+    test("the host can delete the room", async () => {
+      const { host, code } = await hosted();
+      value(await rooms.deleteRoom(code, host));
+      expect(await rooms.getRoom(code)).toEqual(failure("room_not_found"));
+    });
+  });
+
   describe("listRoomsForPlayer", () => {
     test("lists the rooms the player created or joined, most recently joined first", async () => {
       const me = randomUUID();

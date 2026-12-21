@@ -1,3 +1,4 @@
+import type { RoomView } from "@draft/api";
 import type { LiveRoom } from "#lib/live/live-room.svelte.ts";
 
 /** What a shared display shows, from what the room server last said. */
@@ -21,6 +22,8 @@ export interface DisplayBid {
 export interface DisplayPageDeps {
   /** A room's live connection as a shared display, not yet connected. */
   openDisplay: (code: string) => LiveRoom;
+  /** The room as this browser's player sees it, to know whether they host it from here. */
+  getRoom: (code: string) => Promise<RoomView>;
 }
 
 /**
@@ -37,6 +40,11 @@ export class DisplayPage {
   sound = $state(false);
   /** The current lot's bids, newest first. Cleared when the next artist comes up. */
   bids = $state.raw<DisplayBid[]>([]);
+  /**
+   * This browser owns the room without a seat, so it hosts from here: it starts the draft,
+   * changes the settings and can delete the room.
+   */
+  hosting = $state(false);
 
   readonly room = $derived(this.live?.room);
   readonly draft = $derived(this.live?.draft);
@@ -63,6 +71,11 @@ export class DisplayPage {
       const live = this.deps.openDisplay(this.code);
       this.live = live;
       const close = live.connect();
+      this.deps.getRoom(this.code).then(
+        ({ you }) => (this.hosting = !!you?.isOwner && !you.joined),
+        // Without it, the display still shows the room: only the host's controls are missing.
+        () => {},
+      );
 
       $effect(() => this.track(this.draft?.view.lot));
 

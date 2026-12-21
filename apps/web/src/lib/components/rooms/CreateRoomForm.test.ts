@@ -55,6 +55,19 @@ test("starts with the remembered name, and sends only the settings that changed"
   });
 });
 
+test("on the shared screen, creates a room it hosts: no name, and the display is on", async () => {
+  localStorage.setItem(DISPLAY_NAME_KEY, "Ana");
+  const create = vi.fn(async () => roomView());
+  render(CreateRoomForm, { create, oncreated: vi.fn() });
+
+  await userEvent.click(screen.getByLabelText(/TV or laptop everyone watches/));
+  expect(screen.queryByLabelText("Your name")).toBeNull();
+  expect(screen.queryByLabelText(/shared screen/)).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Create room" }));
+
+  expect(create).toHaveBeenCalledWith({});
+});
+
 test("asks for the color this device remembers", async () => {
   localStorage.setItem(PLAYER_COLOR_KEY, "purple");
   const create = vi.fn(async () => roomView());

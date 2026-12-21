@@ -29,7 +29,8 @@
   const lot = $derived(view.lot);
   const highBidder = $derived(lot?.highBid?.playerId);
   const opener = $derived(lot?.phase === "opening" ? lot.openerId : undefined);
-  // One row up to 4 players; a full room takes two rows of 4, and 5 or 6 two rows of 3.
+  // On a landscape screen, one row up to 4 players; a full room takes two rows of 4, and 5 or 6
+  // two rows of 3.
   const columns = $derived(
     ["grid-cols-2", "grid-cols-2", "grid-cols-3", "grid-cols-4", "grid-cols-3", "grid-cols-3"][
       view.order.length - 1
@@ -37,7 +38,8 @@
   );
 </script>
 
-<ol class={cn("grid gap-4", columns)} aria-label="Players, in draft order">
+<!-- Two to a row on a portrait screen, too narrow for more. -->
+<ol class={cn("grid gap-4", columns, "portrait:grid-cols-2")} aria-label="Players, in draft order">
   {#each view.order as playerId, rank (playerId)}
     {@const player = view.players[playerId]!}
     {@const color = colors[playerId] ?? null}

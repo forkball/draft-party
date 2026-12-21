@@ -174,7 +174,11 @@ export type RoomSettingsPatch = z.infer<typeof RoomSettingsPatchSchema>;
 // --- Requests ---
 
 export const CreateRoomRequestSchema = z.strictObject({
-  displayName: DisplayNameSchema,
+  /**
+   * The creator's name as a player. Without one, the creator hosts the room from its shared
+   * display and takes no seat, so the room's shared display is on and stays on.
+   */
+  displayName: DisplayNameSchema.optional(),
   /** The color you'd like. The creator always gets it; without one, they get the first. */
   color: PlayerColorSchema.optional(),
   settings: RoomSettingsPatchSchema.optional(),
@@ -219,13 +223,16 @@ export interface RoomView {
   code: string;
   status: RoomStatus;
   settings: RoomSettings;
-  /** In the order they joined. The owner is first. */
+  /** In the order they joined. The owner is first, unless they host from the shared display. */
   players: RoomPlayer[];
   /** The same as `settings.maxPlayers`. */
   maxPlayers: number;
   /** ISO 8601. */
   createdAt: string;
-  /** Only when the request carried a guest token. */
+  /**
+   * Only when the request carried a guest token. An owner who hasn't `joined` hosts the room
+   * from its shared display.
+   */
   you?: { playerId: string; joined: boolean; isOwner: boolean };
 }
 
@@ -241,4 +248,6 @@ export interface RoomSummary {
   maxPlayers: number;
   /** Only in "your rooms". */
   isOwner?: boolean;
+  /** Only in "your rooms": you own it without a seat, and host it from its shared display. */
+  hosting?: true;
 }

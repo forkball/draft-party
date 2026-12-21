@@ -7,7 +7,6 @@
   import Countdown from "../draft/Countdown.svelte";
   import RoundTrack from "../draft/RoundTrack.svelte";
   import PlayerSwatch from "../players/PlayerSwatch.svelte";
-  import SampleButton from "../samples/SampleButton.svelte";
   import SampleStatus from "../samples/SampleStatus.svelte";
   import DisplayPlayers from "./DisplayPlayers.svelte";
 
@@ -61,7 +60,8 @@
 {/snippet}
 
 <div class="flex flex-1 flex-col gap-4">
-  <div class="grid grid-cols-[3fr_1fr] gap-4">
+  <!-- The bids beside the artist on a landscape screen, under it on a portrait one. -->
+  <div class="grid grid-cols-[3fr_1fr] gap-4 portrait:grid-cols-1">
     <div
       class={[
         "flex min-w-0 flex-col rounded-xl border bg-card",
@@ -98,51 +98,49 @@
           aria-label="Up for auction"
           class={["flex flex-1 flex-col justify-between", dense ? "gap-3" : "gap-6"]}
         >
-          <div class="flex items-start justify-between gap-8">
-            <div class="flex min-w-0 flex-col gap-3">
-              <p class="text-2xl font-semibold tracking-widest text-muted-foreground uppercase">
-                {tierLabel(lot.tier)}
-              </p>
-              <h2
-                class={[
-                  "leading-none font-black tracking-tight [overflow-wrap:anywhere]",
-                  dense ? "text-6xl" : "text-8xl",
-                ]}
-              >
-                {artist?.name ?? "Unknown artist"}<span class="sr-only"
-                  >, {tierLabel(lot.tier)}</span
-                >
-              </h2>
-              <div class="flex min-w-0 items-center gap-3">
-                <SampleButton artistId={lot.artistId} name={artist?.name ?? "the artist"} round />
-                <SampleStatus artistId={lot.artistId} class="min-w-0 text-base" />
-              </div>
-            </div>
-            <div class="flex shrink-0 flex-col items-end gap-2 text-right">
+          <!-- The artist centred beside the high bid and its label; the round track names their slot already. -->
+          <div
+            class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-8 gap-y-3 portrait:gap-x-6"
+          >
+            <h2
+              class={[
+                "row-span-2 self-center leading-none font-black tracking-tight [overflow-wrap:anywhere]",
+                dense ? "text-6xl portrait:text-5xl" : "text-8xl portrait:text-5xl",
+              ]}
+            >
+              {artist?.name ?? "Unknown artist"}<span class="sr-only">, {tierLabel(lot.tier)}</span>
+            </h2>
+            <p
+              class="flex items-center justify-end gap-3 text-2xl font-semibold tracking-widest text-muted-foreground uppercase portrait:gap-2 portrait:text-base portrait:tracking-wider"
+            >
               {#if lot.highBid}
-                <p
-                  class="flex items-center gap-3 text-2xl font-semibold tracking-widest text-muted-foreground uppercase"
-                >
-                  High bid · <span class="text-foreground">{@render who(lot.highBid.playerId)}</span
-                  >
-                </p>
-                {#key lot.highBid.amount}
-                  <p
-                    class={[
-                      "inline-flex items-start leading-none font-black tracking-tighter text-primary tabular-nums motion-safe:animate-in motion-safe:duration-300 motion-safe:zoom-in-110",
-                      dense ? "text-[6rem]" : "text-[10rem]",
-                    ]}
-                  >
-                    <span class="mt-4 mr-1 text-6xl font-extrabold">$</span>{lot.highBid.amount}
-                  </p>
-                {/key}
+                High bid · <span class="text-foreground">{@render who(lot.highBid.playerId)}</span>
               {:else}
-                <p class="text-2xl font-semibold tracking-widest text-muted-foreground uppercase">
-                  Opening offer from
-                </p>
-                <p class="text-5xl font-bold">{@render who(lot.openerId)}</p>
+                Opening offer from
               {/if}
-            </div>
+            </p>
+            {#if lot.highBid}
+              {#key lot.highBid.amount}
+                <p
+                  class={[
+                    "inline-flex items-start justify-self-end leading-none font-black tracking-tighter text-primary tabular-nums motion-safe:animate-in motion-safe:duration-300 motion-safe:zoom-in-110",
+                    dense
+                      ? "text-[6rem] portrait:text-[4rem]"
+                      : "text-[10rem] portrait:text-[5rem]",
+                  ]}
+                >
+                  <span class="mt-4 mr-1 text-6xl font-extrabold portrait:mt-2 portrait:text-4xl"
+                    >$</span
+                  >{lot.highBid.amount}
+                </p>
+              {/key}
+            {:else}
+              <p class="justify-self-end text-5xl font-bold portrait:text-3xl">
+                {@render who(lot.openerId)}
+              </p>
+            {/if}
+            <!-- The sound toggle at the top is the screen's one control: a play button here is too small to reach from across the room. -->
+            <SampleStatus artistId={lot.artistId} class="col-span-2 min-w-0 text-base" />
           </div>
           {#if lot.skipped.length > 0}
             <p class="text-xl text-muted-foreground">
@@ -165,7 +163,10 @@
     <section aria-label="Bids" class="flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-5">
       <h2 class="text-xl font-semibold tracking-widest text-muted-foreground uppercase">Bids</h2>
       {#if lot && bids.length > 0}
-        <ol class="flex flex-col divide-y">
+        <!-- Under the artist, on a portrait screen, the last few in one row, so the lineups keep their room. -->
+        <ol
+          class="flex flex-col divide-y portrait:flex-row portrait:items-baseline portrait:gap-8 portrait:divide-y-0 portrait:[&>li:nth-child(n+4)]:hidden"
+        >
           {#each bids.slice(0, BIDS_SHOWN) as bid, i (`${bid.playerId}-${bid.amount}`)}
             <li
               class={[

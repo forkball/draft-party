@@ -149,16 +149,21 @@ export function createRoomService({
 
   return {
     /**
-     * Creates a room. The creator becomes its owner and first player. A player
-     * is in one open room at a time, as owner or guest: in the lobby or drafting.
+     * Creates a room. The creator becomes its owner and first player, or, without a
+     * `displayName`, hosts it from its shared display and takes no seat, so the display is
+     * on. A player is in one open room at a time, as owner or guest: in the lobby or drafting.
      */
     async createRoom(
       playerId: string,
-      displayName: string,
+      displayName: string | undefined,
       settings: RoomSettingsPatch = {},
       color: PlayerColor = PLAYER_COLORS[0],
     ): Promise<Result<RoomView, "already_in_room" | "too_few_artists">> {
-      const fullSettings = RoomSettingsSchema.parse({ ...DEFAULT_ROOM_SETTINGS, ...settings });
+      const fullSettings = RoomSettingsSchema.parse({
+        ...DEFAULT_ROOM_SETTINGS,
+        ...settings,
+        ...(displayName === undefined && { display: true }),
+      });
       if (!(await fillsRoom(fullSettings))) return fail("too_few_artists");
       for (let attempt = 1; ; attempt++) {
         try {
@@ -171,10 +176,12 @@ export function createRoomService({
               { code: generateCode(), owner_player_id: playerId, settings: fullSettings },
               client,
             );
-            await insertPlayer.run(
-              { room_id: room!.id, player_id: playerId, display_name: displayName, color },
-              client,
-            );
+            if (displayName !== undefined) {
+              await insertPlayer.run(
+                { room_id: room!.id, player_id: playerId, display_name: displayName, color },
+                client,
+              );
+            }
             // A new room has no vote yet.
             return ok(
               await view(
@@ -334,8 +341,8 @@ export function createRoomService({
 
     /**
      * Changes some of a room's settings. Owner only, and only in the lobby. The
-     * player limit can't go below how many players are already in.
-     * A change clears everyone's ready.
+     * player limit can't go below how many players are already in, and an owner hosting
+     * from the shared display can't turn it off. A change clears everyone's ready.
      */
     async updateSettings(
       code: string,
@@ -349,6 +356,9 @@ export function createRoomService({
         // The room's row is locked, so nobody can join between this count and the update.
         const players = await listPlayers.run({ room_id: room.id }, client);
         if (players.length > settings.maxPlayers) return fail("too_many_players");
+        if (!settings.display && !players.some((p) => p.player_id === room.owner_player_id)) {
+          return fail("display_required");
+        }
         // Only when the change could make it too small, so an unrelated change still saves
         // after the catalog shrank.
         const affectsPool =
@@ -473,7 +483,7 @@ function freeColor(players: readonly { color: string }[], wanted?: PlayerColor):
 
 /**
  * A room as a list shows it. With `playerId`, it also says whether that player
- * owns the room.
+ * owns the room, and whether they host it from its shared display.
  */
 function roomSummary(
   row: {
@@ -482,6 +492,7 @@ function roomSummary(
     player_count: number;
     settings: unknown;
     owner_player_id?: string;
+    seated?: boolean;
   },
   playerId?: string,
 ): RoomSummary {
@@ -491,7 +502,10 @@ function roomSummary(
     players: row.player_count,
     maxPlayers: readSettings(row.settings).maxPlayers,
   };
-  if (playerId !== undefined) summary.isOwner = row.owner_player_id === playerId;
+  if (playerId !== undefined) {
+    summary.isOwner = row.owner_player_id === playerId;
+    if (row.seated === false) summary.hosting = true;
+  }
   return summary;
 }
 

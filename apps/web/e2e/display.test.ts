@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { browserFor, guest, lobby, nameFestivals, playDraft } from "./helpers.ts";
+import { browserFor, guest, joinReady, lobby, nameFestivals, playDraft } from "./helpers.ts";
 
 test("a shared display shows the lobby and the draft, and the phones play nothing", async ({
   browser,
@@ -30,13 +30,11 @@ test("a shared display shows the lobby and the draft, and the phones play nothin
   );
   await expect(display.getByRole("timer")).toBeVisible();
 
-  // The display plays the artists, so the phones offer no sample.
+  // The display plays the artists, so the phones offer no sample, and the display has only its sound toggle.
   await expect(lot(ana).getByRole("button", { name: /sample of/ })).toHaveCount(0);
   await expect(ana.getByText("The room's shared display plays each artist.")).toBeVisible();
-  // "Play" or "Stop": the sample may have started by now, where Deezer answers.
-  await expect(
-    lot(display).getByRole("button", { name: /(Play a|Stop the) sample of/ }),
-  ).toBeVisible();
+  await expect(lot(display).getByRole("button", { name: /sample of/ })).toHaveCount(0);
+  await expect(display.getByRole("button", { name: "Sound on" })).toBeVisible();
 });
 
 test("once the draft ends, the display shows the vote without a ballot", async ({
@@ -61,4 +59,33 @@ test("once the draft ends, the display shows the vote without a ballot", async (
   await expect(display.getByText(/Voting closes in/)).toBeVisible();
   await expect(display.getByText("0 votes", { exact: true })).toBeVisible();
   await expect(display.getByRole("button", { name: /Vote|Abstain/ })).toHaveCount(0);
+});
+
+test("the shared screen creates the room, hosts it without a seat, and starts the draft", async ({
+  browser,
+  request,
+}) => {
+  const display = await browserFor(browser);
+  await display.goto("/");
+  await display.getByRole("button", { name: "Create a room" }).click();
+  await display.getByLabel(/TV or laptop everyone watches/).click();
+  await display.getByRole("button", { name: "Create room" }).click();
+  await expect(display).toHaveURL(/\/r\/\w{6}\/display$/);
+  const code = new URL(display.url()).pathname.split("/")[2]!;
+
+  const players = [await guest(request, "Ana"), await guest(request, "Ben")];
+  await joinReady(request, code, players);
+  const seats = display.getByRole("region", { name: "Players" });
+  await expect(seats.getByRole("heading")).toHaveText("Players (2/4)");
+  await expect(seats.getByText("Owner")).toHaveCount(0);
+
+  const ana = await browserFor(browser, players[0]);
+  await ana.goto(`/r/${code}`);
+  await expect(ana.getByRole("button", { name: "Start the draft" })).toHaveCount(0);
+
+  await display.getByRole("button", { name: "Start the draft" }).click();
+  const lot = (page: typeof ana) => page.getByRole("region", { name: "Up for auction" });
+  await expect(lot(display)).toBeVisible();
+  await expect(lot(ana)).toBeVisible();
+  await expect(display.getByRole("button", { name: "Cancel draft" })).toBeVisible();
 });

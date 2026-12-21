@@ -52,7 +52,7 @@
       {:else if index === view.round.index}
         <Button
           size="xs"
-          class="flex-[3] rounded-full text-[11px] leading-none font-bold"
+          class="flex-[3] rounded-full bg-primary/15 text-[11px] leading-none font-bold text-primary hover:bg-primary/25"
           aria-expanded={open}
           aria-label="{tierLabel(tierOf(index))} round, lot {count} of {length}"
           onclick={() => (open = !open)}

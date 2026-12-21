@@ -9,7 +9,9 @@
   import { Button } from "../ui/button/index.ts";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import Loading from "../ui/Loading.svelte";
+  import type { RoomSettingsPatch, RoomView } from "@draft/api";
   import DisplayDraft from "./DisplayDraft.svelte";
+  import DisplayHostControls from "./DisplayHostControls.svelte";
   import DisplayLobby from "./DisplayLobby.svelte";
   import DisplayVoting from "./DisplayVoting.svelte";
 
@@ -19,6 +21,7 @@
     joinUrl,
     voteUrl,
     voteApi,
+    host,
   }: {
     page: DisplayPage;
     /** Where players join the room on their phones. */
@@ -26,9 +29,19 @@
     /** Where they vote. */
     voteUrl: string;
     voteApi: () => VoteApi;
+    /** What the owner's controls call, when they host from this display. */
+    host: {
+      updateSettings: (patch: RoomSettingsPatch) => Promise<RoomView>;
+      deleteRoom: () => Promise<void>;
+      ondeleted: () => void;
+    };
   } = $props();
 
   const { live, room, draft, stage } = $derived(page);
+
+  const showHostControls = $derived(
+    page.hosting && (stage === "lobby" || (stage === "draft" && draft?.view.phase !== "complete")),
+  );
 
   function toggleSound() {
     page.sound = !page.sound;
@@ -36,21 +49,38 @@
   }
 </script>
 
+{#snippet hostControls()}
+  {#if room && live}
+    <DisplayHostControls
+      {room}
+      drafting={stage === "draft"}
+      start={live.status === "live" ? () => live.start() : undefined}
+      {...host}
+    />
+  {/if}
+{/snippet}
+
 <div class="flex items-center justify-between gap-4">
   <h1 class="text-xl font-semibold">
     Draft Party <span class="text-muted-foreground">· Room {page.code}</span>
   </h1>
-  {#if stage === "lobby" || stage === "draft"}
-    <!-- Browsers only let a page play sound once someone has pressed something on it. -->
-    <Button
-      size="lg"
-      variant={page.sound ? "outline" : "default"}
-      aria-pressed={page.sound}
-      onclick={toggleSound}
-    >
-      {#if page.sound}<Volume2Icon /> Sound on{:else}<VolumeXIcon /> Turn on the sound{/if}
-    </Button>
-  {/if}
+  <div class="flex items-center gap-4">
+    <!-- During the draft the lineups fill the screen, so cancelling sits up here, out of their way. -->
+    {#if showHostControls && stage === "draft"}
+      {@render hostControls()}
+    {/if}
+    {#if stage === "lobby" || stage === "draft"}
+      <!-- Browsers only let a page play sound once someone has pressed something on it. -->
+      <Button
+        size="lg"
+        variant={page.sound ? "outline" : "default"}
+        aria-pressed={page.sound}
+        onclick={toggleSound}
+      >
+        {#if page.sound}<Volume2Icon /> Sound on{:else}<VolumeXIcon /> Turn on the sound{/if}
+      </Button>
+    {/if}
+  </div>
 </div>
 
 {#if live?.status === "reconnecting"}
@@ -66,7 +96,7 @@
     This room is drafting without a shared display. Follow the draft on your phones.
   </p>
 {:else if stage === "lobby" && room}
-  <DisplayLobby {room} {joinUrl} />
+  <DisplayLobby {room} {joinUrl} hosting={page.hosting} />
 {:else if stage === "draft" && room && draft && live}
   <DisplayDraft
     view={draft.view}
@@ -81,4 +111,8 @@
   <DisplayVoting api={voteApi()} {voteUrl} />
 {:else}
   <Loading label="Connecting to the room…" spinner={false} />
+{/if}
+
+{#if showHostControls && stage === "lobby"}
+  {@render hostControls()}
 {/if}

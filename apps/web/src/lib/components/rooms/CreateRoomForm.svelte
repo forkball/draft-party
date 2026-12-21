@@ -13,6 +13,7 @@
   import { Input } from "../ui/input/index.ts";
   import { cn } from "../ui/shadcn.ts";
   import Field from "../ui/Field.svelte";
+  import Checkbox from "../ui/Checkbox.svelte";
 
   let {
     create,
@@ -25,6 +26,8 @@
   const uid = $props.id();
 
   let displayName = $state(loadDisplayName());
+  // Created on the shared screen itself: the owner hosts from it, and takes no seat.
+  let host = $state(false);
   let settings = $state({ ...DEFAULT_ROOM_SETTINGS });
   // The less used settings are folded away: the owner can change them in the lobby until the
   // draft starts.
@@ -42,12 +45,11 @@
     busy = true;
     error = "";
     try {
-      saveDisplayName(displayName);
-      const room = await create({
-        displayName,
-        color: loadPlayerColor(),
-        ...(Object.keys(patch).length > 0 && { settings: patch }),
-      });
+      const changed = Object.keys(patch).length > 0 && { settings: patch };
+      if (!host) saveDisplayName(displayName);
+      const room = await create(
+        host ? { ...changed } : { displayName, color: loadPlayerColor(), ...changed },
+      );
       oncreated(room);
     } catch (e) {
       error = errorMessage(e);
@@ -57,18 +59,29 @@
 </script>
 
 <form class="flex flex-col gap-4" onsubmit={submit}>
-  <Field id="create-name" label="Your name">
-    <Input
-      id="create-name"
-      class="h-10"
-      bind:value={displayName}
-      required
-      maxlength={DISPLAY_NAME_MAX}
-      autocomplete="nickname"
-    />
-  </Field>
+  <div>
+    <Checkbox bind:checked={host} disabled={busy} aria-describedby="{uid}-host-hint">
+      This is the TV or laptop everyone watches
+    </Checkbox>
+    <p id="{uid}-host-hint" class="mt-1 pl-6 text-sm text-muted-foreground">
+      It hosts the room and shows the draft, but doesn't play. Everyone joins on their phones.
+    </p>
+  </div>
 
-  <SettingsFields part="upFront" bind:settings disabled={busy} />
+  {#if !host}
+    <Field id="create-name" label="Your name">
+      <Input
+        id="create-name"
+        class="h-10"
+        bind:value={displayName}
+        required
+        maxlength={DISPLAY_NAME_MAX}
+        autocomplete="nickname"
+      />
+    </Field>
+  {/if}
+
+  <SettingsFields part="upFront" bind:settings disabled={busy} hosted={host} />
 
   <div>
     <Button
@@ -83,7 +96,7 @@
     </Button>
     {#if showSettings}
       <div id="{uid}-settings" class="mt-3 border-t pt-4">
-        <SettingsFields part="rest" bind:settings disabled={busy} />
+        <SettingsFields part="rest" bind:settings disabled={busy} hosted={host} />
       </div>
     {/if}
   </div>
