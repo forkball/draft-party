@@ -147,12 +147,14 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
       previewUrl: preview(399, NOW / 1000 + 15 * 60),
       track: "Creep",
       trackUrl: "https://www.deezer.com/track/138547415",
+      source: "deezer",
       // Then the next of their own tracks that have a preview, skipping features and Christmas.
       next: [
         {
           previewUrl: preview(3, NOW / 1000 + 15 * 60),
           track: "Karma Police",
           trackUrl: "https://www.deezer.com/track/3",
+          source: "deezer",
         },
       ],
     });
@@ -234,5 +236,125 @@ describeWithDatabase("GET /api/artists/:id/sample", () => {
 
     answers[21] = top(21);
     expect((await sample("artist-2")).statusCode).toBe(200);
+  });
+});
+
+describeWithDatabase("GET /api/artists/:id/sample from iTunes", () => {
+  const db = useTestDatabase({ perTest: true });
+  let app: FastifyInstance;
+  let now = NOW;
+  /** iTunes's artists, by name, and their songs, by iTunes ID. */
+  let artists: Record<string, { artistId: number; artistName: string }[]>;
+  let songs: Record<number, unknown[]> | "down";
+  const lines: string[] = [];
+  const itunes = vi.fn(async (input: string | URL | Request) => {
+    if (songs === "down") return new Response("", { status: 403 });
+    const url = new URL(String(input));
+    if (url.pathname === "/search") {
+      return Response.json({ results: artists[url.searchParams.get("term")!] ?? [] });
+    }
+    return Response.json({ results: songs[Number(url.searchParams.get("id"))] ?? [] });
+  });
+  const deezer = vi.fn(async () => Response.json({ data: [] }));
+
+  const song = (artistId: number, title: string, extra: Record<string, unknown> = {}) => ({
+    wrapperType: "track",
+    artistId,
+    trackName: title,
+    trackViewUrl: `https://music.apple.com/us/song/${encodeURIComponent(title)}`,
+    previewUrl: `https://audio-ssl.itunes.apple.com/${encodeURIComponent(title)}.m4a`,
+    ...extra,
+  });
+
+  beforeEach(async () => {
+    now = NOW;
+    lines.length = 0;
+    itunes.mockClear();
+    const catalog = testCatalog();
+    catalog.artists[0]!.deezer = 399;
+    app = buildTestApp(
+      db.url,
+      { LOG_LEVEL: "warn", SAMPLE_SOURCE: "itunes" },
+      {
+        catalog,
+        clock: () => now,
+        deezerFetch: deezer,
+        itunesFetch: itunes,
+        logStream: { write: (line) => lines.push(line) },
+      },
+    );
+    await call(app, null, "GET", "/api/artists");
+    const name = catalog.artists[0]!.name;
+    artists = {
+      // Another artist comes first, then the one with exactly the name.
+      [name]: [
+        { artistId: 1, artistName: `${name} Tribute Band` },
+        { artistId: 657515, artistName: name },
+      ],
+    };
+    songs = {
+      657515: [
+        { wrapperType: "artist", artistId: 657515 },
+        song(657515, "Creep"),
+        song(657515, "No Preview", { previewUrl: undefined }),
+        song(42, "Their Feature"),
+        song(657515, "Last Christmas"),
+        // The same song on another album.
+        song(657515, "Creep", { trackViewUrl: "https://music.apple.com/us/song/creep-live" }),
+        song(657515, "Karma Police"),
+      ],
+    };
+  });
+  afterEach(() => app.close());
+
+  const sample = (id: string) => call(app, null, "GET", `/api/artists/${id}/sample`);
+
+  test("plays their top songs on iTunes, found by name, Deezer ID or not", async () => {
+    const response = await sample("artist-1");
+    expect(response.statusCode).toBe(200);
+    expect(response.json<ArtistSample>()).toEqual({
+      previewUrl: "https://audio-ssl.itunes.apple.com/Creep.m4a",
+      track: "Creep",
+      trackUrl: "https://music.apple.com/us/song/Creep",
+      source: "itunes",
+      next: [
+        {
+          previewUrl: "https://audio-ssl.itunes.apple.com/Karma%20Police.m4a",
+          track: "Karma Police",
+          trackUrl: "https://music.apple.com/us/song/Karma%20Police",
+          source: "itunes",
+        },
+      ],
+    });
+    expect(deezer).not.toHaveBeenCalled();
+  });
+
+  test("asks iTunes once a day", async () => {
+    await Promise.all([sample("artist-1"), sample("artist-1")]);
+    expect(itunes).toHaveBeenCalledTimes(2); // The search, then the songs.
+    now = NOW + 23 * 60 * 60_000;
+    await sample("artist-1");
+    expect(itunes).toHaveBeenCalledTimes(2);
+    now = NOW + 25 * 60 * 60_000;
+    await sample("artist-1");
+    expect(itunes).toHaveBeenCalledTimes(4);
+  });
+
+  test("has no sample of an artist iTunes doesn't know", async () => {
+    expect((await sample("artist-2")).json().error.code).toBe("no_sample");
+  });
+
+  test("says when iTunes turns the request away, and tries again next time", async () => {
+    const saved = songs;
+    songs = "down";
+    const response = await sample("artist-1");
+    expect(response.statusCode).toBe(502);
+    expect(response.json().error.code).toBe("sample_unavailable");
+    expect(lines.map((line) => JSON.parse(line) as { msg: string })).toContainEqual(
+      expect.objectContaining({ msg: "sample from iTunes failed" }),
+    );
+
+    songs = saved;
+    expect((await sample("artist-1")).statusCode).toBe(200);
   });
 });

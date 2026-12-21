@@ -54,7 +54,7 @@ export const ERROR_STATUS = {
   window_passed: 409,
   rate_limited: 429,
   internal_error: 500,
-  // Deezer didn't answer, so there's no sample right now.
+  // Where samples come from (Deezer or iTunes) didn't answer, so there's no sample right now.
   sample_unavailable: 502,
   // Only the socket sends these.
   not_enough_players: 409,
