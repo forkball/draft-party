@@ -98,13 +98,18 @@
           aria-label="Up for auction"
           class={["flex flex-1 flex-col justify-between", dense ? "gap-3" : "gap-6"]}
         >
-          <!-- One grid for the round and the high bid's label, then the artist and the amount, so each pair lines up. -->
+          <!-- The artist top left, level with the high bid's label; the round names their slot already. -->
           <div
             class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-8 gap-y-3 portrait:gap-x-6"
           >
-            <p class="text-2xl font-semibold tracking-widest text-muted-foreground uppercase">
-              {tierLabel(lot.tier)}
-            </p>
+            <h2
+              class={[
+                "row-span-2 self-start leading-none font-black tracking-tight [overflow-wrap:anywhere]",
+                dense ? "text-6xl portrait:text-5xl" : "text-8xl portrait:text-5xl",
+              ]}
+            >
+              {artist?.name ?? "Unknown artist"}<span class="sr-only">, {tierLabel(lot.tier)}</span>
+            </h2>
             <p
               class="flex items-center justify-end gap-3 text-2xl font-semibold tracking-widest text-muted-foreground uppercase portrait:gap-2 portrait:text-base portrait:tracking-wider"
             >
@@ -114,14 +119,6 @@
                 Opening offer from
               {/if}
             </p>
-            <h2
-              class={[
-                "leading-none font-black tracking-tight [overflow-wrap:anywhere]",
-                dense ? "text-6xl portrait:text-5xl" : "text-8xl portrait:text-5xl",
-              ]}
-            >
-              {artist?.name ?? "Unknown artist"}<span class="sr-only">, {tierLabel(lot.tier)}</span>
-            </h2>
             {#if lot.highBid}
               {#key lot.highBid.amount}
                 <p

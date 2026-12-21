@@ -39,27 +39,48 @@
 
   const { live, room, draft, stage } = $derived(page);
 
+  const showHostControls = $derived(
+    page.hosting && (stage === "lobby" || (stage === "draft" && draft?.view.phase !== "complete")),
+  );
+
   function toggleSound() {
     page.sound = !page.sound;
     if (!page.sound) samplePlayer.stop();
   }
 </script>
 
+{#snippet hostControls()}
+  {#if room && live}
+    <DisplayHostControls
+      {room}
+      drafting={stage === "draft"}
+      start={live.status === "live" ? () => live.start() : undefined}
+      {...host}
+    />
+  {/if}
+{/snippet}
+
 <div class="flex items-center justify-between gap-4">
   <h1 class="text-xl font-semibold">
     Draft Party <span class="text-muted-foreground">· Room {page.code}</span>
   </h1>
-  {#if stage === "lobby" || stage === "draft"}
-    <!-- Browsers only let a page play sound once someone has pressed something on it. -->
-    <Button
-      size="lg"
-      variant={page.sound ? "outline" : "default"}
-      aria-pressed={page.sound}
-      onclick={toggleSound}
-    >
-      {#if page.sound}<Volume2Icon /> Sound on{:else}<VolumeXIcon /> Turn on the sound{/if}
-    </Button>
-  {/if}
+  <div class="flex items-center gap-4">
+    <!-- During the draft the lineups fill the screen, so cancelling sits up here, out of their way. -->
+    {#if showHostControls && stage === "draft"}
+      {@render hostControls()}
+    {/if}
+    {#if stage === "lobby" || stage === "draft"}
+      <!-- Browsers only let a page play sound once someone has pressed something on it. -->
+      <Button
+        size="lg"
+        variant={page.sound ? "outline" : "default"}
+        aria-pressed={page.sound}
+        onclick={toggleSound}
+      >
+        {#if page.sound}<Volume2Icon /> Sound on{:else}<VolumeXIcon /> Turn on the sound{/if}
+      </Button>
+    {/if}
+  </div>
 </div>
 
 {#if live?.status === "reconnecting"}
@@ -92,11 +113,6 @@
   <Loading label="Connecting to the room…" spinner={false} />
 {/if}
 
-{#if page.hosting && room && live && (stage === "lobby" || (stage === "draft" && draft?.view.phase !== "complete"))}
-  <DisplayHostControls
-    {room}
-    drafting={stage === "draft"}
-    start={live.status === "live" ? () => live.start() : undefined}
-    {...host}
-  />
+{#if showHostControls && stage === "lobby"}
+  {@render hostControls()}
 {/if}
