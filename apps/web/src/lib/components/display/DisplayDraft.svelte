@@ -7,7 +7,6 @@
   import Countdown from "../draft/Countdown.svelte";
   import RoundTrack from "../draft/RoundTrack.svelte";
   import PlayerSwatch from "../players/PlayerSwatch.svelte";
-  import SampleButton from "../samples/SampleButton.svelte";
   import SampleStatus from "../samples/SampleStatus.svelte";
   import DisplayPlayers from "./DisplayPlayers.svelte";
 
@@ -99,10 +98,8 @@
           aria-label="Up for auction"
           class={["flex flex-1 flex-col justify-between", dense ? "gap-3" : "gap-6"]}
         >
-          <!-- On a portrait screen the bid goes under the artist, who then has the width, in one line. -->
-          <div
-            class="flex items-start justify-between gap-8 portrait:flex-col portrait:justify-start portrait:gap-4"
-          >
+          <!-- The high bid stays top right; a portrait screen makes room for it with smaller type. -->
+          <div class="flex items-start justify-between gap-8 portrait:gap-6">
             <div class="flex min-w-0 flex-col gap-3">
               <p class="text-2xl font-semibold tracking-widest text-muted-foreground uppercase">
                 {tierLabel(lot.tier)}
@@ -110,24 +107,20 @@
               <h2
                 class={[
                   "leading-none font-black tracking-tight [overflow-wrap:anywhere]",
-                  dense ? "text-6xl" : "text-8xl portrait:text-6xl",
+                  dense ? "text-6xl portrait:text-5xl" : "text-8xl portrait:text-5xl",
                 ]}
               >
                 {artist?.name ?? "Unknown artist"}<span class="sr-only"
                   >, {tierLabel(lot.tier)}</span
                 >
               </h2>
-              <div class="flex min-w-0 items-center gap-3">
-                <SampleButton artistId={lot.artistId} name={artist?.name ?? "the artist"} round />
-                <SampleStatus artistId={lot.artistId} class="min-w-0 text-base" />
-              </div>
+              <!-- The sound toggle at the top is the screen's one control: a play button here is too small to reach from across the room. -->
+              <SampleStatus artistId={lot.artistId} class="min-w-0 text-base" />
             </div>
-            <div
-              class="flex shrink-0 flex-col items-end gap-2 text-right portrait:flex-row portrait:flex-wrap portrait:items-center portrait:gap-x-6 portrait:text-left"
-            >
+            <div class="flex shrink-0 flex-col items-end gap-2 text-right">
               {#if lot.highBid}
                 <p
-                  class="flex items-center gap-3 text-2xl font-semibold tracking-widest text-muted-foreground uppercase"
+                  class="flex items-center gap-3 text-2xl font-semibold tracking-widest text-muted-foreground uppercase portrait:gap-2 portrait:text-base portrait:tracking-wider"
                 >
                   High bid · <span class="text-foreground">{@render who(lot.highBid.playerId)}</span
                   >
@@ -136,17 +129,26 @@
                   <p
                     class={[
                       "inline-flex items-start leading-none font-black tracking-tighter text-primary tabular-nums motion-safe:animate-in motion-safe:duration-300 motion-safe:zoom-in-110",
-                      dense ? "text-[6rem]" : "text-[10rem] portrait:text-[6rem]",
+                      dense
+                        ? "text-[6rem] portrait:text-[4rem]"
+                        : "text-[10rem] portrait:text-[5rem]",
                     ]}
                   >
-                    <span class="mt-4 mr-1 text-6xl font-extrabold">$</span>{lot.highBid.amount}
+                    <span
+                      class={[
+                        "mr-1 font-extrabold",
+                        "mt-4 text-6xl portrait:mt-2 portrait:text-4xl",
+                      ]}>$</span
+                    >{lot.highBid.amount}
                   </p>
                 {/key}
               {:else}
-                <p class="text-2xl font-semibold tracking-widest text-muted-foreground uppercase">
+                <p
+                  class="text-2xl font-semibold tracking-widest text-muted-foreground uppercase portrait:text-base portrait:tracking-wider"
+                >
                   Opening offer from
                 </p>
-                <p class="text-5xl font-bold">{@render who(lot.openerId)}</p>
+                <p class="text-5xl font-bold portrait:text-3xl">{@render who(lot.openerId)}</p>
               {/if}
             </div>
           </div>

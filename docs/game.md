@@ -36,7 +36,7 @@ With **Shared display** on, a TV or laptop opens the room's display page, `/r/<c
 
 - **In the lobby,** it shows the room code, where to join, and who has joined and is ready.
 - **During the draft,** it shows the artist up for auction, the high bid and every bid on them so far with who made it, the countdown, the round, and every player's budget and lineup.
-- **It's the only device that plays samples.** Each artist plays as they come up, once someone has pressed **Turn on the sound** on it (browsers refuse sound until someone presses something). The players' phones offer no samples.
+- **It's the only device that plays samples.** Each artist plays as they come up, once someone has pressed **Turn on the sound** on it (browsers refuse sound until someone presses something). That button, in its top corner, is its only sound control: the artist has no play button of their own. The players' phones offer no samples.
 - **After the draft,** while the players name their festivals, it shows when voting opens. Then it says to vote on your phones, with the link, the time left and how many votes are in, and never a ballot. Once voting closes, it shows the results.
 
 A room drafting without a shared display doesn't show its draft on one: a display page opened for it says so.
