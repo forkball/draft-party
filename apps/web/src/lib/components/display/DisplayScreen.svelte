@@ -9,7 +9,9 @@
   import { Button } from "../ui/button/index.ts";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import Loading from "../ui/Loading.svelte";
+  import type { RoomSettingsPatch, RoomView } from "@draft/api";
   import DisplayDraft from "./DisplayDraft.svelte";
+  import DisplayHostControls from "./DisplayHostControls.svelte";
   import DisplayLobby from "./DisplayLobby.svelte";
   import DisplayVoting from "./DisplayVoting.svelte";
 
@@ -19,6 +21,7 @@
     joinUrl,
     voteUrl,
     voteApi,
+    host,
   }: {
     page: DisplayPage;
     /** Where players join the room on their phones. */
@@ -26,6 +29,12 @@
     /** Where they vote. */
     voteUrl: string;
     voteApi: () => VoteApi;
+    /** What the owner's controls call, when they host from this display. */
+    host: {
+      updateSettings: (patch: RoomSettingsPatch) => Promise<RoomView>;
+      deleteRoom: () => Promise<void>;
+      ondeleted: () => void;
+    };
   } = $props();
 
   const { live, room, draft, stage } = $derived(page);
@@ -66,7 +75,7 @@
     This room is drafting without a shared display. Follow the draft on your phones.
   </p>
 {:else if stage === "lobby" && room}
-  <DisplayLobby {room} {joinUrl} />
+  <DisplayLobby {room} {joinUrl} hosting={page.hosting} />
 {:else if stage === "draft" && room && draft && live}
   <DisplayDraft
     view={draft.view}
@@ -81,4 +90,13 @@
   <DisplayVoting api={voteApi()} {voteUrl} />
 {:else}
   <Loading label="Connecting to the room…" spinner={false} />
+{/if}
+
+{#if page.hosting && room && live && (stage === "lobby" || (stage === "draft" && draft?.view.phase !== "complete"))}
+  <DisplayHostControls
+    {room}
+    drafting={stage === "draft"}
+    start={live.status === "live" ? () => live.start() : undefined}
+    {...host}
+  />
 {/if}

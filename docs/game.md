@@ -4,7 +4,7 @@ The rules below use the music festival theme, the first one: the items are artis
 
 ## 1. Create a room
 
-One player creates a room and becomes the **room owner**. A player can't create a room while they're in another open one (in the lobby or drafting), whether they own it or joined it, so to create another they delete or leave that room, or wait for its draft to finish. They share a link or code, and friends join the lobby. A room holds **2–8 players**, and the room owner picks the limit. The lobby **locks when the draft starts**, so nobody can join partway through. Until the draft finishes, the room owner can **delete the room**: everyone is sent out and the code stops working. During the draft, this is **Cancel draft**: the draft stops for everyone, and the room goes with every lineup so far, so nothing is voted on.
+One player creates a room and becomes the **room owner**. A room can also be created on its shared screen, which then owns it without playing (see [Hosting from the shared screen](#hosting-from-the-shared-screen)). A player can't create a room while they're in another open one (in the lobby or drafting), whether they own it or joined it, so to create another they delete or leave that room, or wait for its draft to finish. They share a link or code, and friends join the lobby. A room holds **2–8 players**, and the room owner picks the limit. The lobby **locks when the draft starts**, so nobody can join partway through. Until the draft finishes, the room owner can **delete the room**: everyone is sent out and the code stops working. During the draft, this is **Cancel draft**: the draft stops for everyone, and the room goes with every lineup so far, so nothing is voted on.
 
 The home page lists **your rooms** (ones you created or joined on this device, until their voting ends), **recent results** (see [Results](#results)) and **open lobbies** (public rooms still waiting for players).
 
@@ -40,6 +40,12 @@ With **Shared display** on, a TV or laptop opens the room's display page, `/r/<c
 - **After the draft,** while the players name their festivals, it shows when voting opens. Then it says to vote on your phones, with the link, the time left and how many votes are in, and never a ballot. Once voting closes, it shows the results.
 
 A room drafting without a shared display doesn't show its draft on one: a display page opened for it says so.
+
+#### Hosting from the shared screen
+
+A room can be created on the TV or laptop everyone watches, by ticking **This is the TV or laptop everyone watches** when creating it. That device then **owns the room without playing**: it asks for no name, takes no seat or color, and goes straight to the display page. Everyone joins on their phones, so a full room is still 8 players. The room's shared display is on, and stays on.
+
+On its display page, the host gets the owner's controls: **Start the draft** once at least 2 players have joined and every one of them is ready, the room's **Settings**, and **Delete room**, then **Cancel draft** while drafting and, once voting opens, the voting owner's controls (who can vote, the window, ending it early). It can't vote unless the vote is open to people outside the group. The host can't create another room while this one is open, the same as an owner who plays.
 
 ## 2. Live auction
 
@@ -209,7 +215,7 @@ In a 2-player room, the only possible vote for a player is for their opponent. V
 | Term               | Meaning                                                                                    |
 | ------------------ | ------------------------------------------------------------------------------------------ |
 | **Room**           | One draft session, including its settings, players and results                             |
-| **Room owner**     | The player who created the room and controls its settings                                  |
+| **Room owner**     | Whoever created the room and controls its settings: a player, or the shared screen         |
 | **Player**         | A participant with a budget and a lineup                                                   |
 | **Draft order**    | The rotation that decides who is the auction opener for each artist                        |
 | **Auction opener** | The player who makes the opening offer (which starts the countdown) for the current artist |

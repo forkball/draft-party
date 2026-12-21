@@ -5,7 +5,16 @@
   import { Badge } from "../ui/badge/index.ts";
 
   /** The lobby on a shared display: how to join, big enough to read across the room, and who has. */
-  let { room, joinUrl }: { room: RoomView; joinUrl: string } = $props();
+  let {
+    room,
+    joinUrl,
+    hosting = false,
+  }: {
+    room: RoomView;
+    joinUrl: string;
+    /** The owner hosts from this display, and starts the draft from its controls. */
+    hosting?: boolean;
+  } = $props();
 
   const owner = $derived(room.players.find((p) => p.isOwner)?.displayName ?? "the owner");
   const notReady = $derived(room.players.filter((p) => !p.ready).map((p) => p.displayName));
@@ -53,6 +62,8 @@
         Waiting for at least {MIN_PLAYERS} players.
       {:else if notReady.length > 0}
         Waiting for {listOf(notReady)} to be ready.
+      {:else if hosting}
+        Everyone's ready.
       {:else}
         Everyone's ready. Waiting for {owner} to start the draft.
       {/if}

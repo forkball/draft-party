@@ -13,6 +13,7 @@ export type RoomError = Extract<
   | "color_taken"
   | "not_owner"
   | "owner_cannot_leave"
+  | "display_required"
   | "draft_finished"
   | "not_a_player"
 >;

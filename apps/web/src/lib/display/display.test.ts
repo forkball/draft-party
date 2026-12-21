@@ -11,13 +11,17 @@ import { DisplayPage } from "./display.svelte.ts";
 const drafting = (display = true): RoomView =>
   roomView({ status: "drafting", settings: { ...DEFAULT_ROOM_SETTINGS, display }, you: undefined });
 
-/** A display on room K7MPQ2, started, with the server's answer to `room:display`. */
-function setup(ack: unknown) {
+/**
+ * A display on room K7MPQ2, started, with the server's answer to `room:display`, and the room
+ * as this browser's player sees it.
+ */
+function setup(ack: unknown, getRoom = () => Promise.resolve(roomView())) {
   const socket = new FakeSocket();
   socket.emitWithAck.mockResolvedValue(ack);
   const page = new DisplayPage("K7MPQ2", {
     openDisplay: (code) =>
       new LiveRoom(socket as unknown as RoomSocket, code, "", undefined, "display"),
+    getRoom: () => getRoom(),
   });
   const stop = page.start();
   return { socket, page, stop };
@@ -117,4 +121,16 @@ test("a refused join, and a deleted room, say so", async () => {
   await socket.receive("connect");
   await socket.receive("room:deleted", { code: "K7MPQ2" });
   expect(page.stage).toBe("deleted");
+});
+
+test.each([
+  { name: "owns the room without a seat", you: { joined: false, isOwner: true }, hosting: true },
+  { name: "owns the room and plays", you: { joined: true, isOwner: true }, hosting: false },
+  { name: "doesn't own the room", you: { joined: false, isOwner: false }, hosting: false },
+])("hosts from the display only when this browser $name", async ({ you, hosting }) => {
+  const { page } = setup({ ok: false, code: "internal_error" }, async () =>
+    roomView({ you: { playerId: "p9", ...you } }),
+  );
+  await Promise.resolve();
+  expect(page.hosting).toBe(hosting);
 });

@@ -1,18 +1,16 @@
 <script lang="ts">
-  import { MIN_PLAYERS, type PlayerColor, type RoomSettingsPatch, type RoomView } from "@draft/api";
+  import type { PlayerColor, RoomSettingsPatch, RoomView } from "@draft/api";
   import { resolve } from "$app/paths";
-  import { listOf } from "#lib/format.ts";
-  import { untrack } from "svelte";
   import { errorMessage } from "#lib/errors.ts";
-  import { changedSettings } from "#lib/rooms/settings.ts";
   import { savePlayerColor } from "#lib/session/player-color.ts";
   import ColorPicker from "../players/ColorPicker.svelte";
   import DraftRundown from "./DraftRundown.svelte";
   import DeleteRoomButton from "./DeleteRoomButton.svelte";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import PlayerList from "./PlayerList.svelte";
-  import SettingsFields from "./SettingsFields.svelte";
+  import RoomSettingsForm from "./RoomSettingsForm.svelte";
   import SettingsSummary from "./SettingsSummary.svelte";
+  import StartDraftButton from "./StartDraftButton.svelte";
   import ShareButton from "../ui/ShareButton.svelte";
   import { Button } from "../ui/button/index.ts";
   import * as Card from "../ui/card/index.ts";
@@ -54,7 +52,6 @@
   } = $props();
 
   const isOwner = $derived(room.you?.isOwner ?? false);
-  const enoughPlayers = $derived(room.players.length >= MIN_PLAYERS);
   const me = $derived(room.players.find((p) => p.playerId === room.you?.playerId));
   const ready = $derived(me?.ready);
   const takenBy = $derived(
@@ -62,25 +59,11 @@
       room.players.filter((p) => p !== me && p.color).map((p) => [p.color, p.displayName] as const),
     ),
   );
-  const notReady = $derived(room.players.filter((p) => !p.ready).map((p) => p.displayName));
-
-  // The owner edits a copy. A refresh replaces it only while it has no unsaved changes.
-  let saved = $state.raw(untrack(() => room.settings));
-  let draft = $state(untrack(() => ({ ...room.settings })));
-  const patch = $derived(changedSettings(saved, draft));
-  const dirty = $derived(Object.keys(patch).length > 0);
-  $effect(() => {
-    const next = room.settings;
-    untrack(() => {
-      if (!dirty) draft = { ...next };
-      saved = next;
-    });
-  });
 
   let busy = $state(false);
   // Shown next to the controls that failed, as they're far apart on a phone.
   let error = $state<{ at: Action; message: string }>();
-  type Action = "start" | "settings" | "leave" | "color";
+  type Action = "start" | "leave" | "color";
 
   async function run(at: Action, action: () => Promise<void>) {
     busy = true;
@@ -92,16 +75,6 @@
     } finally {
       busy = false;
     }
-  }
-
-  function save(event: SubmitEvent) {
-    event.preventDefault();
-    return run("settings", async () => {
-      const updated = await updateSettings(patch);
-      saved = updated.settings;
-      draft = { ...updated.settings };
-      onchange(updated);
-    });
   }
 </script>
 
@@ -155,23 +128,7 @@
 
 <div class="flex flex-col gap-2">
   {#if isOwner}
-    <Button
-      size="lg"
-      class="h-12 text-base"
-      disabled={busy || !enoughPlayers || notReady.length > 0 || !start}
-      onclick={() => start && run("start", start)}
-    >
-      Start the draft
-    </Button>
-    <p class="text-center text-sm text-muted-foreground">
-      {#if !enoughPlayers}
-        You need at least {MIN_PLAYERS} players to start.
-      {:else if notReady.length > 0}
-        Waiting for {listOf(notReady)} to be ready.
-      {:else if !start}
-        Connecting to the room…
-      {/if}
-    </p>
+    <StartDraftButton {room} {start} disabled={busy} />
   {:else}
     <Button
       size="lg"
@@ -204,11 +161,7 @@
   </Card.Header>
   <Card.Content>
     {#if isOwner}
-      <form class="flex flex-col gap-4" onsubmit={save}>
-        <SettingsFields bind:settings={draft} disabled={busy} joined={room.players.length} />
-        <Button type="submit" variant="outline" disabled={busy || !dirty}>Save settings</Button>
-        {#if error?.at === "settings"}<ErrorAlert message={error.message} />{/if}
-      </form>
+      <RoomSettingsForm {room} {updateSettings} {onchange} disabled={busy} />
     {:else}
       <SettingsSummary settings={room.settings} />
     {/if}

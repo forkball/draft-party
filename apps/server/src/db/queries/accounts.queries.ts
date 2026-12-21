@@ -201,7 +201,7 @@ export interface ILockGuestRoomsQuery {
   result: ILockGuestRoomsResult;
 }
 
-const lockGuestRoomsIR: any = {"usedParamSet":{"guest_player_id":true},"params":[{"name":"guest_player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":424,"b":440},{"a":529,"b":545}]}],"statement":"-- Signing in: the rooms in the lobby or finished that the guest played or voted\n-- in, locked in one order, so a ballot, a lobby change or a second sign-in can't\n-- change them partway through. A draft that started first leaves its room out.\nSELECT r.id, r.code, r.status\nFROM rooms r\nWHERE r.status IN ('lobby', 'voting', 'closed')\n  AND (\n    EXISTS (SELECT 1 FROM room_players p WHERE p.room_id = r.id AND p.player_id = :guest_player_id!)\n    OR EXISTS (SELECT 1 FROM ballots b WHERE b.room_id = r.id AND b.voter_player_id = :guest_player_id!)\n  )\nORDER BY r.id\nFOR UPDATE OF r"};
+const lockGuestRoomsIR: any = {"usedParamSet":{"guest_player_id":true},"params":[{"name":"guest_player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":424,"b":440},{"a":531,"b":547},{"a":635,"b":651}]}],"statement":"-- Signing in: the rooms in the lobby or finished that the guest played or voted\n-- in, locked in one order, so a ballot, a lobby change or a second sign-in can't\n-- change them partway through. A draft that started first leaves its room out.\nSELECT r.id, r.code, r.status\nFROM rooms r\nWHERE r.status IN ('lobby', 'voting', 'closed')\n  AND (\n    EXISTS (SELECT 1 FROM room_players p WHERE p.room_id = r.id AND p.player_id = :guest_player_id!)\n    -- An owner hosting from the shared display has no seat.\n    OR r.owner_player_id = :guest_player_id!\n    OR EXISTS (SELECT 1 FROM ballots b WHERE b.room_id = r.id AND b.voter_player_id = :guest_player_id!)\n  )\nORDER BY r.id\nFOR UPDATE OF r"};
 
 /**
  * Query generated from SQL:
@@ -214,6 +214,8 @@ const lockGuestRoomsIR: any = {"usedParamSet":{"guest_player_id":true},"params":
  * WHERE r.status IN ('lobby', 'voting', 'closed')
  *   AND (
  *     EXISTS (SELECT 1 FROM room_players p WHERE p.room_id = r.id AND p.player_id = :guest_player_id!)
+ *     -- An owner hosting from the shared display has no seat.
+ *     OR r.owner_player_id = :guest_player_id!
  *     OR EXISTS (SELECT 1 FROM ballots b WHERE b.room_id = r.id AND b.voter_player_id = :guest_player_id!)
  *   )
  * ORDER BY r.id

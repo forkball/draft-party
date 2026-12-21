@@ -35,6 +35,8 @@ FROM rooms r
 WHERE r.status IN ('lobby', 'voting', 'closed')
   AND (
     EXISTS (SELECT 1 FROM room_players p WHERE p.room_id = r.id AND p.player_id = :guest_player_id!)
+    -- An owner hosting from the shared display has no seat.
+    OR r.owner_player_id = :guest_player_id!
     OR EXISTS (SELECT 1 FROM ballots b WHERE b.room_id = r.id AND b.voter_player_id = :guest_player_id!)
   )
 ORDER BY r.id

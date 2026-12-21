@@ -28,6 +28,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   name_taken: "Someone in the room already has that name",
   color_taken: "Someone in the room already has that color",
   owner_cannot_leave: "The room owner can't leave the room",
+  display_required: "The room is hosted from its shared display, so the display stays on",
   username_taken: "That username is already taken",
   email_taken: "An account with that email already exists",
   artist_exists: "That artist is already in the catalog",

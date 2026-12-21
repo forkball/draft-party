@@ -37,12 +37,15 @@
     disabled = false,
     joined = 1,
     part = "all",
+    hosted = false,
   }: {
     settings: RoomSettings;
     disabled?: boolean;
     /** How many players are already in, so the limit can't go below it. */
     joined?: number;
     part?: SettingsPart;
+    /** The owner hosts from the shared display, so the display stays on and isn't offered. */
+    hosted?: boolean;
   } = $props();
 
   const shows = (key: keyof RoomSettings) => inPart(part, key);
@@ -211,7 +214,7 @@
   {/if}
 
   <!-- An API older than the web app (a preview against production) has no such setting, and would reject it. -->
-  {#if shows("display") && settings.display !== undefined}
+  {#if shows("display") && settings.display !== undefined && !hosted}
     <fieldset class="min-w-0">
       <GroupTitle as="legend" class={plain ? "sr-only" : "mb-3"}>Shared display</GroupTitle>
       <Checkbox bind:checked={settings.display} aria-describedby="{uid}-display-hint">

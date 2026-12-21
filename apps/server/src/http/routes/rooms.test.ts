@@ -71,7 +71,6 @@ describeWithDatabase("room routes", () => {
 
     test.each([
       { body: undefined, field: "body" },
-      { body: {}, field: "displayName" },
       { body: { displayName: "" }, field: "displayName" },
       { body: { displayName: "x".repeat(13) }, field: "displayName" },
       { body: { displayName: "Ana", settings: { budget: 1000 } }, field: "settings.budget" },
@@ -81,6 +80,14 @@ describeWithDatabase("room routes", () => {
       expect(response.statusCode).toBe(400);
       expect(response.json().error.code).toBe("validation_failed");
       expect(response.json().error.message).toContain(field);
+    });
+
+    test("without a name, creates a room its creator hosts from the shared display", async () => {
+      const host = await newGuest(app);
+      const room = await createRoom(app, host, {});
+      expect(room.players).toEqual([]);
+      expect(room.settings.display).toBe(true);
+      expect(room.you).toEqual({ playerId: host.playerId, joined: false, isOwner: true });
     });
 
     test("needs a guest token", async () => {

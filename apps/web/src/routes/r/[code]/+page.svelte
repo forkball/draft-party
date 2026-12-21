@@ -82,6 +82,10 @@
   {#if isOwner && draft.view.phase !== "complete"}
     <DeleteRoomButton code={room.code} drafting {deleteRoom} ondeleted={leaveDeleted} />
   {/if}
+{:else if isOwner && !joined}
+  <PageHeading>Room {room.code}</PageHeading>
+  <p>You host this room from its shared display, without playing.</p>
+  <p><a href={resolve("/r/[code]/display", { code: room.code })}>Open the display</a></p>
 {:else if joined && room.status === "lobby"}
   <h1 class="sr-only">Room {room.code}</h1>
   <Lobby

@@ -37,14 +37,21 @@ export async function lobby(
   [owner, ...others]: Player[],
   settings: RoomSettingsPatch = {},
 ): Promise<string> {
-  const auth = (player: Player) => ({ authorization: `Bearer ${player.token}` });
   const created = await request.post(`${API_URL}/api/rooms`, {
     headers: auth(owner!),
     data: { displayName: owner!.name, settings },
   });
   expect(created.ok()).toBe(true);
   const { code } = await created.json();
-  for (const player of others) {
+  await joinReady(request, code, others);
+  return code;
+}
+
+const auth = (player: Player) => ({ authorization: `Bearer ${player.token}` });
+
+/** Joins each player to the lobby of room `code`, and says they're ready. */
+export async function joinReady(request: APIRequestContext, code: string, players: Player[]) {
+  for (const player of players) {
     const joined = await request.post(`${API_URL}/api/rooms/${code}/players`, {
       headers: auth(player),
       data: { displayName: player.name },
@@ -56,7 +63,6 @@ export async function lobby(
     });
     expect(ready.ok()).toBe(true);
   }
-  return code;
 }
 
 function connect(player: Player): RoomSocket {

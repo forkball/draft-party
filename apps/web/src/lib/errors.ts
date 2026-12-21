@@ -32,6 +32,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   name_taken: "Someone in this room already has that name. Pick another one.",
   color_taken: "Someone in this room just took that color. Pick another one.",
   owner_cannot_leave: "As the room owner, you can't leave the room.",
+  display_required: "This room is hosted from its shared display, so the display stays on.",
   artist_not_found: "That artist isn't in the catalog anymore. Reload the page and try again.",
   no_sample: "There's no sample of this artist.",
   artist_exists:

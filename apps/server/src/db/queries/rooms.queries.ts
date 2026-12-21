@@ -136,16 +136,21 @@ export interface IFindOpenRoomOfQuery {
   result: IFindOpenRoomOfResult;
 }
 
-const findOpenRoomOfIR: any = {"usedParamSet":{"player_id":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":173,"b":183}]}],"statement":"-- A room the player is in, as owner or guest, that's still in the lobby or drafting.\nSELECT r.code\nFROM room_players p\nJOIN rooms r ON r.id = p.room_id\nWHERE p.player_id = :player_id! AND r.status IN ('lobby', 'drafting')\nLIMIT 1"};
+const findOpenRoomOfIR: any = {"usedParamSet":{"player_id":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":306,"b":316},{"a":377,"b":387}]}],"statement":"-- A room the player is in, as owner or guest, that's still in the lobby or drafting. An owner\n-- hosting from the shared display has no seat, so ownership counts too.\nSELECT r.code\nFROM rooms r\nWHERE r.status IN ('lobby', 'drafting')\n  AND r.id IN (\n    SELECT room_id FROM room_players WHERE player_id = :player_id!\n    UNION\n    SELECT id FROM rooms WHERE owner_player_id = :player_id!\n  )\nLIMIT 1"};
 
 /**
  * Query generated from SQL:
  * ```
- * -- A room the player is in, as owner or guest, that's still in the lobby or drafting.
+ * -- A room the player is in, as owner or guest, that's still in the lobby or drafting. An owner
+ * -- hosting from the shared display has no seat, so ownership counts too.
  * SELECT r.code
- * FROM room_players p
- * JOIN rooms r ON r.id = p.room_id
- * WHERE p.player_id = :player_id! AND r.status IN ('lobby', 'drafting')
+ * FROM rooms r
+ * WHERE r.status IN ('lobby', 'drafting')
+ *   AND r.id IN (
+ *     SELECT room_id FROM room_players WHERE player_id = :player_id!
+ *     UNION
+ *     SELECT id FROM rooms WHERE owner_player_id = :player_id!
+ *   )
  * LIMIT 1
  * ```
  */
@@ -228,6 +233,7 @@ export interface IListRoomsForPlayerResult {
   code: string;
   owner_player_id: string;
   player_count: number;
+  seated: boolean;
   settings: Json;
   status: string;
 }
@@ -238,21 +244,25 @@ export interface IListRoomsForPlayerQuery {
   result: IListRoomsForPlayerResult;
 }
 
-const listRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true,"now":true,"limit":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":422,"b":432}]},{"name":"now","required":true,"transform":{"type":"scalar"},"locs":[{"a":492,"b":496}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":538,"b":544}]}],"statement":"-- The active rooms a player is in, most recently joined first. A room whose\n-- vote has ended (see voting_ended_at) is left out, here rather than after the\n-- LIMIT so old rooms can't crowd out active ones.\nSELECT r.code, r.status, r.owner_player_id, r.settings,\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS \"player_count!\"\nFROM room_players me\nJOIN rooms r ON r.id = me.room_id\nWHERE me.player_id = :player_id!\n  AND (voting_ended_at(r) IS NULL OR voting_ended_at(r) > :now!)\nORDER BY me.joined_at DESC, r.id\nLIMIT :limit!"};
+const listRoomsForPlayerIR: any = {"usedParamSet":{"player_id":true,"now":true,"limit":true},"params":[{"name":"player_id","required":true,"transform":{"type":"scalar"},"locs":[{"a":510,"b":520},{"a":593,"b":603},{"a":664,"b":674}]},{"name":"now","required":true,"transform":{"type":"scalar"},"locs":[{"a":738,"b":742}]},{"name":"limit","required":true,"transform":{"type":"scalar"},"locs":[{"a":808,"b":814}]}],"statement":"-- The active rooms a player is in or hosts from the shared display, most recently\n-- joined (or created) first. A room whose vote has ended (see voting_ended_at) is\n-- left out, here rather than after the LIMIT so old rooms can't crowd out active ones.\nSELECT r.code, r.status, r.owner_player_id, r.settings, me.player_id IS NOT NULL AS \"seated!\",\n  (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS \"player_count!\"\nFROM rooms r\nLEFT JOIN room_players me ON me.room_id = r.id AND me.player_id = :player_id!\nWHERE r.id IN (\n    SELECT room_id FROM room_players WHERE player_id = :player_id!\n    UNION\n    SELECT id FROM rooms WHERE owner_player_id = :player_id!\n  )\n  AND (voting_ended_at(r) IS NULL OR voting_ended_at(r) > :now!)\nORDER BY coalesce(me.joined_at, r.created_at) DESC, r.id\nLIMIT :limit!"};
 
 /**
  * Query generated from SQL:
  * ```
- * -- The active rooms a player is in, most recently joined first. A room whose
- * -- vote has ended (see voting_ended_at) is left out, here rather than after the
- * -- LIMIT so old rooms can't crowd out active ones.
- * SELECT r.code, r.status, r.owner_player_id, r.settings,
+ * -- The active rooms a player is in or hosts from the shared display, most recently
+ * -- joined (or created) first. A room whose vote has ended (see voting_ended_at) is
+ * -- left out, here rather than after the LIMIT so old rooms can't crowd out active ones.
+ * SELECT r.code, r.status, r.owner_player_id, r.settings, me.player_id IS NOT NULL AS "seated!",
  *   (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS "player_count!"
- * FROM room_players me
- * JOIN rooms r ON r.id = me.room_id
- * WHERE me.player_id = :player_id!
+ * FROM rooms r
+ * LEFT JOIN room_players me ON me.room_id = r.id AND me.player_id = :player_id!
+ * WHERE r.id IN (
+ *     SELECT room_id FROM room_players WHERE player_id = :player_id!
+ *     UNION
+ *     SELECT id FROM rooms WHERE owner_player_id = :player_id!
+ *   )
  *   AND (voting_ended_at(r) IS NULL OR voting_ended_at(r) > :now!)
- * ORDER BY me.joined_at DESC, r.id
+ * ORDER BY coalesce(me.joined_at, r.created_at) DESC, r.id
  * LIMIT :limit!
  * ```
  */
