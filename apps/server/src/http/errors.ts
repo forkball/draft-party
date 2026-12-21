@@ -51,7 +51,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   window_passed: "That window has already run out",
   rate_limited: "Too many requests. Try again shortly.",
   internal_error: "Something went wrong",
-  sample_unavailable: "Deezer didn't answer, so there's no sample right now",
+  sample_unavailable: "The music service didn't answer, so there's no sample right now",
   not_enough_players: "The draft needs more players",
   players_not_ready: "Every player has to be ready",
   pool_too_small: "A tier has too few artists for this many players",

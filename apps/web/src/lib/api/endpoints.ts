@@ -160,7 +160,7 @@ export const artists = (api: ApiClient = apiClient()) => ({
   filters: () => api.get<FiltersResponse>("/api/filters"),
   suggest: (body: ArtistSuggestionRequest) =>
     api.post<ArtistSuggestionResponse>("/api/artist-suggestions", body),
-  /** The preview of their top track on Deezer. Its link expires within minutes. */
+  /** The preview of their top track, from Deezer or iTunes. Deezer's links expire within minutes. */
   sample: (id: string) => api.get<ArtistSample>(`/api/artists/${encodeURIComponent(id)}/sample`),
 });
 

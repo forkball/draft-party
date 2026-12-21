@@ -28,8 +28,8 @@ export async function artistRoutes(app: FastifyInstance, { services, auth, rateL
     async () => ({ artists: await artists.listFilterArtists() }),
   );
 
-  // Open to anyone, like the results it plays on. Each press is at most one Deezer request a
-  // few minutes, thanks to the cache, so the limit is only against scripts.
+  // Open to anyone, like the results it plays on. Each press is at most one request to the
+  // source a few minutes, thanks to the cache, so the limit is only against scripts.
   app.get<{ Params: { id: string }; Reply: ArtistSample }>(
     "/api/artists/:id/sample",
     { config: { rateLimit: rateLimit.perIp(120, "1 minute") } },
@@ -39,8 +39,11 @@ export async function artistRoutes(app: FastifyInstance, { services, auth, rateL
         return result.ok ? result.value : sendError(reply, result.error);
       } catch (error) {
         if (!(error instanceof LookupError)) throw error;
-        // A warning: players see "no sample right now", but many of these mean Deezer changed.
-        request.log.warn({ err: error, artistId: request.params.id }, "sample from Deezer failed");
+        // A warning: players see "no sample right now", but many of these mean the source changed.
+        request.log.warn(
+          { err: error, artistId: request.params.id },
+          `sample from ${samples.sourceName} failed`,
+        );
         return sendError(reply, "sample_unavailable");
       }
     },

@@ -1,3 +1,4 @@
+import { SAMPLE_SOURCES, type SampleSource } from "@draft/api";
 import { LOT_BREAK_MS, MAX_LOT_BREAK_MS } from "@draft/game";
 import { z } from "zod";
 
@@ -59,6 +60,9 @@ const EnvSchema = z
     // default, and independent of NODE_ENV: a production image runs in CI and locally too.
     BEHIND_FLY_PROXY: z.stringbool().default(false),
     CATALOG_PATH: z.string().optional(),
+    // Where players' samples come from: Deezer, by each artist's Deezer ID, or iTunes, by
+    // their name, for when Deezer's public API isn't available.
+    SAMPLE_SOURCE: z.enum(SAMPLE_SOURCES).default("deezer"),
     // Looks up artists admins add, so their tier comes from their listeners. Optional: without
     // it, an admin picks the tier.
     LASTFM_API_KEY: z.string().min(1).optional(),
@@ -118,6 +122,8 @@ export interface Config {
   behindFlyProxy: boolean;
   /** The artist catalog's YAML file. Unset means the one in `@draft/catalog`. */
   catalogPath: string | undefined;
+  /** Where samples come from. */
+  sampleSource: SampleSource;
   /** For looking up artists admins add. Unset means admins pick their tier. */
   lastfmApiKey: string | undefined;
   /** Sends emails. Null sends none. */
@@ -170,6 +176,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     allowedOriginPattern: data.ALLOWED_ORIGIN_PATTERN,
     behindFlyProxy: data.BEHIND_FLY_PROXY,
     catalogPath: data.CATALOG_PATH,
+    sampleSource: data.SAMPLE_SOURCE,
     lastfmApiKey: data.LASTFM_API_KEY,
     resendApiKey: data.RESEND_API_KEY ?? null,
     mailFrom: data.MAIL_FROM ?? null,

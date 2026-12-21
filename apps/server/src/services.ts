@@ -57,7 +57,7 @@ export interface Services {
   artistAdmin: ArtistAdminService;
   /** Looks up the years of artists admins add, in the background. */
   artistYears: ArtistYears;
-  /** Samples of artists, from Deezer. */
+  /** Samples of artists, from Deezer or iTunes. */
   samples: SampleService;
   rooms: RoomService;
   /** The finished lineups, and the names players give them. */
@@ -83,6 +83,8 @@ export interface ServiceOptions {
   catalog?: CatalogSource;
   /** How samples reach Deezer. Tests pass a fake one. */
   deezerFetch?: typeof fetch;
+  /** How samples reach iTunes. Tests pass a fake one. */
+  itunesFetch?: typeof fetch;
   /** Looks up artists admins add, on Last.fm and Deezer. Tests pass a fake one. */
   lookUpArtist?: LookUpArtist;
   /** Looks up their years, on Deezer and MusicBrainz. Tests pass a fake one. */
@@ -101,6 +103,7 @@ export function createServices(
     scheduler = realScheduler,
     catalog: source = new YamlCatalogSource(config.catalogPath),
     deezerFetch = fetch,
+    itunesFetch = fetch,
     lookUpArtist = createArtistLookup({ apiKey: config.lastfmApiKey, musicbrainz }),
     lookUpYears = createYearsLookup({ musicbrainz }),
     sendMail,
@@ -135,7 +138,14 @@ export function createServices(
     artists: createArtistService({ db, catalog, lookUp: lookUpArtist }),
     artistAdmin: createArtistAdminService({ db, catalog, lookUp: lookUpArtist }),
     artistYears,
-    samples: createSampleService({ db, catalog, clock, fetchFn: deezerFetch }),
+    samples: createSampleService({
+      db,
+      catalog,
+      clock,
+      source: config.sampleSource,
+      deezerFetch,
+      itunesFetch,
+    }),
     rooms: createRoomService({
       db,
       events: roomEvents,

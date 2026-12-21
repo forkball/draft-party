@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./deezer": "./src/deezer.ts",
+    "./itunes": "./src/itunes.ts",
     "./lastfm": "./src/lastfm.ts",
     "./years": "./src/years.ts",
     "./tag-genres": "./src/tag-genres.ts",

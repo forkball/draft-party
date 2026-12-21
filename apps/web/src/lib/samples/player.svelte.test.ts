@@ -7,6 +7,7 @@ const track = (title: string) => ({
   previewUrl: `https://cdnt-preview.dzcdn.net/${title}.mp3`,
   track: title,
   trackUrl: `https://www.deezer.com/track/${title}`,
+  source: "deezer" as const,
 });
 const sample = (title: string, next: string[] = []): ArtistSample => ({
   ...track(title),
