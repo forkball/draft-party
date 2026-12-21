@@ -175,6 +175,21 @@ describeWithDatabase("account service", () => {
       expect([...changed].sort()).toEqual([owned, joined].sort());
     });
 
+    test("moves a lobby room the guest hosts from its shared display, still without a seat", async () => {
+      const { login, playerId } = await newAccount();
+      const guest = randomUUID();
+      const { code } = value(await rooms.createRoom(guest, undefined));
+
+      value(await signIn(login, guest));
+
+      expect(await roomCodesOf(playerId)).toEqual([code]);
+      expect(value(await rooms.getRoom(code, playerId)).you).toEqual({
+        playerId,
+        joined: false,
+        isOwner: true,
+      });
+    });
+
     test("leaves a room mid-draft with the guest, and doesn't announce it", async () => {
       const { login, playerId } = await newAccount();
       const guest = randomUUID();

@@ -2,6 +2,7 @@
   import { errorMessage } from "#lib/errors.ts";
   import { timeLeft, voteCount, type VoteApi } from "#lib/voting/ballot.ts";
   import { VotePage } from "#lib/voting/vote-page.svelte.ts";
+  import OwnerVotingPanel from "../voting/OwnerVotingPanel.svelte";
   import VoteProgress from "../voting/VoteProgress.svelte";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import Loading from "../ui/Loading.svelte";
@@ -11,7 +12,8 @@
    * The vote on a shared display: while the players name their festivals, when voting opens;
    * then where to vote, the time left and how many ballots are in; then the results. It never
    * shows a ballot: people vote on their own phones. It sees what anyone with the link does,
-   * so the standings wait for voting to close.
+   * so the standings wait for voting to close. The room owner, as when they host from here,
+   * also gets their controls: sharing the vote and ending it early.
    */
   let { api, voteUrl, clock }: { api: VoteApi; voteUrl: string; clock?: () => number } = $props();
 
@@ -68,3 +70,16 @@
     {/if}
   </Card.Content>
 </Card.Root>
+
+{#if page.isOwner && page.voting && !page.closed && !page.naming}
+  <div class="mx-auto w-full max-w-4xl">
+    <OwnerVotingPanel
+      voting={page.voting}
+      shareUrl={voteUrl}
+      update={api.update}
+      close={api.close}
+      onchange={(next) => page.votingChanged(next)}
+      now={page.now}
+    />
+  </div>
+{/if}

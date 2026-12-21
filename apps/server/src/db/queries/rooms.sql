@@ -19,11 +19,16 @@ FOR UPDATE;
 SELECT pg_advisory_xact_lock(hashtextextended('room-owner:' || :player_id!, 0));
 
 /* @name FindOpenRoomOf */
--- A room the player is in, as owner or guest, that's still in the lobby or drafting.
+-- A room the player is in, as owner or guest, that's still in the lobby or drafting. An owner
+-- hosting from the shared display has no seat, so ownership counts too.
 SELECT r.code
-FROM room_players p
-JOIN rooms r ON r.id = p.room_id
-WHERE p.player_id = :player_id! AND r.status IN ('lobby', 'drafting')
+FROM rooms r
+WHERE r.status IN ('lobby', 'drafting')
+  AND r.id IN (
+    SELECT room_id FROM room_players WHERE player_id = :player_id!
+    UNION
+    SELECT id FROM rooms WHERE owner_player_id = :player_id!
+  )
 LIMIT 1;
 
 /* @name InsertRoom */
@@ -37,16 +42,20 @@ SET settings = :settings!
 WHERE id = :id!;
 
 /* @name ListRoomsForPlayer */
--- The active rooms a player is in, most recently joined first. A room whose
--- vote has ended (see voting_ended_at) is left out, here rather than after the
--- LIMIT so old rooms can't crowd out active ones.
-SELECT r.code, r.status, r.owner_player_id, r.settings,
+-- The active rooms a player is in or hosts from the shared display, most recently
+-- joined (or created) first. A room whose vote has ended (see voting_ended_at) is
+-- left out, here rather than after the LIMIT so old rooms can't crowd out active ones.
+SELECT r.code, r.status, r.owner_player_id, r.settings, me.player_id IS NOT NULL AS "seated!",
   (SELECT count(*) FROM room_players p WHERE p.room_id = r.id) AS "player_count!"
-FROM room_players me
-JOIN rooms r ON r.id = me.room_id
-WHERE me.player_id = :player_id!
+FROM rooms r
+LEFT JOIN room_players me ON me.room_id = r.id AND me.player_id = :player_id!
+WHERE r.id IN (
+    SELECT room_id FROM room_players WHERE player_id = :player_id!
+    UNION
+    SELECT id FROM rooms WHERE owner_player_id = :player_id!
+  )
   AND (voting_ended_at(r) IS NULL OR voting_ended_at(r) > :now!)
-ORDER BY me.joined_at DESC, r.id
+ORDER BY coalesce(me.joined_at, r.created_at) DESC, r.id
 LIMIT :limit!;
 
 /* @name ListOpenLobbies */

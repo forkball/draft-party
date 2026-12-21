@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import type { RoomView } from "@draft/api";
   import { browser } from "$app/env";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
@@ -16,6 +17,11 @@
   import { roomFilters } from "#lib/rooms/filters.svelte.ts";
 
   const openRoom = (code: string) => goto(resolve("/r/[code]", { code }));
+  // A room created on the shared screen is hosted from its display.
+  const openCreated = (room: RoomView) =>
+    room.you?.joined === false
+      ? goto(resolve("/r/[code]/display", { code: room.code }))
+      : openRoom(room.code);
 
   // The page is prerendered, and a dialog can only open once it hydrates.
   // Until then the buttons are off, rather than doing nothing when tapped.
@@ -63,10 +69,7 @@
           You can change the settings in the lobby until the draft starts.
         </Dialog.Description>
       </Dialog.Header>
-      <CreateRoomForm
-        create={(body) => rooms().create(body)}
-        oncreated={(room) => openRoom(room.code)}
-      />
+      <CreateRoomForm create={(body) => rooms().create(body)} oncreated={openCreated} />
     </Dialog.Content>
   </Dialog.Root>
 

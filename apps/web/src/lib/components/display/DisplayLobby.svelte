@@ -5,13 +5,25 @@
   import { Badge } from "../ui/badge/index.ts";
 
   /** The lobby on a shared display: how to join, big enough to read across the room, and who has. */
-  let { room, joinUrl }: { room: RoomView; joinUrl: string } = $props();
+  let {
+    room,
+    joinUrl,
+    hosting = false,
+  }: {
+    room: RoomView;
+    joinUrl: string;
+    /** The owner hosts from this display, and starts the draft from its controls. */
+    hosting?: boolean;
+  } = $props();
 
   const owner = $derived(room.players.find((p) => p.isOwner)?.displayName ?? "the owner");
   const notReady = $derived(room.players.filter((p) => !p.ready).map((p) => p.displayName));
 </script>
 
-<div class="grid flex-1 grid-cols-[2fr_3fr] gap-6">
+<!-- Side by side on a landscape screen; stacked on a portrait one, the code above the players. -->
+<div
+  class="grid flex-1 grid-cols-[2fr_3fr] gap-6 portrait:grid-cols-1 portrait:grid-rows-[auto_1fr]"
+>
   <section
     aria-label="How to join"
     class="flex flex-col items-center justify-center gap-4 rounded-xl border bg-card p-8 text-center"
@@ -27,7 +39,7 @@
     <ul class="grid flex-1 auto-rows-fr grid-cols-2 gap-4">
       {#each room.players as player (player.playerId)}
         <li
-          class="flex items-center gap-3 rounded-xl border border-l-[12px] px-5 py-3"
+          class="flex items-center gap-3 rounded-xl border border-l-[12px] px-5 py-3 portrait:flex-col portrait:items-start portrait:justify-center"
           style:border-left-color={colorValue(player.color)}
         >
           <span class="min-w-0 flex-1 truncate text-4xl font-bold">{player.displayName}</span>
@@ -53,6 +65,8 @@
         Waiting for at least {MIN_PLAYERS} players.
       {:else if notReady.length > 0}
         Waiting for {listOf(notReady)} to be ready.
+      {:else if hosting}
+        Everyone's ready.
       {:else}
         Everyone's ready. Waiting for {owner} to start the draft.
       {/if}

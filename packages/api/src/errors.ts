@@ -29,6 +29,8 @@ export const ERROR_STATUS = {
   name_taken: 409,
   color_taken: 409,
   owner_cannot_leave: 409,
+  // A room hosted from its shared display needs that display.
+  display_required: 409,
   username_taken: 409,
   email_taken: 409,
   artist_exists: 409,

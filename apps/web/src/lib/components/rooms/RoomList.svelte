@@ -15,13 +15,15 @@
     {#each rooms as room (room.code)}
       <li>
         <Tile
-          href={resolve("/r/[code]", { code: room.code })}
+          href={room.hosting
+            ? resolve("/r/[code]/display", { code: room.code })
+            : resolve("/r/[code]", { code: room.code })}
           class="flex items-center justify-between gap-3"
         >
           <RoomCode code={room.code} />
           <span class="text-right text-sm text-muted-foreground">
             {STATUS_LABELS[room.status]} · {room.players}/{room.maxPlayers} players
-            {#if room.isOwner}· You're the owner{/if}
+            {#if room.hosting}· You're hosting{:else if room.isOwner}· You're the owner{/if}
           </span>
         </Tile>
       </li>

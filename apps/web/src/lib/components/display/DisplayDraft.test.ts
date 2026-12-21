@@ -39,7 +39,8 @@ test("shows the artist, the countdown and who has bid, newest first", () => {
   ]);
 });
 
-test("plays nothing until the sound is on", () => {
+test("plays nothing until the sound is on, and has no play button of its own", () => {
   renderBoard(false);
   expect(samplePlayer.current).toBeNull();
+  expect(screen.queryByRole("button", { name: /sample/ })).toBeNull();
 });
