@@ -150,7 +150,8 @@
   class={[
     "flex min-w-0 flex-col",
     plain ? "gap-5" : "gap-6",
-    wide && "md:grid md:grid-cols-2 md:gap-x-10",
+    // Flowing columns rather than a grid, so a short section doesn't take a tall neighbour's height.
+    wide && "md:block md:columns-2 md:gap-10 md:*:mb-6 md:*:break-inside-avoid",
   ]}
   {disabled}
 >
