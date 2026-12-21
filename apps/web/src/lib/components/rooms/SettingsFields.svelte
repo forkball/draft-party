@@ -144,6 +144,17 @@
   </fieldset>
 {/snippet}
 
+<!-- The title of a filter on the pool: up front, a plain label that says an empty choice means any. -->
+{#snippet filterTitle(title: string)}
+  {#if plain}
+    <legend class="mb-1.5 text-sm font-medium">
+      {title} <span class="font-normal text-muted-foreground">· any if none picked</span>
+    </legend>
+  {:else}
+    <GroupTitle as="legend" class="mb-3">{title}</GroupTitle>
+  {/if}
+{/snippet}
+
 <!-- Paired fields share a row at every width, so their labels stay short and their units sit inside the inputs.
      A field with no partner takes the whole row. -->
 <fieldset
@@ -182,13 +193,7 @@
 
   {#if shows("genres") && (artists === null || shownGenres.length > 0)}
     <fieldset class="min-w-0">
-      {#if plain}
-        <legend class="mb-1.5 text-sm font-medium">
-          Genres <span class="font-normal text-muted-foreground">· any if none picked</span>
-        </legend>
-      {:else}
-        <GroupTitle as="legend" class="mb-3">Genres</GroupTitle>
-      {/if}
+      {@render filterTitle("Genres")}
       <ToggleGroup
         values={shownGenres}
         chosen={settings.genres}
@@ -207,7 +212,7 @@
 
   {#if shows("decades") && (artists === null || shownDecades.length > 0)}
     <fieldset class="min-w-0">
-      <GroupTitle as="legend" class="mb-3">Decades</GroupTitle>
+      {@render filterTitle("Decades")}
       <ToggleGroup
         values={shownDecades}
         chosen={chosenDecades}

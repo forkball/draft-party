@@ -117,7 +117,12 @@ function sameValue(a: SettingValue, b: SettingValue): boolean {
 }
 
 /** The settings most rooms change, shown up front when creating one. The rest are folded away. */
-const UP_FRONT_SETTINGS: readonly (keyof RoomSettings)[] = ["maxPlayers", "genres", "display"];
+const UP_FRONT_SETTINGS: readonly (keyof RoomSettings)[] = [
+  "maxPlayers",
+  "genres",
+  "decades",
+  "display",
+];
 
 /** Which settings a form shows: all of them, the ones up front, or the rest. */
 export type SettingsPart = "all" | "upFront" | "rest";

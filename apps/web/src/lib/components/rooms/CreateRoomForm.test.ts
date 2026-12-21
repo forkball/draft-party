@@ -101,10 +101,12 @@ test("says why a player who's already in an open room can't create another", asy
   expect((await screen.findByRole("alert")).textContent).toMatch(/already in an open room/);
 });
 
-test("shows players, genres and the shared display up front, and folds the rest away", async () => {
+test("shows players, genres, decades and the shared display up front, and folds the rest away", async () => {
+  roomFilters.artists = Array.from({ length: 80 }, () => ({ genres: ["rock"], decades: [1980] }));
   render(CreateRoomForm, { create: vi.fn(), oncreated: vi.fn() });
   expect(screen.getByLabelText(/Max players/)).toBeTruthy();
-  expect(screen.getByText("Genres")).toBeTruthy();
+  expect(screen.getByRole("group", { name: /Genres/ })).toBeTruthy();
+  expect(screen.getByRole("group", { name: /Decades/ })).toBeTruthy();
   expect(screen.getByLabelText(/shared screen/)).toBeTruthy();
   expect(screen.queryByLabelText(/Budget/)).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: /More settings/ }));
