@@ -126,10 +126,14 @@ export function playEachLot(
   lotArtist: () => string | undefined,
   autoplay: () => boolean,
 ): void {
+  // Derived, so the effect reruns only when the artist or the setting changes: each bid sends
+  // a new view of the same lot, and rerunning on it would restart the sample.
+  const current = $derived(lotArtist());
+  const on = $derived(autoplay());
   $effect(() => {
-    const artistId = lotArtist();
+    const artistId = current;
     // Untracked, so stopping it by hand doesn't start it again.
-    if (artistId && autoplay()) untrack(() => void player.play(artistId));
+    if (artistId && on) untrack(() => void player.play(artistId));
     return () => {
       if (player.current === artistId) player.stop();
     };
