@@ -20,7 +20,10 @@
   const notReady = $derived(room.players.filter((p) => !p.ready).map((p) => p.displayName));
 </script>
 
-<div class="grid flex-1 grid-cols-[2fr_3fr] gap-6">
+<!-- Side by side on a landscape screen; stacked on a portrait one, the code above the players. -->
+<div
+  class="grid flex-1 grid-cols-[2fr_3fr] gap-6 portrait:grid-cols-1 portrait:grid-rows-[auto_1fr]"
+>
   <section
     aria-label="How to join"
     class="flex flex-col items-center justify-center gap-4 rounded-xl border bg-card p-8 text-center"
@@ -36,7 +39,7 @@
     <ul class="grid flex-1 auto-rows-fr grid-cols-2 gap-4">
       {#each room.players as player (player.playerId)}
         <li
-          class="flex items-center gap-3 rounded-xl border border-l-[12px] px-5 py-3"
+          class="flex items-center gap-3 rounded-xl border border-l-[12px] px-5 py-3 portrait:flex-col portrait:items-start portrait:justify-center"
           style:border-left-color={colorValue(player.color)}
         >
           <span class="min-w-0 flex-1 truncate text-4xl font-bold">{player.displayName}</span>

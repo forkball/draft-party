@@ -61,7 +61,8 @@
 {/snippet}
 
 <div class="flex flex-1 flex-col gap-4">
-  <div class="grid grid-cols-[3fr_1fr] gap-4">
+  <!-- The bids beside the artist on a landscape screen, under it on a portrait one. -->
+  <div class="grid grid-cols-[3fr_1fr] gap-4 portrait:grid-cols-1">
     <div
       class={[
         "flex min-w-0 flex-col rounded-xl border bg-card",
@@ -98,7 +99,10 @@
           aria-label="Up for auction"
           class={["flex flex-1 flex-col justify-between", dense ? "gap-3" : "gap-6"]}
         >
-          <div class="flex items-start justify-between gap-8">
+          <!-- On a portrait screen the bid goes under the artist, who then has the width, in one line. -->
+          <div
+            class="flex items-start justify-between gap-8 portrait:flex-col portrait:justify-start portrait:gap-4"
+          >
             <div class="flex min-w-0 flex-col gap-3">
               <p class="text-2xl font-semibold tracking-widest text-muted-foreground uppercase">
                 {tierLabel(lot.tier)}
@@ -106,7 +110,7 @@
               <h2
                 class={[
                   "leading-none font-black tracking-tight [overflow-wrap:anywhere]",
-                  dense ? "text-6xl" : "text-8xl",
+                  dense ? "text-6xl" : "text-8xl portrait:text-6xl",
                 ]}
               >
                 {artist?.name ?? "Unknown artist"}<span class="sr-only"
@@ -118,7 +122,9 @@
                 <SampleStatus artistId={lot.artistId} class="min-w-0 text-base" />
               </div>
             </div>
-            <div class="flex shrink-0 flex-col items-end gap-2 text-right">
+            <div
+              class="flex shrink-0 flex-col items-end gap-2 text-right portrait:flex-row portrait:flex-wrap portrait:items-center portrait:gap-x-6 portrait:text-left"
+            >
               {#if lot.highBid}
                 <p
                   class="flex items-center gap-3 text-2xl font-semibold tracking-widest text-muted-foreground uppercase"
@@ -130,7 +136,7 @@
                   <p
                     class={[
                       "inline-flex items-start leading-none font-black tracking-tighter text-primary tabular-nums motion-safe:animate-in motion-safe:duration-300 motion-safe:zoom-in-110",
-                      dense ? "text-[6rem]" : "text-[10rem]",
+                      dense ? "text-[6rem]" : "text-[10rem] portrait:text-[6rem]",
                     ]}
                   >
                     <span class="mt-4 mr-1 text-6xl font-extrabold">$</span>{lot.highBid.amount}
@@ -165,7 +171,10 @@
     <section aria-label="Bids" class="flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-5">
       <h2 class="text-xl font-semibold tracking-widest text-muted-foreground uppercase">Bids</h2>
       {#if lot && bids.length > 0}
-        <ol class="flex flex-col divide-y">
+        <!-- Under the artist, on a portrait screen, the last few in one row, so the lineups keep their room. -->
+        <ol
+          class="flex flex-col divide-y portrait:flex-row portrait:items-baseline portrait:gap-8 portrait:divide-y-0 portrait:[&>li:nth-child(n+4)]:hidden"
+        >
           {#each bids.slice(0, BIDS_SHOWN) as bid, i (`${bid.playerId}-${bid.amount}`)}
             <li
               class={[

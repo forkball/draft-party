@@ -20,10 +20,11 @@
   $effect(() => display.start());
 
   // Sized for a screen across the room: everything is in rems, so a bigger root scales it all.
-  // By height too, so the board fits a short window as well as a wide one.
+  // By the long side, capped by the short one, so a portrait screen scales like a landscape one
+  // (its board stacks instead), and the board still fits a short window as well as a wide one.
   $effect(() => {
     const root = document.documentElement;
-    root.style.fontSize = "clamp(12px, min(1.1vw, 2vh), 36px)";
+    root.style.fontSize = "clamp(12px, min(1.1vmax, 2vmin), 36px)";
     return () => root.style.removeProperty("font-size");
   });
 </script>
