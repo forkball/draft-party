@@ -25,13 +25,20 @@
     ...(clock && { clock }),
   });
   $effect(() => page.start());
+
+  const heading = $derived.by(() => {
+    // Naming or voting: the page can't tell until the ballot loads.
+    if (!page.voting) return "The draft is over";
+    if (page.closed) return "The results";
+    return page.naming ? "Name your festivals" : "Vote on your phones";
+  });
 </script>
 
 <Card.Root class="mx-auto my-auto w-full max-w-4xl">
   <Card.Header>
     <Card.Title>
       <h2 class="text-6xl font-bold">
-        {page.closed ? "The results" : page.naming ? "Name your festivals" : "Vote on your phones"}
+        {heading}
       </h2>
     </Card.Title>
   </Card.Header>

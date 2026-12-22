@@ -20,6 +20,8 @@ const show = (naming: boolean, room?: RoomView) =>
 
 test("while the players name their festivals, it says when voting opens, not where to vote", async () => {
   show(true);
+  // Nothing about voting while the ballot loads either.
+  expect(screen.getByRole("heading").textContent.trim()).toBe("The draft is over");
   expect(await screen.findByRole("heading", { name: "Name your festivals" })).toBeTruthy();
   expect(screen.getByText("Voting opens in")).toBeTruthy();
   expect(screen.getByText("45 seconds")).toBeTruthy();
@@ -29,7 +31,7 @@ test("while the players name their festivals, it says when voting opens, not whe
 test("once voting opens, it shows where to vote", async () => {
   show(false);
   expect(await screen.findByRole("heading", { name: "Vote on your phones" })).toBeTruthy();
-  expect(await screen.findByText("https://draft.party/vote/K7MPQ2")).toBeTruthy();
+  expect(screen.getByText("https://draft.party/vote/K7MPQ2")).toBeTruthy();
 });
 
 test("the room owner gets their controls once voting opens, and nobody else does", async () => {
