@@ -29,7 +29,7 @@ test("while the players name their festivals, it says when voting opens, not whe
 test("once voting opens, it shows where to vote", async () => {
   show(false);
   expect(await screen.findByRole("heading", { name: "Vote on your phones" })).toBeTruthy();
-  expect(screen.getByText("https://draft.party/vote/K7MPQ2")).toBeTruthy();
+  expect(await screen.findByText("https://draft.party/vote/K7MPQ2")).toBeTruthy();
 });
 
 test("the room owner gets their controls once voting opens, and nobody else does", async () => {
