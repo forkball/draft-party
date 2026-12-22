@@ -118,7 +118,7 @@ test("when the draft finishes, both players are taken to the voting page", async
   const pages = await Promise.all([ana, ben].map((player) => browserFor(browser, player)));
   await Promise.all(pages.map((page) => page.goto(`/r/${code}`)));
   // Both online on both pages: their live connections are up, so they see the draft start.
-  for (const page of pages) await expect(page.locator('[title="Online"]')).toHaveCount(2);
+  for (const page of pages) await expect(page.getByText("Online,")).toHaveCount(2);
 
   await playDraft(code, [ana!, ben!]);
 

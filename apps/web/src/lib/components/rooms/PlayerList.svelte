@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { RoomPlayer } from "@draft/api";
-  import { cn } from "#lib/components/ui/shadcn.ts";
   import PlayerSwatch from "../players/PlayerSwatch.svelte";
   import { Badge } from "../ui/badge/index.ts";
 
@@ -12,7 +11,7 @@
   }: {
     players: RoomPlayer[];
     maxPlayers: number;
-    /** Who's connected. Unknown until the live connection is up, so no dots are shown until then. */
+    /** Who's connected. Unknown until the live connection is up, so nothing is marked until then. */
     online?: ReadonlySet<string>;
     /** Whether to show who's ready, in the lobby. */
     showReady?: boolean;
@@ -23,10 +22,14 @@
   {#each players as player (player.playerId)}
     <li class="flex items-center gap-2 py-2.5 first:pt-0">
       {#if online}
-        <span
-          class={cn("size-2 rounded-full bg-border", online.has(player.playerId) && "bg-online")}
-          title={online.has(player.playerId) ? "Online" : "Offline"}
-        ></span>
+        <!-- Only an absence is worth a mark, as in the draft. -->
+        {#if online.has(player.playerId)}
+          <span class="sr-only">Online,</span>
+        {:else}
+          <span class="size-2 rounded-full bg-muted-foreground/50" title="Offline">
+            <span class="sr-only">Offline,</span>
+          </span>
+        {/if}
       {/if}
       <PlayerSwatch color={player.color} class="size-4" />
       <span class="flex-1 [overflow-wrap:anywhere]">{player.displayName}</span>
