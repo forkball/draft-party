@@ -104,9 +104,9 @@
             >
               {artist?.name ?? "Unknown artist"}<span class="sr-only">, {tierLabel(lot.tier)}</span>
             </h2>
-            <!-- The sound toggle at the top is the screen's one control: a play button here is too small to reach from across the room. -->
-            <div class="min-h-6">
-              <SampleStatus artistId={lot.artistId} class="truncate text-base" />
+            <!-- No play button: the sound toggle at the top plays or stops every artist. A sample that fails can be tried again. -->
+            <div class="flex min-h-8 items-center gap-3">
+              <SampleStatus artistId={lot.artistId} class="truncate text-base" retry={sound} />
             </div>
           </div>
           {#if lot.skipped.length > 0}

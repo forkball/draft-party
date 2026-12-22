@@ -23,9 +23,15 @@ export class SamplePlayer {
   sample = $state<SampleTrack | null>(null);
   /**
    * Why the last artist's sample didn't play, and whether it's because the browser refuses sound
-   * until someone presses something on the page.
+   * until someone presses something on the page. `final` when trying again can't help: the artist
+   * has no sample.
    */
-  error = $state<{ artistId: string; message: string; blocked: boolean } | null>(null);
+  error = $state<{
+    artistId: string;
+    message: string;
+    blocked: boolean;
+    final?: boolean;
+  } | null>(null);
   /**
    * Whether the draft plays each artist's sample as they come up. Off until this device turns
    * it on, so a room full of phones doesn't play at once.
@@ -110,7 +116,8 @@ export class SamplePlayer {
           : blocked
             ? "Your browser didn't let the sample start on its own. Press play to hear it."
             : "The sample didn't play.";
-      this.error = { artistId, message, blocked };
+      const final = e instanceof ApiError && e.code === "no_sample";
+      this.error = { artistId, message, blocked, ...(final && { final }) };
     }
   }
 

@@ -78,6 +78,7 @@ test("says why a sample didn't play", async () => {
     artistId: "lucy",
     message: "There's no sample of this artist.",
     blocked: false,
+    final: true,
   });
 
   const refused = setup(
