@@ -38,8 +38,8 @@ export class DisplayPage {
   live = $state<LiveRoom>();
   /**
    * Whether the display plays each artist. On from the start, since a host who starts the draft
-   * from here has pressed something, which is all browsers ask before a page plays sound. A
-   * display nobody has touched turns it off when the browser refuses, for someone to press.
+   * from here has pressed something, which is all browsers ask before a page plays sound (see
+   * `pressed`). A display nobody has touched turns it off when the browser refuses, for someone to press.
    */
   sound = $state(true);
   /** The current lot's bids, newest first. Cleared when the next artist comes up. */
@@ -94,6 +94,11 @@ export class DisplayPage {
         this.live = undefined;
       };
     });
+  }
+
+  /** Any press on the page: it lets the artists play on their own from then on. */
+  pressed(): void {
+    this.deps.player.unlock();
   }
 
   toggleSound(): void {

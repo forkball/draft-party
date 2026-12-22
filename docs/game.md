@@ -34,9 +34,10 @@ Every other player clicks **I'm ready** when they're happy with the settings, an
 
 With **Shared display** on, a TV or laptop opens the room's display page, `/r/<code>/display`, linked from the lobby. It isn't a player: it takes no seat and can't bid, and anyone with the code can open it, including after the draft has started.
 
+- **At the top,** in the lobby and the draft, it shows the room's genres and decades.
 - **In the lobby,** it shows the room code, where to join, and who has joined and is ready.
-- **During the draft,** it shows the artist up for auction, the high bid and every bid on them so far with who made it, the countdown, the round, and every player's budget and lineup.
-- **It's the only device that plays samples.** Each artist plays as they come up. Its sound starts on, so a host who started the draft from it hears them straight away; browsers refuse sound until someone presses something on the page, so on a display nobody has touched the button turns to **Turn on the sound** for someone to press. That button, in its top corner, is its only sound control: the artist has no play button of their own. The players' phones offer no samples.
+- **During the draft,** it shows the artist up for auction, the high bid and every bid on them so far with who made it, the countdown, the round with its lots so far, and every player's budget and lineup.
+- **It's the only device that plays samples.** Each artist plays as they come up. Its sound starts on, so a host who started the draft from it hears them straight away; browsers refuse sound until someone presses something on the page, so on a display nobody has touched the button turns to **Turn on the sound** for someone to press. That button, in its top corner, is its only sound control: the artist has no play button of their own, only **Try again** when their sample didn't load. The players' phones offer no samples.
 - **After the draft,** while the players name their festivals, it shows when voting opens. Then it says to vote on your phones, with the link, the time left and how many votes are in, and never a ballot. Once voting closes, it shows the results.
 
 A room drafting without a shared display doesn't show its draft on one: a display page opened for it says so.
@@ -45,7 +46,7 @@ A room drafting without a shared display doesn't show its draft on one: a displa
 
 Creating a room asks **Where does everyone watch?**: **Phones** (no shared display), **Another screen** (the creator plays, and the room's shared display is on), or **Here**, which creates the room on the TV or laptop everyone watches. That device then **owns the room without playing**: it asks for no name, takes no seat or color, and goes straight to the display page. Everyone joins on their phones, so a full room is still 8 players. The room's shared display is on, and stays on.
 
-On its display page, the host gets the owner's controls: **Start the draft** once at least 2 players have joined and every one of them is ready, the room's **Settings**, and **Delete room**, then **Cancel draft** while drafting and, once voting opens, the voting owner's controls (who can vote, the window, ending it early). It can't vote unless the vote is open to people outside the group. The host can't create another room while this one is open, the same as an owner who plays.
+On its display page, the host gets the owner's controls: **Start the draft** once at least 2 players have joined and every one of them is ready, the room's **Settings** (genres and decades first), and **Delete room**, then **Cancel draft** while drafting and, once voting opens, the voting owner's controls (who can vote, the window, ending it early). It can't vote unless the vote is open to people outside the group. The host can't create another room while this one is open, the same as an owner who plays.
 
 ## 2. Live auction
 

@@ -1,7 +1,8 @@
 import type { ArtistSample } from "@draft/api";
-import { render, screen, waitFor, within } from "@testing-library/svelte";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import { afterEach, expect, test, vi } from "vitest";
 import { ANA, ARTISTS, BEN, holding, outbid, viewOf } from "#lib/fixtures/draft.ts";
+import { ApiError } from "#lib/api/client.ts";
 import { samplePlayer } from "#lib/samples/player.svelte.ts";
 import DisplayDraft from "./DisplayDraft.svelte";
 
@@ -81,4 +82,22 @@ test("a bid on the same artist doesn't restart their sample", async () => {
   expect(samplePlayer.current).toBe(state.lot!.artistId);
   expect(load).toHaveBeenCalledTimes(1);
   expect(audio.pause).not.toHaveBeenCalled();
+});
+
+test("a sample that didn't load can be tried again", async () => {
+  load.mockRejectedValueOnce(new ApiError(502, "sample_unavailable", "no answer"));
+  const { state } = renderBoard(true);
+
+  await fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+  await waitFor(() => expect(samplePlayer.playing).toBe(true));
+  expect(samplePlayer.current).toBe(state.lot!.artistId);
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+test("an artist with no sample offers no second try", async () => {
+  load.mockRejectedValueOnce(new ApiError(404, "no_sample", "none"));
+  renderBoard(true);
+  expect(await screen.findByText("There's no sample of this artist.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });

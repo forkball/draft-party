@@ -6,17 +6,15 @@
   import { playEachLot, samplePlayer } from "#lib/samples/player.svelte.ts";
   import Countdown from "../draft/Countdown.svelte";
   import RoundTrack from "../draft/RoundTrack.svelte";
+  import { colorMarkStyle } from "#lib/players/colors.ts";
   import PlayerSwatch from "../players/PlayerSwatch.svelte";
   import SampleStatus from "../samples/SampleStatus.svelte";
   import DisplayPlayers from "./DisplayPlayers.svelte";
 
-  /** How many of the lot's bids the board lists: as many as fit beside the artist. */
-  const BIDS_SHOWN = 6;
-
   /**
    * The draft on a shared display, as nobody in particular sees it, laid out for a screen across
-   * the room: the artist up for auction, the high bid and the countdown across the top with
-   * every bid beside them, and every player's lineup underneath. It plays each artist while
+   * the room: the artist up for auction, and the countdown across the top with every
+   * bid beside them, and every player's lineup underneath. It plays each artist while
    * `sound` is on, and phones in a room with a display play nothing.
    */
   let {
@@ -41,8 +39,12 @@
 
   // A big room's two rows of player cards leave less height for the artist.
   const dense = $derived(view.order.length > 4);
+  // As many of the lot's bids as fit beside the artist, so a new one never pushes the lineups down.
+  const bidsShown = $derived(dense ? 3 : 4);
   const lot = $derived(view.lot);
   const artist = $derived(lot ? artists[lot.artistId] : undefined);
+  // A long name in smaller type, so it wraps to no more lines than leave the lineups on the screen.
+  const longName = $derived((artist?.name.length ?? 0) > 18);
   const name = (id: string) => view.players[id]?.name ?? "Someone";
   const color = (id: string) => colors[id] ?? null;
 
@@ -53,12 +55,6 @@
   );
 </script>
 
-{#snippet who(playerId: string)}
-  <span class="inline-flex items-center gap-2"
-    ><PlayerSwatch color={color(playerId)} class="size-5" />{name(playerId)}</span
-  >
-{/snippet}
-
 <div class="flex flex-1 flex-col gap-4">
   <!-- The bids beside the artist on a landscape screen, under it on a portrait one. -->
   <div class="grid grid-cols-[3fr_1fr] gap-4 portrait:grid-cols-1">
@@ -68,7 +64,7 @@
         dense ? "gap-3 px-6 py-4" : "gap-5 p-6",
       ]}
     >
-      <RoundTrack {view} {artists} {colors} />
+      <RoundTrack {view} {artists} {colors} startOpen />
 
       {#if view.phase === "complete"}
         <div class="flex flex-1 flex-col justify-center py-6">
@@ -100,49 +96,20 @@
           aria-label="Up for auction"
           class={["flex flex-1 flex-col justify-between", dense ? "gap-3" : "gap-6"]}
         >
-          <!-- The artist centred beside the high bid and its label; the round track names their slot already. -->
-          <div
-            class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-8 gap-y-3 portrait:gap-x-6"
-          >
+          <!-- The artist alone: the bids have a card of their own, so a new one never moves the name. -->
+          <div class="flex min-w-0 flex-1 flex-col justify-center gap-2">
             <h2
               class={[
-                "row-span-2 self-center leading-none font-black tracking-tight [overflow-wrap:anywhere]",
-                dense ? "text-6xl portrait:text-5xl" : "text-8xl portrait:text-5xl",
+                "leading-none font-black tracking-tight [overflow-wrap:anywhere] portrait:text-5xl",
+                dense ? "text-6xl" : longName ? "text-7xl" : "text-8xl",
               ]}
             >
               {artist?.name ?? "Unknown artist"}<span class="sr-only">, {tierLabel(lot.tier)}</span>
             </h2>
-            <p
-              class="flex items-center justify-end gap-3 text-2xl font-semibold tracking-widest text-muted-foreground uppercase portrait:gap-2 portrait:text-base portrait:tracking-wider"
-            >
-              {#if lot.highBid}
-                High bid · <span class="text-foreground">{@render who(lot.highBid.playerId)}</span>
-              {:else}
-                Opening offer from
-              {/if}
-            </p>
-            {#if lot.highBid}
-              {#key lot.highBid.amount}
-                <p
-                  class={[
-                    "inline-flex items-start justify-self-end leading-none font-black tracking-tighter text-primary tabular-nums motion-safe:animate-in motion-safe:duration-300 motion-safe:zoom-in-110",
-                    dense
-                      ? "text-[6rem] portrait:text-[4rem]"
-                      : "text-[10rem] portrait:text-[5rem]",
-                  ]}
-                >
-                  <span class="mt-4 mr-1 text-6xl font-extrabold portrait:mt-2 portrait:text-4xl"
-                    >$</span
-                  >{lot.highBid.amount}
-                </p>
-              {/key}
-            {:else}
-              <p class="justify-self-end text-5xl font-bold portrait:text-3xl">
-                {@render who(lot.openerId)}
-              </p>
-            {/if}
-            <!-- The sound toggle at the top is the screen's one control: a play button here is too small to reach from across the room. -->
-            <SampleStatus artistId={lot.artistId} class="col-span-2 min-w-0 text-base" />
+            <!-- No play button: the sound toggle at the top plays or stops every artist. A sample that fails can be tried again. -->
+            <div class="flex min-h-8 items-center gap-3">
+              <SampleStatus artistId={lot.artistId} class="truncate text-base" retry={sound} />
+            </div>
           </div>
           {#if lot.skipped.length > 0}
             <p class="text-xl text-muted-foreground">
@@ -167,24 +134,36 @@
       {#if lot && bids.length > 0}
         <!-- Under the artist, on a portrait screen, the last few in one row, so the lineups keep their room. -->
         <ol
-          class="flex flex-col divide-y portrait:flex-row portrait:items-baseline portrait:gap-8 portrait:divide-y-0 portrait:[&>li:nth-child(n+4)]:hidden"
+          class="flex flex-col portrait:h-14 portrait:flex-row portrait:items-center portrait:gap-8 portrait:[&>li:nth-child(n+4)]:hidden"
         >
-          {#each bids.slice(0, BIDS_SHOWN) as bid, i (`${bid.playerId}-${bid.amount}`)}
+          {#each bids.slice(0, bidsShown) as bid, i (`${bid.playerId}-${bid.amount}`)}
+            {@const leads = i === 0}
+            {@const bidColor = color(bid.playerId)}
+            <!-- The high bid in its player's color, its amount on a line of its own, to read from across the room. -->
             <li
-              class={[
-                "flex items-center gap-3 py-2.5",
-                i === 0 ? "text-3xl font-bold" : "text-xl text-muted-foreground",
-              ]}
+              class={leads
+                ? "mb-1 flex flex-col gap-1 rounded-lg bg-primary/15 px-3 py-2 font-bold motion-safe:animate-in motion-safe:duration-300 motion-safe:zoom-in-95 portrait:mb-0 portrait:h-full portrait:flex-row portrait:items-center portrait:gap-4"
+                : "flex items-center gap-3 border-b py-2.5 text-xl last:border-b-0 portrait:border-b-0 text-muted-foreground"}
+              style={leads && bidColor ? colorMarkStyle(bidColor) : undefined}
             >
-              <PlayerSwatch color={color(bid.playerId)} class="size-4" />
-              <span class="min-w-0 flex-1 truncate">{name(bid.playerId)}</span>
-              <span class="font-mono tabular-nums">{money(bid.amount)}</span>
+              <span class={["flex min-w-0 flex-1 items-center gap-3", leads && "text-2xl"]}>
+                <PlayerSwatch color={bidColor} class="size-4" />
+                <span class="min-w-0 truncate">{name(bid.playerId)}</span>
+              </span>
+              <span
+                class={[
+                  "font-mono tabular-nums",
+                  leads && "self-end text-5xl leading-none font-black portrait:self-center",
+                ]}>{money(bid.amount)}</span
+              >
             </li>
           {/each}
         </ol>
       {:else}
-        <p class="text-xl text-muted-foreground">
-          {lot ? "No bids yet." : "Bids on the next artist show here."}
+        <p class="text-xl text-muted-foreground portrait:flex portrait:h-14 portrait:items-center">
+          {lot
+            ? `Waiting for ${name(lot.openerId)} to open.`
+            : "Bids on the next artist show here."}
         </p>
       {/if}
     </section>

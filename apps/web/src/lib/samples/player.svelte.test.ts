@@ -78,6 +78,7 @@ test("says why a sample didn't play", async () => {
     artistId: "lucy",
     message: "There's no sample of this artist.",
     blocked: false,
+    final: true,
   });
 
   const refused = setup(
@@ -155,4 +156,34 @@ test("plays the one track an API without `next` sends", async () => {
   expect(player.playing).toBe(true);
   audio.onended!();
   expect(player.current).toBeNull();
+});
+
+test("a press unlocks the audio element once, for samples that start on their own", async () => {
+  const { player, audio } = setup();
+  player.unlock();
+  expect(audio.src).toMatch(/^data:audio/);
+  expect(player).toMatchObject({ current: null, playing: false });
+  await Promise.resolve();
+
+  player.unlock();
+  expect(audio.play).toHaveBeenCalledTimes(1);
+
+  await player.play("radiohead");
+  expect(audio.src).toMatch(/radiohead/);
+});
+
+test("a press leaves a sample alone, and one the browser refuses is tried again", async () => {
+  const refuse = async () => {
+    throw new DOMException("no", "NotAllowedError");
+  };
+  const { player, audio } = setup(undefined, fakeAudio(refuse));
+  player.unlock();
+  await Promise.resolve();
+  player.unlock();
+  expect(audio.play).toHaveBeenCalledTimes(2);
+
+  audio.play.mockImplementation(async () => {});
+  await player.play("radiohead");
+  player.unlock();
+  expect(audio.src).toMatch(/radiohead/);
 });

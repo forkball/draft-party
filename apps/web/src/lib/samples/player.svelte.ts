@@ -6,6 +6,10 @@ import { errorMessage } from "#lib/errors.ts";
 /** Where the browser remembers whether the draft plays each artist's sample by itself. */
 export const AUTOPLAY_KEY = "draft-party:samples-autoplay";
 
+/** An instant of silence, as a WAV. */
+const SILENCE =
+  "data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA==";
+
 /**
  * Plays artists' samples, one at a time: starting one stops the last. One per page, shared by
  * every play button, so two lineups never play over each other.
@@ -19,9 +23,15 @@ export class SamplePlayer {
   sample = $state<SampleTrack | null>(null);
   /**
    * Why the last artist's sample didn't play, and whether it's because the browser refuses sound
-   * until someone presses something on the page.
+   * until someone presses something on the page. `final` when trying again can't help: the artist
+   * has no sample.
    */
-  error = $state<{ artistId: string; message: string; blocked: boolean } | null>(null);
+  error = $state<{
+    artistId: string;
+    message: string;
+    blocked: boolean;
+    final?: boolean;
+  } | null>(null);
   /**
    * Whether the draft plays each artist's sample as they come up. Off until this device turns
    * it on, so a room full of phones doesn't play at once.
@@ -29,6 +39,7 @@ export class SamplePlayer {
   autoplay = $state(false);
 
   #audio: HTMLAudioElement | undefined;
+  #unlocked = false;
   readonly #load: (artistId: string) => Promise<ArtistSample>;
   readonly #createAudio: () => HTMLAudioElement;
 
@@ -60,6 +71,22 @@ export class SamplePlayer {
     }
   }
 
+  /**
+   * Call it while handling a press, so samples can start on their own later. Safari only lets an
+   * audio element do that once it has played during a press, and a sample loads too late to count.
+   */
+  unlock(): void {
+    // A track in the element is playing already, or about to.
+    if (this.#unlocked || this.sample) return;
+    const audio = (this.#audio ??= this.#createAudio());
+    audio.src = SILENCE;
+    audio.play().then(
+      () => (this.#unlocked = true),
+      // Refused, or a sample took its place: the next press tries again.
+      () => {},
+    );
+  }
+
   /** Plays the artist's sample, unless it's already playing. */
   async play(artistId: string): Promise<void> {
     if (this.current !== artistId) await this.toggle(artistId);
@@ -89,7 +116,8 @@ export class SamplePlayer {
           : blocked
             ? "Your browser didn't let the sample start on its own. Press play to hear it."
             : "The sample didn't play.";
-      this.error = { artistId, message, blocked };
+      const final = e instanceof ApiError && e.code === "no_sample";
+      this.error = { artistId, message, blocked, ...(final && { final }) };
     }
   }
 

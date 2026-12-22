@@ -4,6 +4,7 @@
   import { codeMessage } from "#lib/errors.ts";
   import type { DisplayPage } from "#lib/display/display.svelte.ts";
   import { colorsById } from "#lib/players/colors.ts";
+  import { decadesLabel, genresLabel } from "#lib/rooms/settings.ts";
   import type { VoteApi } from "#lib/voting/ballot.ts";
   import { Button } from "../ui/button/index.ts";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
@@ -44,11 +45,25 @@
   );
 </script>
 
+<!-- Captured, so it comes before the sound toggle's own click. -->
+<svelte:window onclickcapture={() => page.pressed()} />
+
 <div class="flex items-center justify-between gap-4">
-  <h1 class="text-xl font-semibold">
+  <h1 class="shrink-0 text-xl font-semibold">
     Draft Party <span class="text-muted-foreground">· Room {page.code}</span>
   </h1>
-  <div class="flex items-center gap-4">
+  {#if room && (stage === "lobby" || stage === "draft")}
+    <!-- What the artists are drawn from. An API older than the web app sends no decades. -->
+    <p
+      class="line-clamp-2 min-w-0 flex-1 text-center text-lg font-medium"
+      data-testid="room-filters"
+    >
+      <span class="sr-only">Drafting from </span>{genresLabel(room.settings.genres)}
+      <span class="text-muted-foreground">·</span>
+      {decadesLabel(room.settings.decades ?? [])}
+    </p>
+  {/if}
+  <div class="flex shrink-0 items-center gap-4">
     <!-- Out of the way of the lobby's start button and the draft's lineups. -->
     {#if showHostControls && room}
       <DeleteRoomButton
