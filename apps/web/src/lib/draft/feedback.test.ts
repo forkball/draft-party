@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { describeUpdate } from "./feedback.ts";
 import {
   act,
+  alone,
   ANA,
   ARTISTS,
   BEN,
@@ -42,38 +43,36 @@ test("announces openings and wins by name", () => {
   ]);
 });
 
-test("announces skips, and an artist nobody wanted", () => {
+test("announces a skip, and an artist nobody wanted", () => {
   const first = skipped();
   expect(
     describeUpdate(viewOf(first.before, BEN), first.events, BEN, ARTISTS).announcements,
-  ).toEqual(["Ana skipped. You open."]);
+  ).toEqual(["Ana skipped. Bidding starts at $1."]);
 
-  const second = act(first, { type: "skip", playerId: BEN }, first.now + 1000);
-  const last = act(second, { type: "skip", playerId: CAL }, second.now + 1000);
+  const last = act(first, { type: "tick" }, first.state.lot!.deadline);
   const artist = ARTISTS[first.state.lot!.artistId]!.name;
   expect(describeUpdate(viewOf(last.before, ANA), last.events, ANA, ARTISTS).announcements).toEqual(
-    [`Cal skipped too. Nobody wanted ${artist}, so the next artist comes up.`],
+    [`Nobody wanted ${artist}, so the next artist comes up.`],
   );
 });
 
-test("someone else's skip is flashed, and your own isn't", () => {
-  const first = skipped();
-  expect(describeUpdate(viewOf(first.before, BEN), first.events, BEN, ARTISTS).skip).toBe(
-    "Ana skipped. You open.",
-  );
-  expect(describeUpdate(viewOf(first.before, CAL), first.events, CAL, ARTISTS).skip).toBe(
-    "Ana skipped. Ben opens.",
-  );
-  expect(
-    describeUpdate(viewOf(first.before, ANA), first.events, ANA, ARTISTS).skip,
-  ).toBeUndefined();
+test("a skip that drops the artist doesn't announce any bidding", () => {
+  const moment = alone();
+  const dropped = act(moment, { type: "skip", playerId: ANA }, moment.now + 1000);
+  const artist = ARTISTS[moment.state.lot!.artistId]!.name;
+  expect(describeUpdate(viewOf(dropped.before, BEN), dropped.events, BEN, ARTISTS)).toEqual({
+    announcements: ["Ana skipped.", `Nobody wanted ${artist}, so the next artist comes up.`],
+    outbid: false,
+    skip: "Ana skipped.",
+  });
+});
 
-  const second = act(first, { type: "skip", playerId: BEN }, first.now + 1000);
-  const last = act(second, { type: "skip", playerId: CAL }, second.now + 1000);
-  const artist = ARTISTS[first.state.lot!.artistId]!.name;
-  expect(describeUpdate(viewOf(last.before, ANA), last.events, ANA, ARTISTS).skip).toBe(
-    `Cal skipped too. Nobody gets ${artist}.`,
+test("someone else's skip is flashed, and your own isn't", () => {
+  const { before, events } = skipped();
+  expect(describeUpdate(viewOf(before, BEN), events, BEN, ARTISTS).skip).toBe(
+    "Ana skipped. Bidding starts at $1.",
   );
+  expect(describeUpdate(viewOf(before, ANA), events, ANA, ARTISTS).skip).toBeUndefined();
 });
 
 test("announces a restart", () => {

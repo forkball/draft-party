@@ -10,12 +10,11 @@ export {
   isComplete,
   lineupFor,
   nextDeadline,
-  openerAfterSkip,
   splitTiers,
   startDraft,
   tierById,
 } from "./draft.ts";
-export { minOpening } from "./auction.ts";
+export { minBid, minOpening } from "./auction.ts";
 export * from "./pools.ts";
 export * from "./reasons.ts";
 export * from "./rules.ts";

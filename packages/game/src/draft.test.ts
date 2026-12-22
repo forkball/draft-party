@@ -12,7 +12,6 @@ import {
   LOT_BREAK_MS,
   MAX_PLAYERS,
   nextDeadline,
-  openerAfterSkip,
   splitTiers,
   startDraft,
   TIER_COUNT,
@@ -615,58 +614,59 @@ describe("skipping the opening", () => {
   const { state: opening } = start({ order: ["ana", "ben", "cal"] });
   const artistId = opening.lot!.artistId;
 
-  test("a skip hands the opening to the next player, with a fresh countdown", () => {
+  const afterSkip = must(opening, skip("ana"), T0 + 1_000).state;
+
+  test("a skip puts the artist up for everyone else, with the bid countdown and no high bid", () => {
     const at = T0 + 3_000;
-    const withOffer = must(opening, { type: "setOffer", playerId: "ana", amount: 4 }, at - 1).state;
-    const { state, events } = must(withOffer, skip("ana"), at);
-    expect(events).toEqual([
-      { type: "skipped", playerId: "ana", openerId: "ben", deadline: at + OPEN_MS },
-    ]);
+    const { state, events } = must(opening, skip("ana"), at);
+    expect(events).toEqual([{ type: "skipped", playerId: "ana", deadline: at + BID_MS }]);
     expect(state.lot).toMatchObject({
       artistId,
-      phase: "opening",
-      openerId: "ben",
-      offerField: 1,
+      phase: "bidding",
+      openerId: "ana",
       skipped: ["ana"],
-      deadline: at + OPEN_MS,
+      deadline: at + BID_MS,
     });
-    // The draft order still moves on from the lot's first opener.
-    expect(state.openerIndex).toBe(0);
+    expect(state.lot!.highBid).toBeUndefined();
+  });
+
+  test("bidding starts at $1, and goes on as usual from there", () => {
+    expect(canBid(afterSkip, "ben", 0, T0 + 2_000)).toBe("too_low");
+    const bidAt = T0 + 2_000;
+    let state = must(afterSkip, bid("ben", 1), bidAt).state;
+    expect(state.lot).toMatchObject({
+      highBid: { playerId: "ben", amount: 1 },
+      deadline: bidAt + BID_MS,
+    });
+    expect(canBid(state, "cal", 1, bidAt)).toBe("too_low");
+    state = must(state, bid("cal", 2), bidAt + 1_000).state;
+    const { events } = must(state, tick, state.lot!.deadline);
+    expect(won(events)).toEqual([{ type: "lotWon", playerId: "cal", artistId, price: 2 }]);
   });
 
   test("a player who skipped is out of the artist: they can't bid or pass", () => {
-    let state = must(opening, skip("ana"), T0 + 1_000).state;
-    state = must(state, open("ben", 1), T0 + 2_000).state;
-    expect(canBid(state, "ana", 2, T0 + 3_000)).toBe("skipped");
-    expect(apply(state, bid("ana", 2), T0 + 3_000)).toEqual({ ok: false, reason: "skipped" });
-    expect(canPass(state, "ana", T0 + 3_000)).toBe("skipped");
-    // Cal is the only one left to bid, so his pass ends the lot.
+    expect(canBid(afterSkip, "ana", 1, T0 + 2_000)).toBe("skipped");
+    expect(apply(afterSkip, bid("ana", 1), T0 + 2_000)).toEqual({ ok: false, reason: "skipped" });
+    expect(canPass(afterSkip, "ana", T0 + 2_000)).toBe("skipped");
+    // Cal is the only one left to outbid Ben, so his pass ends the lot.
+    const state = must(afterSkip, bid("ben", 1), T0 + 2_000).state;
     const { events } = must(state, pass("cal"), T0 + 3_000);
     expect(won(events)).toEqual([{ type: "lotWon", playerId: "ben", artistId, price: 1 }]);
   });
 
-  test("when only players who skipped could outbid the opener, the opener wins at once", () => {
-    let state = must(opening, skip("ana"), T0 + 1_000).state;
-    const broke = { ...state.players.cal!, budget: 0 };
-    state = { ...state, players: { ...state.players, cal: broke } };
-    const { events } = must(state, open("ben", 1), T0 + 2_000);
-    expect(won(events)).toEqual([{ type: "lotWon", playerId: "ben", artistId, price: 1 }]);
+  test("the last player left to bid still chooses, and their bid wins at once", () => {
+    const state = must(afterSkip, pass("ben"), T0 + 2_000).state;
+    expect(state.lot).not.toBeNull();
+    const { events } = must(state, bid("cal", 1), T0 + 3_000);
+    expect(won(events)).toEqual([{ type: "lotWon", playerId: "cal", artistId, price: 1 }]);
   });
 
-  test("if the new opener's countdown runs out, their offer field opens", () => {
-    const state = must(opening, skip("ana"), T0 + 1_000).state;
-    const { events } = must(state, tick, state.lot!.deadline);
-    expect(events[0]).toMatchObject({ type: "opened", playerId: "ben", amount: 1 });
-  });
-
-  test("when everyone skips, nobody gets the artist and the next player opens a new one", () => {
-    let state = must(opening, skip("ana"), T0 + 1_000).state;
-    state = must(state, skip("ben"), T0 + 2_000).state;
-    expect(openerAfterSkip(state)).toBeUndefined();
-    const last = must(state, skip("cal"), T0 + 3_000);
-    expect(last.events).toEqual([{ type: "lotDiscarded", playerId: "cal", artistId }]);
+  test("when nobody bids, the artist is dropped and the next player opens a new one", () => {
+    const { deadline } = afterSkip.lot!;
+    const last = must(afterSkip, tick, deadline);
+    expect(last.events).toEqual([{ type: "lotDiscarded", artistId }]);
     expect(last.state.lot).toBeNull();
-    expect(last.state.nextLotAt).toBe(T0 + 3_000 + LOT_BREAK_MS);
+    expect(last.state.nextLotAt).toBe(deadline + LOT_BREAK_MS);
     expect(Object.values(last.state.players).every((p) => p.lineup.length === 0)).toBe(true);
 
     const next = must(last.state, tick, last.state.nextLotAt!);
@@ -676,27 +676,27 @@ describe("skipping the opening", () => {
     expect(next.state.pool.flat()).not.toContain(artistId);
   });
 
-  test("when everyone else skipped, the last opener wins the artist at once", () => {
-    let state = must(opening, skip("ana"), T0 + 1_000).state;
-    state = must(state, skip("ben"), T0 + 2_000).state;
-    const { events } = must(state, open("cal", 0), T0 + 3_000);
-    expect(won(events)).toEqual([{ type: "lotWon", playerId: "cal", artistId, price: 0 }]);
+  test("once everyone else passes, the artist is dropped without waiting for the countdown", () => {
+    const state = must(afterSkip, pass("ben"), T0 + 2_000).state;
+    const last = must(state, pass("cal"), T0 + 3_000);
+    expect(last.events).toEqual([
+      { type: "passed", playerId: "cal" },
+      { type: "lotDiscarded", artistId },
+    ]);
+    expect(last.state.nextLotAt).toBe(T0 + 3_000 + LOT_BREAK_MS);
   });
 
-  test("the last opener's countdown running out claims the artist too", () => {
-    let state = must(opening, skip("ana"), T0 + 1_000).state;
-    state = must(state, skip("ben"), T0 + 2_000).state;
-    const { events } = must(state, tick, state.lot!.deadline);
-    expect(won(events)).toEqual([{ type: "lotWon", playerId: "cal", artistId, price: 0 }]);
-  });
-
-  test("players with full lineups are passed over", () => {
+  test("when nobody else could bid $1, a skip drops the artist at once", () => {
     const full = Array.from({ length: LINEUP_SIZE }, () => ({ artistId: "x", tier: 1, price: 0 }));
+    const { ana: opener, ben: other, cal: broke } = opening.players;
     const state = {
       ...opening,
-      players: { ...opening.players, ben: { ...opening.players.ben!, lineup: full } },
+      players: { ana: opener!, ben: { ...other!, lineup: full }, cal: { ...broke!, budget: 0 } },
     };
-    expect(must(state, skip("ana"), T0 + 1_000).state.lot!.openerId).toBe("cal");
+    const last = must(state, skip("ana"), T0 + 1_000);
+    expect(last.events.map((e) => e.type)).toEqual(["skipped", "lotDiscarded"]);
+    expect(last.state.nextLotAt).toBe(T0 + 1_000 + LOT_BREAK_MS);
+    expect(last.state.players.ana!.skipsLeft).toBe(2);
   });
 
   test("only the opener can skip, and only before opening", () => {
@@ -707,18 +707,20 @@ describe("skipping the opening", () => {
     expect(apply(opened, skip("ana"), T0 + 1_000)).toEqual({ ok: false, reason: "wrong_phase" });
   });
 
-  test("the last opener can't skip the last artist left", () => {
-    let state: DraftState = { ...opening, pool: opening.pool.map(() => []) };
-    state = must(state, skip("ana"), T0 + 1_000).state;
-    state = must(state, skip("ben"), T0 + 2_000).state;
-    expect(canSkip(state, "cal", T0 + 2_000)).toBe("last_artist");
-    expect(apply(state, skip("cal"), T0 + 2_000)).toEqual({ ok: false, reason: "last_artist" });
+  test("the last artist left can be skipped only while someone else could bid", () => {
+    const state: DraftState = { ...opening, pool: opening.pool.map(() => []) };
+    expect(canSkip(state, "ana", T0)).toBe("ok");
+    const broke = Object.fromEntries(
+      Object.entries(state.players).map(([id, p]) => [id, id === "ana" ? p : { ...p, budget: 0 }]),
+    );
+    const alone = { ...state, players: broke };
+    expect(canSkip(alone, "ana", T0)).toBe("last_artist");
+    expect(apply(alone, skip("ana"), T0)).toEqual({ ok: false, reason: "last_artist" });
   });
 
-  test("each skip uses one of the player's skips, and with none left they have to open", () => {
-    const after = must(opening, skip("ana"), T0 + 1_000).state;
-    expect(after.players.ana!.skipsLeft).toBe(2);
-    expect(after.players.ben!.skipsLeft).toBe(3);
+  test("only the opener is charged for a skip, even when nobody bids, and with none left they have to open", () => {
+    const dropped = must(afterSkip, tick, afterSkip.lot!.deadline).state;
+    expect(Object.values(dropped.players).map((p) => p.skipsLeft)).toEqual([2, 3, 3]);
 
     const out: DraftState = {
       ...opening,
@@ -728,14 +730,7 @@ describe("skipping the opening", () => {
     expect(apply(out, skip("ana"), T0 + 1_000)).toEqual({ ok: false, reason: "no_skips_left" });
   });
 
-  test("dropping an artist uses the last skipper's skip too", () => {
-    let state = must(opening, skip("ana"), T0 + 1_000).state;
-    state = must(state, skip("ben"), T0 + 2_000).state;
-    state = must(state, skip("cal"), T0 + 3_000).state;
-    expect(Object.values(state.players).map((p) => p.skipsLeft)).toEqual(Array(3).fill(2));
-  });
-
-  test("a draft where every artist is skipped once before opening completes", () => {
+  test("a draft where openers skip while they can, and the other player bids, completes", () => {
     let { state } = start({ players: [ana, ben], pool: makePool(30) });
     let at = T0;
     while (!isComplete(state)) {
@@ -744,12 +739,16 @@ describe("skipping the opening", () => {
         at = state.lot!.deadline - OPEN_MS;
         continue;
       }
-      if (state.lot.skipped.length === 0 && canSkip(state, state.lot.openerId, at) === "ok") {
-        state = must(state, skip(state.lot.openerId), (at += 1_000)).state;
-        continue;
+      const { openerId } = state.lot;
+      const other = openerId === "ana" ? "ben" : "ana";
+      if (canSkip(state, openerId, at) === "ok") {
+        state = must(state, skip(openerId), (at += 1_000)).state;
+        // Nobody else could bid once the other lineup is full: the artist is dropped.
+        if (state.lot) state = must(state, bid(other, 1), (at += 1_000)).state;
+      } else {
+        const amount = minOpening(state, state.lot);
+        state = must(state, open(openerId, amount), (at += 1_000)).state;
       }
-      const amount = minOpening(state, state.lot);
-      state = must(state, open(state.lot.openerId, amount), (at += 1_000)).state;
       if (state.lot) state = must(state, tick, state.lot.deadline).state;
       at = state.nextLotAt ?? at;
     }
@@ -838,12 +837,12 @@ describe("rounds", () => {
     expect(start().state.round).toEqual({ index: 0, results: [] });
   });
 
-  test("each lot that ends joins the round's results, a dropped one with nobody", () => {
+  test("each lot that ends joins the round's results, an unsold one with nobody", () => {
     let { state } = start({ order: ["ana", "ben", "cal"] });
     const first = state.lot!.artistId;
     state = playLot(state, () => [open("ana", 3)]).state;
     const second = state.lot!.artistId;
-    state = playLot(state, () => [skip("ben"), skip("cal"), skip("ana")]).state;
+    state = playLot(state, () => [skip("ben")]).state;
     expect(state.round).toEqual({
       index: 0,
       results: [

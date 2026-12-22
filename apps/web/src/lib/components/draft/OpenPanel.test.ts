@@ -14,7 +14,7 @@ function renderPanel(overrides: Record<string, unknown> = {}) {
     setOffer: vi.fn(async () => ({ ok: true as const })),
     open: vi.fn(async () => ({ ok: true as const })),
     skip: vi.fn(async () => ({ ok: true as const })),
-    skipTo: "Ben" as string | null | undefined,
+    canSkip: true,
     skipsLeft: 5,
     ...overrides,
   };
@@ -103,9 +103,9 @@ test("a refused opening shows the reason", async () => {
   expect((await screen.findByRole("alert")).textContent).toMatch(/countdown already ran out/);
 });
 
-test("Skip says who opens instead and how many skips are left, and sends the skip", async () => {
+test("Skip says others can bid and how many skips are left, and sends the skip", async () => {
   const props = renderPanel({ skipsLeft: 3 });
-  expect(skipButton()!.textContent).toMatch(/Skip, so Ben opens instead\s*3 skips left/);
+  expect(skipButton()!.textContent).toMatch(/Skip, so others can bid from \$1\s*3 skips left/);
 
   await user().click(skipButton()!);
   expect(props.skip).toHaveBeenCalledOnce();
@@ -116,27 +116,13 @@ test("with one skip left, it says skip, not skips", () => {
   expect(skipButton()!.textContent).toMatch(/1 skip left/);
 });
 
-test("the last one to skip is told the artist is dropped", () => {
-  renderPanel({ skipTo: null });
-  expect(skipButton()!.textContent).toMatch(/Skip, and nobody gets this artist/);
-});
-
 test("no Skip when you can't skip", () => {
-  renderPanel({ skipTo: undefined });
+  renderPanel({ canSkip: false });
   expect(skipButton()).toBeNull();
 });
 
 test("with nobody else able to bid, there's no offer: claim for free or skip", async () => {
-  const props = renderPanel({ claim: "alone" });
-
-  expect(screen.queryByRole("slider")).toBeNull();
-  await user().click(screen.getByRole("button", { name: "Claim for free" }));
-  expect(props.open).toHaveBeenCalledWith(0);
-  expect(skipButton()).toBeTruthy();
-});
-
-test("when everyone else skipped, there's no offer: claim for free or drop the artist", async () => {
-  const props = renderPanel({ claim: "skipped", skipTo: null });
+  const props = renderPanel({ claim: true });
 
   expect(screen.queryByRole("slider")).toBeNull();
   await user().click(screen.getByRole("button", { name: "Claim for free" }));
@@ -145,7 +131,7 @@ test("when everyone else skipped, there's no offer: claim for free or drop the a
 });
 
 test("with no skips left, there's no Skip and it says why", () => {
-  renderPanel({ skipTo: undefined, skipsLeft: 0 });
+  renderPanel({ canSkip: false, skipsLeft: 0 });
   expect(skipButton()).toBeNull();
   expect(screen.getByText("You've used all your skips, so you have to open.")).toBeTruthy();
 });

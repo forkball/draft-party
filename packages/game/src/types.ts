@@ -34,13 +34,16 @@ export interface Lot {
   phase: LotPhase;
   /** The opener's draft offer, submitted automatically at the open deadline. Starts at `minOpening`. */
   offerField: number;
-  /** Set when the lot opens: the opening offer is the first high bid. */
+  /**
+   * The opening offer is the first high bid. Unset during the opening, and while
+   * nobody has bid on an artist whose opener skipped.
+   */
   highBid?: { playerId: PlayerId; amount: number };
   /** Who passed: out of this lot whatever happens next. */
   passed: PlayerId[];
   /**
-   * Who skipped opening this artist, in order. Each skip hands the opening to
-   * the next player in draft order, and takes the skipper out of the lot, like a pass.
+   * Who skipped opening this artist: their opener, who is then out of the lot, like after
+   * a pass. A list because lots saved while skips handed the opening on can have several.
    */
   skipped: PlayerId[];
   /** The open deadline, then the bid deadline. */
@@ -71,7 +74,7 @@ export interface DraftPlayer extends Player {
 
 export type DraftPhase = "drafting" | "complete";
 
-/** A lot of the current round that has ended: who won it, or `null` if everyone skipped it. */
+/** A lot of the current round that has ended: who won it, or `null` if nobody did. */
 export interface RoundLot {
   artistId: string;
   playerId: PlayerId | null;
@@ -148,10 +151,10 @@ export type GameEvent =
   | { type: "opened"; playerId: PlayerId; amount: number; deadline: number }
   | { type: "bidAccepted"; playerId: PlayerId; amount: number; deadline: number }
   | { type: "passed"; playerId: PlayerId }
-  /** The opener skipped, and `openerId` opens instead, by `deadline`. */
-  | { type: "skipped"; playerId: PlayerId; openerId: PlayerId; deadline: number }
-  /** Everyone skipped, `playerId` last, so nobody gets the artist. The break starts. */
-  | { type: "lotDiscarded"; playerId: PlayerId; artistId: string }
+  /** The opener skipped, and anyone else can bid until `deadline`. */
+  | { type: "skipped"; playerId: PlayerId; deadline: number }
+  /** The opener skipped and nobody bid, so nobody gets the artist. The break starts. */
+  | { type: "lotDiscarded"; artistId: string }
   | { type: "lotWon"; playerId: PlayerId; artistId: string; price: number }
   | { type: "lotStarted"; artistId: string; tier: number; openerId: PlayerId; deadline: number }
   | { type: "draftCompleted" }

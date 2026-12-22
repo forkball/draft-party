@@ -113,7 +113,7 @@
             {:else}
               <XIcon class="size-3 text-muted-foreground" />
               <span class="sr-only"
-                >{#if !shown}{artistName(result.artistId)},{/if} skipped</span
+                >{#if !shown}{artistName(result.artistId)},{/if} unsold</span
               >
             {/if}
           </Button>

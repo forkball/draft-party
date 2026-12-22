@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { DraftArtists, DraftView, PlayerColor } from "@draft/api";
   import { tierLabel } from "@draft/festival";
+  import { minBid } from "@draft/game";
   import { listOf, money } from "#lib/format.ts";
   import type { DisplayBid } from "#lib/display/display.svelte.ts";
   import { playEachLot, samplePlayer } from "#lib/samples/player.svelte.ts";
@@ -161,9 +162,11 @@
         </ol>
       {:else}
         <p class="text-xl text-muted-foreground portrait:flex portrait:h-14 portrait:items-center">
-          {lot
-            ? `Waiting for ${name(lot.openerId)} to open.`
-            : "Bids on the next artist show here."}
+          {!lot
+            ? "Bids on the next artist show here."
+            : lot.phase === "bidding"
+              ? `No bids yet. Bidding starts at ${money(minBid(lot))}.`
+              : `Waiting for ${name(lot.openerId)} to open.`}
         </p>
       {/if}
     </section>

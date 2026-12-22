@@ -102,19 +102,21 @@ test("another player waits for the opener", () => {
   expect(bidButtons()).toHaveLength(0);
 });
 
-test("the last opener after everyone else skipped can claim the artist for free", () => {
-  renderScenario("Last opener after skips");
+test("after a skip, everyone else can bid from $1, with no high bid shown", () => {
+  renderScenario("Bidding after a skip");
 
-  expect(within(lot()).getByText("Everyone else skipped, so they're yours to claim.")).toBeTruthy();
+  expect(within(lot()).getByText("No bids yet. Bidding starts at $1.")).toBeTruthy();
+  expect(within(lot()).queryByText("High bid")).toBeNull();
   expect(screen.queryByLabelText("Your opening offer")).toBeNull();
-  expect(screen.getByRole("button", { name: "Claim for free" })).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Bid $1" }).disabled).toBe(false);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Pass" }).disabled).toBe(false);
 });
 
-test("someone else's skip flashes who opens instead", () => {
-  renderScenario("Opener after a skip");
+test("someone else's skip flashes that bidding has started", () => {
+  renderScenario("Bidding after a skip");
   // The announcer says it too; this is the toast.
   const toast = () =>
-    screen.queryByText("Ana skipped. You open.", {
+    screen.queryByText("Ana skipped. Bidding starts at $1.", {
       ignore: "script, style, [data-testid=announcer]",
     });
 

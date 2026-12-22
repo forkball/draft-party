@@ -122,24 +122,6 @@ export function canSkip(
   return skipRejection(advance(state, now, []), playerId) ?? "ok";
 }
 
-/**
- * Who opens the current lot if its opener skips: the next player in draft order
- * with room in their lineup who hasn't skipped it yet. `undefined` if there's
- * nobody, so a skip would discard the artist.
- */
-export function openerAfterSkip(
-  state: Pick<DraftState, "order" | "players"> & { lot: Pick<Lot, "openerId" | "skipped"> | null },
-): PlayerId | undefined {
-  const { order, players, lot } = state;
-  if (!lot) return undefined;
-  const start = order.indexOf(lot.openerId);
-  for (let step = 1; step < order.length; step++) {
-    const id = order[(start + step) % order.length]!;
-    if (players[id]!.lineup.length < LINEUP_SIZE && !lot.skipped.includes(id)) return id;
-  }
-  return undefined;
-}
-
 /** What `apply` would say to this bid at `now`, for the UI's bid button. */
 export function canBid(
   state: DraftState,
@@ -210,7 +192,10 @@ function skipRejection(state: DraftState, playerId: PlayerId): RejectionReason |
   const reason = auction.skipRejection(state, playerId);
   if (reason) return reason;
   // Discarding the last artist would leave nothing to fill the lineups with.
-  if (!openerAfterSkip(state) && state.pool.every((tier) => tier.length === 0)) {
+  if (
+    !auction.canOutbid(state, state.lot!, playerId, 0) &&
+    state.pool.every((tier) => tier.length === 0)
+  ) {
     return "last_artist";
   }
   if (state.players[playerId]!.skipsLeft <= 0) return "no_skips_left";
@@ -218,10 +203,8 @@ function skipRejection(state: DraftState, playerId: PlayerId): RejectionReason |
 }
 
 /**
- * The opener passes on opening: the next player who hasn't skipped opens instead,
- * with a fresh opening countdown. If everyone has skipped, nobody wants the
- * artist: they're dropped from the draft, and the break before the next lot
- * starts. The draft order moves on from the lot's first opener either way.
+ * The opener passes on opening, for one of their skips, and anyone else can bid.
+ * Nobody but the opener is charged a skip, whether or not the artist finds a buyer.
  */
 function skip(
   state: DraftState,
@@ -234,20 +217,9 @@ function skip(
   const lot = state.lot!; // the checks reject when there's no lot
   const player = state.players[playerId]!;
   const players = { ...state.players, [playerId]: { ...player, skipsLeft: player.skipsLeft - 1 } };
-  state = { ...state, players };
-  const openerId = openerAfterSkip(state);
-  if (!openerId) {
-    events.push({ type: "lotDiscarded", playerId, artistId: lot.artistId });
-    return { ok: true, state: afterLot({ ...state, lot: null }, lot, now, events), events };
-  }
-  const deadline = now + state.settings.openTimeoutMs;
-  events.push({ type: "skipped", playerId, openerId, deadline });
-  const next: Lot = { ...lot, openerId, skipped: [...lot.skipped, playerId], deadline };
-  return {
-    ok: true,
-    state: { ...state, lot: { ...next, offerField: auction.minOpening(state, next) } },
-    events,
-  };
+  state = auction.skipOpening({ ...state, players }, lot, now, events);
+  if (!state.lot) state = afterLot(state, lot, now, events);
+  return { ok: true, state, events };
 }
 
 /**

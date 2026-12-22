@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Decade, DraftArtists, DraftView, Genre, PlayerColor } from "@draft/api";
   import { money } from "#lib/format.ts";
-  import { LINEUP_SIZE, openerAfterSkip } from "@draft/game";
+  import { LINEUP_SIZE } from "@draft/game";
   import { serverTime } from "#lib/live/clock.ts";
   import type { UpdateFeedback } from "#lib/draft/feedback.ts";
   import type { DraftActions } from "#lib/live/live-draft-events.ts";
@@ -99,11 +99,6 @@
   );
 
   const canSkip = $derived(skipCheck(view, you, now) === "ok");
-  const skipTo = $derived.by(() => {
-    if (!canSkip) return undefined;
-    const next = openerAfterSkip(view);
-    return next === undefined ? null : (view.players[next]?.name ?? "the next player");
-  });
 </script>
 
 {#snippet roundAndPlayers()}
@@ -215,7 +210,7 @@
             setOffer={actions.setOffer}
             open={actions.open}
             skip={actions.skip}
-            {skipTo}
+            {canSkip}
             skipsLeft={me.skipsLeft}
             claim={claimOnly(view, you)}
           />

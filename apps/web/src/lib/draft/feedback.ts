@@ -1,7 +1,7 @@
 import { tierLabel } from "@draft/festival";
 import type { DraftArtists, DraftView } from "@draft/api";
 import { money } from "#lib/format.ts";
-import type { GameEvent, PlayerId } from "@draft/game";
+import { MIN_OPENING, type GameEvent, type PlayerId } from "@draft/game";
 
 /**
  * What a draft update means for one player: sentences to announce, whether they were outbid,
@@ -12,7 +12,7 @@ export interface UpdateFeedback {
   announcements: string[];
   /** Someone else took the high bid that this player held. */
   outbid: boolean;
-  /** The latest skip by someone else, to flash: a skip changes who has to act, and it's quick to miss. */
+  /** The latest skip by someone else, to flash: a skip starts the bidding, and it's quick to miss. */
   skip?: string;
 }
 
@@ -51,20 +51,17 @@ export function describeUpdate(
         announcements.push(`${name(event.playerId)} passed.`);
         break;
       case "skipped": {
+        // Nobody else could bid, so the artist is dropped along with the skip.
+        const dropped = events.some((e) => e.type === "lotDiscarded");
         const said =
-          `${name(event.playerId)} skipped. ` +
-          (event.openerId === you ? "You open." : `${name(event.openerId)} opens.`);
+          `${name(event.playerId)} skipped.` +
+          (dropped ? "" : ` Bidding starts at ${money(MIN_OPENING)}.`);
         announcements.push(said);
         if (event.playerId !== you) skip = said;
         break;
       }
       case "lotDiscarded":
-        announcements.push(
-          `${name(event.playerId)} skipped too. Nobody wanted ${artist(event.artistId)}, so the next artist comes up.`,
-        );
-        if (event.playerId !== you) {
-          skip = `${name(event.playerId)} skipped too. Nobody gets ${artist(event.artistId)}.`;
-        }
+        announcements.push(`Nobody wanted ${artist(event.artistId)}, so the next artist comes up.`);
         break;
       case "lotWon":
         announcements.push(

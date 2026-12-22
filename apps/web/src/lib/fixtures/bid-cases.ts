@@ -10,7 +10,7 @@ import {
   lotBreak,
   opening,
   passedOn,
-  skippedThenOpened,
+  skippedThenBid,
   type Moment,
 } from "./draft.ts";
 
@@ -35,5 +35,5 @@ export const BID_CASES: BidCase[] = [
   { expected: "unknown_player", build: holding, viewer: "p9", amount: 4 },
   { expected: "invalid_amount", build: holding, viewer: BEN, amount: 4.5 },
   { expected: "passed", build: passedOn, viewer: BEN, amount: 4 },
-  { expected: "skipped", build: skippedThenOpened, viewer: ANA, amount: 2 },
+  { expected: "skipped", build: skippedThenBid, viewer: ANA, amount: 2 },
 ];

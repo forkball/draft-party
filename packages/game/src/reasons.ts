@@ -11,8 +11,8 @@ export const REJECTION_REASONS = [
   "passed",
   // A player who skipped opening a lot is out of it too.
   "skipped",
-  // Everyone else skipped this artist and no other artist is left, so the last
-  // opener can't skip too.
+  // Nobody else could bid on this artist and no other artist is left, so the
+  // opener can't skip.
   "last_artist",
   // The player has used all of the room's `skipsPerPlayer` skips.
   "no_skips_left",
