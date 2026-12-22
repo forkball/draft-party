@@ -49,7 +49,7 @@ export class VotePage {
 
   readonly voting = $derived(this.ballot?.voting);
   readonly you = $derived(this.ballot?.you);
-  /** A number, so the clock only re-arms when the time changes, not on every poll. */
+  /** A number, so what depends on it only reruns when the time changes, not on every poll. */
   private readonly closesAt = $derived(this.voting ? Date.parse(this.voting.closesAt) : Infinity);
   readonly closed = $derived(!!this.voting && (this.voting.closed || this.closesAt <= this.now));
   private readonly opensAt = $derived(this.voting ? Date.parse(this.voting.opensAt) : 0);
@@ -113,6 +113,10 @@ export class VotePage {
       }),
     };
   });
+  /** Every second while naming and in the last minute, which count down in seconds. */
+  private readonly tickMs = $derived(
+    this.naming || this.closesAt - this.now < 60_000 ? 1_000 : 30_000,
+  );
   private readonly polling = $derived(!!this.ballot && !this.closed);
 
   private readonly api: VoteApi;
@@ -145,15 +149,11 @@ export class VotePage {
     return $effect.root(() => {
       if (this.options.access !== "not_finished") this.load();
 
-      // The time left ticks down, and the results load once the window runs out:
-      // every second while naming and in the last minute, which count down in seconds.
+      // The time left ticks down, and the results load once the window runs out.
       $effect(() => {
         if (this.closed) return;
-        const timer = setTimeout(
-          () => this.tick(),
-          this.naming || this.closesAt - this.now < 60_000 ? 1_000 : 30_000,
-        );
-        return () => clearTimeout(timer);
+        const timer = setInterval(() => this.tick(), this.tickMs);
+        return () => clearInterval(timer);
       });
 
       // Once naming runs out, the ballot is read again, with everyone's names.

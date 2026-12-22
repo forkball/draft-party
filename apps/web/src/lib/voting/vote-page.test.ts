@@ -285,6 +285,22 @@ test("names your lineup while naming is open, and the lineups go by the names th
   });
 });
 
+test("the time left to name ticks every second between polls", async () => {
+  const api = fakeVoteApi({
+    ballot: vi.fn(async () => ballotResponse({ lineup: "ana" }, naming)),
+  });
+  const page = setup(api, { pollMs: 60_000 });
+  await settle();
+
+  for (let second = 1; second <= 3; second++) {
+    now = NOW + second * 1_000;
+    await vi.advanceTimersByTimeAsync(1_000);
+    flushSync();
+    expect(page.now).toBe(now);
+  }
+  expect(api.ballot).toHaveBeenCalledTimes(1);
+});
+
 test("when naming runs out, the ballot is read again and voting starts", async () => {
   const api = fakeVoteApi({
     ballot: vi.fn(async () => ballotResponse({ lineup: "ana", candidates: ["ben"] }, naming)),
