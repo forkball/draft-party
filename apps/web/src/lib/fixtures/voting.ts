@@ -31,6 +31,7 @@ export function ballotResponse(
   players = lineups,
 ): BallotResponse {
   return {
+    serverNow: NOW,
     voting: votingView(voting),
     anonymous: false,
     lineups: players,

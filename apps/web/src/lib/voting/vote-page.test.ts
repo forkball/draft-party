@@ -305,6 +305,37 @@ test("when naming runs out, the ballot is read again and voting starts", async (
   expect(vi.mocked(api.ballot).mock.calls.length).toBeGreaterThan(reads);
 });
 
+test.each([
+  ["fast", 20_000],
+  ["slow", -20_000],
+])("naming ends with the server's clock on a device whose clock is %s", async (_, skew) => {
+  let serverNow = NOW;
+  const api = fakeVoteApi({
+    ballot: async () => ({ ...ballotResponse({ lineup: "ana" }, naming), serverNow }),
+  });
+  const page = setup(api, { clock: () => serverNow + skew });
+  await settle();
+  expect(page.now).toBe(NOW);
+
+  serverNow = NOW + 29_000;
+  await vi.advanceTimersByTimeAsync(1_000);
+  flushSync();
+  expect(page.naming).toBe(true);
+
+  serverNow = NOW + 30_000;
+  await vi.advanceTimersByTimeAsync(1_000);
+  flushSync();
+  expect(page.naming).toBe(false);
+});
+
+test("without the server's clock, the page goes by the device's", async () => {
+  const { serverNow: _, ...older } = ballotResponse({ lineup: "ana" }, naming);
+  const page = setup(fakeVoteApi({ ballot: async () => older as BallotResponse }));
+  await settle();
+  expect(page.now).toBe(NOW);
+  expect(page.naming).toBe(true);
+});
+
 test("only a player can name a lineup, and only while naming is open", async () => {
   const crowd = setup(
     fakeVoteApi({ ballot: async () => ballotResponse({ voterKind: "crowd" }, naming) }),

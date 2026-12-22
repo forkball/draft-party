@@ -1,3 +1,4 @@
+import { LINEUP_SIZE } from "@draft/game";
 import { expect, test, type Page } from "@playwright/test";
 import { browserFor, guest, lobby, nameFestivals, playDraft } from "./helpers.ts";
 
@@ -218,6 +219,9 @@ test("players name their festivals before the vote, which opens once they're don
 
   const anaPage = await browserFor(browser, ana);
   await anaPage.goto(`/vote/${code}`);
+  await expect(
+    anaPage.getByRole("list", { name: "Your lineup" }).getByRole("listitem"),
+  ).toHaveCount(LINEUP_SIZE);
   await anaPage.getByLabel("Festival name").fill("Anapalooza");
   await anaPage.getByRole("button", { name: "Save" }).click();
   await expect(anaPage.getByText("Saved", { exact: true })).toBeVisible();

@@ -1107,6 +1107,7 @@ describe("naming the festivals", () => {
     });
     show(api);
     expect(await screen.findByRole("heading", { name: "Name your festival" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Room K7MPQ2");
     expect(screen.getByText("45 seconds")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Vote" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "The lineups" })).toBeNull();
@@ -1115,6 +1116,26 @@ describe("naming the festivals", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(api.nameLineup).toHaveBeenCalledWith("Anapalooza");
     expect(await screen.findByText("Saved")).toBeTruthy();
+  });
+
+  test("a player sees their own lineup while naming it, and nobody else's", async () => {
+    const [ana, ben] = resultsResponse().players;
+    const api = fakeVoteApi({
+      ballot: async () => ballotResponse({ lineup: "ana", candidates: ["ana", "ben"] }, naming),
+      results: async () =>
+        resultsResponse({
+          naming: true,
+          players: [
+            { ...ana!, playerId: "ana" },
+            { ...ben!, playerId: "ben" },
+          ],
+        }),
+    });
+    show(api);
+    const lineup = within(await screen.findByRole("list", { name: "Your lineup" }));
+    expect(lineup.getByText("Radiohead")).toBeTruthy();
+    expect(lineup.getByText("Björk")).toBeTruthy();
+    expect(screen.queryByText("Blur")).toBeNull();
   });
 
   test("anyone else gets one line until voting opens: no card, no sharing", async () => {
@@ -1144,6 +1165,7 @@ describe("naming the festivals", () => {
     });
     show(api);
     expect(await screen.findByText("Bentonbury")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Vote on room K7MPQ2");
     expect(screen.getByText("Lineup A")).toBeTruthy();
     expect(screen.queryByLabelText("Festival name")).toBeNull();
   });
