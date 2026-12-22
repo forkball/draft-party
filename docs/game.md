@@ -34,6 +34,7 @@ Every other player clicks **I'm ready** when they're happy with the settings, an
 
 With **Shared display** on, a TV or laptop opens the room's display page, `/r/<code>/display`, linked from the lobby. It isn't a player: it takes no seat and can't bid, and anyone with the code can open it, including after the draft has started.
 
+- **At the top,** in the lobby and the draft, it shows the room's genres and decades.
 - **In the lobby,** it shows the room code, where to join, and who has joined and is ready.
 - **During the draft,** it shows the artist up for auction, the high bid and every bid on them so far with who made it, the countdown, the round with its lots so far, and every player's budget and lineup.
 - **It's the only device that plays samples.** Each artist plays as they come up. Its sound starts on, so a host who started the draft from it hears them straight away; browsers refuse sound until someone presses something on the page, so on a display nobody has touched the button turns to **Turn on the sound** for someone to press. That button, in its top corner, is its only sound control: the artist has no play button of their own, only **Try again** when their sample didn't load. The players' phones offer no samples.

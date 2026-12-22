@@ -6,7 +6,11 @@ test("a shared display shows the lobby and the draft, and the phones play nothin
   request,
 }) => {
   const players = [await guest(request, "Ana"), await guest(request, "Ben")];
-  const code = await lobby(request, players, { display: true });
+  const code = await lobby(request, players, {
+    display: true,
+    genres: ["rock"],
+    decades: [1980, 1990],
+  });
   const ana = await browserFor(browser, players[0]);
   await ana.goto(`/r/${code}`);
   await expect(ana.getByRole("link", { name: /\/display$/ })).toBeVisible();
@@ -18,6 +22,8 @@ test("a shared display shows the lobby and the draft, and the phones play nothin
   for (const name of ["Ana", "Ben"]) {
     await expect(display.getByRole("listitem").filter({ hasText: name })).toBeVisible();
   }
+  const filters = display.getByTestId("room-filters");
+  await expect(filters).toContainText("Rock · 1980s, 1990s");
   // On from the start, for the host who starts the draft from here.
   await expect(display.getByRole("button", { name: "Sound on" })).toBeVisible();
 
@@ -29,6 +35,7 @@ test("a shared display shows the lobby and the draft, and the phones play nothin
     (await lot(ana).getByRole("heading").textContent())!,
   );
   await expect(display.getByRole("timer")).toBeVisible();
+  await expect(filters).toBeVisible();
 
   // The display plays the artists, so the phones offer no sample, and the display has only its sound toggle.
   await expect(lot(ana).getByRole("button", { name: /sample of/ })).toHaveCount(0);
