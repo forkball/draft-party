@@ -48,7 +48,7 @@
     actions: DraftActions;
     /** What the latest update meant for this player. `id` changes with every update. */
     feedback?: UpdateFeedback & { id: number };
-    /** Where voting is, for when the draft is over. */
+    /** The vote page, where players name their festivals before voting opens. */
     votingHref: string;
     /** The room's genres, for the settings at the top. Budgets show on the player cards. */
     genres?: readonly Genre[];
@@ -145,10 +145,10 @@
   <Card.Root>
     <Card.Header>
       <Card.Title><h2>The draft is over</h2></Card.Title>
-      <Card.Description>Every round is done. Taking you to voting…</Card.Description>
+      <Card.Description>Next, name your festival. Taking you there…</Card.Description>
     </Card.Header>
     <Card.Content class="flex flex-col gap-3">
-      <Button href={votingHref} size="lg" class="h-12 w-full text-base">Go to voting</Button>
+      <Button href={votingHref} size="lg" class="h-12 w-full text-base">Name your festival</Button>
       <PlayerStrip {view} {you} {online} {colors} />
     </Card.Content>
   </Card.Root>

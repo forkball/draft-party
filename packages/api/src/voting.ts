@@ -98,6 +98,8 @@ export interface Ballot {
 
 /** `GET /api/rooms/:code/ballot`. */
 export interface BallotResponse {
+  /** The server's clock, in epoch milliseconds: `voting`'s times are in server time. */
+  serverNow: number;
   voting: VotingView;
   /**
    * Players' names are hidden from you until voting closes, because you're not a player:

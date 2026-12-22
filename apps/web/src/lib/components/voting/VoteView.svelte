@@ -9,9 +9,11 @@
   import { timeLeft, type VoteApi } from "#lib/voting/ballot.ts";
   import { voteShareText } from "#lib/voting/share.ts";
   import { VotePage } from "#lib/voting/vote-page.svelte.ts";
+  import { samplePlayer } from "#lib/samples/player.svelte.ts";
   import SaveDraftPrompt from "../account/SaveDraftPrompt.svelte";
   import ErrorAlert from "../ui/ErrorAlert.svelte";
   import DraftSettings from "../rooms/DraftSettings.svelte";
+  import LineupArtists from "../lineups/LineupArtists.svelte";
   import Lineups from "../lineups/Lineups.svelte";
   import ShareButton from "../ui/ShareButton.svelte";
   import { Badge } from "../ui/badge/index.ts";
@@ -57,6 +59,8 @@
   const results = $derived(page.shownResults);
   // The ballot says once it loads; before that, the lineups the server rendered with.
   const namingNow = $derived(page.voting ? page.naming : !!results?.naming);
+  // The heading doesn't mention the vote while players name their festivals, or before the page can tell.
+  const votingOpened = $derived(!!(page.voting ?? results) && !namingNow);
   const ballot = $derived(page.ballot);
   const votes = $derived(page.votes);
   const voting = $derived(page.voting);
@@ -65,6 +69,11 @@
   const settled = $derived(page.settled);
   /** Filling in the ballot: the draft settings go next to it, where the lineups get ranked. */
   const ranking = $derived(page.ranking);
+
+  // Your lineup goes when naming ends, and the button that stops its sample with it.
+  $effect(() => {
+    if (page.canNameLineup) return () => samplePlayer.stop();
+  });
 
   let cardHeading = $state<HTMLElement | null>(null);
 
@@ -105,7 +114,7 @@
   {/if}
 {/snippet}
 
-<PageHeading>Vote on room {code}</PageHeading>
+<PageHeading>{votingOpened ? "Vote on room" : "Room"} {code}</PageHeading>
 
 {#if access === "not_finished"}
   <p>Voting opens when the draft ends.</p>
@@ -170,6 +179,14 @@
       {#if page.canNameLineup && page.yourLineup}
         <!-- Before the vote: the name is the lineup's pitch, so it's fixed before anyone judges it. -->
         <LineupNameForm name={page.lineupNameOf(page.yourLineup)} save={page.nameLineup} />
+        <!-- What you're naming. Only yours: the others' wait for voting to open. -->
+        {@const artists = page.artistsOf(page.yourLineup)}
+        {#if artists.length > 0}
+          <section class="flex flex-col gap-3 border-t pt-4">
+            <GroupTitle as="h3">Your lineup</GroupTitle>
+            <LineupArtists lineup={artists} label="Your lineup" />
+          </section>
+        {/if}
       {:else if ranking && you.voterKind}
         <!-- Next to the ranking, where the lineups get judged. -->
         <DraftSettings

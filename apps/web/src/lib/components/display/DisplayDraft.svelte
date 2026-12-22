@@ -73,7 +73,9 @@
       {#if view.phase === "complete"}
         <div class="flex flex-1 flex-col justify-center py-6">
           <h2 class="text-7xl font-black tracking-tight">The draft is over</h2>
-          <p class="mt-3 text-3xl text-muted-foreground">Voting is next, on your phones.</p>
+          <p class="mt-3 text-3xl text-muted-foreground">
+            Next, name your festivals on your phones.
+          </p>
         </div>
       {:else if !lot}
         <section

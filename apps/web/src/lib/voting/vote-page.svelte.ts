@@ -6,6 +6,7 @@ import type {
   VotingView,
 } from "@draft/api";
 import { ApiError } from "#lib/api/client.ts";
+import { serverOffset } from "#lib/live/clock.ts";
 import type { VoteApi } from "./ballot.ts";
 
 export interface VotePageOptions {
@@ -13,6 +14,7 @@ export interface VotePageOptions {
   /** The lineups the server loaded, or `null` in players-only rooms. */
   results: ResultsResponse | null;
   api: VoteApi;
+  /** This device's clock. The page corrects it to the server's. */
   clock?: () => number;
   /** How often the page checks for other people's votes and the owner's changes. */
   pollMs?: number;
@@ -30,6 +32,7 @@ export class VotePage {
   votes = $state<VotesResponse | null>(null);
   isOwner = $state(false);
   failure = $state<unknown>(null);
+  /** The server's time, as of the last tick. */
   now = $state(0);
   /** Whether the room server is pushing changes, so polling can slow down. */
   live = $state(false);
@@ -114,6 +117,8 @@ export class VotePage {
 
   private readonly api: VoteApi;
   private readonly clock: () => number;
+  /** How far the server's clock is ahead of this device's, in ms, as of the last ballot read. */
+  private offset = 0;
   // Bumped by this page's own changes, so a poll that started before one can't undo it.
   private revision = 0;
   private reading: Promise<void> | null = null;
@@ -145,7 +150,7 @@ export class VotePage {
       $effect(() => {
         if (this.closed) return;
         const timer = setTimeout(
-          () => (this.now = this.clock()),
+          () => this.tick(),
           this.naming || this.closesAt - this.now < 60_000 ? 1_000 : 30_000,
         );
         return () => clearTimeout(timer);
@@ -217,10 +222,24 @@ export class VotePage {
     });
   }
 
+  private tick() {
+    this.now = this.clock() + this.offset;
+  }
+
+  /** Reads the ballot, and corrects the clock as soon as it arrives. */
+  private async readBallot() {
+    const ballot = await this.api.ballot();
+    // A preview of the web app can run against an API that doesn't send its clock yet.
+    if (Number.isFinite(ballot.serverNow)) {
+      this.offset = serverOffset(ballot.serverNow, this.clock());
+    }
+    return ballot;
+  }
+
   private load() {
     const { results } = this.options;
     Promise.all([
-      this.api.ballot(),
+      this.readBallot(),
       this.api.votes(),
       // Only to show the owner's controls and your color: without it, the page still works.
       this.api.room().catch(() => null),
@@ -229,6 +248,7 @@ export class VotePage {
       ([ballot, votes, room, loaded]) => {
         if (this.stopped) return;
         this.ballot = ballot;
+        this.tick();
         this.votes = votes;
         this.isOwner = room?.you?.isOwner ?? false;
         this.yourPlayerId = room?.you?.playerId ?? null;
@@ -251,11 +271,11 @@ export class VotePage {
   private async poll() {
     const started = this.revision;
     try {
-      const [ballot, votes] = await Promise.all([this.api.ballot(), this.api.votes()]);
+      const [ballot, votes] = await Promise.all([this.readBallot(), this.api.votes()]);
       if (this.revision !== started) return;
       this.ballot = ballot;
       this.votes = votes;
-      this.now = this.clock();
+      this.tick();
     } catch {
       // Keep showing what's there: the next poll tries again.
     }
@@ -316,7 +336,7 @@ export class VotePage {
   votingChanged(next: VotingView) {
     this.revision++;
     if (this.ballot) this.ballot = { ...this.ballot, voting: next };
-    this.now = this.clock();
+    this.tick();
     void this.refreshVotes();
   }
 }

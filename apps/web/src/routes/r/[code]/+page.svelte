@@ -118,7 +118,8 @@
 {:else if joined}
   <PageHeading>Room {room.code}</PageHeading>
   <p>The draft is over.</p>
-  <p><a href={resolve("/vote/[code]", { code: room.code })}>Go to voting</a></p>
+  <!-- The room doesn't say whether naming, voting or the results are up, so the link doesn't either. -->
+  <p><a href={resolve("/vote/[code]", { code: room.code })}>Continue</a></p>
 {:else if room.status === "lobby"}
   <PageHeading>Room {room.code}</PageHeading>
   <!-- The rules first, so someone opening a link knows what they're joining before they pick a name. -->

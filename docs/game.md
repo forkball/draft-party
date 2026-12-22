@@ -141,7 +141,7 @@ Each lineup is turned into a shareable **festival poster** page. Artists are bil
 
 ### Naming your festival
 
-When the draft ends, the players have **one minute to name their festival** before voting opens, up to 40 characters, with the same rules as player names. It's optional: a player can **Skip**, and an unnamed lineup goes by its player's name. **Voting opens** as soon as every player has saved a name or skipped, or when the minute is up. Until then nobody can vote, and anyone else on the vote page sees that the players are naming their festivals.
+When the draft ends, the players have **one minute to name their festival** before voting opens, up to 40 characters, with the same rules as player names. It's optional: a player can **Skip**, and an unnamed lineup goes by its player's name. Each player sees their own lineup while they name it. **Voting opens** as soon as every player has saved a name or skipped, or when the minute is up. Until then nobody can vote, and anyone else on the vote page sees that the players are naming their festivals.
 
 A player can change their name, or clear it, until voting opens. Then **names are fixed**, so every ballot judges the same festivals.
 

@@ -80,6 +80,7 @@ describeWithDatabase("voting service", () => {
     test("a player in a 2-player room gets a head-to-head ballot with only their opponent", async () => {
       const { code, ana, ben } = await voted(2);
       expect(value(await voting.getBallot(code, ana))).toEqual({
+        serverNow: now,
         voting: {
           format: "head_to_head",
           audience: "players",
