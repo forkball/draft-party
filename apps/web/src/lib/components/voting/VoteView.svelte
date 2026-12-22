@@ -59,6 +59,8 @@
   const results = $derived(page.shownResults);
   // The ballot says once it loads; before that, the lineups the server rendered with.
   const namingNow = $derived(page.voting ? page.naming : !!results?.naming);
+  // The heading doesn't mention the vote while players name their festivals, or before the page can tell.
+  const votingOpened = $derived(!!(page.voting ?? results) && !namingNow);
   const ballot = $derived(page.ballot);
   const votes = $derived(page.votes);
   const voting = $derived(page.voting);
@@ -112,7 +114,7 @@
   {/if}
 {/snippet}
 
-<PageHeading>Vote on room {code}</PageHeading>
+<PageHeading>{votingOpened ? "Vote on room" : "Room"} {code}</PageHeading>
 
 {#if access === "not_finished"}
   <p>Voting opens when the draft ends.</p>

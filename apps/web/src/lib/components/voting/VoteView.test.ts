@@ -1107,6 +1107,7 @@ describe("naming the festivals", () => {
     });
     show(api);
     expect(await screen.findByRole("heading", { name: "Name your festival" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Room K7MPQ2");
     expect(screen.getByText("45 seconds")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Vote" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "The lineups" })).toBeNull();
@@ -1164,6 +1165,7 @@ describe("naming the festivals", () => {
     });
     show(api);
     expect(await screen.findByText("Bentonbury")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Vote on room K7MPQ2");
     expect(screen.getByText("Lineup A")).toBeTruthy();
     expect(screen.queryByLabelText("Festival name")).toBeNull();
   });
