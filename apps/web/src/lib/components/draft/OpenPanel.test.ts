@@ -103,9 +103,9 @@ test("a refused opening shows the reason", async () => {
   expect((await screen.findByRole("alert")).textContent).toMatch(/countdown already ran out/);
 });
 
-test("Skip says others can bid and how many skips are left, and sends the skip", async () => {
+test("Skip says how many skips are left, and sends the skip", async () => {
   const props = renderPanel({ skipsLeft: 3 });
-  expect(skipButton()!.textContent).toMatch(/Skip, so others can bid from \$1\s*3 skips left/);
+  expect(skipButton()!.textContent).toMatch(/^\s*Skip\s*3 skips left\s*$/);
 
   await user().click(skipButton()!);
   expect(props.skip).toHaveBeenCalledOnce();

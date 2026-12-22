@@ -5,7 +5,6 @@
 
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { MIN_OPENING } from "@draft/game";
   import { plural, money } from "#lib/format.ts";
   import type { DraftActionResult } from "#lib/live/live-draft-events.ts";
   import { actionFailureMessage, BID_REASONS } from "#lib/draft/messages.ts";
@@ -98,9 +97,8 @@
     </div>
   {/if}
 
-  <!-- Skip isn't like Pass: it's limited per draft, and it starts the bidding for
-       everyone else, or drops the artist when nobody else can bid. So it says
-       which, and how many skips are left. -->
+  <!-- Skips are limited per draft, so it says how many are left, and when nobody
+       else can bid, that it drops the artist. -->
   {#if canSkip}
     <Button
       variant="outline"
@@ -109,9 +107,7 @@
       onclick={() => run(skip)}
     >
       <span>
-        {claim
-          ? "Skip, and nobody gets this artist"
-          : `Skip, so others can bid from ${money(MIN_OPENING)}`}
+        {claim ? "Skip, and nobody gets this artist" : "Skip"}
       </span>
       <span
         class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums"
