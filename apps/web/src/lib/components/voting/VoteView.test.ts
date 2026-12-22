@@ -1117,6 +1117,26 @@ describe("naming the festivals", () => {
     expect(await screen.findByText("Saved")).toBeTruthy();
   });
 
+  test("a player sees their own lineup while naming it, and nobody else's", async () => {
+    const [ana, ben] = resultsResponse().players;
+    const api = fakeVoteApi({
+      ballot: async () => ballotResponse({ lineup: "ana", candidates: ["ana", "ben"] }, naming),
+      results: async () =>
+        resultsResponse({
+          naming: true,
+          players: [
+            { ...ana!, playerId: "ana" },
+            { ...ben!, playerId: "ben" },
+          ],
+        }),
+    });
+    show(api);
+    const lineup = within(await screen.findByRole("list", { name: "Your lineup" }));
+    expect(lineup.getByText("Radiohead")).toBeTruthy();
+    expect(lineup.getByText("Björk")).toBeTruthy();
+    expect(screen.queryByText("Blur")).toBeNull();
+  });
+
   test("anyone else gets one line until voting opens: no card, no sharing", async () => {
     const api = fakeVoteApi({
       ballot: async () =>
