@@ -180,17 +180,12 @@ export const outbid = (t0 = FIXTURE_T0): Moment => act(holding(t0), bid(BEN, 6),
 export const passedOn = (t0 = FIXTURE_T0): Moment =>
   act(holding(t0), { type: "pass", playerId: BEN }, t0 + 5000);
 
-/** Ana skipped lot 1, so Ben opens it instead. */
+/** Ana skipped lot 1, so Ben and Cal can bid on it from $1. */
 export const skipped = (t0 = FIXTURE_T0): Moment =>
   act(opening(t0), { type: "skip", playerId: ANA }, t0 + 4000);
 
-/** Ana skipped lot 1, and Ben opened it at $1, so Ana is out of it. */
-export const skippedThenOpened = (t0 = FIXTURE_T0): Moment =>
-  act(skipped(t0), open(BEN, 1), t0 + 5000);
-
-/** Ana and Ben skipped lot 1, so Cal is the last who could open: it's hers to claim. */
-export const lastOpener = (t0 = FIXTURE_T0): Moment =>
-  act(skipped(t0), { type: "skip", playerId: BEN }, t0 + 5000);
+/** Ana skipped lot 1, and Ben bid $1 on it. */
+export const skippedThenBid = (t0 = FIXTURE_T0): Moment => act(skipped(t0), bid(BEN, 1), t0 + 5000);
 
 /** Lot 1, with Ana's skips used up in earlier lots: she has to open. */
 function outOfSkips(t0 = FIXTURE_T0): Moment {
@@ -261,9 +256,8 @@ export const fullRoomBidding = (t0 = FIXTURE_T0): Moment =>
 export const SCENARIOS = {
   "Opener during opening": { build: opening, viewer: ANA },
   "Waiting for the opener": { build: opening, viewer: BEN },
-  "Opener after a skip": { build: skipped, viewer: BEN },
-  "Skipped, then opened": { build: skippedThenOpened, viewer: ANA },
-  "Last opener after skips": { build: lastOpener, viewer: CAL },
+  "Bidding after a skip": { build: skipped, viewer: BEN },
+  "Skipped, then bid on": { build: skippedThenBid, viewer: ANA },
   "Out of skips": { build: outOfSkips, viewer: ANA },
   "Holding the high bid": { build: holding, viewer: ANA },
   Bidding: { build: holding, viewer: CAL },

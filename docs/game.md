@@ -56,7 +56,7 @@ The draft goes in **rounds**, one per tier (see [Rounds](#rounds)). Each lot:
 
 1. The **system picks** the next artist from the pool and puts them up for auction (see [How artists are picked](festival.md#how-artists-are-picked)).
 2. The next player in the draft order is the **auction opener**. They **make the opening offer**, which can be any amount from **$1** up to their whole remaining budget. An opener with $0 left opens at $0.
-3. **The auction opener can skip** instead, if they don't want the artist (see Skipping, below).
+3. **The auction opener can skip** instead, if they don't want the artist, and leave them for the others to bid on from $1 (see Skipping, below).
 4. **The countdown doesn't start until the opening offer is made.** The auction opener has a time limit to open (default 13 seconds). If it runs out, **whatever amount is in their offer field is submitted as the opening offer**. If the field was never changed, that's the $1 minimum.
 5. Then bidding is **live and open**: any player can bid at any time, as long as their bid is higher than the current high bid.
 6. Every new bid **resets the countdown** (default 10 seconds).
@@ -79,14 +79,15 @@ Passing:
 
 Skipping:
 
-- The auction opener can **Skip** instead of opening. The next player in draft order (skipping full lineups) becomes the auction opener for the same artist, with a fresh opening time limit. They can open or skip too.
-- If **everyone skips**, nobody wants the artist. They're dropped from the draft for good, and after the break a different artist comes up. The draft order moves on as usual: the player after the artist's first auction opener opens the next one.
-- If nobody else could bid (everyone else has a full lineup or no money), the opener has no offer to make. They get **Claim for free**, which wins the artist at $0 at once, or **Skip**. This is the one time an opener with money can open below $1.
-- The same goes for the last player who could open, once **everyone else has skipped** the artist: a skip would drop them, so nobody else wants them. They get **Claim for free**, or **Skip** to drop the artist.
-- **Skipping takes you out of the artist**, like a pass: once someone opens, you can't bid on them. So when everyone who could bid against the opener has skipped, the opener wins at their opening offer at once.
+- The auction opener can **Skip** instead of opening. The artist then goes **up for auction from $1**, with the usual bidding countdown, and any other player can bid or pass.
+- **Only the auction opener is charged a skip.** The other players don't use one, whether they bid, pass or let the countdown run out.
+- **If nobody bids**, because the countdown runs out or everyone else passes, nobody gets the artist. They're dropped from the draft for good, and after the break a different artist comes up, opened by the next player in the draft order.
+- **Skipping takes you out of the artist**, like a pass: you can't bid on them afterwards.
+- A player with **$0 left can't bid** on a skipped artist, since bids start at $1.
+- If nobody else could bid (everyone else has a full lineup or no money), the opener has no offer to make. They get **Claim for free**, which wins the artist at $0 at once, or **Skip**, which drops the artist at once. This is the one time an opener with money can open below $1.
 - If the time limit runs out, the offer field is submitted as usual, so a player who's away still opens, at $1 if they never changed it.
-- The last player who could open can't skip if no other artist is left anywhere in the pool.
-- **Each player has a set number of skips for the whole draft**, the room's skips per player (3 unless the owner changes it). Every skip uses one, including the last one that drops an artist. With none left, a player has to open when it's their turn. The Skip button shows how many they have left.
+- An opener can't skip when nobody else could bid and no other artist is left anywhere in the pool.
+- **Each player has a set number of skips for the whole draft**, the room's skips per player (3 unless the owner changes it). With none left, a player has to open when it's their turn. The Skip button shows how many they have left.
 
 ## Rounds
 
@@ -117,7 +118,7 @@ If a player disconnects, the draft **keeps going without pausing**:
 
 ## 3. Finish the draft
 
-The draft **ends after the last round**, or sooner if every lineup has 5 artists. Every artist that comes up goes to someone, unless every player skips it. Each player ends up with a festival lineup, with an empty slot for each round they didn't win an artist in, and the price they paid for each artist is recorded.
+The draft **ends after the last round**, or sooner if every lineup has 5 artists. Every artist that comes up goes to someone, unless its opener skips it and nobody else bids. Each player ends up with a festival lineup, with an empty slot for each round they didn't win an artist in, and the price they paid for each artist is recorded.
 
 Unused money only matters as a **tie-breaker** in voting (see [Results](#results)).
 

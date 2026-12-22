@@ -18,9 +18,9 @@
     setOffer,
     open,
     skip,
-    skipTo,
+    canSkip,
     skipsLeft,
-    claim = null,
+    claim = false,
   }: {
     /** The offer field as the server has it, so a reload picks up where it was. */
     offerField: number;
@@ -30,18 +30,11 @@
     setOffer: (amount: number) => Promise<DraftActionResult>;
     open: (amount: number) => Promise<DraftActionResult>;
     skip: () => Promise<DraftActionResult>;
-    /**
-     * Who opens if you skip: a name, `null` if nobody's left so the artist is
-     * dropped, or `undefined` if you can't skip.
-     */
-    skipTo: string | null | undefined;
+    canSkip: boolean;
     /** How many more times you can skip this draft. */
     skipsLeft: number;
-    /**
-     * Why there's no offer to make, only the artist to claim for free (or skip):
-     * everyone else skipped, or nobody else can bid. `null` to make an offer.
-     */
-    claim?: "skipped" | "alone" | null;
+    /** Nobody else can bid, so there's no offer to make, only the artist to claim for free (or skip). */
+    claim?: boolean;
   } = $props();
 
   let amount = $state(untrack(() => Math.min(Math.max(offerField, min), budget)));
@@ -104,19 +97,15 @@
     </div>
   {/if}
 
-  <!-- Skip isn't like Pass: it hands the opening to someone else, it's limited
-       per draft, and when nobody's left it drops the artist. So it says who
-       opens instead, and how many skips are left. -->
-  {#if skipTo !== undefined}
+  <!-- Skips are limited per draft, so it says how many are left. -->
+  {#if canSkip}
     <Button
       variant="outline"
       class="h-11 justify-between px-3 text-sm"
       disabled={pending}
       onclick={() => run(skip)}
     >
-      <span>
-        {skipTo === null ? "Skip, and nobody gets this artist" : `Skip, so ${skipTo} opens instead`}
-      </span>
+      <span>Skip</span>
       <span
         class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums"
         >{plural(skipsLeft, "skip")} left</span

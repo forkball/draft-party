@@ -1,19 +1,7 @@
 import { canBid, REJECTION_REASONS } from "@draft/game";
 import { describe, expect, test } from "vitest";
 import { BID_CASES } from "../fixtures/bid-cases.ts";
-import {
-  act,
-  alone,
-  ANA,
-  BEN,
-  CAL,
-  complete,
-  holding,
-  lastOpener,
-  opening,
-  skipped,
-  viewOf,
-} from "../fixtures/draft.ts";
+import { alone, ANA, BEN, complete, holding, opening, skipped, viewOf } from "../fixtures/draft.ts";
 import { bidCheck, claimOnly, lineupOf, outOfLot, skipCheck } from "./view.ts";
 
 describe("bidCheck", () => {
@@ -63,13 +51,12 @@ describe("skipCheck", () => {
     expect(skipCheck(viewOf(held, ANA), ANA, later)).toBe("wrong_phase");
   });
 
-  test("the last opener can't skip once no other artist is left", () => {
-    const moment = skipped();
-    const { state, now } = act(moment, { type: "skip", playerId: BEN }, moment.now + 1000);
-    const view = viewOf(state, CAL);
-    expect(skipCheck(view, CAL, now)).toBe("ok");
+  test("the last artist can't be skipped when nobody else can bid on them", () => {
+    const { state, now } = alone();
+    const view = viewOf(state, ANA);
+    expect(skipCheck(view, ANA, now)).toBe("ok");
     const noneLeft = { ...view, artistsLeftByTier: view.artistsLeftByTier.map(() => 0) };
-    expect(skipCheck(noneLeft, CAL, now)).toBe("last_artist");
+    expect(skipCheck(noneLeft, ANA, now)).toBe("last_artist");
   });
 
   test("a player with no skips left can't skip", () => {
@@ -80,17 +67,12 @@ describe("skipCheck", () => {
 });
 
 describe("claimOnly", () => {
-  test("an opener with others still to open or bid has an offer to make", () => {
-    expect(claimOnly(viewOf(opening().state, ANA), ANA)).toBeNull();
-    expect(claimOnly(viewOf(skipped().state, BEN), BEN)).toBeNull();
-  });
-
-  test("the last opener after everyone else skipped can only claim", () => {
-    expect(claimOnly(viewOf(lastOpener().state, CAL), CAL)).toBe("skipped");
+  test("an opener with others who could bid has an offer to make", () => {
+    expect(claimOnly(viewOf(opening().state, ANA), ANA)).toBe(false);
   });
 
   test("an opener nobody else could outbid can only claim", () => {
-    expect(claimOnly(viewOf(alone().state, ANA), ANA)).toBe("alone");
+    expect(claimOnly(viewOf(alone().state, ANA), ANA)).toBe(true);
   });
 });
 
@@ -105,6 +87,12 @@ describe("outOfLot", () => {
     const view = viewOf(skipped().state, BEN);
     expect(view.order.map((id) => outOfLot(view, id))).toContain("Skipped");
     expect(outOfLot(view, "nobody")).toBeUndefined();
+  });
+
+  test("a player with no money is out once the opener skips, since bids start at $1", () => {
+    const view = viewOf(skipped().state, BEN);
+    view.players[BEN] = { ...view.players[BEN]!, budget: 0 };
+    expect(outOfLot(view, BEN)).toBe("Can't afford");
   });
 
   test("a full lineup is out of every lot", () => {

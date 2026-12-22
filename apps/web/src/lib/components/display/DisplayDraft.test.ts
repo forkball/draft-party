@@ -1,7 +1,7 @@
 import type { ArtistSample } from "@draft/api";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import { afterEach, expect, test, vi } from "vitest";
-import { ANA, ARTISTS, BEN, holding, outbid, viewOf } from "#lib/fixtures/draft.ts";
+import { ANA, ARTISTS, BEN, holding, outbid, skipped, viewOf } from "#lib/fixtures/draft.ts";
 import { ApiError } from "#lib/api/client.ts";
 import { samplePlayer } from "#lib/samples/player.svelte.ts";
 import DisplayDraft from "./DisplayDraft.svelte";
@@ -63,6 +63,13 @@ test("shows the artist, the countdown and who has bid, newest first", () => {
     "Ben $6",
     "Ana $3",
   ]);
+});
+
+test("after a skip, it says bidding is open rather than waiting for the opener", async () => {
+  const { rerender } = renderBoard(false, skipped());
+  await rerender({ bids: [] });
+  const bids = screen.getByRole("region", { name: "Bids" });
+  expect(within(bids).getByText("No bids yet. Bidding starts at $1.")).toBeTruthy();
 });
 
 test("plays nothing until the sound is on, and has no play button of its own", () => {

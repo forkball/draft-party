@@ -6,6 +6,7 @@ import {
   apply,
   canBid,
   canSkip,
+  minBid,
   minOpening,
   nextDeadline,
   type Action,
@@ -130,7 +131,7 @@ export class SandboxDraft {
     }
     // Sometimes someone bids a little more, while the price is still sensible.
     if (Math.random() < 0.35) return;
-    const amount = lot.highBid!.amount + 1 + Math.floor(Math.random() * 3);
+    const amount = minBid(lot) + Math.floor(Math.random() * 3);
     const bidders = this.state.order.filter(
       (id) =>
         id !== this.you &&

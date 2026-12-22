@@ -104,8 +104,8 @@ export type DraftActionPayload = z.input<typeof DraftActionPayloadSchema>;
  * `draft:pass`: sit out the rest of the lot. When nobody else could still
  * outbid the high bidder, they win the lot at once.
  *
- * `draft:skip`: the opener passes on opening, and the next player opens instead.
- * When everyone has skipped, the artist is dropped.
+ * `draft:skip`: the opener passes on opening, and anyone else can bid from $1.
+ * When nobody does, the artist is dropped.
  */
 export const DraftPassPayloadSchema = z.strictObject({ code: RoomCodeSchema });
 export type DraftPassPayload = z.input<typeof DraftPassPayloadSchema>;

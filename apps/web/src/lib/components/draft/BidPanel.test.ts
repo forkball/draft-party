@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import { BID_CASES } from "#lib/fixtures/bid-cases.ts";
-import { ANA, BEN, CAL, holding, outbid, passedOn, viewOf } from "#lib/fixtures/draft.ts";
+import { ANA, BEN, CAL, holding, outbid, passedOn, skipped, viewOf } from "#lib/fixtures/draft.ts";
 import { BID_REASONS } from "#lib/draft/messages.ts";
 import { bidCheck } from "#lib/draft/view.ts";
 import BidPanel from "./BidPanel.svelte";
@@ -131,6 +131,15 @@ test("a bid waits for the server, and a refusal shows the reason", async () => {
   answer({ ok: false, code: "too_low" });
   expect((await screen.findByRole("alert")).textContent).toMatch(/Someone got there first/);
   expect(submit().disabled).toBe(false);
+});
+
+test("a player with no money can't bid on an artist whose opener skipped, and it says why", () => {
+  const { state, now } = skipped();
+  const view = viewOf(state, BEN);
+  view.players[BEN] = { ...view.players[BEN]!, budget: 0 };
+  render(BidPanel, { view, you: BEN, now, bid: vi.fn(), pass: vi.fn() });
+  expect(screen.getByTestId("amount-status").textContent).toMatch("You're out of money");
+  expect(submit().disabled).toBe(true);
 });
 
 describe("pass", () => {

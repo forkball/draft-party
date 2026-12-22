@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import { money } from "#lib/format.ts";
   import type { DraftView } from "@draft/api";
+  import { minBid } from "@draft/game";
   import type { DraftActionResult } from "#lib/live/live-draft-events.ts";
   import { actionFailureMessage, BID_REASONS } from "#lib/draft/messages.ts";
   import { bidCheck, passCheck } from "#lib/draft/view.ts";
@@ -27,7 +28,7 @@
   let error = $state("");
 
   const high = $derived(view.lot?.highBid?.amount ?? 0);
-  const min = $derived(high + 1);
+  const min = $derived(view.lot ? minBid(view.lot) : 1);
   const budget = $derived(view.players[you]?.budget ?? 0);
   const max = $derived(Math.max(budget, min));
 
@@ -53,7 +54,7 @@
       case "skipped":
         return "You skipped";
       case "over_budget":
-        return `Can't beat ${money(high)}`;
+        return high ? `Can't beat ${money(high)}` : "You're out of money";
       case "lot_closed":
         return "Bidding's over";
       default:

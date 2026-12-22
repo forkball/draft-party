@@ -23,7 +23,7 @@ export interface DraftActions {
   bid: (amount: number) => Promise<DraftActionResult>;
   /** Sit out the rest of this lot. */
   pass: () => Promise<DraftActionResult>;
-  /** As the opener, let the next player open instead. */
+  /** As the opener, leave the artist for anyone else to bid on. */
   skip: () => Promise<DraftActionResult>;
 }
 
