@@ -97,8 +97,7 @@
     </div>
   {/if}
 
-  <!-- Skips are limited per draft, so it says how many are left, and when nobody
-       else can bid, that it drops the artist. -->
+  <!-- Skips are limited per draft, so it says how many are left. -->
   {#if canSkip}
     <Button
       variant="outline"
@@ -106,9 +105,7 @@
       disabled={pending}
       onclick={() => run(skip)}
     >
-      <span>
-        {claim ? "Skip, and nobody gets this artist" : "Skip"}
-      </span>
+      <span>Skip</span>
       <span
         class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums"
         >{plural(skipsLeft, "skip")} left</span
