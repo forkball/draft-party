@@ -6,6 +6,10 @@ import { errorMessage } from "#lib/errors.ts";
 /** Where the browser remembers whether the draft plays each artist's sample by itself. */
 export const AUTOPLAY_KEY = "draft-party:samples-autoplay";
 
+/** An instant of silence, as a WAV. */
+const SILENCE =
+  "data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA==";
+
 /**
  * Plays artists' samples, one at a time: starting one stops the last. One per page, shared by
  * every play button, so two lineups never play over each other.
@@ -29,6 +33,7 @@ export class SamplePlayer {
   autoplay = $state(false);
 
   #audio: HTMLAudioElement | undefined;
+  #unlocked = false;
   readonly #load: (artistId: string) => Promise<ArtistSample>;
   readonly #createAudio: () => HTMLAudioElement;
 
@@ -58,6 +63,22 @@ export class SamplePlayer {
     } catch {
       // Not remembered, that's all.
     }
+  }
+
+  /**
+   * Call it while handling a press, so samples can start on their own later. Safari only lets an
+   * audio element do that once it has played during a press, and a sample loads too late to count.
+   */
+  unlock(): void {
+    // A track in the element is playing already, or about to.
+    if (this.#unlocked || this.sample) return;
+    const audio = (this.#audio ??= this.#createAudio());
+    audio.src = SILENCE;
+    audio.play().then(
+      () => (this.#unlocked = true),
+      // Refused, or a sample took its place: the next press tries again.
+      () => {},
+    );
   }
 
   /** Plays the artist's sample, unless it's already playing. */

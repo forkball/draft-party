@@ -20,7 +20,7 @@
     updateSettings: (patch: RoomSettingsPatch) => Promise<RoomView>;
     onchange?: (room: RoomView) => void;
     disabled?: boolean;
-    /** The owner hosts from the shared display, so it stays on. */
+    /** The owner hosts from the shared display, so it stays on, and the genres and decades come first. */
     hosted?: boolean;
     /** Two columns where there's room. */
     wide?: boolean;
@@ -66,6 +66,7 @@
     joined={room.players.length}
     withoutDisplay={hosted}
     {wide}
+    filtersFirst={hosted}
   />
   <Button type="submit" variant="outline" disabled={disabled || busy || !dirty}>
     Save settings

@@ -5,6 +5,7 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import XIcon from "@lucide/svelte/icons/x";
+  import { untrack } from "svelte";
   import { slide } from "svelte/transition";
   import { money } from "#lib/format.ts";
   import { prefersReducedMotion } from "#lib/motion.ts";
@@ -15,10 +16,13 @@
     view,
     artists,
     colors,
+    startOpen = false,
   }: {
     view: DraftView;
     artists: DraftArtists;
     colors?: Readonly<Record<string, PlayerColor | null>>;
+    /** Shows the round's lots from the start, where there's room for them, as on a shared display. */
+    startOpen?: boolean;
   } = $props();
 
   const rounds = Array.from({ length: TIER_COUNT }, (_, index) => index);
@@ -28,8 +32,8 @@
   // Lots that have come up in the round, counting the one up now.
   const count = $derived(results.length + (view.lot ? 1 : 0));
 
-  /** Whether the round's lots show. Closed at first, so it costs no room until asked for. */
-  let open = $state(false);
+  /** Whether the round's lots show. Closed at first on a phone, so it costs no room until asked for. */
+  let open = $state(untrack(() => startOpen));
   /** The lot whose artist shows, by round and place in it, so a new round starts with none. */
   let expanded = $state<{ round: number; lot: number } | null>(null);
 

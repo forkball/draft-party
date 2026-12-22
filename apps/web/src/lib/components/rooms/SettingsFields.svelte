@@ -39,6 +39,7 @@
     part = "all",
     withoutDisplay = false,
     wide = false,
+    filtersFirst = false,
   }: {
     settings: RoomSettings;
     disabled?: boolean;
@@ -52,6 +53,8 @@
     withoutDisplay?: boolean;
     /** Lays the sections out in two columns where there's room, as on a big screen. */
     wide?: boolean;
+    /** Puts the genres and decades above everything else. */
+    filtersFirst?: boolean;
   } = $props();
 
   const shows = (key: keyof RoomSettings) => inPart(part, key);
@@ -158,42 +161,8 @@
   {/if}
 {/snippet}
 
-<!-- Paired fields share a row at every width, so their labels stay short and their units sit inside the inputs.
-     A field with no partner takes the whole row. -->
-<fieldset
-  class={[
-    "flex min-w-0 flex-col",
-    plain ? "gap-5" : "gap-6",
-    // Flowing columns rather than a grid, so a short section doesn't take a tall neighbour's height.
-    wide && "md:block md:columns-2 md:gap-10 md:*:mb-6 md:*:break-inside-avoid",
-  ]}
-  {disabled}
->
-  <legend class="sr-only">Room settings</legend>
-
-  {#if shows("visibility")}
-    {@render choice(
-      "visibility",
-      "Visibility",
-      VISIBILITY_LABELS,
-      () => settings.visibility,
-      (v) => (settings.visibility = v as Visibility),
-    )}
-  {/if}
-
-  {#if shows("maxPlayers")}
-    <fieldset class="min-w-0">
-      <GroupTitle as="legend" class={plain ? "sr-only" : "mb-3"}>Players</GroupTitle>
-      <NumberField
-        label="Max players"
-        unit="players"
-        min={Math.max(MIN_PLAYERS, joined)}
-        max={MAX_PLAYERS}
-        bind:value={settings.maxPlayers}
-      />
-    </fieldset>
-  {/if}
-
+<!-- Which artists the draft picks from. -->
+{#snippet filters()}
   {#if shows("genres") && (artists === null || shownGenres.length > 0)}
     <fieldset class="min-w-0">
       {@render filterTitle("Genres")}
@@ -231,6 +200,47 @@
       {/if}
     </fieldset>
   {/if}
+{/snippet}
+
+<!-- Paired fields share a row at every width, so their labels stay short and their units sit inside the inputs.
+     A field with no partner takes the whole row. -->
+<fieldset
+  class={[
+    "flex min-w-0 flex-col",
+    plain ? "gap-5" : "gap-6",
+    // Flowing columns rather than a grid, so a short section doesn't take a tall neighbour's height.
+    wide && "md:block md:columns-2 md:gap-10 md:*:mb-6 md:*:break-inside-avoid",
+  ]}
+  {disabled}
+>
+  <legend class="sr-only">Room settings</legend>
+
+  {#if filtersFirst}{@render filters()}{/if}
+
+  {#if shows("visibility")}
+    {@render choice(
+      "visibility",
+      "Visibility",
+      VISIBILITY_LABELS,
+      () => settings.visibility,
+      (v) => (settings.visibility = v as Visibility),
+    )}
+  {/if}
+
+  {#if shows("maxPlayers")}
+    <fieldset class="min-w-0">
+      <GroupTitle as="legend" class={plain ? "sr-only" : "mb-3"}>Players</GroupTitle>
+      <NumberField
+        label="Max players"
+        unit="players"
+        min={Math.max(MIN_PLAYERS, joined)}
+        max={MAX_PLAYERS}
+        bind:value={settings.maxPlayers}
+      />
+    </fieldset>
+  {/if}
+
+  {#if !filtersFirst}{@render filters()}{/if}
 
   <!-- An API older than the web app (a preview against production) has no such setting, and would reject it. -->
   {#if shows("display") && settings.display !== undefined && !withoutDisplay}

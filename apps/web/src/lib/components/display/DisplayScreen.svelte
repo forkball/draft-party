@@ -44,6 +44,9 @@
   );
 </script>
 
+<!-- Captured, so it comes before the sound toggle's own click. -->
+<svelte:window onclickcapture={() => page.pressed()} />
+
 <div class="flex items-center justify-between gap-4">
   <h1 class="text-xl font-semibold">
     Draft Party <span class="text-muted-foreground">· Room {page.code}</span>
