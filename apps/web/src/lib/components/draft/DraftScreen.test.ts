@@ -220,11 +220,11 @@ test("full lineup: watching, with no bid controls", () => {
   expect(screen.queryByText("Open slot")).toBeNull();
 });
 
-test("draft complete: a link to voting and the billed lineup", () => {
+test("draft complete: a link to name your festival, which comes before voting, and the billed lineup", () => {
   const { state } = renderScenario("Draft complete");
 
   expect(screen.getByRole("heading", { name: "The draft is over" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Go to voting" }).getAttribute("href")).toBe(
+  expect(screen.getByRole("link", { name: "Name your festival" }).getAttribute("href")).toBe(
     "/vote/K7MPQ2",
   );
   // Each player won one artist per tier, billed headliner first.
