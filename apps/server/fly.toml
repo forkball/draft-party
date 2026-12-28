@@ -28,6 +28,9 @@ kill_timeout = "30s"
   # RESEND_API_KEY is a secret.
   WEB_URL = "https://draft-party.forkball.ca"
   MAIL_FROM = "Draft Party <draft-party@donotreply.forkball.ca>"
+  # Players' samples: Deezer is closing its public API. Exactly `itunes` or `deezer`, or the API
+  # won't start.
+  SAMPLE_SOURCE = "itunes"
 
 [http_service]
   internal_port = 8080

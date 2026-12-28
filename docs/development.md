@@ -528,7 +528,7 @@ Both apps refuse to start with an invalid value, naming the variable.
 
 - **Locally:** settings go in `.env` at the repo root, which both apps read in development and Git ignores. Tests use the committed `.env.test`.
 - **Web app in production:** `PUBLIC_API_URL` is set in the Vercel project's environment variables, for Production and Preview. Running deployments keep the values they started with, so redeploy after changing it.
-- **API in production:** the CORS origins and `BEHIND_FLY_PROXY` are in `apps/server/fly.toml`. Secrets live in Fly, never in the repo. Staged secrets take effect on the next deploy.
+- **API in production:** the CORS origins, `BEHIND_FLY_PROXY` and `SAMPLE_SOURCE` are in `apps/server/fly.toml`. Secrets live in Fly, never in the repo. Staged secrets take effect on the next deploy.
 
   ```sh
   fly secrets list -a draft-party-api
