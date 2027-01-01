@@ -19,7 +19,9 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       # The same steps as `pnpm check`, which runs this and the test job's.
       - run: pnpm check:static
@@ -43,7 +45,9 @@ jobs:
     env: &database
       DATABASE_URL: postgres://postgres@localhost:5432/draft_party
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       # Migrates, checks the generated query types match the schema, and runs the tests.
       - run: pnpm check:db
@@ -53,14 +57,16 @@ jobs:
     services: *postgres
     env: *database
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm db:migrate
       - name: Find the Playwright version
         id: playwright
         run: echo "version=$(pnpm --filter web exec playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
       # The browser download is the same for every run with this Playwright version.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         id: browsers
         with:
           path: ~/.cache/ms-playwright
@@ -74,7 +80,7 @@ jobs:
         run: pnpm --filter web exec playwright install-deps chromium
       # Starts the API and the web app against the job's Postgres.
       - run: pnpm --filter web test:e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: playwright-traces
@@ -89,7 +95,9 @@ jobs:
     services: *postgres
     env: *database
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - run: docker build -f apps/server/Dockerfile -t draft-party-api .
       - name: Check what the image holds
         run: |
@@ -125,8 +133,11 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: superfly/flyctl-actions/setup-flyctl@1.6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # Pinned to a commit: this job holds FLY_API_TOKEN, so a moved tag could deploy anything.
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
       - run: flyctl deploy . --config apps/server/fly.toml --dockerfile apps/server/Dockerfile --remote-only --ha=false
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
